@@ -56,6 +56,31 @@ struct {
 	__type(value, __u64);
 } stats SEC(".maps");
 
+struct {
+	__uint(type, BPF_MAP_TYPE_RINGBUF);
+	__uint(max_entries, 1 << 20);
+} events SEC(".maps");
+
+/* A first-wakeup decision is associated with the actual task which will run.
+ * Task storage preserves attribution across later signals-map replacement,
+ * and the kernel destroys this state when the task exits.
+ */
+struct pending_run {
+	__u64 event_id;
+	__u64 enq_flags;
+	__u32 phase;
+	__u32 boosted;
+	__u32 pending;
+	__u32 reserved;
+};
+
+struct {
+	__uint(type, BPF_MAP_TYPE_TASK_STORAGE);
+	__uint(map_flags, BPF_F_NO_PREALLOC);
+	__type(key, int);
+	__type(value, struct pending_run);
+} pending_runs SEC(".maps");
+
 /* Each CPU owes normal work a first attempt after one boosted dispatch.
  * No state is shared across CPUs, and this is a dispatch-opportunity bound,
  * not a wall-time guarantee or a globally reserved percentage of CPU time.
@@ -75,30 +100,48 @@ static __always_inline void stat_inc(__u32 index)
 		__sync_fetch_and_add(count, 1);
 }
 
-/* One event grants at most one expedited enqueue across all threads of
- * its TGID. The credit reserves a slice; it does not measure CPU consumed.
- * Map replacement and queue insertion can overlap: an event cannot revoke
- * an admission already in flight or a task already on the expedited DSQ.
+static __always_inline void emit_trace(struct task_struct *p, __u64 event_id,
+				       __u32 phase, __u32 type, __u64 flags,
+				       bool boosted)
+{
+	struct agent_trace *trace = bpf_ringbuf_reserve(&events, sizeof(*trace), 0);
+
+	if (!trace) {
+		stat_inc(STAT_TRACE_DROPPED);
+		return;
+	}
+	trace->event_id = event_id;
+	trace->ts_ns = bpf_ktime_get_ns();
+	trace->tgid = p->tgid;
+	trace->tid = p->pid;
+	trace->type = type;
+	trace->phase = phase;
+	trace->enq_flags = flags;
+	trace->boosted = boosted;
+	trace->reserved = 0;
+	bpf_ringbuf_submit(trace, 0);
+}
+
+/* Observe and classify only the first wakeup after a producer publishes an
+ * event. A time-slice requeue never spends the credit. The controller cannot
+ * identify a real response from wakeup flags alone: correct producer timing
+ * and the designated blocked reader are explicit experiment preconditions.
  */
-static __always_inline bool take_boost(struct task_struct *p)
+static __always_inline bool classify_event(struct task_struct *p, __u64 enq_flags)
 {
 	__u32 tgid = p->tgid;
 	struct agent_signal *signal;
+	struct pending_run *pending;
 	__u64 start_ns, ticks_per_second;
 	__u32 phase;
+	bool boost = false;
 
-	if (!boosts_enabled)
-		return false;
 	signal = bpf_map_lookup_elem(&signals, &tgid);
 	if (!signal)
 		return false;
 	phase = signal->phase;
-	if (phase != AGENT_LOCAL && phase != AGENT_RETURN)
+	if (phase != AGENT_REQUEST_READY && phase != AGENT_RESPONSE_READY)
 		return false;
-	if (bpf_ktime_get_ns() >= signal->deadline_ns) {
-		stat_inc(STAT_EXPIRED);
-		return false;
-	}
 
 	/* /proc/<tgid>/stat field 22 uses nsec_to_clock_t(start_boottime).
 	 * Initial PID/time namespaces are a documented host-only precondition;
@@ -113,12 +156,40 @@ static __always_inline bool take_boost(struct task_struct *p)
 		stat_inc(STAT_ID_MISMATCH);
 		return false;
 	}
-	if (__sync_val_compare_and_swap(&signal->credit, 1, 0) != 1) {
+	if (!(enq_flags & SCX_ENQ_WAKEUP)) {
+		stat_inc(STAT_NONWAKE);
+		return false;
+	}
+	if (__sync_val_compare_and_swap(&signal->observed, 0, 1) != 0) {
 		stat_inc(STAT_NO_CREDIT);
 		return false;
 	}
-	stat_inc(phase == AGENT_LOCAL ? STAT_BOOST_LOCAL : STAT_BOOST_RETURN);
-	return true;
+	stat_inc(STAT_WAKE_OBSERVED);
+	if (bpf_ktime_get_ns() >= signal->deadline_ns) {
+		stat_inc(STAT_EXPIRED);
+	} else if (boosts_enabled) {
+		if (__sync_val_compare_and_swap(&signal->credit, 1, 0) == 1) {
+			boost = true;
+			stat_inc(phase == AGENT_REQUEST_READY ?
+				 STAT_BOOST_REQUEST_READY : STAT_BOOST_RESPONSE_READY);
+		} else {
+			stat_inc(STAT_NO_CREDIT);
+		}
+	}
+	pending = bpf_task_storage_get(&pending_runs, p, 0,
+				       BPF_LOCAL_STORAGE_GET_F_CREATE);
+	if (pending) {
+		pending->event_id = signal->event_id;
+		pending->enq_flags = enq_flags;
+		pending->phase = phase;
+		pending->boosted = boost;
+		pending->pending = 1;
+	} else {
+		/* The scheduling decision remains valid, but evidence is incomplete. */
+		stat_inc(STAT_TRACE_DROPPED);
+	}
+	emit_trace(p, signal->event_id, phase, AGENT_TRACE_ENQUEUE, enq_flags, boost);
+	return boost;
 }
 
 s32 STRUCT_OPS(agent_select_cpu, struct task_struct *p, s32 prev_cpu,
@@ -138,7 +209,7 @@ void STRUCT_OPS(agent_enqueue, struct task_struct *p, u64 enq_flags)
 	bool boost;
 
 	stat_inc(STAT_ENQUEUE);
-	boost = take_boost(p);
+	boost = classify_event(p, enq_flags);
 	if (!boost)
 		stat_inc(STAT_NORMAL_ENQUEUE);
 	scx_bpf_dsq_insert(p, boost ? BOOST_DSQ : NORMAL_DSQ,
@@ -178,7 +249,15 @@ void STRUCT_OPS(agent_dispatch, s32 cpu, struct task_struct *prev)
 
 void STRUCT_OPS(agent_running, struct task_struct *p)
 {
+	struct pending_run *pending;
+
 	stat_inc(STAT_RUNNING);
+	pending = bpf_task_storage_get(&pending_runs, p, 0, 0);
+	if (!pending || !pending->pending)
+		return;
+	pending->pending = 0;
+	emit_trace(p, pending->event_id, pending->phase, AGENT_TRACE_RUNNING,
+		   pending->enq_flags, pending->boosted);
 }
 
 s32 STRUCT_OPS_SLEEPABLE(agent_init)

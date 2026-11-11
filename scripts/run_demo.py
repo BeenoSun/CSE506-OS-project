@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import pwd
 import signal
 import subprocess
 import sys
@@ -102,8 +103,10 @@ def main():
         result = subprocess.run([sys.executable, str(ROOT / "scripts/preflight.py")],
                                 check=True, capture_output=True, text=True)
         (out / "environment.json").write_text(result.stdout)
+        inputs = [ROOT / "Makefile", *ROOT.glob("src/*"),
+                  *ROOT.glob("scripts/*.py"), *ROOT.glob("tests/*.py")]
         hashes = {str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest()
-                  for p in sorted(ROOT.glob("src/*"))}
+                  for p in sorted(inputs) if p.is_file()}
         hashes["build/scx_agent"] = hashlib.sha256((ROOT / "build/scx_agent").read_bytes()).hexdigest()
         (out / "source-sha256.json").write_text(json.dumps(hashes, indent=2) + "\n")
         for mode in ("disabled", "enabled"):
@@ -115,8 +118,10 @@ def main():
     finally:
         (out / "result.json").write_text(json.dumps(status, indent=2) + "\n")
         # Leave readable evidence owned by the invoking user, not root.
-        if "SUDO_UID" in os.environ and "SUDO_GID" in os.environ:
-            uid, gid = int(os.environ["SUDO_UID"]), int(os.environ["SUDO_GID"])
+        invoking_uid = os.environ.get("SUDO_UID", os.environ.get("PKEXEC_UID"))
+        if invoking_uid is not None:
+            uid = int(invoking_uid)
+            gid = pwd.getpwuid(uid).pw_gid
             for path in [*out.rglob("*"), out]:
                 os.chown(path, uid, gid)
     return 0 if status["ok"] else 1

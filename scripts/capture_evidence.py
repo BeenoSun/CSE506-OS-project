@@ -19,7 +19,7 @@ def main():
     args = parser.parse_args()
     from verify_demo import read_jsonl, verify
     # Refuse to make a success screenshot from unverified logs.
-    lines = ["CSE506 — custom sched_ext callback evidence", "Recorded Linux run; synthetic agent signals", ""]
+    lines = ["CSE506 — signal timing refinement", "Recorded Linux run; synthetic producer signals before target wakeup", ""]
     environment = json.loads((args.evidence / "environment.json").read_text())
     lines += ["Kernel: " + environment["kernel"]["release"], ""]
     for mode in ("disabled", "enabled"):
@@ -32,12 +32,23 @@ def main():
         lines += [f"{mode.upper()} PREFERENCE — {run['utc']}",
                   f"Active: {run['active']['state']}   ops: {run['active']['root/ops']}   partial switching",
                   "Callbacks: " + "   ".join(f"{k}={stats[k]}" for k in ("init", "enqueue", "dispatch", "running")),
-                  "Admissions: " + "   ".join(f"{k}={stats[k]}" for k in ("boost_local", "boost_return", "no_credit")),
+                  "Admissions: " + "   ".join(f"{k}={stats[k]}" for k in ("boost_request_ready", "boost_response_ready")),
                   "Dispatches: " + "   ".join(f"{k}={stats[k]}" for k in ("boost_dispatch", "normal_dispatch", "fairness_turn"))]
         for worker in (r for r in w if r.get("type") == "worker"):
             lines.append(f"  {worker['kind']} PID {worker['pid']}: CPU {worker['cpu_ns'] / 1e6:.1f} ms, rounds {worker['rounds']}")
         lines += [f"Verified PASS; detached to {run['after']['state']}",
                   "Scheduler log SHA256: " + hashlib.sha256(scheduler.read_bytes()).hexdigest(), ""]
+        if mode == "enabled":
+            for phase in ("REQUEST_READY", "RESPONSE_READY"):
+                release = next(r for r in w if r.get("type") == "release" and r.get("phase") == phase)
+                pair = {r["kind"]: r for r in s if r.get("type") == "trace" and
+                        r["event_id"] == release["event_id"]}
+                base = release["committed_ns"]
+                points = (release["wake_before_ns"], pair["enqueue"]["ts_ns"], pair["running"]["ts_ns"])
+                lines += [f"{phase} event {release['event_id']}, target PID {release['pid']}, preferred first wake:",
+                          "  map committed: 0 us; pipe write / BPF enqueue / first running: " +
+                          " / ".join(f"{(point - base) / 1000:.1f} us" for point in points)]
+            lines.append("")
     lines += ["Source logs: " + str(args.evidence.resolve()),
               "This demonstrates execution and policy activity, not a performance improvement."]
     os.environ["GDK_BACKEND"] = "x11"
@@ -48,7 +59,7 @@ def main():
     if not Gtk.init_check()[0]:
         raise RuntimeError("No usable X11/Xwayland display; run in the local desktop session")
     window = Gtk.Window(title="CSE506 — verified scheduler evidence")
-    window.set_default_size(1160, 850)
+    window.set_default_size(1160, 1000)
     view = Gtk.TextView()
     view.set_editable(False)
     view.set_monospace(True)

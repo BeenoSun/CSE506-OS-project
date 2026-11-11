@@ -1,0 +1,15 @@
+{
+  "Makefile": "dc73d259a3cf5f1839d90c008878f9f993133a35f591afbf712d12aae81a1f9b",
+  "scripts/capture_evidence.py": "49c3e13d2b38a248c5a89546b5697dfc1e35e7af0cfc16bf1b98db6a3f73e3a0",
+  "scripts/preflight.py": "0d7d8a569a6fdb3a5c5d32821974c0ae6e9bb90b91b8443cfee24e4410f95042",
+  "scripts/run_demo.py": "4682368cf1ced5bc5a40508c3ca6236f638210f0b5738cd590e1f5027cd1f61b",
+  "scripts/verify_demo.py": "3ace10e3d370ff5314e568095aeb3e7dcc5439a95c16e87ae0068203e973e6f2",
+  "scripts/workload.py": "c11aaab4d7b2496e5d8fdabf46108bad0c705b5a14f78b2af8b14b4ef0a42ce1",
+  "src/agent_shared.h": "d9e6a8d1883ac13f46681b58f999a733e5aa4756f3b51c349ea22195c2362571",
+  "src/controller.c": "21aa86729fd125cfed04d56a9b18ebeeea659c510255bad01337502dea180d14",
+  "src/controller.h": "1299542099529476243529a60315937bbeed042547521a9da5e6c7ae6d1a5ab6",
+  "src/scx_agent.bpf.c": "a6919de7a20ce0cb55421ab576fb4560140862c13161f697c7724d44f26d64d2",
+  "src/scx_agent.c": "28ebf8a7d9eb48aeedcce51cc196f908d000b93bdca5ccf53473d76005737ac9",
+  "tests/test_verification.py": "3b9cd9520261036e7858fc54cba81716f6aa95b268bcccade8208ee06631889a",
+  "build/scx_agent": "8791229f18b375590f2f86084ec25b2e7b79aa82a1f6dc51957c5f68ade77473"
+}

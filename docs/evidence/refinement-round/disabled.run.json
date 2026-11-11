@@ -1,0 +1,40 @@
+{
+  "mode": "disabled",
+  "synthetic": true,
+  "utc": "2026-11-11T20:34:04Z",
+  "loader_command": [
+    "/home/sun/Documents/osproject/CSE506-OS-project/build/scx_agent",
+    "--socket",
+    "/tmp/scx-agent-fpu6j3k9/control.sock",
+    "--duration",
+    "26",
+    "--no-boost"
+  ],
+  "workload_command": [
+    "/usr/bin/python3",
+    "/home/sun/Documents/osproject/CSE506-OS-project/scripts/workload.py",
+    "--socket",
+    "/tmp/scx-agent-fpu6j3k9/control.sock",
+    "--seconds",
+    "6"
+  ],
+  "before": {
+    "state": "disabled",
+    "enable_seq": "2",
+    "switch_all": "0",
+    "root/ops": null
+  },
+  "active": {
+    "state": "enabled",
+    "enable_seq": "3",
+    "switch_all": "0",
+    "root/ops": "agent_demo"
+  },
+  "loader_returncode": 0,
+  "after": {
+    "state": "disabled",
+    "enable_seq": "3",
+    "switch_all": "0",
+    "root/ops": null
+  }
+}

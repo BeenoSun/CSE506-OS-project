@@ -1,170 +1,172 @@
-# Implementation walkthrough: agent-aware sched_ext prototype
+# Implementation walkthrough: readiness before the target wakeup
 
-This round implements `agent_demo`, a Linux `sched_ext` scheduler whose queue admission depends on an explicitly supplied agent phase. It uses two FIFO dispatch queues, equal 2 ms requested slices, and a bounded preference rule. The controller and workload use **synthetic events**; there is no connection to a live LLM service or coding-agent runtime. Recorded execution results, build commands, and current blockers belong in [PROGRESS.md](PROGRESS.md).
+This refinement keeps the working `agent_demo` Linux `sched_ext` scheduler and replaces its coarse self-reported phases with **producer-side, synthetic readiness events**. A registered producer publishes evidence for a blocked target process, waits for the controller to commit it, and only then releases the target's private pipe. The kernel can therefore classify the first relevant wakeup before the target resumes. The two FIFO queues and bounded preference rule remain small and inspectable.
 
-## Design choice and observable information
+This is a controlled demonstration of signal selection and timing, not a real LLM integration or a performance claim. [PROGRESS.md](PROGRESS.md) records actual builds, live results, commands and unresolved issues. The [initial-round source at `9072f9b`](https://github.com/BeenoSun/CSE506-OS-project/tree/9072f9ba37a507b568eb5e66b538d8c470e2280b), [initial evidence](evidence/current-round/) and [callback screenshot](evidence/callback-proof.png) remain available; their old `LOCAL`/`RETURN` protocol should be reproduced using that historical revision.
 
-Three approaches were considered briefly:
+## Why these signals were selected
 
-| Approach | Useful information | Cost or uncertainty this round |
+The research questions remain whether contention delays (A) local work leading to a model request and (B) processing after a model response. The implementation must first show that its signal is selective enough and reaches the scheduler early enough to address those opportunities.
+
+| Concern | Practical alternative | Assessment for this round |
 | --- | --- | --- |
-| Infer phases from sleeping, wakeups, or network activity | Generic runnable/sleeping state and traffic timing | Cannot reliably identify an LLM request, response, or local work that gates the next request; duplicates signals already available to ordinary scheduling |
-| Instrument a real agent runtime or tool hooks | Explicit tool boundaries; API boundaries if the runtime separately exposes them | No authenticated runtime integration was immediately available; a tool hook alone does not establish an API boundary |
-| Explicit phase protocol with synthetic agents | Known event sender, asserted phase, process lifetime, event receipt time | Tests scheduling mechanics with clearly labeled approximations; does not validate a real-agent bottleneck |
+| A: coarse `LOCAL` | Predict command cost from names, prior executions, or CPU time consumed | Cost history might be useful, but requires additional association and validation; elapsed CPU is not remaining work |
+| A | Detect a workflow boundary where required tool results are ready and request preparation is a known next prerequisite | Selected: narrower evidence than tool start; does not claim request preparation has a known remaining duration |
+| A | Observe a runtime's actual pre-request hook | Available in current Codex, but its process/thread association and useful local service window have not been validated here |
+| B: late `RETURN` | Arm a model-wait state before blocking and prefer the next generic wakeup | Simple, but an ACK, helper completion, unrelated I/O or streamed chunk can consume the preference |
+| B | Associate socket traffic or trace network reads with response completion | A packet/read does not necessarily complete a response; TLS, streams and asynchronous runtimes make this costly and fragile |
+| B | Publish readiness from a separate producer before releasing a known blocked receiver | Selected for the synthetic experiment: explicit identity, controlled wake source and timestamped ordering |
 
-The third approach makes the mechanism small and verifiable. We chose bounded FIFO preference over a virtual-runtime bonus because its queue decisions, admission count, and fairness turn are easy to inspect. We did not choose strict priority: an unlimited stream of preferred tasks could otherwise suppress ordinary work. There is no prediction of future tool actions, remaining execution time, or imminent API submission.
+`REQUEST_READY` asserts that all required results for the fixed synthetic workflow are available and request construction can now proceed. It does not boost generic local computation and does not predict the agent's future actions. `RESPONSE_READY` asserts that the simulated response producer has made its response available. The simulation uses a timer; it makes no claim about actual network completion.
 
-`LOCAL` means the synthetic agent has begun a local CPU stage. It is a coarse stand-in for local work that might precede an API request, **not** a claim that the stage is almost finished. `RETURN` means its simulated remote wait ended. `WAIT` cancels eligibility for a new preference. The scheduler cannot shorten the remote wait itself. Whether either transition benefits from custom CPU scheduling remains a research hypothesis.
+The controller rejects the former `LOCAL`, `RETURN` and `WAIT` commands. It does not silently map a coarse or late event onto the new policy. The normal demonstration explicitly checks rejection of `LOCAL` and `RETURN`.
 
-## Files and responsibilities
+### What the accessible Codex interface establishes
 
-| File | Responsibility and main entry points |
+The installed binary reports **`codex-cli 0.167.1`**. A local, non-network schema inspection was performed with:
+
+```sh
+codex --version
+codex app-server generate-json-schema --experimental --out /tmp/cse506-codex-schema
+```
+
+Its generated `HookEventName` includes `preModelRequest` and `postModelRequest`; the configuration schema exposes the corresponding `PreModelRequest` and `PostModelRequest` fields. These are genuine available lifecycle interfaces, not absent functionality.
+
+Official documentation says `PreModelRequest` runs before each request attempt, including retries, and `PostModelRequest` reports its outcome. These hooks' output is diagnostic and cannot veto or modify the request. Command hooks normally finish before the triggering operation continues unless configured asynchronously. Inputs identify sessions, turns and sometimes agents, but the documented input fields do not identify a Linux receiver PID/TID. [Official hook semantics](https://learn.chatgpt.com/docs/hooks#premodelrequest-and-postmodelrequest)
+
+The generated local `HookStartedNotification` likewise contains thread/turn identifiers and hook-run metadata, not a receiver PID/TID. No real hook invocation was measured or installed for this round. A pre-request hook could arm state, but the next wakeup of an asynchronous runtime need not mean response readiness. A post-request outcome callback has no documented guarantee of preceding the first CPU dispatch that processes the response. A helper command's PID is its own process, not automatically the agent's. These timing and identity questions—not lack of lifecycle hooks—are why authentic integration remains unverified.
+
+## Source map
+
+| Source | Main responsibilities |
 | --- | --- |
-| [`src/scx_agent.bpf.c`](../src/scx_agent.bpf.c) | Kernel policy: `take_boost`, `agent_select_cpu`, `agent_enqueue`, `agent_dispatch`, `agent_running`, `agent_init`, `agent_exit` |
-| [`src/agent_shared.h`](../src/agent_shared.h) | Signal layout, phase IDs, slice constant, counter IDs and names |
-| [`src/scx_agent.c`](../src/scx_agent.c) | Libbpf loader and controller: `main`, `open_socket`, `receive_event`, `process_start`, `emit_stats` |
-| [`scripts/workload.py`](../scripts/workload.py) | Synthetic event client, process CPU work, affinity, and explicit `SCHED_EXT` enrollment |
-| [`scripts/run_demo.py`](../scripts/run_demo.py) | Bounded disabled/enabled trials, evidence collection, loader teardown, verification |
-| [`scripts/verify_demo.py`](../scripts/verify_demo.py) | Checks required observations and consistency between kernel counters and worker/event logs |
-| [`scripts/preflight.py`](../scripts/preflight.py) | Read-only kernel, BTF, configuration, tool, CPU, and namespace inventory |
-| [`scripts/capture_evidence.py`](../scripts/capture_evidence.py) | Displays verified recorded evidence in a GTK window and captures the actual window |
-| [`tests/test_verification.py`](../tests/test_verification.py) | Positive and negative tests for evidence validation; these do not execute BPF |
-| [`Makefile`](../Makefile) | Generates target-kernel types and libbpf skeleton, compiles BPF and controller, runs unit tests |
+| [`src/controller.c`](../src/controller.c) | `controller_receive`, `process_info`, registration ownership, event validation, cooldown, map publication and ACK |
+| [`src/controller.h`](../src/controller.h) | 50 ms lease, 100 ms cooldown and controller entry point |
+| [`src/scx_agent.bpf.c`](../src/scx_agent.bpf.c) | `classify_event`, `agent_enqueue`, `agent_dispatch`, `agent_running`, `emit_trace`, initialization and exit |
+| [`src/agent_shared.h`](../src/agent_shared.h) | Readiness phases, signal/trace records, slice and counter definitions |
+| [`src/scx_agent.c`](../src/scx_agent.c) | Libbpf lifecycle, credential-enabled socket, `on_trace`, `emit_stats`, duration and teardown |
+| [`scripts/workload.py`](../scripts/workload.py) | Producer/target protocol, `blocked_in_gate`, `release`, synthetic stages and CPU contention |
+| [`scripts/verify_demo.py`](../scripts/verify_demo.py) | Event, identity, ordering, kernel trace and worker-progress validation |
+| [`scripts/run_demo.py`](../scripts/run_demo.py) | Bounded disabled/enabled trials, evidence capture, cleanup and source hashes |
+| [`scripts/preflight.py`](../scripts/preflight.py) | Host kernel, BTF, tools and namespace inventory |
+| [`scripts/capture_evidence.py`](../scripts/capture_evidence.py) | Actual desktop-window capture of verified recorded evidence |
+| [`tests/test_verification.py`](../tests/test_verification.py) | Positive and negative evidence-verifier tests; not a substitute for kernel execution |
+| [`Makefile`](../Makefile) | Host-BTF types, BPF compilation, skeleton, userspace build and tests |
 
-## End-to-end path
+## End-to-end control flow
 
 ```mermaid
 flowchart LR
-    A[Independent synthetic agent] -->|LOCAL / WAIT / RETURN| B[Unix datagram controller]
-    B -->|SO_PASSCRED sender and proc start ticks| C[signals map keyed by TGID]
-    C --> D[agent_enqueue / take_boost]
-    D -->|eligible + atomic credit| E[Preferred FIFO DSQ 1]
-    D -->|otherwise| F[Normal FIFO DSQ 0]
-    E --> G[agent_dispatch: bounded queue selection]
-    F --> G
-    G --> H[CPU local DSQ]
-    H --> I[Task executes / agent_running counter]
+    A[Target completes prerequisite / submits request] --> B[Target blocks on private pipe]
+    C[Synthetic producer observes readiness] --> D[Verify target asleep in exact pipe read]
+    B --> D
+    D --> E[Controller verifies registered parent and target identities]
+    E --> F[Publish signal map; ACK producer]
+    F --> G[Producer writes target pipe]
+    G --> H[First target wakeup enqueue: classify_event]
+    H --> I[Preferred or normal custom DSQ]
+    I --> J[Bounded dispatch to CPU local DSQ]
+    J --> K[First agent_running trace]
 ```
 
-### 1. Attach a scheduler with limited participation
+### 1. Limit scheduler participation and register a target
 
-`main` opens the generated skeleton, sets `user_hz` from `_SC_CLK_TCK`, sets `boosts_enabled`, loads the BPF object, and attaches `agent_ops` with `bpf_map__attach_struct_ops`. `agent_init` creates custom DSQs 0 and 1. The controller opens its socket only after attachment, so the runner treats socket readiness as a startup milestone and separately checks sysfs.
+`main` in `scx_agent.c` opens the generated skeleton, sets `user_hz` and `boosts_enabled`, loads BPF, creates the ring-buffer reader, and attaches `agent_ops`. `agent_init` creates normal DSQ 0 and preferred DSQ 1. The control socket opens only after attachment; the runner also checks `state=enabled` and `root/ops=agent_demo`.
 
-`agent_ops.flags = SCX_OPS_SWITCH_PARTIAL` means the experiment schedules tasks explicitly placed in `SCHED_EXT`. Other ordinary host processes remain in the fair scheduling class. All four workload processes, including the unrelated controls, explicitly opt into `SCHED_EXT`; otherwise controls in the higher-precedence fair class would not exercise fairness within this policy. The controller and parent runner remain ordinary host processes. This behavior follows the [Linux 7.0 sched_ext participation rules](https://docs.kernel.org/7.0/scheduler/sched-ext.html).
+`SCX_OPS_SWITCH_PARTIAL` limits participation to processes explicitly selecting `SCHED_EXT`. Both independent agents and unrelated contention workers enroll. The producer, loader, parent runner and other host processes remain in the fair class, whose higher precedence can affect timing. The runner refuses to replace an already active custom scheduler. These participation rules follow the [Linux 7.0 sched_ext documentation](https://docs.kernel.org/7.0/scheduler/sched-ext.html).
 
-The experiment assumes it starts with no other BPF scheduler active. The runner refuses to replace an active scheduler. The 5-second `timeout_ms` is the sched_ext runnable-stall watchdog setting, not a desired task latency.
+The producer sends `REGISTER <target_tgid>`. `open_socket` enables `SO_PASSCRED`; `controller_receive` takes the producer identity from kernel-supplied `SCM_CREDENTIALS`, rather than a claimed sender field. It requires the loader's effective UID. The socket is private, and this demonstration runs the loader, producer and workers with the privileges needed for the experiment.
 
-### 2. Associate an event with its sending process
+`process_info` parses `/proc/<pid>/stat` after its final `)`, then reads parent PID and process start ticks. Registration requires that the target is the producer's direct child. The controller retains both producer and target start ticks. Before publication or clearing, it rechecks both lifetimes and the parent relationship. Re-registering the same identity preserves the cooldown. The producer's PID is never substituted for the target's PID.
 
-`SignalClient.send` sends one exact ASCII message over `AF_UNIX/SOCK_DGRAM` and waits for `OK` or `THROTTLED`. It does not supply an arbitrary target PID. `open_socket` enables `SO_PASSCRED`; `receive_event` obtains the sender's credentials from `SCM_CREDENTIALS`, requires the loader's effective UID, and rejects malformed or truncated messages. The socket is created under `umask(077)` in the runner's private temporary directory. In the provided privileged demonstration, both loader and workers run as root; this is a trusted experiment interface, not a multi-user agent service.
+These checks support a trusted parent/child demo, not arbitrary helper delegation or a production multi-user service. The registry and BPF signals map each have a 1,024-entry bound. When capacity is needed, dead or reused target identities can be reclaimed. `CLEAR` deletes eligibility while retaining identity and cooldown state.
 
-The map key is the sender's TGID in the initial PID namespace. `process_start` reads field 22 of `/proc/<pid>/stat`, parsing after the final `)` so spaces in the process name do not shift fields. It records process start ticks alongside the signal. In BPF, `take_boost` reads `p->group_leader->start_boottime`, converts it using `user_hz`, and compares it with the recorded value. This guards against applying stale registrations to a later process that reuses a PID, at the clock-tick resolution exposed by `/proc`.
+### 2. Establish useful evidence while the target remains blocked
 
-Run the controller and workload on the host in the **initial PID and time namespaces**. This is a documented precondition, not an automatically enforced container compatibility check. Noninitial time namespaces can offset `/proc` start times; PID namespaces can change sender PID interpretation. The preflight report records namespace information for review.
+Each agent has one private pipe read end; only its producer holds the corresponding writer. The single-threaded target emits a stage record and enters `read(fd, ..., 1)`. It never connects to the scheduler control socket or waits for its ACK.
 
-All threads of a registered process share its TGID credit. A child tool process has another TGID and receives no automatic association; it would need to send its own event. There is no process-tree discovery, cgroup association, subagent relationship, or cross-agent coordination in this round.
+`blocked_in_gate` reads `/proc/<pid>/syscall` and `/proc/<pid>/stat`, requiring a sleeping `S` state and a `read` syscall on the target's exact gate FD. The syscall-number check currently supports x86_64 only. With an empty private pipe, one known writer and no expected external or unrelated wakeups in the controlled trial, the producer controls the relevant wakeup. This is a synthetic invariant, not a generic proof that every sleeping process is waiting for a model response.
 
-### 3. Publish bounded eligibility
+For A, an agent performs ordinary local work without any readiness signal, then reports `tool_results_ready` and blocks. The producer grants `REQUEST_READY` for the request-preparation stage only after observing that boundary and the blocked read. For B, the target reports `request_submitted` and blocks. After the simulated response delay, the producer marks response evidence available, verifies the read and grants `RESPONSE_READY` before releasing it.
 
-The shared `struct agent_signal` is 24 bytes:
+The target already ran to report the tool-result boundary. The explicit pipe gate is added by this synthetic experiment: the demonstrated preference affects its subsequent request-preparation dispatch, not the preceding local computation. A real integration must find an equivalent useful boundary without introducing an artificial blocking handshake merely to create an opportunity.
 
-| Field | Meaning |
-| --- | --- |
-| `deadline_ns` | Absolute `CLOCK_MONOTONIC` deadline for a new preferred admission |
-| `start_ticks` | Process identity check described above |
-| `credit` | One available preferred admission, or zero |
-| `phase` | `AGENT_LOCAL`, `AGENT_WAIT`, or `AGENT_RETURN` |
+The parent manages multiple independent agents but does not add dependencies or communication among them. It also runs unrelated CPU-bound controls. All worker processes share one selected CPU to make contention observable on this 12-CPU machine.
 
-`receive_event` replaces the complete hash-map value. A `LOCAL` or `RETURN` event can grant one credit if at least 100 ms has elapsed since that process identity's last grant. The eligibility deadline is receipt time plus 50 ms. A grant is charged to the cooldown even if the kernel never uses it. Events during the cooldown receive `THROTTLED` and publish zero credit; they do not preserve an older unused preference. `WAIT` also publishes zero credit. `CLEAR` deletes the signal entry but retains cooldown identity so clearing and immediately re-registering cannot reset the timer.
+### 3. Publish a bounded event, then release the receiver
 
-The `signals` hash map and userspace `rates` table each allow 1,024 entries. When the rate table has no free slot, the controller looks for an exited or reused process identity, deletes its old signal, and reuses that slot. If all entries remain live, it rejects new registration. Expiry makes stale entries ineligible but does not itself delete them. This bounded, linear userspace lookup is suitable for the small demo; it is not a large-scale agent registry.
+The controller accepts `REQUEST_READY <target_tgid>` and `RESPONSE_READY <target_tgid>` only for a valid registration. A grant contains a unique `event_id`, target start ticks, phase, one credit, a first-wakeup `observed=0` flag and a deadline 50 ms after `published_ns`. `published_ns` is sampled immediately before the map update; `committed_ns` is sampled after successful update.
 
-The disabled trial still receives and acknowledges the identical protocol. `boosts_enabled=false` causes BPF admission to ignore it, making this a control for the policy decision rather than a different workload protocol.
+The minimum interval between grants for a target identity is 100 ms. A grant consumes cooldown even if the target never uses it. A request during cooldown returns `THROTTLED` and deletes any older unconsumed lease. `CLEAR` cannot reset the cooldown. The selected constants are prototype choices, not tuned performance results.
 
-### 4. Classify a runnable task
+A successful ACK contains the event ID and publication/commit/deadline timestamps. Only the **producer** receives this ACK. After receipt, `release` records `wake_before_ns`, writes one byte to the target's pipe, then records `wake_after_ns`. Publication therefore precedes the write that can make the target runnable; controller traffic does not wake the target.
 
-`agent_select_cpu` calls `scx_bpf_select_cpu_dfl` for normal idle-CPU selection behavior but deliberately does not insert the task directly into a local queue. A direct insertion at this point would skip `agent_enqueue` and could bypass both the agent decision and its accounting.
+The kernel wake/enqueue may occur inside the producer's `write` syscall, and the target may even run before that syscall returns on another CPU. Consequently `wake_after_ns` is an upper bound on producer syscall return, not a required predecessor of the kernel enqueue timestamp.
 
-`agent_enqueue` increments `enqueue` and calls `take_boost`. A task qualifies only when all of these hold:
+### 4. Classify only the first matching wakeup
 
-1. Preference is enabled and its TGID has a signal entry.
-2. The phase is `LOCAL` or `RETURN`.
-3. `bpf_ktime_get_ns()` is before `deadline_ns`.
-4. The process start ticks match.
-5. An atomic compare-and-swap changes `credit` from 1 to 0.
+`agent_select_cpu` delegates CPU selection to `scx_bpf_select_cpu_dfl` but does not perform the default direct local-queue insertion, which could bypass `agent_enqueue`. The kernel may omit this callback for a task restricted to one CPU; proving enqueue/dispatch/running execution does not imply every defined callback ran.
 
-The atomic operation prevents two concurrently enqueued threads from both consuming the same event's credit. Success increments `boost_local` or `boost_return` and inserts into preferred DSQ 1. Every other enqueue increments `normal_enqueue` and enters normal DSQ 0. Both use `scx_bpf_dsq_insert` with `AGENT_SLICE_NS = 2,000,000` and preserve the kernel's enqueue flags.
+`agent_enqueue` increments `enqueue` and invokes `classify_event`. The latter:
 
-This is a **queue admission budget**, not accounting of additional CPU time. One admitted task is assigned a 2 ms requested slice; it may block sooner, be preempted, or experience timing granularity. The code does not measure consumed service or promise a hard 2 ms wall-time ceiling. Further enqueues need another eligible event. The signal changes queue position, not nice level, slice length, or the scheduling class of a previously unenrolled task.
+1. Looks up the target TGID and accepts only a defined readiness phase.
+2. Compares the group leader's kernel `start_boottime`, converted to `_SC_CLK_TCK`, with the registered start ticks.
+3. Requires `SCX_ENQ_WAKEUP`. A slice-expiration requeue counts as `nonwake` and cannot spend the event.
+4. Atomically changes `observed` from 0 to 1, claiming the first matching wake across threads of that TGID.
+5. Checks the deadline and enabled mode; an unexpired enabled event atomically spends its single credit and increments the phase-specific preferred-admission counter.
+6. Saves event attribution in task storage and emits an enqueue trace regardless of whether this observed wake received preference.
 
-Expiry and cancellation are checked only at enqueue. They cannot retract a task already inserted into a DSQ. Replacing a map value can also overlap an admission already in flight; the old record may complete its one credited admission. There is no retroactive queue reclassification or forced preemption of a currently running task.
+An expired first wake is observed and traced but goes to the normal queue. The disabled-policy control also observes and traces the first wake without boosting it. Later wakeups cannot reuse the same event, even if the first one expired; later non-wakeup requeues also remain ordinary.
 
-### 5. Choose a queue and dispatch to a CPU
+The BPF map holds agent-level state, but the first observed wake may belong to any thread with that TGID. This experiment avoids ambiguity by using single-threaded targets. An unrelated thread waking first in a real asynchronous runtime remains an unresolved association problem.
 
-`agent_dispatch` maintains `normal_due`, one flag per CPU:
+Both queue classifications request the same 2 ms slice through `scx_bpf_dsq_insert`. Preference changes queue placement, not the target's nice value, scheduling class or slice length. One credit reserves one queue admission; it does not measure extra CPU consumed or impose a hard wall-time bound. A task may block early, be preempted or run until the kernel's scheduling granularity permits switching.
 
-| Condition | Action |
-| --- | --- |
-| A previous preferred move made normal work due | First try to move an eligible normal task to this CPU's local DSQ; on success clear the flag and count `fairness_turn` |
-| No normal task was moved on that first attempt | Try the preferred DSQ; on success set `normal_due = 1` |
-| No preferred task was moved | Try the normal DSQ as a work-conserving fallback |
+### 5. Dispatch fairly and identify the first target execution
 
-With both queues supplying eligible tasks, a CPU takes at most one preferred dispatch before giving normal work the next successful opportunity. If no eligible normal task can be moved, preference may continue; an idle queue does not reserve CPU time. Each custom queue is FIFO. The rule applies to dispatch opportunities on each CPU, not a global exact 50% service allocation, a per-agent CPU reservation, or a wall-clock latency guarantee. CPU affinity and other scheduling classes still matter.
+`agent_dispatch` retains a per-CPU `normal_due` flag. With no normal turn due, it tries preferred DSQ 1, then normal DSQ 0. After a preferred move it sets the flag. On the next dispatch opportunity it tries eligible normal work first, clears the flag on success and increments `fairness_turn`. If no eligible normal task can be moved, it may use preferred work again; neither empty queue reserves CPU time.
 
-Both queues are custom DSQs. Using `SCX_DSQ_GLOBAL` as the normal queue would interfere with this ordering because the kernel can drain that built-in queue before calling the policy's dispatch callback. `scx_bpf_dsq_move_to_local` performs the move from a custom DSQ to the dispatching CPU's local DSQ; the CPU executes from its local queue. The relevant dispatch mechanics are described in the [Linux 7.0 documentation](https://docs.kernel.org/7.0/scheduler/sched-ext.html).
+Thus continuously eligible normal work gets a dispatch opportunity after each preferred move on that CPU. This is not a global exact CPU share, per-agent proportional fairness or a wall-clock latency guarantee. Affinity, other scheduling classes and ordinary FIFO queue length still matter. Both queues are custom DSQs because the built-in global DSQ can be drained before `agent_dispatch` executes.
 
-`agent_running` increments a separate callback counter when a task starts execution. There is no `stopping` callback because this policy does not maintain virtual runtime or consumed-service balances.
+`pending_runs` is `BPF_MAP_TYPE_TASK_STORAGE`. The first observed enqueue saves its event ID, phase, enqueue flags and decision on the actual task. `agent_running` clears the pending flag and emits one matching running trace when that task next executes. Task storage preserves attribution if the userspace signal record changes, and the kernel removes it when the task exits.
 
-## Concrete decision trace
+The 1 MiB ring buffer carries records containing monotonic timestamp, event ID, TGID, TID, trace kind, phase, wake flags and boosted decision. `emit_trace` or task-storage allocation failure increments `trace_dropped`; incomplete evidence must fail verification. Delivery and printed log order can lag behind kernel execution, so analysis correlates event IDs and kernel timestamps rather than stdout line order.
 
-Suppose agents A and B and background workers X and Y are runnable on the same CPU. The CPU currently owes no normal turn, and A sends `RETURN` after its synthetic wait:
+## Timing trace and concrete example
 
-1. The controller identifies A from its socket credentials, reads A's start ticks, and installs `{phase=RETURN, credit=1, deadline=now+50ms}`. Its previous grant was more than 100 ms ago.
-2. A's next enqueue passes phase, expiry, and identity checks. The atomic credit change succeeds, `boost_return` increases by one, and A enters preferred DSQ 1 with a requested 2 ms slice.
-3. `agent_dispatch` moves A to the CPU's local DSQ, increments `boost_dispatch`, and sets that CPU's `normal_due` flag. `agent_running` records execution.
-4. If A remains runnable and is enqueued again without another grant, its credit is zero. It joins normal DSQ 0 and increments `no_credit` and `normal_enqueue`.
-5. At the next dispatch opportunity with eligible normal work, the CPU moves the oldest eligible normal task, for example X, before any new preferred task. `normal_dispatch` and `fairness_turn` increase, and `normal_due` clears.
+Consider target A asleep after reporting that its required synthetic tool results are ready, while two background workers remain runnable. Its producer owns the private pipe writer and has not sent a release byte.
 
-If A reaches step 2 after its 50 ms deadline, it goes directly to the normal queue and increments `expired`; the expired signal grants no new admission. If the controller receives `WAIT` after step 2, the already queued admission remains valid, but no later enqueue can reuse it.
+| Step | Observation or action | Scheduling implication |
+| --- | --- | --- |
+| 1 | Producer records evidence and confirms A sleeping in the exact pipe read | A has not yet resumed request preparation |
+| 2 | Controller validates parent/child lifetimes and commits event E as `REQUEST_READY` | Eligibility is present before the relevant wakeup |
+| 3 | Producer receives E's ACK and begins the pipe write | The write, not the ACK, can wake A |
+| 4 | `agent_enqueue(A, SCX_ENQ_WAKEUP)` claims E and traces its queue decision | An eligible enabled E enters preferred DSQ 1; disabled/expired E enters normal DSQ 0 |
+| 5 | A is moved to the CPU's local DSQ; `agent_running` traces E | The first execution after that observed wake is attributable to E |
+| 6 | At the next opportunity with eligible normal work, the CPU tries a normal task | Repeated preferences cannot skip the policy's normal turn |
 
-## Demonstration and evidence
+The required order is `evidence <= blocked observation <= published <= committed <= wake_before <= enqueue <= first running`. `wake_before <= wake_after` also holds; enqueue need not wait for `wake_after`. An enabled preferred admission must occur before its deadline. Identity and event ID must agree among the producer release, controller event, enqueue and running records. Repeating the same sequence with `RESPONSE_READY` demonstrates the pre-response-processing opportunity in the controlled simulation.
 
-`run_demo.py` runs the same small workload twice: first with preference disabled, then enabled. Each default trial lasts approximately six seconds. Two independent synthetic agents alternate 10 ms of measured process CPU work, a 120 ms simulated remote sleep, another 10 ms CPU stage, and a 120 ms inter-round idle. Two unrelated workers continuously perform CPU work and send no agent events. All four pin themselves to the same allowed CPU, producing contention despite the host having multiple logical CPUs.
+The trace is stronger than a post-sleep self-report: the target receives no control ACK, is blocked before publication, and its first ensuing wake classification is explicit. It still does not prove that the preferred target would have run later under another scheduler, or quantify an improvement in real agent completion time.
 
-The `burn_cpu` loop uses `time.process_time_ns()` rather than wall time, so waiting for CPU does not satisfy a local-work target. Worker results report process CPU time, completed rounds, PID, affinity CPU, scheduling policy, per-phase event counts, and throttled acknowledgments. A shared start deadline reduces process-launch skew. The parent rejects missing progress and cleans up unfinished children.
+## Validation, lifecycle and reproducibility
 
-The loader emits JSON Lines for attachment, each received event, approximately one-second counter snapshots, and detachment. `emit_stats` sums the per-CPU counters. Intermediate snapshots are not an atomic view across counters; final statistics are read after detachment, when callback updates have stopped.
+The default runner performs short preference-disabled and preference-enabled trials with the same producer-side protocol. The disabled trial is an ablation of this custom policy, not an EEVDF baseline. It must still exercise custom callbacks and produce correctly ordered event traces. All unrelated CPU workers must show measured CPU time and completed work in both trials.
 
-The captured [enabled-trial log](evidence/current-round/enabled.scheduler.jsonl) records `init=1`, `enqueue=2200`, `dispatch=13026`, `running=2235`, `boost_local=36`, `boost_return=36`, and `boost_dispatch=72`. Its 72 fairness turns and 2,128 normal dispatches show the ordinary-work path also executed. `select_cpu=0` in this pinned workload: the kernel can skip CPU selection for a task with only one allowed CPU. The evidence proves the listed active callbacks, not execution of every callback defined in the object. The [disabled trial](evidence/current-round/disabled.scheduler.jsonl) records no preferred admissions or dispatches. See [PROGRESS.md](PROGRESS.md) for the complete observations and reproduction commands.
+The verifier checks recorded identities and phase associations, pre-wakeup publication order, one matching first-enqueue/running pair per accepted event, wakeup flags, mode-appropriate decisions, zero trace loss, aggregate classification counts, ordinary-work progress and clean teardown. Rejection and malformed-evidence unit tests protect these checks; they do not establish that BPF loaded. The actual privileged run and its kernel logs are the evidence of execution. [PROGRESS.md](PROGRESS.md) describes which checks were actually run and their results.
 
-| Counter group | What it establishes |
-| --- | --- |
-| `init`, `select_cpu`, `enqueue`, `dispatch`, `running`, `exit` | Execution of specific custom BPF callbacks |
-| `boost_local`, `boost_return`, `normal_enqueue` | Agent state changed the enqueue classification |
-| `boost_dispatch`, `normal_dispatch`, `fairness_turn` | Actual custom-DSQ moves and execution of the bounded-preference path |
-| `expired`, `no_credit`, `id_mismatch` | Reasons an asserted phase did not obtain preference |
+The source still uses Linux 7.0's one-argument `scx_bpf_dsq_move_to_local(dsq_id)` ABI. Its struct-ops/custom-DSQ foundation follows the [v7.0 `scx_simple` BPF example](https://raw.githubusercontent.com/torvalds/linux/v7.0/tools/sched_ext/scx_simple.bpf.c); the readiness admission, ownership protocol and trace attribution are this project's changes. The Makefile extracts `vmlinux.h` from host BTF, compiles BPF with `-mcpu=v3`, generates the skeleton and links the loader/controller against libbpf, libelf and zlib. Warnings in project source are treated as errors; only generated-header declaration warnings are suppressed locally.
 
-`verify_demo.py` requires nonzero enqueue, dispatch, running, and normal-queue activity; both preferred admission types and preferred moves in the enabled trial; and zero preference in the disabled trial. It checks normal worker progress, sender-to-agent association, event and admission counts, exact final enqueue classification totals, and graceful detach. The enabled contention trial must exercise `fairness_turn`; identity mismatches fail validation. The unit tests exercise rejection of missing, malformed, decreasing, inconsistent, or incomplete evidence. Passing those unit tests does **not** establish that the kernel accepted or ran BPF.
+The loader exits on SIGINT, SIGTERM, its duration limit or a kernel-reported exit. It destroys the struct-ops link, drains remaining traces, reads final counters and releases maps. The runner attempts cleanup on failure and verifies sched_ext is disabled afterward. No map or link is pinned. The 5-second `timeout_ms` remains a runnable-stall watchdog setting, not a latency objective.
 
-The runner records kernel state before, during, and after each trial, the executed commands, source/binary hashes, compiler/environment information, and raw stdout/stderr. `capture_evidence.py` first reruns the evidence checks, then displays the recorded results and log hashes in a real desktop window and captures that window. This is a screenshot of verified **recorded output**, not a claim that a scheduler remains attached at screenshot time. The raw logs remain the reviewable source.
+Use the initial host PID/time namespaces. Start-time conversion and credentials are not validated for containers or nonzero time offsets. Recheck the host with `scripts/preflight.py`; changing kernel versions requires rebuilding and revalidating because sched_ext is not a stable ABI. New results belong in `docs/evidence/refinement-round/`; the first-round evidence and screenshot are preserved separately.
 
-These checks demonstrate callback execution, event-dependent decisions, and progress of unrelated work. They do not authenticate arbitrary supplied log files, quantify speedup, establish an agent bottleneck, or compare latency with EEVDF.
+## Limits that remain explicit
 
-## Build, lifecycle, and compatibility
-
-The Makefile extracts `vmlinux.h` from `/sys/kernel/btf/vmlinux`, compiles the BPF source with Clang (`-target bpf -mcpu=v3` for atomic instructions), generates a libbpf skeleton with `bpftool`, and builds the controller against libbpf, libelf, and zlib. Generated objects and target-kernel headers stay in `build/`. A narrowly scoped diagnostic suppression handles forward declarations emitted from this distribution's BTF; warnings in the project's own code remain enabled as errors.
-
-The struct-ops and custom-DSQ construction follows the [Linux v7.0 `scx_simple` BPF example](https://raw.githubusercontent.com/torvalds/linux/v7.0/tools/sched_ext/scx_simple.bpf.c); event admission and two-queue alternation are this project's modifications. The [matching userspace example](https://raw.githubusercontent.com/torvalds/linux/v7.0/tools/sched_ext/scx_simple.c) informed loading and counter aggregation. This implementation uses the target kernel's **one-argument** `scx_bpf_dsq_move_to_local(dsq_id)` signature. Newer sources may use different signatures; sched_ext offers no stable ABI, so regenerate types, rebuild, and revalidate after a kernel change.
-
-The loader stops on SIGINT, SIGTERM, duration expiry, or a kernel-reported scheduler exit. It closes its socket, destroys the struct-ops link, reads final counters, reports exit kind/code/reason, and destroys maps through skeleton cleanup. `agent_exit` records the kernel exit information. An unexpected kernel exit makes the loader fail. The runner always attempts SIGINT teardown, falls back to killing a stuck loader after a timeout, and requires the final sysfs state to be `disabled`. No map or scheduler link is pinned for persistence.
-
-## Remaining limits and interpretation
-
-- Synthetic stage events exercise both research directions but are not live API instrumentation. A tool-start hook would supply only a local-stage approximation unless additional runtime information identifies the associated request cycle.
-- An agent must execute enough code to send its event, and the controller must run before acknowledging it. Therefore `RETURN` does not measure initial network-response-to-first-instruction delay; the mechanism may affect a later enqueue or the acknowledgment wakeup.
-- A signal published while a task is running or already queued takes effect at its next classification opportunity. There is no immediate rescheduling or queue promotion.
-- The 50 ms lease, one admission per grant, and 100 ms cooldown are fixed prototype choices. They have not been optimized or established as beneficial for real agents.
-- Shared FIFO queues ignore nice weights, topology, cache locality, and per-agent proportional fairness. A process with many threads can occupy more ordinary queue entries, although its preferred credit is shared. The demonstration is intentionally small and pinned to one CPU.
-- Partial switching protects the scope of the experiment but lets normal fair-class host work preempt `SCHED_EXT` work. This is an interference source for timing measurements, not an EEVDF baseline.
-- The ordinary demo verifies successful paths and progress, and its `no_credit=216` and `expired=36` counters show both rejection paths executed in the enabled run. Exact cooldown/expiry boundaries, malformed protocol, PID reuse, and capacity behavior still need separately targeted runtime checks before broader deployment; counters and verifier assertions alone do not prove all edge cases.
-- No subagent coordination, autonomous runtime discovery, remaining-time estimate, network optimization, broad benchmarking, or performance conclusion is implemented in this round.
+- The readiness producer and response delay are synthetic. Real Codex request hooks exist, but their Linux target identity, streaming behavior and earliest useful scheduling moment were not measured here.
+- The proof relies on one target thread, a private empty pipe, one controlled writer and no unrelated wake source. `/proc` observations alone cannot establish a general asynchronous API boundary.
+- `REQUEST_READY` narrows admission to a known workflow prerequisite; it does not guarantee the work is short, useful to boost, or close in elapsed time to sending a real request.
+- Expiry and clearing do not remove a task already queued, and map replacement can overlap an already executing classification. There is no forced preemption or retroactive queue promotion.
+- TGID credit is shared atomically, but multicore/multithread races, PID reuse, registry exhaustion and long-duration operation require additional targeted testing before broader deployment.
+- Shared FIFO queues do not implement nice weights, topology awareness or per-agent proportional CPU allocation. Partial switching leaves fair-class host activity above EXT workers.
+- Timestamp ordering demonstrates mechanism timing. No broad benchmark, EEVDF latency comparison, exact remaining-time estimator, real-agent speedup or subagent scheduling is claimed.
