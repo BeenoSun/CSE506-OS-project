@@ -27,8 +27,8 @@ $(BUILD)/scx_agent.skel.h: $(BUILD)/scx_agent.bpf.o
 	$(BPFTOOL) gen skeleton $< name scx_agent > $@.tmp
 	mv $@.tmp $@
 
-$(BUILD)/scx_agent: src/scx_agent.c src/controller.c src/controller.h src/agent_shared.h $(BUILD)/scx_agent.skel.h
-	$(CC) $(CFLAGS) -I$(BUILD) -Isrc $(LIBBPF_CFLAGS) src/scx_agent.c src/controller.c -o $@ $(LIBBPF_LIBS) -lelf -lz
+$(BUILD)/scx_agent: src/scx_agent.c src/controller.c src/controller.h src/runtime_control.c src/runtime_control.h src/agent_shared.h $(BUILD)/scx_agent.skel.h
+	$(CC) $(CFLAGS) -I$(BUILD) -Isrc $(LIBBPF_CFLAGS) src/scx_agent.c src/controller.c src/runtime_control.c -o $@ $(LIBBPF_LIBS) -lelf -lz
 
 test:
 	python3 -m unittest discover -s tests -v

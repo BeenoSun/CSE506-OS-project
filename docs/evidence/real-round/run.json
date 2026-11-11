@@ -1,0 +1,44 @@
+{
+  "active": {
+    "enable_seq": "8",
+    "root/ops": "agent_demo",
+    "state": "enabled",
+    "switch_all": "0"
+  },
+  "after": {
+    "enable_seq": "8",
+    "root/ops": null,
+    "state": "disabled",
+    "switch_all": "0"
+  },
+  "before": {
+    "enable_seq": "7",
+    "root/ops": null,
+    "state": "disabled",
+    "switch_all": "0"
+  },
+  "codex": "/home/sun/.codex/packages/standalone/releases/0.167.1-x86_64-unknown-linux-musl/bin/codex",
+  "cpu": 0,
+  "ephemeral": true,
+  "hook_trust": "one invocation; exact reviewed inline probe only",
+  "loader_command": [
+    "/home/sun/Documents/osproject/CSE506-OS-project/build/scx_agent",
+    "--socket",
+    "/tmp/cse506-real-u1o886z9/control.sock",
+    "--runtime-socket",
+    "/tmp/cse506-real-u1o886z9/runtime.sock",
+    "--runtime-uid",
+    "1000",
+    "--duration",
+    "120",
+    "--no-boost"
+  ],
+  "loader_returncode": 0,
+  "overall_timeout_seconds": 100,
+  "sandbox": "read-only",
+  "task_timeout_seconds": 60,
+  "tasks_requested": 1,
+  "uid": 1000,
+  "user_config_ignored": true,
+  "utc": "2026-11-11T23:22:26Z"
+}

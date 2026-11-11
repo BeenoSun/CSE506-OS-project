@@ -41,6 +41,7 @@ const volatile bool boosts_enabled = true;
 __u32 exit_kind;
 __s64 exit_code;
 char exit_reason[AGENT_EXIT_REASON_LEN];
+__u64 runtime_sequence;
 
 struct {
 	__uint(type, BPF_MAP_TYPE_HASH);
@@ -81,6 +82,38 @@ struct {
 	__type(value, struct pending_run);
 } pending_runs SEC(".maps");
 
+struct {
+	__uint(type, BPF_MAP_TYPE_HASH);
+	__uint(max_entries, AGENT_MAX_SIGNALS);
+	__type(key, __u32);
+	__type(value, struct runtime_window);
+} runtime_windows SEC(".maps");
+
+struct {
+	__uint(type, BPF_MAP_TYPE_RINGBUF);
+	__uint(max_entries, 1 << 20);
+} runtime_events SEC(".maps");
+
+/* sched_waking metadata and an enqueue's pending first-running record are
+ * separate, so a later map deletion does not erase an already captured pair.
+ */
+struct runtime_task_context {
+	__u64 waking_window_id;
+	__u64 waking_ns;
+	__u32 waker_tgid;
+	__u32 waker_tid;
+	__u32 pending;
+	__u32 reserved;
+	struct runtime_trace next;
+};
+
+struct {
+	__uint(type, BPF_MAP_TYPE_TASK_STORAGE);
+	__uint(map_flags, BPF_F_NO_PREALLOC);
+	__type(key, int);
+	__type(value, struct runtime_task_context);
+} runtime_pending SEC(".maps");
+
 /* Each CPU owes normal work a first attempt after one boosted dispatch.
  * No state is shared across CPUs, and this is a dispatch-opportunity bound,
  * not a wall-time guarantee or a globally reserved percentage of CPU time.
@@ -98,6 +131,134 @@ static __always_inline void stat_inc(__u32 index)
 
 	if (count)
 		__sync_fetch_and_add(count, 1);
+}
+
+static __always_inline bool runtime_identity_matches(struct task_struct *p,
+						       struct runtime_window *window,
+						       __u64 now)
+{
+	__u64 hz = user_hz;
+	__u64 start_ns;
+
+	if (!hz || hz > NSEC_PER_SEC || now < window->published_ns ||
+	    now >= window->deadline_ns || window->deadline_ns < window->published_ns ||
+	    window->deadline_ns - window->published_ns > AGENT_RUNTIME_WINDOW_NS)
+		return false;
+	start_ns = BPF_CORE_READ(p, group_leader, start_boottime);
+	return start_ns / (NSEC_PER_SEC / hz) == window->start_ticks;
+}
+
+static __always_inline void emit_runtime_trace(struct runtime_trace *record,
+					       __u32 type)
+{
+	struct runtime_trace *trace = bpf_ringbuf_reserve(&runtime_events, sizeof(*trace), 0);
+
+	if (!trace) {
+		stat_inc(STAT_RUNTIME_TRACE_DROPPED);
+		return;
+	}
+	*trace = *record;
+	trace->type = type;
+	trace->ts_ns = bpf_ktime_get_ns();
+	bpf_ringbuf_submit(trace, 0);
+}
+
+/* Explicitly attached by the loader. This observes kernel wake context only;
+ * it does not decide that a complete response or request continuation is ready.
+ */
+SEC("tp_btf/sched_waking")
+int BPF_PROG(runtime_waking, struct task_struct *p)
+{
+	__u32 tgid = p->tgid;
+	struct runtime_window *window = bpf_map_lookup_elem(&runtime_windows, &tgid);
+	struct runtime_task_context *context;
+	__u64 now = bpf_ktime_get_ns(), waker;
+
+	if (!window || !runtime_identity_matches(p, window, now) ||
+	    window->observed >= AGENT_RUNTIME_MAX_EVENTS)
+		return 0;
+	context = bpf_task_storage_get(&runtime_pending, p, 0,
+				       BPF_LOCAL_STORAGE_GET_F_CREATE);
+	if (!context) {
+		stat_inc(STAT_RUNTIME_TRACE_DROPPED);
+		return 0;
+	}
+	waker = bpf_get_current_pid_tgid();
+	context->waking_window_id = window->window_id;
+	context->waking_ns = now;
+	context->waker_tgid = waker >> 32;
+	context->waker_tid = (__u32)waker;
+	return 0;
+}
+
+static __always_inline void observe_runtime_enqueue(struct task_struct *p, __u64 flags)
+{
+	__u32 tgid = p->tgid;
+	struct runtime_window *window;
+	struct runtime_task_context *context;
+	__u32 index;
+	__u64 now;
+
+	if (!(flags & SCX_ENQ_WAKEUP))
+		return;
+	window = bpf_map_lookup_elem(&runtime_windows, &tgid);
+	now = bpf_ktime_get_ns();
+	if (!window || !runtime_identity_matches(p, window, now))
+		return;
+	index = __sync_fetch_and_add(&window->observed, 1);
+	if (index >= AGENT_RUNTIME_MAX_EVENTS) {
+		stat_inc(STAT_RUNTIME_BUDGET_EXHAUSTED);
+		return;
+	}
+	stat_inc(STAT_RUNTIME_WAKE);
+	context = bpf_task_storage_get(&runtime_pending, p, 0,
+				       BPF_LOCAL_STORAGE_GET_F_CREATE);
+	if (!context) {
+		stat_inc(STAT_RUNTIME_TRACE_DROPPED);
+		return;
+	}
+	/* No valid sched_waking record means provenance is incomplete, even if
+	 * enqueue/running can still be observed. Never invent a waker identity.
+	 */
+	if (context->waking_window_id != window->window_id ||
+	    context->waking_ns < window->published_ns || context->waking_ns > now) {
+		context->waking_ns = 0;
+		context->waker_tgid = 0;
+		context->waker_tid = 0;
+		stat_inc(STAT_RUNTIME_TRACE_DROPPED);
+	}
+	if (context->pending)
+		stat_inc(STAT_RUNTIME_TRACE_DROPPED);
+	context->next = (struct runtime_trace){
+		.window_id = window->window_id,
+		.seq = __sync_fetch_and_add(&runtime_sequence, 1) + 1,
+		.waking_ns = context->waking_ns,
+		.tgid = tgid,
+		.tid = p->pid,
+		.waker_tgid = context->waker_tgid,
+		.waker_tid = context->waker_tid,
+		.enq_flags = flags,
+	};
+	/* Consume the wake context. A missing future tracepoint observation must
+	 * not silently reuse this wake's timestamp or waker identity.
+	 */
+	context->waking_window_id = 0;
+	context->waking_ns = 0;
+	context->waker_tgid = 0;
+	context->waker_tid = 0;
+	context->pending = 1;
+	emit_runtime_trace(&context->next, RUNTIME_TRACE_ENQUEUE);
+}
+
+static __always_inline void observe_runtime_running(struct task_struct *p)
+{
+	struct runtime_task_context *context = bpf_task_storage_get(&runtime_pending, p, 0, 0);
+
+	if (!context || !context->pending)
+		return;
+	context->pending = 0;
+	stat_inc(STAT_RUNTIME_RUNNING);
+	emit_runtime_trace(&context->next, RUNTIME_TRACE_RUNNING);
 }
 
 static __always_inline void emit_trace(struct task_struct *p, __u64 event_id,
@@ -209,6 +370,7 @@ void STRUCT_OPS(agent_enqueue, struct task_struct *p, u64 enq_flags)
 	bool boost;
 
 	stat_inc(STAT_ENQUEUE);
+	observe_runtime_enqueue(p, enq_flags);
 	boost = classify_event(p, enq_flags);
 	if (!boost)
 		stat_inc(STAT_NORMAL_ENQUEUE);
@@ -252,6 +414,7 @@ void STRUCT_OPS(agent_running, struct task_struct *p)
 	struct pending_run *pending;
 
 	stat_inc(STAT_RUNNING);
+	observe_runtime_running(p);
 	pending = bpf_task_storage_get(&pending_runs, p, 0, 0);
 	if (!pending || !pending->pending)
 		return;

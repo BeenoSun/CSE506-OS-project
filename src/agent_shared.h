@@ -9,6 +9,8 @@
 #define AGENT_MAX_SIGNALS 1024
 #define AGENT_SLICE_NS 2000000ULL
 #define AGENT_EXIT_REASON_LEN 128
+#define AGENT_RUNTIME_MAX_EVENTS 512
+#define AGENT_RUNTIME_WINDOW_NS 120000000000ULL
 
 enum agent_phase {
 	AGENT_REQUEST_READY = 1,
@@ -45,6 +47,43 @@ struct agent_trace {
 	__u32 reserved;
 };
 
+/* Real-runtime request windows are observational only: never boost from this
+ * map. Key: the verified initial-namespace Codex TGID, not its hook helper PID.
+ */
+struct runtime_window {
+	__u64 start_ticks;
+	__u64 window_id;
+	__u64 published_ns;
+	__u64 deadline_ns;
+	__u32 observed; /* atomic wake index; at most MAX_EVENTS pairs are emitted */
+	__u32 reserved;
+};
+
+enum runtime_trace_type {
+	RUNTIME_TRACE_ENQUEUE = 1,
+	RUNTIME_TRACE_RUNNING = 2,
+};
+
+/* Waker identity is the task executing sched_waking, not a claim about which
+ * packet, stream chunk, or logical future caused the target to wake.
+ */
+struct runtime_trace {
+	__u64 window_id;
+	__u64 seq;
+	__u64 ts_ns;
+	__u64 waking_ns;
+	__u32 tgid;
+	__u32 tid;
+	__u32 waker_tgid;
+	__u32 waker_tid;
+	__u32 type;
+	__u32 reserved;
+	__u64 enq_flags;
+};
+
+_Static_assert(sizeof(struct runtime_window) == 40, "runtime window ABI");
+_Static_assert(sizeof(struct runtime_trace) == 64, "runtime trace ABI");
+
 enum agent_stat {
 	STAT_INIT,
 	STAT_EXIT,
@@ -64,6 +103,10 @@ enum agent_stat {
 	STAT_WAKE_OBSERVED,
 	STAT_NONWAKE,
 	STAT_TRACE_DROPPED,
+	STAT_RUNTIME_WAKE,
+	STAT_RUNTIME_RUNNING,
+	STAT_RUNTIME_TRACE_DROPPED,
+	STAT_RUNTIME_BUDGET_EXHAUSTED,
 	STAT_COUNT,
 };
 
@@ -87,6 +130,10 @@ static const char *const agent_stat_names[STAT_COUNT] = {
 	[STAT_WAKE_OBSERVED] = "wake_observed",
 	[STAT_NONWAKE] = "nonwake",
 	[STAT_TRACE_DROPPED] = "trace_dropped",
+	[STAT_RUNTIME_WAKE] = "runtime_wake",
+	[STAT_RUNTIME_RUNNING] = "runtime_running",
+	[STAT_RUNTIME_TRACE_DROPPED] = "runtime_trace_dropped",
+	[STAT_RUNTIME_BUDGET_EXHAUSTED] = "runtime_budget_exhausted",
 };
 #endif
 

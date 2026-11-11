@@ -1,12 +1,18 @@
-# Agent-aware sched_ext: readiness signals before wakeup
+# Agent-aware sched_ext: real runtime observation and readiness scheduling
 
-A small Linux 7.0 eBPF scheduler for the CSE506 signal-refinement round.
-A separate **synthetic producer** publishes `REQUEST_READY` (required tool results
+A small Linux 7.0 eBPF scheduler for CSE506. Real Codex `PreModelRequest` and
+`PostModelRequest` hooks now publish authenticated observation windows for an
+unprivileged Codex process. Kernel instrumentation records its actual thread
+wakeups, enqueue decisions and next running callbacks. A live task verified 189
+wake/running pairs across 11 threads. These boundaries do not identify which wake
+delivers a usable model response, so this path applies no scheduling preference.
+
+The preserved **synthetic producer** publishes `REQUEST_READY` (required tool results
 are available) or `RESPONSE_READY` (simulated model output is available) before
 releasing a registered agent blocked on a private pipe. The first matching wakeup
-can earn one preferred 2 ms slice. Coarse `LOCAL` and late `RETURN` signals are
-rejected. This is a timing demonstration, not a live LLM integration or evidence
-of improved coding-agent performance.
+can earn one preferred queue admission with a configured 2 ms slice. Coarse `LOCAL` and late `RETURN` signals are
+rejected. This provides a verified scheduling mechanism; no real-agent performance
+improvement is claimed.
 
 ## Build
 
@@ -26,7 +32,31 @@ object and skeleton, and links `build/scx_agent`. The target kernel must enable
 `CONFIG_SCHED_CLASS_EXT`, `CONFIG_BPF_SYSCALL`, and BTF. The kfunc declarations
 target Linux 7.0; sched_ext is not a stable cross-version ABI.
 
-## Run and verify
+## Real Codex observation
+
+With Codex CLI 0.167.1 already installed and authenticated as your normal user:
+
+```sh
+sudo python3 scripts/run_real_demo.py --output docs/evidence/my-real-run \
+  --uid "$(id -u)" --codex "$(command -v codex)"
+python3 scripts/verify_real_demo.py \
+  --scheduler docs/evidence/my-real-run/scheduler.jsonl \
+  --hooks docs/evidence/my-real-run/hooks.jsonl \
+  --tasks docs/evidence/my-real-run/tasks.jsonl
+```
+
+The root runner loads BPF and drops privileges for Codex and two competing CPU
+workers. It runs one public, bounded coding question in a fresh temporary project,
+with a read-only sandbox and reviewed hooks supplied for that invocation only.
+It does not change global agent installations or authentication configuration.
+The runner uses Codex's one-invocation hook-trust override for these inline hooks;
+inspect `codex_command()` before running it. Raw prompts from private work and
+model responses are not retained. Use a fresh output directory; the verifier must
+report `ok: true`, separately from the runner's task/cleanup result. The current
+observer rejects overlapping request windows in one process and caps each window
+at 512 wake pairs and 120 seconds.
+
+## Synthetic scheduling demonstration
 
 ```sh
 sudo python3 scripts/run_demo.py --output docs/evidence/my-run
