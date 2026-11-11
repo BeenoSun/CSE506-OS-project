@@ -1,0 +1,6 @@
+{"agents": 2, "cpu": 0, "scheduler": "agent_demo", "seconds": 6.0, "start_monotonic_ns": 6180087091053, "synthetic": true, "type": "start", "workers": 2}
+{"completed": true, "cpu": 0, "cpu_ns": 2625161287, "events": {"CLEAR": 0, "LOCAL": 0, "RETURN": 0, "WAIT": 0}, "kind": "background", "pid": 28443, "policy": 7, "rounds": 262, "synthetic": true, "throttled": 0, "type": "worker"}
+{"completed": true, "cpu": 0, "cpu_ns": 2635199159, "events": {"CLEAR": 0, "LOCAL": 0, "RETURN": 0, "WAIT": 0}, "kind": "background", "pid": 28444, "policy": 7, "rounds": 263, "synthetic": true, "throttled": 0, "type": "worker"}
+{"completed": true, "cpu": 0, "cpu_ns": 364889359, "events": {"CLEAR": 1, "LOCAL": 18, "RETURN": 18, "WAIT": 18}, "kind": "agent", "pid": 28445, "policy": 7, "rounds": 18, "synthetic": true, "throttled": 0, "type": "worker"}
+{"completed": true, "cpu": 0, "cpu_ns": 386515186, "events": {"CLEAR": 1, "LOCAL": 19, "RETURN": 19, "WAIT": 19}, "kind": "agent", "pid": 28446, "policy": 7, "rounds": 19, "synthetic": true, "throttled": 0, "type": "worker"}
+{"agents": 2, "completed_workers": 4, "cpu": 0, "ok": true, "synthetic": true, "type": "summary", "workers": 2}

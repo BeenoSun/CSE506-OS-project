@@ -1,0 +1,40 @@
+{
+  "mode": "disabled",
+  "synthetic": true,
+  "utc": "2026-11-11T19:40:40Z",
+  "loader_command": [
+    "/home/sun/Documents/osproject/CSE506-OS-project/build/scx_agent",
+    "--socket",
+    "/tmp/scx-agent-tzd9alo5/control.sock",
+    "--duration",
+    "26",
+    "--no-boost"
+  ],
+  "workload_command": [
+    "/usr/bin/python3",
+    "/home/sun/Documents/osproject/CSE506-OS-project/scripts/workload.py",
+    "--socket",
+    "/tmp/scx-agent-tzd9alo5/control.sock",
+    "--seconds",
+    "6"
+  ],
+  "before": {
+    "state": "disabled",
+    "enable_seq": "0",
+    "switch_all": "0",
+    "root/ops": null
+  },
+  "active": {
+    "state": "enabled",
+    "enable_seq": "1",
+    "switch_all": "0",
+    "root/ops": "agent_demo"
+  },
+  "loader_returncode": 0,
+  "after": {
+    "state": "disabled",
+    "enable_seq": "1",
+    "switch_all": "0",
+    "root/ops": null
+  }
+}
