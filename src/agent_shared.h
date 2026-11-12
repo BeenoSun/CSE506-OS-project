@@ -9,7 +9,10 @@
 #define AGENT_MAX_SIGNALS 1024
 #define AGENT_SLICE_NS 2000000ULL
 #define AGENT_EXIT_REASON_LEN 128
-#define AGENT_RUNTIME_MAX_EVENTS 512
+/* Coding-agent model windows exceeded the initial 512-pair observation cap.
+ * Keep a finite per-window bound while covering the measured longer requests.
+ */
+#define AGENT_RUNTIME_MAX_EVENTS 2048
 #define AGENT_RUNTIME_WINDOW_NS 120000000000ULL
 
 enum agent_phase {

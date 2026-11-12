@@ -1,192 +1,254 @@
-# Real Codex runtime integration — 2026-11-11
+# Restricted concurrent coding workflow — 2026-11-11
 
-**Implemented and verified on Linux `7.0.0-43-generic`: genuine Codex hooks now
-reach the userspace/BPF observer, with a verified process identity and actual
-per-thread wake/enqueue/running traces.** One bounded real task completed as UID
-1000. Its request window contained 189 complete wake/running pairs across 11
-threads, with zero dropped traces. Both ordinary CPU workers progressed. The
-host was left with sched_ext disabled.
+**Completed: five concurrent trial pairs, ten accepted real coding tasks, and
+three trials with complete published-window traces.** The fully verified trials
+contain 9,215 wake/running pairs across 72 target TIDs in six Codex process
+lifetimes. Two earlier trials exceeded the initial trace budget; their failures
+are preserved, and both affected workload pairs were repeated successfully.
+All agents ran unprivileged. Ordinary CPU workers progressed, and sched_ext was
+disabled after every run.
 
-This implements the feasible observation path requested by plan revision
-[`f88b7b6`](https://github.com/BeenoSun/CSE506-OS-project/commit/f88b7b6).
-**Real response-ready scheduling remains unresolved:** neither hook establishes
-which asynchronous thread can consume a usable model response before dispatch.
-No real-runtime boost or performance improvement is claimed. The separately
-verified synthetic scheduling demonstration remains available for the report.
+This executes plan
+[`aee606b`](https://github.com/BeenoSun/CSE506-OS-project/commit/aee606b737a825281925a263d37cb64aabfa2752).
+The [walkthrough](IMPLEMENTATION_DETAILS.md) explains the source and a concrete
+current trace. The [previous real-observation report](PROGRESS_REAL_OBSERVATION.md),
+[synthetic refinement report](PROGRESS_REFINEMENT.md), earlier logs and screenshots
+are preserved.
 
-The [technical walkthrough](IMPLEMENTATION_DETAILS.md) explains the code and a
-concrete execution trace. The [refinement report](PROGRESS_REFINEMENT.md),
-[initial report](PROGRESS_INITIAL.md), previous logs and both verified callback
-screenshots are preserved.
+**Design outcome:** completed tool output is a promising selective A-side boundary
+in these workloads, but neither it nor model-request state identifies a proven
+critical continuation thread before dispatch. Real-agent preference remains
+disabled. This round implements restricted execution, phase-aware observation,
+process inventory, acceptance checks and strict evidence validation; it does not
+claim response-wakeup identification or a coding-agent speedup.
 
-## Approach selected
+## Restrictions checked before the experiments
 
-We considered documented Codex hooks, app-server lifecycle events, and lower-level
-network/runtime interception. Hooks were the smallest supported way to obtain
-real request boundaries without modifying Codex or decoding private traffic.
-Generic network readiness does not identify a completed streamed response or its
-continuation thread; the inspected lifecycle interface did not supply that Linux
-identity either. Interception would require substantially more instrumentation
-without resolving those semantics by itself.
+Codex 0.167.1 accepted the selected invocation-only configuration. The retained
+[feature probe](evidence/restricted-feature-probe.json) confirms disabled features.
+The strict parser rejects `parallel_tool_calls` and
+`model_supports_parallel_tool_calls`; a user `unified_exec=false` setting is
+ignored. Those unsupported controls were not relied upon.
 
-The implementation therefore measures real boundaries before granting preference.
-`PreModelRequest` opens an observation window; `PostModelRequest` closes it.
-A SHA-256 key links session/turn/optional agent identity to a sequential window ID.
-These hooks have no individual attempt ID: sequential attempts receive separate
-window IDs, while overlapping windows in one process are rejected. Hook helpers
-are distinct from the Codex target. The root runner registers its unprivileged
-child before exec; the controller checks target lifetime and same-UID helper
-ancestry using kernel socket credentials. BPF tracks actual target TIDs.
+| Requested restriction | Mechanism and actual evidence | Limit |
+| --- | --- | --- |
+| No subagents | Native agent tools disabled; guard allows only supported local tools; no SubagentStart events | Executable basenames alone cannot distinguish all internal helpers from arbitrary nested agent launches |
+| One outstanding model request per agent | Native subagents/goals/async compaction disabled; paired model hooks audited | Model hooks cannot veto requests; non-overlap is observed, not transport-enforced |
+| Sequential foreground tools | File-locked PreToolUse/PostToolUse guard denies overlapping accepted tools; verified trials have five serialized tools per agent | Resumable execution remains enabled; write_stdin has no fresh PreToolUse; specialized hook bypasses remain possible |
+| No detached work | Explicit prompt plus rejection of obvious detached shell syntax; bounded process-tree sampling and cleanup | Arbitrary programs can spawn processes; sampling can miss short-lived or reparented children |
+| No unrelated web/API/MCP calls | Web/apps/plugins/browser/computer/image tools disabled; workspace-write command network disabled; unsupported local tools denied | Model/control-plane traffic is outside command sandboxing; no packet-level absence proof; managed configuration is not overwritten |
 
-For **B**, this is a genuine observation pipeline but no proven response-specific
-pre-wakeup signal. For **A**, `PreModelRequest` reports a boundary local work
-already reached; it does not selectively identify earlier unfinished work that
-deserves preference. Coarse `LOCAL` remains rejected.
+No guard denials or hook violations were recorded in these tasks. Thus the live
+runs establish the observed serialized workflow; denial branches are exercised
+by offline tests, not a deliberately adversarial live task. The only accepted
+tool types were Bash and apply_patch. Native features being disabled does not
+mean every infrastructure helper disappears: samples included internal `codex`
+and `codex-code-mode-host` executables. In trial 1, policy-0 observations were the
+initial Python launchers before they enrolled in EXT; recorded task_start and
+subsequent Codex thread snapshots used policy 7.
 
-## Commands and test evidence
+The implementation uses existing credentials, disposable workspaces and reviewed
+inline hooks for one invocation. It changes no global Codex installation or
+authentication configuration. Official sources were checked against the local
+CLI: [configuration](https://learn.chatgpt.com/docs/config-file/config-reference),
+[hooks](https://learn.chatgpt.com/docs/hooks), and
+[hook enforcement limits](https://learn.chatgpt.com/docs/enterprise/security-cookbook).
 
-Earlier build dependencies were reused. No global Codex installation, credential
-or authentication configuration was changed. Current official
-[Codex hook documentation](https://learn.chatgpt.com/docs/hooks) and the locally
-generated CLI schema were checked. CLI 0.167.1 supplied genuine request hooks;
-the observed model field was `gpt-6.1-sol`.
+## Implemented flow
+
+`restricted_workloads.py` creates seeded Python interval-merging, Python CSV-ledger
+and C ring-buffer repair projects. Agents can inspect, edit and run local tools.
+Separate acceptance checks copy only fixed implementation files into an independent
+temporary directory and execute as UID 1000. These checks require changed source,
+reject the known seeded bugs, and pass general repaired implementations.
+
+`restricted_hook.py` records sanitized actual model/tool lifecycle events and
+maintains per-agent activity under a file lock. It opens `model`, `tool`,
+`continuation` or permitted model/tool `overlap` windows through the existing
+credential-checked BEGIN/END protocol. PostToolUse opens a continuation window;
+the next model/tool/Stop boundary closes or replaces it. Logical identifiers,
+phase keys, registered process start times and kernel-supplied socket credentials
+join helpers to Codex TGIDs. BPF records actual target TIDs and the next running
+callback after each observed wake enqueue. The existing scheduling policy and
+controller wire protocol are unchanged.
+
+`run_restricted_demo.py` runs two independent agents and two ordinary CPU workers
+on CPU 0. Task timeouts are 180 seconds, the model-attempt monitor is limited to
+16 attempts per agent, and the loader has a 240-second maximum lifetime.
+The request monitor polls every 250 ms and may terminate after an extra attempt
+has started; it is not an exact provider-side quota. Actual tasks took about
+42.7–50.1 seconds. Each completed six model attempts and five tools: four Bash
+calls and one apply_patch. There were 60 attempts and 50 accepted tools across
+all five pairs.
+
+`restricted_processes.py` inventories only each agent's descendants, through all
+thread children, at one-second intervals with a 256-process bound. Process group
+cleanup is followed by pidfd/lifetime-checked cleanup of sampled survivors.
+Acceptance subprocesses also have bounded group and descendant cleanup.
+`verify_restricted_demo.py` independently reconstructs hook activity, checks
+phase markers and exact kernel pairs, validates accepted source changes, and
+requires ordinary-worker progress and clean detach.
+
+## Experiments and the measured refinement
+
+| Trial | Concurrent tasks | Pair cap per window | Retained pairs | Beyond-cap observations | Strict trace result |
+| --- | --- | ---: | ---: | ---: | --- |
+| [1](evidence/restricted-trial-1/verification.json) | intervals + ledger | 512 | 2,122 | 0 | Pass |
+| [2](evidence/restricted-trial-2/verification.json) | ledger + ringbuffer | 512 | 3,301 | 155 | Incomplete |
+| [3](evidence/restricted-trial-3/verification.json) | intervals + ringbuffer | 512 | 3,289 | 61 | Incomplete |
+| [4](evidence/restricted-trial-4/verification.json) | ledger + ringbuffer | 2,048 | 3,615 | 0 | Pass |
+| [5](evidence/restricted-trial-5/verification.json) | intervals + ringbuffer | 2,048 | 3,478 | 0 | Pass |
+
+All ten tasks passed independent acceptance, including the tasks in incomplete
+trace trials. Trial 2's capped model windows lasted 18.851 and 17.129 seconds;
+512 pairs were insufficient for those real coding rounds. The global exhaustion
+counter cannot assign omitted observations to individual windows. Trial 3 had the
+same class of limit. No ring/provenance trace drops were recorded in any trial.
+
+The measured refinement raises `AGENT_RUNTIME_MAX_EVENTS` to **2,048 pairs** per
+window while retaining the 120-second lease and 1 MiB trace ring. It changes
+observation capacity, not priority policy. Repeated trials 4/5 observed windows
+with up to 618/673 pairs, with zero exhausted budgets or drops. Their raw data
+and source/binary capture hashes are retained alongside the rejected trials.
+
+The [aggregate evidence](evidence/restricted-summary.json) uses only complete
+trials 1/4/5 for phase statistics:
+
+| Phase | Windows | Wake/running pairs | Distinct TIDs within one window |
+| --- | ---: | ---: | ---: |
+| Model request | 36 | 6,953 | 4–11 |
+| Tool active, coordinator TGID only | 30 | 1,580 | 4 |
+| Post-tool continuation | 30 | 682 | 4–5 |
+| Model/tool overlap | 0 | 0 | — |
+
+The six ordinary workers in these three trials accumulated 136.449 CPU-seconds.
+Positive enqueue/dispatch/running counters prove custom callbacks executed;
+`select_cpu=0` is expected for pinned workloads and is not callback-execution proof.
+No real priority admission or preferred dispatch occurred.
+
+## Scheduling findings
+
+**B — response to local execution.** Even with one observed outstanding request,
+a model window contained 62–673 wake/running pairs involving 4–11 TIDs. The first
+model-window wake matched the PreModelRequest helper's kernel context in 23/36
+windows. Such a wake can concern hook completion; it is not a response-ready
+signal. Other wakes still mix timers, streaming, runtime coordination and useful
+work. Model-window statistics exclude continuation tails between Pre hook entry
+and its later map publication. PostModelRequest remains too late to identify the
+first relevant execution retroactively.
+
+**A — completed tool output to next request.** All 30 measured continuation
+windows ended at the next PreModelRequest, with commit-to-hook-entry intervals of
+223.946–303.652 ms (median 249.129 ms). This is more selective evidence than blanket
+LOCAL. However, each continuation had 17–34 wakes across 4–5 TIDs. Its first wake
+matched the PostToolUse helper context in only 19/30 windows, and no hook identifies
+the runtime continuation that must run next. The three simple repair workloads
+do not establish a general prediction rule. Synchronous hook overhead and CPU
+contention affect these intervals; they are not an uninstrumented latency baseline.
+
+The practical design therefore publishes and verifies these phase boundaries,
+without granting a real boost. A useful next extension would need a runtime-level
+request/continuation-to-task association, rather than selecting an arbitrary wake
+inside a request or continuation window. Tool-phase traces cover the coordinator,
+not compiler/test descendant kernel execution, and reveal no remaining tool runtime.
+
+For one concrete A-side trace, trial 1 ledger TGID 41772, PostTool helper 41924,
+continuation window 5, sequence 212 and target TID 41775 have the following host
+CLOCK_MONOTONIC nanoseconds:
+
+| Event | Timestamp |
+| --- | ---: |
+| PostToolUse helper entry | 20,099,015,857,128 |
+| BEGIN publication / commit | 20,099,070,408,525 / 20,099,070,413,114 |
+| Target waking | 20,099,091,577,495 |
+| Target enqueue | 20,099,091,580,050 |
+| Target next running | 20,099,100,006,011 |
+| Next PreModelRequest entry | 20,099,333,216,087 |
+
+The recorded waker context matches helper 41924, but context is not semantic
+causality. The [walkthrough](IMPLEMENTATION_DETAILS.md) follows this exact record
+through hook, controller, map, queue and running callback.
+
+**Completeness has a limited scope.** Strict success means matching pairs inside
+published windows, not continuous observation. Across the three complete trials,
+90 between-window gaps total 11.153 seconds summed across agents, including
+natural intervals between activities. The subset of 60 close/open transitions
+within one hook totals 0.411 seconds. These are lower bounds measured from END
+commit to the next BEGIN publication. They exclude time outside the first/last
+windows. Pending running callbacks after END remain correctly attributed.
+
+## Commands, tests and retained evidence
 
 ```sh
 cd /home/sun/Documents/osproject/CSE506-OS-project
-make clean > docs/evidence/real-build.log 2>&1
-make -j2 >> docs/evidence/real-build.log 2>&1
-make test > docs/evidence/real-unit-tests.log 2>&1
+make -j2 > docs/evidence/restricted-build.log 2>&1
+make test > docs/evidence/restricted-unit-tests.log 2>&1
 python3 -m py_compile scripts/*.py
 ```
 
-The [build log](evidence/real-build.log) records successful BPF/userspace compilation
-with warnings treated as errors. The [test log](evidence/real-unit-tests.log)
-records **42 passing tests**, with the Unix socket test executed on the host.
-Coverage includes hook filtering and target selection, evidence identity/order,
-loss/budget failures, publication/deletion races, and synthetic verification.
+The [build log](evidence/restricted-build.log) records the rebuilt BPF/loader with
+warnings treated as errors. The [test log](evidence/restricted-unit-tests.log)
+records **86 passing host tests**. These cover installed configuration behavior,
+hook state and denial decisions, seeded and repaired acceptance, non-root
+validation, non-leader thread-child discovery, pidfd cleanup, and negative trace
+cases including identity, overlap, loss, expired leases and publication races.
 
-The exact real-task invocation used desktop authentication:
+The initial launch used desktop authentication. Equivalent per-trial commands,
+using a fresh output directory and the task pair from the table, are:
 
 ```sh
 pkexec /usr/bin/python3 \
-  /home/sun/Documents/osproject/CSE506-OS-project/scripts/run_real_demo.py \
-  --output /home/sun/Documents/osproject/CSE506-OS-project/docs/evidence/real-round \
-  --uid 1000 --codex /home/sun/.local/bin/codex --tasks 1
-
-python3 scripts/verify_real_demo.py \
-  --scheduler docs/evidence/real-round/scheduler.jsonl \
-  --hooks docs/evidence/real-round/hooks.jsonl \
-  --tasks docs/evidence/real-round/tasks.jsonl \
-  > docs/evidence/real-round/verification.json
+  /home/sun/Documents/osproject/CSE506-OS-project/scripts/run_restricted_demo.py \
+  --output /home/sun/Documents/osproject/CSE506-OS-project/docs/evidence/new-restricted-trial \
+  --uid 1000 \
+  --codex /home/sun/.local/bin/codex --workloads intervals ledger
+python3 scripts/verify_restricted_demo.py docs/evidence/new-restricted-trial \
+  > docs/evidence/new-restricted-trial/verification.json
 ```
 
-Only one real Codex task was launched this round. It asked a fixed public Python
-operator question, with no tools requested, and finished in about 10.78 seconds.
-It used a temporary project, read-only sandbox, ignored user configuration, and
-ephemeral mode. Reviewed inline hooks used the documented one-invocation
-hook-trust override. Task timeout was 60 seconds, runner deadline 100 seconds and
-loader maximum lifetime 120 seconds. A startup pipe allowed registration before
-exec; no synthetic gate or producer was inserted in the model request path.
-
-The agent, hooks and two competing workers ran as UID/EUID 1000, with `SCHED_EXT`
-policy 7 on CPU 0. Only the runner/loader were root. Evidence retains sanitized
-event types, allowlisted hook identifiers, process/thread metadata, timestamps
-and counters. Raw model/CLI output, private prompts, transcript paths, errors
-and credentials were not retained. Two initial `item.completed` events had
-`item_type=error`; their messages were deliberately discarded. The later model
-outcome and turn completed with exit 0; this is not an error-free CLI claim.
-
-## Actual live result
-
-| Observation | Real task |
-| --- | ---: |
-| Target TGID / process start ticks | 35345 / 6164930 |
-| Pre / Post hook helper PIDs | 35549 / 35550 |
-| Completed real tasks / request windows | 1 / 1 |
-| Matched wake/enqueue/running pairs | 189 |
-| Distinct target TIDs in those pairs | 11 |
-| Custom BPF enqueue / dispatch / running calls | 5,993 / 29,293 / 6,281 |
-| Runtime trace drops / exhausted window budget | 0 / 0 |
-| Real preferred admissions / dispatches | 0 / 0 |
-| Enqueues / running callbacks before Post hook entry | 189 / 188 |
-| Pre helper PID matches in recorded waker context | 1 |
-| Ordinary worker CPU time | 4,939 ms / 5,078 ms |
-
-`init=1`, `exit=1`, `normal_enqueue=normal_dispatch=5993`. Pinned workers produced
-`select_cpu=0`; positive enqueue/dispatch/running counters prove those callbacks.
-[Strict verification](evidence/real-round/verification.json) reports `ok: true`,
-`observation_complete: true`, and explicitly false values for
-`real_response_wakeup_identified`, `real_boosts_applied` and `speedup_claim`.
-
-One observed chain, in host `CLOCK_MONOTONIC` nanoseconds:
-
-| Point | Timestamp |
-| --- | ---: |
-| PreModelRequest helper entry | 12,693,680,229,621 |
-| Before BEGIN map publication | 12,693,722,606,467 |
-| BEGIN map update returned | 12,693,722,612,829 |
-| First observed target waking, TID 35347 | 12,693,747,670,304 |
-| First observed target enqueue | 12,693,747,675,765 |
-| Next running callback for that TID | 12,693,753,004,355 |
-| PostModelRequest helper entry | 12,695,968,386,243 |
-| END map deletion returned | 12,696,004,652,771 |
-
-The first pair's kernel waker PID/TID was 35549, matching the Pre hook helper.
-That is execution-context evidence, not proof of network or semantic causation.
-The synchronous hook can itself introduce wakeups. Generic first-wake boosting
-therefore has no demonstrated connection to response readiness. Sanitized
-`agent_message` metadata reached the runner 99.259 ms before Post hook entry,
-showing that the hook followed some local output processing in this run.
-
-Publication occurs within the controller's before/after timestamp interval.
-The verifier permits observations during that interval and in-flight observations
-after deletion, with explicit counters; all those counters were zero in this
-run. It checks every pair's identity and ordering, not just the example above.
-
-## Synthetic fallback, cleanup and limits
-
-The current BPF/loader also passed both synthetic modes again:
+The actual initial invocation used absolute script/output paths. Repeats 4/5 and
+the synthetic regression were run sequentially by one authenticated Python
+wrapper invoking the same scripts with absolute paths. Every trial's `run.json`
+records its workload pair, settings, bounds, loader command and sysfs states.
+Use absolute paths with pkexec, since its working directory may differ.
 
 ```sh
 pkexec /usr/bin/python3 \
   /home/sun/Documents/osproject/CSE506-OS-project/scripts/run_demo.py \
   --seconds 2 \
-  --output /home/sun/Documents/osproject/CSE506-OS-project/docs/evidence/real-fallback
+  --output /home/sun/Documents/osproject/CSE506-OS-project/docs/evidence/restricted-fallback
 ```
 
-Each trial verified 28 events, evenly divided between `REQUEST_READY` and
-`RESPONSE_READY`. Enabled mode granted 14 preferred admissions per phase and
-28 preferred dispatches; disabled mode granted zero. All unrelated workers
-progressed. Both trials had zero identity mismatches and trace drops, and no
-runtime observer events. See the [overall result](evidence/real-fallback/result.json)
-and [enabled verification](evidence/real-fallback/enabled.verification.json).
+The [synthetic regression](evidence/restricted-fallback/result.json) passed both
+modes with 28 events each (14 per phase). Enabled mode admitted/dispatched 28
+preferred events; disabled mode admitted zero. All unrelated workers progressed.
+Both original callback screenshots and all historical checksum manifests remain
+unchanged.
 
-A separate one-second loader smoke test also attached `tp_btf/sched_waking`.
-The real trial supplies retained proof with actual targets. Its
-[run metadata](evidence/real-round/run.json) shows `agent_demo`, `switch_all=0`
-while active and `state=disabled` afterward. The loader returned 0 with exit
-reason `unregistered from user space`; task groups and temporary directories
-were cleaned up. No BPF maps or links were pinned.
+Each trial retains sanitized hooks, task/thread/process metadata, controller/BPF
+logs, configuration, acceptance results and the repaired public implementation
+files. Source hashes match acceptance records. Public regression-test additions
+and raw tool outputs were not retained, so specific added-test counts or public
+test exit codes are not independently claimed. Each CLI emitted two initial
+`error` item metadata records before successful completion; their text was
+intentionally discarded. This is not an error-free CLI diagnostic claim.
 
-- [Hook metadata](evidence/real-round/hooks.jsonl),
-  [task/thread metadata](evidence/real-round/tasks.jsonl), and
-  [kernel/controller log](evidence/real-round/scheduler.jsonl).
-- [Source and executable hashes at capture](evidence/real-round/source-sha256.json).
-  The verifier and its tests were subsequently tightened for publication/deletion
-  races; runtime sources and the rebuilt executable still match.
-  [Final validated source hashes](evidence/real-validation-source-sha256.json)
-  record those two changes without rewriting the capture manifest.
-- [Artifact checksums](evidence/real-SHA256SUMS).
-- Preserved [original screenshot](evidence/callback-proof.png) and
-  [refinement screenshot](evidence/refinement-proof.png).
+Raw private prompts, model responses, credentials, model-generated command contents and transcripts
+are absent. Opaque logical IDs, hashes, safe event types and coarse stderr classes
+are retained. All task groups and sampled descendants were cleaned up. Every
+loader returned 0 and every run ended with `state=disabled`; no maps/links were pinned.
 
-The remaining blocker to real scheduling preference is semantic attribution:
-identify a useful response/request continuation and its target thread early
-enough to influence the intended dispatch. Streaming, unrelated wakes, hook
-overhead and asynchronous threads prevent that conclusion from these hooks
-alone. The observer supports 16 registered targets, 512 pairs per window, a
-120-second lease and one active window per process. Its procfs ancestry checks
-are not pidfd-atomic and are intended for this controlled trusted-UID experiment,
-not a hostile multiuser service. The drop counter includes missing wake provenance
-and pending-trace overwrite as well as ring-buffer loss. No full benchmark,
-latency guarantee or coding-agent speedup is claimed.
+- Per-trial `source-sha256.json` files preserve the exact capture manifests.
+- [Final validated source hashes](evidence/restricted-final-source-sha256.json)
+  include the postprocessing verifier refinement made after capture. Runtime
+  differences between the initial and repeated runs are the documented trace cap
+  and rebuilt executable; verification reports were regenerated with final code.
+- [Artifact checksums](evidence/restricted-SHA256SUMS) cover all current-round data.
+- [Original screenshot](evidence/callback-proof.png) and
+  [refinement screenshot](evidence/refinement-proof.png) remain available for the report.
+
+There is no blocker to reproducing the implemented restricted observation workflow
+on this host. Genuine response-specific or critical-continuation preference remains
+unproven; concurrency restrictions simplify the experiment but do not eliminate
+asynchronous threads, helper effects or streaming ambiguity. No full benchmark,
+latency guarantee or real-agent speedup is claimed.

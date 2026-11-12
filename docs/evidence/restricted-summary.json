@@ -1,0 +1,149 @@
+{
+  "accepted_tasks_total": 10,
+  "accepted_tools_total": 50,
+  "complete_trial_ids": [
+    1,
+    4,
+    5
+  ],
+  "continuation_to_next_model_ms": {
+    "count": 30,
+    "max": 303.652283,
+    "median": 249.1288035,
+    "min": 223.946134
+  },
+  "fully_verified_model_attempts": 36,
+  "fully_verified_pairs": 9215,
+  "fully_verified_target_lifetimes": 6,
+  "model_attempts_total": 60,
+  "model_phase_first_helper_context_matches": 23,
+  "observation_gap_total_ms": 11152.726078,
+  "observation_scope": "Complete pairs inside published windows only; no uninterrupted timeline claim; incomplete trials excluded from phase aggregates.",
+  "ordinary_worker_cpu_seconds": 136.448805283,
+  "phases": {
+    "continuation": {
+      "duration_ns": 8920377231,
+      "first_waker_context_matches_opening_helper": 19,
+      "unique_target_tids": 60,
+      "wake_running_pairs": 682,
+      "windows": 30,
+      "windows_without_wakes": 0
+    },
+    "model": {
+      "duration_ns": 209163858225,
+      "first_waker_context_matches_opening_helper": 23,
+      "unique_target_tids": 72,
+      "wake_running_pairs": 6953,
+      "windows": 36,
+      "windows_without_wakes": 0
+    },
+    "overlap": {
+      "duration_ns": 0,
+      "first_waker_context_matches_opening_helper": 0,
+      "unique_target_tids": 0,
+      "wake_running_pairs": 0,
+      "windows": 0,
+      "windows_without_wakes": 0
+    },
+    "tool": {
+      "duration_ns": 18160803598,
+      "first_waker_context_matches_opening_helper": 18,
+      "unique_target_tids": 42,
+      "wake_running_pairs": 1580,
+      "windows": 30,
+      "windows_without_wakes": 0
+    }
+  },
+  "real_boosts_applied": false,
+  "real_response_wakeup_identified": false,
+  "same_hook_transition_gap_total_ms": 411.438739,
+  "speedup_claim": false,
+  "sum_unique_target_tids_per_trial": 72,
+  "trials": [
+    {
+      "accepted_tools": 10,
+      "budget_exhausted_observations": 0,
+      "complete_published_windows": true,
+      "guard_denials": 0,
+      "hook_violations": 0,
+      "model_attempts": 12,
+      "retained_wake_running_pairs": 2122,
+      "task_acceptance_ok": true,
+      "trace_dropped": 0,
+      "trial": 1,
+      "window_pair_cap": 512,
+      "workloads": [
+        "intervals",
+        "ledger"
+      ]
+    },
+    {
+      "accepted_tools": 10,
+      "budget_exhausted_observations": 155,
+      "complete_published_windows": false,
+      "guard_denials": 0,
+      "hook_violations": 0,
+      "model_attempts": 12,
+      "retained_wake_running_pairs": 3301,
+      "task_acceptance_ok": true,
+      "trace_dropped": 0,
+      "trial": 2,
+      "window_pair_cap": 512,
+      "workloads": [
+        "ledger",
+        "ringbuffer"
+      ]
+    },
+    {
+      "accepted_tools": 10,
+      "budget_exhausted_observations": 61,
+      "complete_published_windows": false,
+      "guard_denials": 0,
+      "hook_violations": 0,
+      "model_attempts": 12,
+      "retained_wake_running_pairs": 3289,
+      "task_acceptance_ok": true,
+      "trace_dropped": 0,
+      "trial": 3,
+      "window_pair_cap": 512,
+      "workloads": [
+        "intervals",
+        "ringbuffer"
+      ]
+    },
+    {
+      "accepted_tools": 10,
+      "budget_exhausted_observations": 0,
+      "complete_published_windows": true,
+      "guard_denials": 0,
+      "hook_violations": 0,
+      "model_attempts": 12,
+      "retained_wake_running_pairs": 3615,
+      "task_acceptance_ok": true,
+      "trace_dropped": 0,
+      "trial": 4,
+      "window_pair_cap": 2048,
+      "workloads": [
+        "ledger",
+        "ringbuffer"
+      ]
+    },
+    {
+      "accepted_tools": 10,
+      "budget_exhausted_observations": 0,
+      "complete_published_windows": true,
+      "guard_denials": 0,
+      "hook_violations": 0,
+      "model_attempts": 12,
+      "retained_wake_running_pairs": 3478,
+      "task_acceptance_ok": true,
+      "trace_dropped": 0,
+      "trial": 5,
+      "window_pair_cap": 2048,
+      "workloads": [
+        "intervals",
+        "ringbuffer"
+      ]
+    }
+  ]
+}

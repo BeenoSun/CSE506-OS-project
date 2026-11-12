@@ -1,0 +1,40 @@
+{
+  "changed_implementation": [
+    "ring.c"
+  ],
+  "checks": [
+    {
+      "elapsed_ns": 63908917,
+      "kind": "compile",
+      "ok": true,
+      "returncode": 0,
+      "timed_out": false
+    },
+    {
+      "elapsed_ns": 1489030,
+      "kind": "acceptance",
+      "ok": true,
+      "returncode": 0,
+      "timed_out": false
+    }
+  ],
+  "euid": 1000,
+  "implementation_sha256": {
+    "ring.c": "5dd95404663bc3b9443ee5b00748a1e531220101d6ca6194d405ac71bcf8cd80",
+    "ring.h": "0abc4018c7c924b4bd1220e6fe961cb351392b27540b00907ec81b15dbf0dcbd"
+  },
+  "name": "ringbuffer",
+  "ok": true,
+  "uid": 1000,
+  "validation_cleanup": {
+    "errors": [],
+    "gone": [],
+    "identity_mismatch": [],
+    "include_root": false,
+    "killed": [],
+    "root_pid": 43476,
+    "skipped": [],
+    "ts_ns": 20433336500116,
+    "type": "sampled_descendant_cleanup"
+  }
+}

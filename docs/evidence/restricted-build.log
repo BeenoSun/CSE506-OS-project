@@ -1,0 +1,4 @@
+clang -g -O2 -target bpf -mcpu=v3 -D__TARGET_ARCH_x86 -Ibuild -Isrc  -Wall -Werror -c src/scx_agent.bpf.c -o build/scx_agent.bpf.o
+bpftool gen skeleton build/scx_agent.bpf.o name scx_agent > build/scx_agent.skel.h.tmp
+mv build/scx_agent.skel.h.tmp build/scx_agent.skel.h
+cc -O2 -g -Wall -Wextra -Werror -std=gnu11 -Ibuild -Isrc  src/scx_agent.c src/controller.c src/runtime_control.c -o build/scx_agent -lbpf -lelf -lz

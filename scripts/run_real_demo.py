@@ -163,9 +163,10 @@ def classify_stderr(chunk):
 
 
 def run_task(args, account, environment, project, runtime_socket, private_dir,
-             task_index, stream, overall_deadline):
+             task_index, stream, overall_deadline, *, command_override=None,
+             prompt_hash=None, max_requests=0, sample_descendants=False):
     task_id = task_index + 1
-    command = codex_command(args.codex, project, args.output / "hooks.jsonl", runtime_socket, task_index)
+    command = command_override or codex_command(args.codex, project, args.output / "hooks.jsonl", runtime_socket, task_index)
     launch_read, launch_write = os.pipe()
     wrapper = [sys.executable, str(ROOT / "scripts/codex_exec_child.py"), "--cpu", str(args.cpu),
                "--start-fd", str(launch_read), "--task-id", str(task_id), "--", *command]
@@ -181,7 +182,9 @@ def run_task(args, account, environment, project, runtime_socket, private_dir,
     counts, errors = Counter(), Counter()
     sizes = {"stdout": 0, "stderr": 0}
     buffer, discarding = b"", False
-    valid_start, timed_out = False, False
+    valid_start, timed_out, budget_exhausted = False, False, False
+    next_budget_check = time.monotonic()
+    next_tree_snapshot, sampled_processes = time.monotonic(), {}
     snapshots = iter((0.25, 1, 3, 10, 30, 50))
     next_snapshot = next(snapshots, None)
     deadline = min(time.monotonic() + args.task_timeout, overall_deadline)
@@ -196,6 +199,27 @@ def run_task(args, account, environment, project, runtime_socket, private_dir,
         launch_write = -1
         while selector.get_map():
             now = time.monotonic()
+            if sample_descendants and now >= next_tree_snapshot:
+                from restricted_processes import snapshot_tree
+                tree = snapshot_tree(process.pid)
+                tree["task_id"] = task_id
+                emit(stream, tree)
+                for child in tree["processes"]:
+                    sampled_processes[(child["pid"], child["start_ticks"])] = child
+                next_tree_snapshot = now + 1
+            if max_requests and now >= next_budget_check:
+                next_budget_check = now + 0.25
+                hook_path = args.output / "hooks.jsonl"
+                attempts = 0
+                if hook_path.exists():
+                    for line in hook_path.read_text().splitlines():
+                        try:
+                            attempts += json.loads(line).get("event") == "PreModelRequest"
+                        except ValueError:
+                            pass  # A writer may currently be appending its last line.
+                if attempts > max_requests:
+                    budget_exhausted = True
+                    break
             if now >= deadline:
                 timed_out = True
                 break
@@ -267,16 +291,22 @@ def run_task(args, account, environment, project, runtime_socket, private_dir,
             os.close(launch_write)
         selector.close()
         stop_group(process)
+        if sample_descendants:
+            from restricted_processes import cleanup_sampled
+            cleanup = cleanup_sampled(list(sampled_processes.values()), process.pid)
+            cleanup["task_id"] = task_id
+            emit(stream, cleanup)
         process.stdout.close()
         process.stderr.close()
     record = {"type": "task_result", "task_id": task_id, "pid": process.pid,
               "returncode": process.returncode, "timed_out": timed_out,
-              "completed": valid_start and not timed_out and process.returncode == 0 and
+              "completed": valid_start and not timed_out and not budget_exhausted and process.returncode == 0 and
                            counts["turn.completed"] > 0 and counts["turn.failed"] == 0,
               "started_ns": started, "finished_ns": time.monotonic_ns(),
               "stdout_bytes": sizes["stdout"], "stderr_bytes": sizes["stderr"],
               "event_counts": dict(counts), "stderr_classes": dict(errors),
-              "prompt_sha256": hashlib.sha256(PUBLIC_TASKS[task_index].encode()).hexdigest()}
+              "request_budget_exhausted": budget_exhausted,
+              "prompt_sha256": prompt_hash or hashlib.sha256(PUBLIC_TASKS[task_index].encode()).hexdigest()}
     emit(stream, record)
     return record
 

@@ -3,7 +3,7 @@
 A small Linux 7.0 eBPF scheduler for CSE506. Real Codex `PreModelRequest` and
 `PostModelRequest` hooks now publish authenticated observation windows for an
 unprivileged Codex process. Kernel instrumentation records its actual thread
-wakeups, enqueue decisions and next running callbacks. A live task verified 189
+wakeups, enqueue decisions and next running callbacks. The prior single-task round verified 189
 wake/running pairs across 11 threads. These boundaries do not identify which wake
 delivers a usable model response, so this path applies no scheduling preference.
 
@@ -54,7 +54,7 @@ inspect `codex_command()` before running it. Raw prompts from private work and
 model responses are not retained. Use a fresh output directory; the verifier must
 report `ok: true`, separately from the runner's task/cleanup result. The current
 observer rejects overlapping request windows in one process and caps each window
-at 512 wake pairs and 120 seconds.
+at 2,048 wake pairs and 120 seconds.
 
 ## Synthetic scheduling demonstration
 
@@ -96,3 +96,28 @@ Read [the implementation walkthrough](docs/IMPLEMENTATION_DETAILS.md) for the
 policy, source-level control flow, admission/fairness limits and instrumentation
 assumptions. [Progress and evidence](docs/PROGRESS.md) records what was actually
 built and run. The [round plan](docs/IMPLEMENTATION_PLAN.md) defines the objectives.
+
+## Restricted concurrent coding experiments
+
+The current round completed five concurrent pairs (ten accepted coding tasks),
+with three complete published-window trials totaling 9,215 wake/running pairs.
+It adds disposable Python/C repair tasks, a supported-tool guard,
+per-agent model/tool/continuation observation windows, and independent acceptance
+tests. Each trial runs two unprivileged Codex agents alongside two CPU workers:
+
+```sh
+sudo python3 scripts/run_restricted_demo.py \
+  --output docs/evidence/my-restricted-trial --uid "$(id -u)" \
+  --codex "$(command -v codex)" --workloads intervals ledger
+python3 scripts/verify_restricted_demo.py docs/evidence/my-restricted-trial
+```
+
+Repeat in fresh directories with `ledger ringbuffer` and `intervals ringbuffer`
+to vary the concurrent mix and exercise each task twice. Native subagents and
+web/apps/plugins are disabled; tool commands use the workspace-write sandbox
+with network access disabled. A hook rejects overlapping supported tools and
+obvious detached shell commands. General shell background prevention is not
+fully enforceable through this interface, and model hooks cannot veto overlapping
+requests; the verifier checks observed activity and reports the remaining limits.
+The kernel policy remains observation-only for real agents. See the progress
+record for which trials have actually completed.

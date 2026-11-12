@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""Invocation-local Codex 0.167.1 settings for restricted coding experiments.
+
+Use with ``exec --ignore-user-config``, an empty disposable project, the reviewed
+tool guard, and the existing unprivileged runner. These overrides neither edit
+the user's configuration nor replace managed requirements. They are deliberately
+not presented as proof that every requested restriction holds in a live run.
+
+Sources checked against the installed parser on 2026-11-11:
+https://learn.chatgpt.com/docs/config-file/config-reference
+https://learn.chatgpt.com/docs/hooks
+"""
+
+TESTED_CODEX_VERSION = "0.167.1"
+
+# `unified_exec=false` is intentionally absent: this version ignores user
+# opt-outs. `parallel_tool_calls` and `model_supports_parallel_tool_calls` are
+# not supported top-level settings. A strict parser check rejects both.
+_OVERRIDES = (
+    "agents.enabled=false",
+    "features.multi_agent=false",
+    "features.apps=false",
+    "features.plugins=false",
+    "features.browser_use=false",
+    "features.computer_use=false",
+    "features.image_generation=false",
+    "features.goals=false",
+    "features.memories=false",
+    "features.async_compaction=false",
+    "features.code_mode=false",
+    "features.shell_snapshot=false",
+    "analytics.enabled=false",
+    "feedback.enabled=false",
+    'web_search="disabled"',
+    'sandbox_mode="workspace-write"',
+    "sandbox_workspace_write.network_access=false",
+    "sandbox_workspace_write.exclude_slash_tmp=true",
+    "sandbox_workspace_write.exclude_tmpdir_env_var=true",
+    "allow_login_shell=false",
+    "mcp_servers={}",
+)
+
+
+def config_arguments():
+    """Return CLI overrides; no model/provider/authentication setting is changed."""
+    result = ["--strict-config"]
+    for setting in _OVERRIDES:
+        result.extend(("-c", setting))
+    return result
+
+
+def restrictions_manifest():
+    """Describe mechanisms and their limits, separately from live verification."""
+    return {
+        "tested_codex_version": TESTED_CODEX_VERSION,
+        "configuration_scope": "single invocation; use exec --ignore-user-config",
+        "no_subagents": {
+            "configuration": "agents.enabled=false; features.multi_agent=false",
+            "scope": "native multi-agent tools disabled",
+            "remaining_check": "guard disallows agent tools; check no subagent events or extra Codex launches",
+        },
+        "one_outstanding_model_request": {
+            "configuration": "subagents, goals and async_compaction disabled",
+            "enforced_by_model_hooks": False,
+            "verification": "non-overlapping PreModelRequest/PostModelRequest intervals per target",
+            "limitation": "model hook output cannot block a request; retries get distinct observation windows",
+        },
+        "sequential_foreground_tools": {
+            "global_parallel_tool_setting_available": False,
+            "resumable_exec_user_opt_out_honored": False,
+            "guard_scope": "serialize supported PreToolUse/PostToolUse paths; original command remains active until completion",
+            "limitation": "write_stdin has no separate PreToolUse; specialized tools can bypass ordinary hooks",
+        },
+        "no_detached_work": {
+            "configuration_enforced": False,
+            "guard_scope": "reject explicit background/detach forms and disallowed tools",
+            "remaining_check": "prompt constraint plus command/process audit; shell-language filtering is not a complete proof",
+        },
+        "no_unrelated_external_requests": {
+            "configuration": "native web, apps/plugins, browser/computer/image tools disabled; sandbox command network denied",
+            "mcp_configuration": "ignore user config, empty project, mcp_servers={}; inspect effective managed layers separately",
+            "limitation": "sandbox networking applies to commands, not the Codex model/control plane; an empty map does not erase managed configuration",
+        },
+        "evidence_status": "configuration mechanisms only; live observations must be verified separately",
+    }

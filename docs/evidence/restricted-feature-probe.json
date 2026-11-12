@@ -1,0 +1,21 @@
+{
+  "configuration_scope": "invocation only; strict parser covered separately",
+  "features": {
+    "apps": "false",
+    "async_compaction": "false",
+    "browser_use": "false",
+    "code_mode": "false",
+    "computer_use": "false",
+    "goals": "false",
+    "hooks": "true",
+    "image_generation": "false",
+    "memories": "false",
+    "multi_agent": "false",
+    "plugins": "false",
+    "shell_snapshot": "false",
+    "unified_exec": "true"
+  },
+  "model_requests": 0,
+  "returncode": 0,
+  "type": "installed_feature_probe"
+}

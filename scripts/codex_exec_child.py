@@ -46,8 +46,8 @@ def main():
     os.sched_setaffinity(0, {args.cpu})
     os.sched_setscheduler(0, 7, os.sched_param(0))
     if args.background:
-        if not 0 < args.seconds <= 90:
-            parser.error("background duration must be at most 90 seconds")
+        if not 0 < args.seconds <= 300:
+            parser.error("background duration must be at most 300 seconds")
         signal.signal(signal.SIGTERM, on_stop)
         signal.signal(signal.SIGINT, on_stop)
         before = time.process_time_ns()
