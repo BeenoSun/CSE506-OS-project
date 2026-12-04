@@ -40,7 +40,7 @@ Prioritize a working, truthful implementation and the **November 13 progress rep
 
 ---
 
-## Follow-up — Timely Scheduling Signals for Real Agents (2026-12-04)
+## Follow-up 01 — Timely Scheduling Signals for Real Agents (2026-12-04)
 
 ### Background and problem
 
