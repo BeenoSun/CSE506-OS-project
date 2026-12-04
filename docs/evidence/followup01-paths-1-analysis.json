@@ -1,0 +1,2919 @@
+{
+  "candidate_scope": "Waking from opening hook write to closing hook entry; next hook is an observed workflow endpoint. Semantic handler identity is unobserved.",
+  "capture_done_to_enqueue": {
+    "count": 3445,
+    "max_ns": 11812,
+    "median_ns": 1002,
+    "min_ns": 511,
+    "p95_ns": 2324
+  },
+  "category_pairs_by_phase": {
+    "continuation": {
+      "eventfd": 82,
+      "exec_mm_release": 10,
+      "exit_fd_release": 8,
+      "futex": 51,
+      "inotify_epoll": 75,
+      "pipe_write": 21,
+      "timer": 1
+    },
+    "model": {
+      "eventfd": 1049,
+      "exec_mm_release": 12,
+      "exit_fd_release": 12,
+      "futex": 401,
+      "inotify_epoll": 862,
+      "tcp_readable_epoll": 216,
+      "timer": 25
+    },
+    "tool": {
+      "eventfd": 238,
+      "exec_mm_release": 22,
+      "exit_fd_release": 19,
+      "futex": 65,
+      "inotify_epoll": 251,
+      "pipe_write": 9,
+      "socket_writable_epoll": 8,
+      "splice_to_pipe_epoll": 1,
+      "timer": 7
+    }
+  },
+  "enqueue_to_running": {
+    "count": 3445,
+    "max_ns": 11996506,
+    "median_ns": 5979808,
+    "min_ns": 2033458,
+    "p95_ns": 9919054
+  },
+  "examples": {
+    "continuation/eventfd": {
+      "capture_done_ns": 5353966030913,
+      "close_hook_entry_ns": 5354231066310,
+      "enqueue_ns": 5353966033147,
+      "frames_leaf_to_root": [
+        null,
+        "bpf_trace_run1",
+        "__bpf_trace_sched_wakeup_template",
+        "try_to_wake_up",
+        "default_wake_function",
+        "ep_autoremove_wake_function",
+        "__wake_up_common",
+        "__wake_up",
+        "ep_poll_callback",
+        "__wake_up_common",
+        "__wake_up_locked_key",
+        "eventfd_write",
+        "vfs_write",
+        "ksys_write",
+        "__x64_sys_write",
+        "x64_sys_call",
+        "do_syscall_64",
+        "entry_SYSCALL_64_after_hwframe"
+      ],
+      "next_step": "PreModelRequest",
+      "next_step_entry_ns": 5354231066310,
+      "opening_hook_pid": 16906,
+      "opening_hook_write_ns": 5353945156529,
+      "path": "eventfd",
+      "phase": "continuation",
+      "running_ns": 5353978005397,
+      "seq": 387,
+      "stack_id": 1199,
+      "stack_id_seen_in_prior_enqueue": true,
+      "target_pid": 16644,
+      "target_tid": 16649,
+      "tool_item": null,
+      "waker_pid": 16644,
+      "waker_role": {
+        "role": "coordinator",
+        "sampled_programs": [
+          "codex",
+          "python3.14"
+        ],
+        "target_depth": 0,
+        "waker_start_ticks": 534419
+      },
+      "waker_tid": 16768,
+      "waking_ns": 5353966026435,
+      "window_commit_ns": 5353936468739,
+      "window_id": 5
+    },
+    "continuation/exec_mm_release": {
+      "capture_done_ns": 5354096240790,
+      "close_hook_entry_ns": 5354231066310,
+      "enqueue_ns": 5354096241692,
+      "frames_leaf_to_root": [
+        null,
+        "bpf_trace_run1",
+        "__bpf_trace_sched_wakeup_template",
+        "try_to_wake_up",
+        "complete",
+        "mm_release",
+        "exec_mm_release",
+        "exec_mmap",
+        "begin_new_exec",
+        "load_elf_binary",
+        "exec_binprm",
+        "bprm_execve.part.0",
+        "bprm_execve",
+        "do_execveat_common.isra.0",
+        "__x64_sys_execve",
+        "x64_sys_call",
+        "do_syscall_64",
+        "entry_SYSCALL_64_after_hwframe"
+      ],
+      "next_step": "PreModelRequest",
+      "next_step_entry_ns": 5354231066310,
+      "opening_hook_pid": 16906,
+      "opening_hook_write_ns": 5353945156529,
+      "path": "exec_mm_release",
+      "phase": "continuation",
+      "running_ns": 5354105005725,
+      "seq": 407,
+      "stack_id": 176,
+      "stack_id_seen_in_prior_enqueue": true,
+      "target_pid": 16644,
+      "target_tid": 16649,
+      "tool_item": null,
+      "waker_pid": 16908,
+      "waker_role": {
+        "hook_event": "PreModelRequest",
+        "role": "closing_hook_helper",
+        "sampled_programs": [],
+        "target_depth": 1,
+        "waker_start_ticks": 535409
+      },
+      "waker_tid": 16908,
+      "waking_ns": 5354096238025,
+      "window_commit_ns": 5353936468739,
+      "window_id": 5
+    },
+    "continuation/futex": {
+      "capture_done_ns": 5353978297008,
+      "close_hook_entry_ns": 5354231066310,
+      "enqueue_ns": 5353978298961,
+      "frames_leaf_to_root": [
+        null,
+        "bpf_trace_run1",
+        "__bpf_trace_sched_wakeup_template",
+        "try_to_wake_up",
+        "wake_up_q",
+        "futex_wake",
+        "do_futex",
+        "__x64_sys_futex",
+        "x64_sys_call",
+        "do_syscall_64",
+        "entry_SYSCALL_64_after_hwframe"
+      ],
+      "next_step": "PreModelRequest",
+      "next_step_entry_ns": 5354231066310,
+      "opening_hook_pid": 16906,
+      "opening_hook_write_ns": 5353945156529,
+      "path": "futex",
+      "phase": "continuation",
+      "running_ns": 5353987006188,
+      "seq": 388,
+      "stack_id": 257,
+      "stack_id_seen_in_prior_enqueue": true,
+      "target_pid": 16644,
+      "target_tid": 16646,
+      "tool_item": null,
+      "waker_pid": 16644,
+      "waker_role": {
+        "role": "coordinator",
+        "sampled_programs": [
+          "codex",
+          "python3.14"
+        ],
+        "target_depth": 0,
+        "waker_start_ticks": 534419
+      },
+      "waker_tid": 16649,
+      "waking_ns": 5353978291237,
+      "window_commit_ns": 5353936468739,
+      "window_id": 5
+    },
+    "continuation/inotify_epoll": {
+      "capture_done_ns": 5353954017756,
+      "close_hook_entry_ns": 5354231066310,
+      "enqueue_ns": 5353954018728,
+      "frames_leaf_to_root": [
+        null,
+        "bpf_trace_run1",
+        "__bpf_trace_sched_wakeup_template",
+        "try_to_wake_up",
+        "default_wake_function",
+        "ep_autoremove_wake_function",
+        "__wake_up_common",
+        "__wake_up",
+        "ep_poll_callback",
+        "__wake_up_common",
+        "__wake_up",
+        "fsnotify_insert_event",
+        "inotify_handle_inode_event",
+        "fsnotify_handle_inode_event.isra.0",
+        "send_to_group",
+        "fsnotify",
+        "__fsnotify_parent",
+        "vfs_open",
+        "do_open",
+        "path_openat",
+        "do_file_open",
+        "do_sys_openat2",
+        "__x64_sys_openat",
+        "x64_sys_call",
+        "do_syscall_64",
+        "entry_SYSCALL_64_after_hwframe"
+      ],
+      "next_step": "PreModelRequest",
+      "next_step_entry_ns": 5354231066310,
+      "opening_hook_pid": 16906,
+      "opening_hook_write_ns": 5353945156529,
+      "path": "inotify_epoll",
+      "phase": "continuation",
+      "running_ns": 5353966006707,
+      "seq": 385,
+      "stack_id": 1325,
+      "stack_id_seen_in_prior_enqueue": true,
+      "target_pid": 16644,
+      "target_tid": 16768,
+      "tool_item": null,
+      "waker_pid": 5332,
+      "waker_role": {
+        "role": "unattributed_context",
+        "sampled_programs": [],
+        "target_depth": -1,
+        "waker_start_ticks": 3976
+      },
+      "waker_tid": 5332,
+      "waking_ns": 5353954014420,
+      "window_commit_ns": 5353936468739,
+      "window_id": 5
+    },
+    "continuation/pipe_write": {
+      "capture_done_ns": 5354023019621,
+      "close_hook_entry_ns": 5354231066310,
+      "enqueue_ns": 5354023020612,
+      "frames_leaf_to_root": [
+        null,
+        "bpf_trace_run1",
+        "__bpf_trace_sched_wakeup_template",
+        "try_to_wake_up",
+        "default_wake_function",
+        "ep_autoremove_wake_function",
+        "__wake_up_common",
+        "__wake_up_sync",
+        "ep_poll_callback",
+        "__wake_up_common",
+        "__wake_up_sync_key",
+        "anon_pipe_write",
+        "vfs_write",
+        "ksys_write",
+        "__x64_sys_write",
+        "x64_sys_call",
+        "do_syscall_64",
+        "entry_SYSCALL_64_after_hwframe"
+      ],
+      "next_step": "PreModelRequest",
+      "next_step_entry_ns": 5354231066310,
+      "opening_hook_pid": 16906,
+      "opening_hook_write_ns": 5353945156529,
+      "path": "pipe_write",
+      "phase": "continuation",
+      "running_ns": 5354029005630,
+      "seq": 390,
+      "stack_id": 152,
+      "stack_id_seen_in_prior_enqueue": true,
+      "target_pid": 16644,
+      "target_tid": 16649,
+      "tool_item": null,
+      "waker_pid": 16875,
+      "waker_role": {
+        "role": "direct_descendant",
+        "sampled_programs": [
+          "codex-code-mode-host"
+        ],
+        "target_depth": 1,
+        "waker_start_ticks": 535299
+      },
+      "waker_tid": 16876,
+      "waking_ns": 5354023015132,
+      "window_commit_ns": 5353936468739,
+      "window_id": 5
+    },
+    "continuation/timer": {
+      "capture_done_ns": 5357159084851,
+      "close_hook_entry_ns": 5357306260234,
+      "enqueue_ns": 5357159085442,
+      "frames_leaf_to_root": [
+        null,
+        "bpf_trace_run1",
+        "__bpf_trace_sched_wakeup_template",
+        "try_to_wake_up",
+        "wake_up_process",
+        "hrtimer_wakeup",
+        "__hrtimer_run_queues",
+        "hrtimer_interrupt",
+        "__sysvec_apic_timer_interrupt",
+        "sysvec_apic_timer_interrupt",
+        "asm_sysvec_apic_timer_interrupt"
+      ],
+      "next_step": "PreModelRequest",
+      "next_step_entry_ns": 5357306260234,
+      "opening_hook_pid": 16976,
+      "opening_hook_write_ns": 5357045246479,
+      "path": "timer",
+      "phase": "continuation",
+      "running_ns": 5357164274277,
+      "seq": 811,
+      "stack_id": 160,
+      "stack_id_seen_in_prior_enqueue": true,
+      "target_pid": 16644,
+      "target_tid": 16649,
+      "tool_item": null,
+      "waker_pid": 16639,
+      "waker_role": {
+        "role": "unattributed_context",
+        "sampled_programs": [],
+        "target_depth": -1,
+        "waker_start_ticks": 534419
+      },
+      "waker_tid": 16639,
+      "waking_ns": 5357159080914,
+      "window_commit_ns": 5357036399839,
+      "window_id": 12
+    },
+    "descendant_exit_in_tool": {
+      "capture_done_ns": 5353739937628,
+      "close_hook_entry_ns": 5353870738480,
+      "enqueue_ns": 5353739939150,
+      "frames_leaf_to_root": [
+        null,
+        "bpf_trace_run1",
+        "__bpf_trace_sched_wakeup_template",
+        "try_to_wake_up",
+        "default_wake_function",
+        "ep_autoremove_wake_function",
+        "__wake_up_common",
+        "__wake_up",
+        "ep_poll_callback",
+        "__wake_up_common",
+        "__wake_up",
+        "pipe_release",
+        "__fput",
+        "____fput",
+        "task_work_run",
+        "do_exit",
+        "do_group_exit",
+        "__x64_sys_exit_group",
+        "x64_sys_call",
+        "do_syscall_64",
+        "entry_SYSCALL_64_after_hwframe"
+      ],
+      "next_step": "PreModelRequest",
+      "next_step_entry_ns": 5354231066310,
+      "opening_hook_pid": 16883,
+      "opening_hook_write_ns": 5353398272838,
+      "path": "exit_fd_release",
+      "phase": "tool",
+      "running_ns": 5353746058582,
+      "seq": 354,
+      "stack_id": 1346,
+      "stack_id_seen_in_prior_enqueue": true,
+      "target_pid": 16644,
+      "target_tid": 16649,
+      "tool_item": {
+        "item_completed_received_ns": 5353772321709,
+        "item_started_received_ns": 5353682124504,
+        "item_type": "command_execution",
+        "post_tool_entry_ns": 5353870738480,
+        "tool_name": "Bash"
+      },
+      "waker_pid": 16888,
+      "waker_role": {
+        "role": "direct_descendant",
+        "sampled_programs": [],
+        "target_depth": 1,
+        "waker_start_ticks": 535348
+      },
+      "waker_tid": 16888,
+      "waking_ns": 5353739933760,
+      "window_commit_ns": 5353389941691,
+      "window_id": 3
+    },
+    "model/eventfd": {
+      "capture_done_ns": 5350385044927,
+      "close_hook_entry_ns": 5352907148985,
+      "enqueue_ns": 5350385046831,
+      "frames_leaf_to_root": [
+        null,
+        "bpf_trace_run1",
+        "__bpf_trace_sched_wakeup_template",
+        "try_to_wake_up",
+        "default_wake_function",
+        "ep_autoremove_wake_function",
+        "__wake_up_common",
+        "__wake_up",
+        "ep_poll_callback",
+        "__wake_up_common",
+        "__wake_up_locked_key",
+        "eventfd_write",
+        "vfs_write",
+        "ksys_write",
+        "__x64_sys_write",
+        "x64_sys_call",
+        "do_syscall_64",
+        "entry_SYSCALL_64_after_hwframe"
+      ],
+      "next_step": "PreToolUse",
+      "next_step_entry_ns": 5353340924832,
+      "opening_hook_pid": 16835,
+      "opening_hook_write_ns": 5350388266649,
+      "path": "eventfd",
+      "phase": "model",
+      "running_ns": 5350397022237,
+      "seq": 1,
+      "stack_id": 1199,
+      "stack_id_seen_in_prior_enqueue": false,
+      "target_pid": 16644,
+      "target_tid": 16649,
+      "tool_item": null,
+      "waker_pid": 16644,
+      "waker_role": {
+        "role": "coordinator",
+        "sampled_programs": [
+          "codex",
+          "python3.14"
+        ],
+        "target_depth": 0,
+        "waker_start_ticks": 534419
+      },
+      "waker_tid": 16768,
+      "waking_ns": 5350385034137,
+      "window_commit_ns": 5350379394531,
+      "window_id": 1
+    },
+    "model/exec_mm_release": {
+      "capture_done_ns": 5352784462640,
+      "close_hook_entry_ns": 5352907148985,
+      "enqueue_ns": 5352784463833,
+      "frames_leaf_to_root": [
+        null,
+        "bpf_trace_run1",
+        "__bpf_trace_sched_wakeup_template",
+        "try_to_wake_up",
+        "complete",
+        "mm_release",
+        "exec_mm_release",
+        "exec_mmap",
+        "begin_new_exec",
+        "load_elf_binary",
+        "exec_binprm",
+        "bprm_execve.part.0",
+        "bprm_execve",
+        "do_execveat_common.isra.0",
+        "__x64_sys_execve",
+        "x64_sys_call",
+        "do_syscall_64",
+        "entry_SYSCALL_64_after_hwframe"
+      ],
+      "next_step": "PreToolUse",
+      "next_step_entry_ns": 5353340924832,
+      "opening_hook_pid": 16835,
+      "opening_hook_write_ns": 5350388266649,
+      "path": "exec_mm_release",
+      "phase": "model",
+      "running_ns": 5352793005427,
+      "seq": 259,
+      "stack_id": 176,
+      "stack_id_seen_in_prior_enqueue": false,
+      "target_pid": 16644,
+      "target_tid": 16649,
+      "tool_item": null,
+      "waker_pid": 16873,
+      "waker_role": {
+        "hook_event": "PostModelRequest",
+        "role": "closing_hook_helper",
+        "sampled_programs": [],
+        "target_depth": 1,
+        "waker_start_ticks": 535277
+      },
+      "waker_tid": 16873,
+      "waking_ns": 5352784457380,
+      "window_commit_ns": 5350379394531,
+      "window_id": 1
+    },
+    "model/exit_fd_release": {
+      "capture_done_ns": 5350413394222,
+      "close_hook_entry_ns": 5352907148985,
+      "enqueue_ns": 5350413395995,
+      "frames_leaf_to_root": [
+        null,
+        "bpf_trace_run1",
+        "__bpf_trace_sched_wakeup_template",
+        "try_to_wake_up",
+        "default_wake_function",
+        "ep_autoremove_wake_function",
+        "__wake_up_common",
+        "__wake_up",
+        "ep_poll_callback",
+        "__wake_up_common",
+        "__wake_up",
+        "pipe_release",
+        "__fput",
+        "____fput",
+        "task_work_run",
+        "do_exit",
+        "do_group_exit",
+        "__x64_sys_exit_group",
+        "x64_sys_call",
+        "do_syscall_64",
+        "entry_SYSCALL_64_after_hwframe"
+      ],
+      "next_step": "PreToolUse",
+      "next_step_entry_ns": 5353340924832,
+      "opening_hook_pid": 16835,
+      "opening_hook_write_ns": 5350388266649,
+      "path": "exit_fd_release",
+      "phase": "model",
+      "running_ns": 5350422009545,
+      "seq": 2,
+      "stack_id": 1346,
+      "stack_id_seen_in_prior_enqueue": false,
+      "target_pid": 16644,
+      "target_tid": 16649,
+      "tool_item": null,
+      "waker_pid": 16835,
+      "waker_role": {
+        "hook_event": "PreModelRequest",
+        "role": "opening_hook_helper",
+        "sampled_programs": [
+          "python3.14"
+        ],
+        "target_depth": 1,
+        "waker_start_ticks": 535018
+      },
+      "waker_tid": 16835,
+      "waking_ns": 5350413386367,
+      "window_commit_ns": 5350379394531,
+      "window_id": 1
+    },
+    "model/futex": {
+      "capture_done_ns": 5350422407176,
+      "close_hook_entry_ns": 5352907148985,
+      "enqueue_ns": 5350422409209,
+      "frames_leaf_to_root": [
+        null,
+        "bpf_trace_run1",
+        "__bpf_trace_sched_wakeup_template",
+        "try_to_wake_up",
+        "wake_up_q",
+        "futex_wake",
+        "do_futex",
+        "__x64_sys_futex",
+        "x64_sys_call",
+        "do_syscall_64",
+        "entry_SYSCALL_64_after_hwframe"
+      ],
+      "next_step": "PreToolUse",
+      "next_step_entry_ns": 5353340924832,
+      "opening_hook_pid": 16835,
+      "opening_hook_write_ns": 5350388266649,
+      "path": "futex",
+      "phase": "model",
+      "running_ns": 5350429781356,
+      "seq": 3,
+      "stack_id": 257,
+      "stack_id_seen_in_prior_enqueue": false,
+      "target_pid": 16644,
+      "target_tid": 16809,
+      "tool_item": null,
+      "waker_pid": 16644,
+      "waker_role": {
+        "role": "coordinator",
+        "sampled_programs": [
+          "codex",
+          "python3.14"
+        ],
+        "target_depth": 0,
+        "waker_start_ticks": 534419
+      },
+      "waker_tid": 16649,
+      "waking_ns": 5350422400092,
+      "window_commit_ns": 5350379394531,
+      "window_id": 1
+    },
+    "model/inotify_epoll": {
+      "capture_done_ns": 5350464366242,
+      "close_hook_entry_ns": 5352981752644,
+      "enqueue_ns": 5350464368406,
+      "frames_leaf_to_root": [
+        null,
+        "bpf_trace_run1",
+        "__bpf_trace_sched_wakeup_template",
+        "try_to_wake_up",
+        "default_wake_function",
+        "ep_autoremove_wake_function",
+        "__wake_up_common",
+        "__wake_up",
+        "ep_poll_callback",
+        "__wake_up_common",
+        "__wake_up",
+        "fsnotify_insert_event",
+        "inotify_handle_inode_event",
+        "fsnotify_handle_inode_event.isra.0",
+        "send_to_group",
+        "fsnotify",
+        "__fsnotify_parent",
+        "vfs_open",
+        "do_open",
+        "path_openat",
+        "do_file_open",
+        "do_sys_openat2",
+        "__x64_sys_openat",
+        "x64_sys_call",
+        "do_syscall_64",
+        "entry_SYSCALL_64_after_hwframe"
+      ],
+      "next_step": "PreToolUse",
+      "next_step_entry_ns": 5353425779633,
+      "opening_hook_pid": 16836,
+      "opening_hook_write_ns": 5350435432854,
+      "path": "inotify_epoll",
+      "phase": "model",
+      "running_ns": 5350469011330,
+      "seq": 13,
+      "stack_id": 1325,
+      "stack_id_seen_in_prior_enqueue": false,
+      "target_pid": 16643,
+      "target_tid": 16764,
+      "tool_item": null,
+      "waker_pid": 5332,
+      "waker_role": {
+        "role": "unattributed_context",
+        "sampled_programs": [],
+        "target_depth": -1,
+        "waker_start_ticks": 3976
+      },
+      "waker_tid": 5332,
+      "waking_ns": 5350464358447,
+      "window_commit_ns": 5350429880233,
+      "window_id": 2
+    },
+    "model/timer": {
+      "capture_done_ns": 5364763071814,
+      "close_hook_entry_ns": 5370913246770,
+      "enqueue_ns": 5364763072545,
+      "frames_leaf_to_root": [
+        null,
+        "bpf_trace_run1",
+        "__bpf_trace_sched_wakeup_template",
+        "try_to_wake_up",
+        "wake_up_process",
+        "hrtimer_wakeup",
+        "__hrtimer_run_queues",
+        "hrtimer_interrupt",
+        "__sysvec_apic_timer_interrupt",
+        "sysvec_apic_timer_interrupt",
+        "asm_sysvec_apic_timer_interrupt"
+      ],
+      "next_step": "PreToolUse",
+      "next_step_entry_ns": 5371192814018,
+      "opening_hook_pid": 17040,
+      "opening_hook_write_ns": 5360197121393,
+      "path": "timer",
+      "phase": "model",
+      "running_ns": 5364768016578,
+      "seq": 1594,
+      "stack_id": 160,
+      "stack_id_seen_in_prior_enqueue": true,
+      "target_pid": 16643,
+      "target_tid": 16647,
+      "tool_item": null,
+      "waker_pid": 16640,
+      "waker_role": {
+        "role": "unattributed_context",
+        "sampled_programs": [],
+        "target_depth": -1,
+        "waker_start_ticks": 534419
+      },
+      "waker_tid": 16640,
+      "waking_ns": 5364763067946,
+      "window_commit_ns": 5360191433166,
+      "window_id": 17
+    },
+    "opening_hook_exit_in_continuation": {
+      "capture_done_ns": 5354017029293,
+      "close_hook_entry_ns": 5354246858240,
+      "enqueue_ns": 5354017031086,
+      "frames_leaf_to_root": [
+        null,
+        "bpf_trace_run1",
+        "__bpf_trace_sched_wakeup_template",
+        "try_to_wake_up",
+        "default_wake_function",
+        "ep_autoremove_wake_function",
+        "__wake_up_common",
+        "__wake_up",
+        "ep_poll_callback",
+        "__wake_up_common",
+        "__wake_up",
+        "pipe_release",
+        "__fput",
+        "____fput",
+        "task_work_run",
+        "do_exit",
+        "do_group_exit",
+        "__x64_sys_exit_group",
+        "x64_sys_call",
+        "do_syscall_64",
+        "entry_SYSCALL_64_after_hwframe"
+      ],
+      "next_step": "PreModelRequest",
+      "next_step_entry_ns": 5354246858240,
+      "opening_hook_pid": 16907,
+      "opening_hook_write_ns": 5353998836490,
+      "path": "exit_fd_release",
+      "phase": "continuation",
+      "running_ns": 5354023030191,
+      "seq": 389,
+      "stack_id": 1346,
+      "stack_id_seen_in_prior_enqueue": true,
+      "target_pid": 16643,
+      "target_tid": 16647,
+      "tool_item": null,
+      "waker_pid": 16907,
+      "waker_role": {
+        "hook_event": "PostToolUse",
+        "role": "opening_hook_helper",
+        "sampled_programs": [],
+        "target_depth": 1,
+        "waker_start_ticks": 535379
+      },
+      "waker_tid": 16907,
+      "waking_ns": 5354017020045,
+      "window_commit_ns": 5353992659640,
+      "window_id": 6
+    },
+    "tcp_readable_epoll_in_model": {
+      "capture_done_ns": 5350938298081,
+      "close_hook_entry_ns": 5352907148985,
+      "enqueue_ns": 5350938300085,
+      "frames_leaf_to_root": [
+        null,
+        "bpf_trace_run1",
+        "__bpf_trace_sched_wakeup_template",
+        "try_to_wake_up",
+        "default_wake_function",
+        "ep_autoremove_wake_function",
+        "__wake_up_common",
+        "__wake_up_sync",
+        "ep_poll_callback",
+        "__wake_up_common",
+        "__wake_up_sync_key",
+        "sock_def_readable",
+        "tcp_data_ready",
+        "tcp_data_queue",
+        "tcp_rcv_established",
+        "tcp_v6_do_rcv",
+        "tcp_v6_rcv",
+        "ip6_protocol_deliver_rcu",
+        "ip6_input_finish",
+        "ip6_input",
+        "ip6_list_rcv_finish.constprop.0",
+        "ip6_sublist_rcv",
+        "ipv6_list_rcv",
+        "__netif_receive_skb_list_core",
+        "netif_receive_skb_list_internal",
+        "napi_complete_done",
+        "rtw_pci_napi_poll",
+        "__napi_poll",
+        "net_rx_action",
+        "handle_softirqs",
+        "__do_softirq",
+        "do_softirq.part.0",
+        "__local_bh_enable_ip",
+        "_raw_spin_unlock_bh",
+        "rtw_pci_interrupt_threadfn",
+        "irq_thread_fn",
+        "irq_thread",
+        "kthread",
+        "ret_from_fork",
+        "ret_from_fork_asm"
+      ],
+      "next_step": "PreToolUse",
+      "next_step_entry_ns": 5353340924832,
+      "opening_hook_pid": 16835,
+      "opening_hook_write_ns": 5350388266649,
+      "path": "tcp_readable_epoll",
+      "phase": "model",
+      "running_ns": 5350942006532,
+      "seq": 133,
+      "stack_id": 31,
+      "stack_id_seen_in_prior_enqueue": false,
+      "target_pid": 16644,
+      "target_tid": 16649,
+      "tool_item": null,
+      "waker_pid": 821,
+      "waker_role": {
+        "role": "unattributed_context",
+        "sampled_programs": [],
+        "target_depth": -1,
+        "waker_start_ticks": 441
+      },
+      "waker_tid": 821,
+      "waking_ns": 5350938286119,
+      "window_commit_ns": 5350379394531,
+      "window_id": 1
+    },
+    "tool/eventfd": {
+      "capture_done_ns": 5353478864511,
+      "close_hook_entry_ns": 5353870738480,
+      "enqueue_ns": 5353478865633,
+      "frames_leaf_to_root": [
+        null,
+        "bpf_trace_run1",
+        "__bpf_trace_sched_wakeup_template",
+        "try_to_wake_up",
+        "default_wake_function",
+        "ep_autoremove_wake_function",
+        "__wake_up_common",
+        "__wake_up",
+        "ep_poll_callback",
+        "__wake_up_common",
+        "__wake_up_locked_key",
+        "eventfd_write",
+        "vfs_write",
+        "ksys_write",
+        "__x64_sys_write",
+        "x64_sys_call",
+        "do_syscall_64",
+        "entry_SYSCALL_64_after_hwframe"
+      ],
+      "next_step": "PreModelRequest",
+      "next_step_entry_ns": 5354231066310,
+      "opening_hook_pid": 16883,
+      "opening_hook_write_ns": 5353398272838,
+      "path": "eventfd",
+      "phase": "tool",
+      "running_ns": 5353486005200,
+      "seq": 294,
+      "stack_id": 1199,
+      "stack_id_seen_in_prior_enqueue": true,
+      "target_pid": 16644,
+      "target_tid": 16649,
+      "tool_item": {
+        "item_completed_received_ns": 5353772321709,
+        "item_started_received_ns": 5353682124504,
+        "item_type": "command_execution",
+        "post_tool_entry_ns": 5353870738480,
+        "tool_name": "Bash"
+      },
+      "waker_pid": 16644,
+      "waker_role": {
+        "role": "coordinator",
+        "sampled_programs": [
+          "codex",
+          "python3.14"
+        ],
+        "target_depth": 0,
+        "waker_start_ticks": 534419
+      },
+      "waker_tid": 16811,
+      "waking_ns": 5353478859772,
+      "window_commit_ns": 5353389941691,
+      "window_id": 3
+    },
+    "tool/exec_mm_release": {
+      "capture_done_ns": 5353495240904,
+      "close_hook_entry_ns": 5353870738480,
+      "enqueue_ns": 5353495243008,
+      "frames_leaf_to_root": [
+        null,
+        "bpf_trace_run1",
+        "__bpf_trace_sched_wakeup_template",
+        "try_to_wake_up",
+        "complete",
+        "mm_release",
+        "exec_mm_release",
+        "exec_mmap",
+        "begin_new_exec",
+        "load_elf_binary",
+        "exec_binprm",
+        "bprm_execve.part.0",
+        "bprm_execve",
+        "do_execveat_common.isra.0",
+        "__x64_sys_execve",
+        "x64_sys_call",
+        "do_syscall_64",
+        "entry_SYSCALL_64_after_hwframe"
+      ],
+      "next_step": "PreModelRequest",
+      "next_step_entry_ns": 5354231066310,
+      "opening_hook_pid": 16883,
+      "opening_hook_write_ns": 5353398272838,
+      "path": "exec_mm_release",
+      "phase": "tool",
+      "running_ns": 5353507005933,
+      "seq": 295,
+      "stack_id": 176,
+      "stack_id_seen_in_prior_enqueue": true,
+      "target_pid": 16644,
+      "target_tid": 16649,
+      "tool_item": {
+        "item_completed_received_ns": 5353772321709,
+        "item_started_received_ns": 5353682124504,
+        "item_type": "command_execution",
+        "post_tool_entry_ns": 5353870738480,
+        "tool_name": "Bash"
+      },
+      "waker_pid": 16888,
+      "waker_role": {
+        "role": "direct_descendant",
+        "sampled_programs": [],
+        "target_depth": 1,
+        "waker_start_ticks": 535348
+      },
+      "waker_tid": 16888,
+      "waking_ns": 5353495235214,
+      "window_commit_ns": 5353389941691,
+      "window_id": 3
+    },
+    "tool/exit_fd_release": {
+      "capture_done_ns": 5353423683586,
+      "close_hook_entry_ns": 5353870738480,
+      "enqueue_ns": 5353423685549,
+      "frames_leaf_to_root": [
+        null,
+        "bpf_trace_run1",
+        "__bpf_trace_sched_wakeup_template",
+        "try_to_wake_up",
+        "default_wake_function",
+        "ep_autoremove_wake_function",
+        "__wake_up_common",
+        "__wake_up",
+        "ep_poll_callback",
+        "__wake_up_common",
+        "__wake_up",
+        "pipe_release",
+        "__fput",
+        "____fput",
+        "task_work_run",
+        "do_exit",
+        "do_group_exit",
+        "__x64_sys_exit_group",
+        "x64_sys_call",
+        "do_syscall_64",
+        "entry_SYSCALL_64_after_hwframe"
+      ],
+      "next_step": "PreModelRequest",
+      "next_step_entry_ns": 5354231066310,
+      "opening_hook_pid": 16883,
+      "opening_hook_write_ns": 5353398272838,
+      "path": "exit_fd_release",
+      "phase": "tool",
+      "running_ns": 5353432016045,
+      "seq": 290,
+      "stack_id": 1346,
+      "stack_id_seen_in_prior_enqueue": true,
+      "target_pid": 16644,
+      "target_tid": 16649,
+      "tool_item": {
+        "item_completed_received_ns": 5353772321709,
+        "item_started_received_ns": 5353682124504,
+        "item_type": "command_execution",
+        "post_tool_entry_ns": 5353870738480,
+        "tool_name": "Bash"
+      },
+      "waker_pid": 16883,
+      "waker_role": {
+        "hook_event": "PreToolUse",
+        "role": "opening_hook_helper",
+        "sampled_programs": [
+          "python3.14"
+        ],
+        "target_depth": 1,
+        "waker_start_ticks": 535321
+      },
+      "waker_tid": 16883,
+      "waking_ns": 5353423677965,
+      "window_commit_ns": 5353389941691,
+      "window_id": 3
+    },
+    "tool/futex": {
+      "capture_done_ns": 5353469883627,
+      "close_hook_entry_ns": 5353870738480,
+      "enqueue_ns": 5353469885501,
+      "frames_leaf_to_root": [
+        null,
+        "bpf_trace_run1",
+        "__bpf_trace_sched_wakeup_template",
+        "try_to_wake_up",
+        "wake_up_q",
+        "futex_wake",
+        "do_futex",
+        "__x64_sys_futex",
+        "x64_sys_call",
+        "do_syscall_64",
+        "entry_SYSCALL_64_after_hwframe"
+      ],
+      "next_step": "PreModelRequest",
+      "next_step_entry_ns": 5354231066310,
+      "opening_hook_pid": 16883,
+      "opening_hook_write_ns": 5353398272838,
+      "path": "futex",
+      "phase": "tool",
+      "running_ns": 5353478005669,
+      "seq": 292,
+      "stack_id": 257,
+      "stack_id_seen_in_prior_enqueue": true,
+      "target_pid": 16644,
+      "target_tid": 16811,
+      "tool_item": {
+        "item_completed_received_ns": 5353772321709,
+        "item_started_received_ns": 5353682124504,
+        "item_type": "command_execution",
+        "post_tool_entry_ns": 5353870738480,
+        "tool_name": "Bash"
+      },
+      "waker_pid": 16644,
+      "waker_role": {
+        "role": "coordinator",
+        "sampled_programs": [
+          "codex",
+          "python3.14"
+        ],
+        "target_depth": 0,
+        "waker_start_ticks": 534419
+      },
+      "waker_tid": 16649,
+      "waking_ns": 5353469876724,
+      "window_commit_ns": 5353389941691,
+      "window_id": 3
+    },
+    "tool/inotify_epoll": {
+      "capture_done_ns": 5353414142886,
+      "close_hook_entry_ns": 5353870738480,
+      "enqueue_ns": 5353414144639,
+      "frames_leaf_to_root": [
+        null,
+        "bpf_trace_run1",
+        "__bpf_trace_sched_wakeup_template",
+        "try_to_wake_up",
+        "default_wake_function",
+        "ep_autoremove_wake_function",
+        "__wake_up_common",
+        "__wake_up",
+        "ep_poll_callback",
+        "__wake_up_common",
+        "__wake_up",
+        "fsnotify_insert_event",
+        "inotify_handle_inode_event",
+        "fsnotify_handle_inode_event.isra.0",
+        "send_to_group",
+        "fsnotify",
+        "__fsnotify_parent",
+        "vfs_open",
+        "do_open",
+        "path_openat",
+        "do_file_open",
+        "do_sys_openat2",
+        "__x64_sys_openat",
+        "x64_sys_call",
+        "do_syscall_64",
+        "entry_SYSCALL_64_after_hwframe"
+      ],
+      "next_step": "PreModelRequest",
+      "next_step_entry_ns": 5354231066310,
+      "opening_hook_pid": 16883,
+      "opening_hook_write_ns": 5353398272838,
+      "path": "inotify_epoll",
+      "phase": "tool",
+      "running_ns": 5353423752626,
+      "seq": 289,
+      "stack_id": 1325,
+      "stack_id_seen_in_prior_enqueue": true,
+      "target_pid": 16644,
+      "target_tid": 16768,
+      "tool_item": {
+        "item_completed_received_ns": 5353772321709,
+        "item_started_received_ns": 5353682124504,
+        "item_type": "command_execution",
+        "post_tool_entry_ns": 5353870738480,
+        "tool_name": "Bash"
+      },
+      "waker_pid": 16886,
+      "waker_role": {
+        "hook_event": "PreToolUse",
+        "role": "other_agent_hook_helper",
+        "sampled_programs": [],
+        "target_depth": -1,
+        "waker_start_ticks": 535328
+      },
+      "waker_tid": 16886,
+      "waking_ns": 5353414133458,
+      "window_commit_ns": 5353389941691,
+      "window_id": 3
+    },
+    "tool/pipe_write": {
+      "capture_done_ns": 5353698225868,
+      "close_hook_entry_ns": 5353870738480,
+      "enqueue_ns": 5353698226950,
+      "frames_leaf_to_root": [
+        null,
+        "bpf_trace_run1",
+        "__bpf_trace_sched_wakeup_template",
+        "try_to_wake_up",
+        "default_wake_function",
+        "ep_autoremove_wake_function",
+        "__wake_up_common",
+        "__wake_up_sync",
+        "ep_poll_callback",
+        "__wake_up_common",
+        "__wake_up_sync_key",
+        "anon_pipe_write",
+        "vfs_write",
+        "ksys_write",
+        "__x64_sys_write",
+        "x64_sys_call",
+        "do_syscall_64",
+        "entry_SYSCALL_64_after_hwframe"
+      ],
+      "next_step": "PreModelRequest",
+      "next_step_entry_ns": 5354231066310,
+      "opening_hook_pid": 16883,
+      "opening_hook_write_ns": 5353398272838,
+      "path": "pipe_write",
+      "phase": "tool",
+      "running_ns": 5353707044195,
+      "seq": 349,
+      "stack_id": 152,
+      "stack_id_seen_in_prior_enqueue": false,
+      "target_pid": 16644,
+      "target_tid": 16649,
+      "tool_item": {
+        "item_completed_received_ns": 5353772321709,
+        "item_started_received_ns": 5353682124504,
+        "item_type": "command_execution",
+        "post_tool_entry_ns": 5353870738480,
+        "tool_name": "Bash"
+      },
+      "waker_pid": 16899,
+      "waker_role": {
+        "role": "nested_descendant",
+        "sampled_programs": [],
+        "target_depth": 4,
+        "waker_start_ticks": 535365
+      },
+      "waker_tid": 16899,
+      "waking_ns": 5353698222702,
+      "window_commit_ns": 5353389941691,
+      "window_id": 3
+    },
+    "tool/socket_writable_epoll": {
+      "capture_done_ns": 5353508044994,
+      "close_hook_entry_ns": 5353870738480,
+      "enqueue_ns": 5353508046107,
+      "frames_leaf_to_root": [
+        null,
+        "bpf_trace_run1",
+        "__bpf_trace_sched_wakeup_template",
+        "try_to_wake_up",
+        "default_wake_function",
+        "ep_autoremove_wake_function",
+        "__wake_up_common",
+        "__wake_up_sync",
+        "ep_poll_callback",
+        "__wake_up_common",
+        "__wake_up_sync_key",
+        "unix_write_space",
+        "sock_wfree",
+        "unix_wfree",
+        "skb_release_head_state",
+        "consume_skb",
+        "unix_stream_read_generic",
+        "unix_stream_recvmsg",
+        "sock_recvmsg",
+        "sock_read_iter",
+        "vfs_read",
+        "ksys_read",
+        "__x64_sys_read",
+        "x64_sys_call",
+        "do_syscall_64",
+        "entry_SYSCALL_64_after_hwframe"
+      ],
+      "next_step": "PreModelRequest",
+      "next_step_entry_ns": 5354231066310,
+      "opening_hook_pid": 16883,
+      "opening_hook_write_ns": 5353398272838,
+      "path": "socket_writable_epoll",
+      "phase": "tool",
+      "running_ns": 5353518006198,
+      "seq": 298,
+      "stack_id": 936,
+      "stack_id_seen_in_prior_enqueue": false,
+      "target_pid": 16644,
+      "target_tid": 16649,
+      "tool_item": {
+        "item_completed_received_ns": 5353772321709,
+        "item_started_received_ns": 5353682124504,
+        "item_type": "command_execution",
+        "post_tool_entry_ns": 5353870738480,
+        "tool_name": "Bash"
+      },
+      "waker_pid": 16888,
+      "waker_role": {
+        "role": "direct_descendant",
+        "sampled_programs": [],
+        "target_depth": 1,
+        "waker_start_ticks": 535348
+      },
+      "waker_tid": 16888,
+      "waking_ns": 5353508040286,
+      "window_commit_ns": 5353389941691,
+      "window_id": 3
+    },
+    "tool/splice_to_pipe_epoll": {
+      "capture_done_ns": 5353687544686,
+      "close_hook_entry_ns": 5353870738480,
+      "enqueue_ns": 5353687546138,
+      "frames_leaf_to_root": [
+        null,
+        "bpf_trace_run1",
+        "__bpf_trace_sched_wakeup_template",
+        "try_to_wake_up",
+        "default_wake_function",
+        "ep_autoremove_wake_function",
+        "__wake_up_common",
+        "__wake_up",
+        "ep_poll_callback",
+        "__wake_up_common",
+        "__wake_up",
+        "splice_file_to_pipe",
+        "do_splice",
+        "__do_splice",
+        "__x64_sys_splice",
+        "x64_sys_call",
+        "do_syscall_64",
+        "entry_SYSCALL_64_after_hwframe"
+      ],
+      "next_step": "PreModelRequest",
+      "next_step_entry_ns": 5354231066310,
+      "opening_hook_pid": 16883,
+      "opening_hook_write_ns": 5353398272838,
+      "path": "splice_to_pipe_epoll",
+      "phase": "tool",
+      "running_ns": 5353696043068,
+      "seq": 344,
+      "stack_id": 1115,
+      "stack_id_seen_in_prior_enqueue": false,
+      "target_pid": 16644,
+      "target_tid": 16649,
+      "tool_item": {
+        "item_completed_received_ns": 5353772321709,
+        "item_started_received_ns": 5353682124504,
+        "item_type": "command_execution",
+        "post_tool_entry_ns": 5353870738480,
+        "tool_name": "Bash"
+      },
+      "waker_pid": 16901,
+      "waker_role": {
+        "role": "unattributed_context",
+        "sampled_programs": [],
+        "target_depth": -1,
+        "waker_start_ticks": 535367
+      },
+      "waker_tid": 16901,
+      "waking_ns": 5353687540187,
+      "window_commit_ns": 5353389941691,
+      "window_id": 3
+    },
+    "tool/timer": {
+      "capture_done_ns": 5353691114544,
+      "close_hook_entry_ns": 5353935178633,
+      "enqueue_ns": 5353691115496,
+      "frames_leaf_to_root": [
+        null,
+        "bpf_trace_run1",
+        "__bpf_trace_sched_wakeup_template",
+        "try_to_wake_up",
+        "wake_up_process",
+        "hrtimer_wakeup",
+        "__hrtimer_run_queues",
+        "hrtimer_interrupt",
+        "__sysvec_apic_timer_interrupt",
+        "sysvec_apic_timer_interrupt",
+        "asm_sysvec_apic_timer_interrupt"
+      ],
+      "next_step": "PreModelRequest",
+      "next_step_entry_ns": 5354246858240,
+      "opening_hook_pid": 16886,
+      "opening_hook_write_ns": 5353486636842,
+      "path": "timer",
+      "phase": "tool",
+      "running_ns": 5353698416628,
+      "seq": 345,
+      "stack_id": 160,
+      "stack_id_seen_in_prior_enqueue": false,
+      "target_pid": 16643,
+      "target_tid": 16647,
+      "tool_item": {
+        "item_completed_received_ns": 5353830149250,
+        "item_started_received_ns": 5353763180132,
+        "item_type": "command_execution",
+        "post_tool_entry_ns": 5353935178633,
+        "tool_name": "Bash"
+      },
+      "waker_pid": 16640,
+      "waker_role": {
+        "role": "unattributed_context",
+        "sampled_programs": [],
+        "target_depth": -1,
+        "waker_start_ticks": 534419
+      },
+      "waker_tid": 16640,
+      "waking_ns": 5353691109274,
+      "window_commit_ns": 5353480686751,
+      "window_id": 4
+    }
+  },
+  "ok": true,
+  "path_capture": {
+    "capture_errors": {},
+    "captured_enqueues": 3445,
+    "depth_limited_stacks": 0,
+    "invalid_ids": 0,
+    "lookup_failures": 0,
+    "missing_context": 0,
+    "observed_enqueues": 3445,
+    "referenced_stacks": 13,
+    "stack_capacity": 2048,
+    "stack_depth": 48,
+    "symbol_status": "ok",
+    "type": "wake_path_summary",
+    "unresolved_frames": 13
+  },
+  "path_role_counts": [
+    {
+      "counts": {
+        "coordinator": 82
+      },
+      "path": "eventfd",
+      "phase": "continuation"
+    },
+    {
+      "counts": {
+        "closing_hook_helper": 10
+      },
+      "path": "exec_mm_release",
+      "phase": "continuation"
+    },
+    {
+      "counts": {
+        "opening_hook_helper": 8
+      },
+      "path": "exit_fd_release",
+      "phase": "continuation"
+    },
+    {
+      "counts": {
+        "coordinator": 51
+      },
+      "path": "futex",
+      "phase": "continuation"
+    },
+    {
+      "counts": {
+        "closing_hook_helper": 30,
+        "other_agent_hook_helper": 9,
+        "unattributed_context": 36
+      },
+      "path": "inotify_epoll",
+      "phase": "continuation"
+    },
+    {
+      "counts": {
+        "direct_descendant": 21
+      },
+      "path": "pipe_write",
+      "phase": "continuation"
+    },
+    {
+      "counts": {
+        "unattributed_context": 1
+      },
+      "path": "timer",
+      "phase": "continuation"
+    },
+    {
+      "counts": {
+        "coordinator": 1049
+      },
+      "path": "eventfd",
+      "phase": "model"
+    },
+    {
+      "counts": {
+        "closing_hook_helper": 12
+      },
+      "path": "exec_mm_release",
+      "phase": "model"
+    },
+    {
+      "counts": {
+        "opening_hook_helper": 12
+      },
+      "path": "exit_fd_release",
+      "phase": "model"
+    },
+    {
+      "counts": {
+        "coordinator": 401
+      },
+      "path": "futex",
+      "phase": "model"
+    },
+    {
+      "counts": {
+        "closing_hook_helper": 32,
+        "other_agent_hook_helper": 78,
+        "unattributed_context": 752
+      },
+      "path": "inotify_epoll",
+      "phase": "model"
+    },
+    {
+      "counts": {
+        "unattributed_context": 216
+      },
+      "path": "tcp_readable_epoll",
+      "phase": "model"
+    },
+    {
+      "counts": {
+        "unattributed_context": 25
+      },
+      "path": "timer",
+      "phase": "model"
+    },
+    {
+      "counts": {
+        "coordinator": 238
+      },
+      "path": "eventfd",
+      "phase": "tool"
+    },
+    {
+      "counts": {
+        "closing_hook_helper": 10,
+        "direct_descendant": 12
+      },
+      "path": "exec_mm_release",
+      "phase": "tool"
+    },
+    {
+      "counts": {
+        "direct_descendant": 10,
+        "opening_hook_helper": 9
+      },
+      "path": "exit_fd_release",
+      "phase": "tool"
+    },
+    {
+      "counts": {
+        "coordinator": 65
+      },
+      "path": "futex",
+      "phase": "tool"
+    },
+    {
+      "counts": {
+        "closing_hook_helper": 28,
+        "direct_descendant": 13,
+        "nested_descendant": 61,
+        "other_agent_hook_helper": 9,
+        "unattributed_context": 140
+      },
+      "path": "inotify_epoll",
+      "phase": "tool"
+    },
+    {
+      "counts": {
+        "nested_descendant": 7,
+        "unattributed_context": 2
+      },
+      "path": "pipe_write",
+      "phase": "tool"
+    },
+    {
+      "counts": {
+        "direct_descendant": 8
+      },
+      "path": "socket_writable_epoll",
+      "phase": "tool"
+    },
+    {
+      "counts": {
+        "unattributed_context": 1
+      },
+      "path": "splice_to_pipe_epoll",
+      "phase": "tool"
+    },
+    {
+      "counts": {
+        "nested_descendant": 1,
+        "unattributed_context": 6
+      },
+      "path": "timer",
+      "phase": "tool"
+    }
+  ],
+  "prior_id_scope": "Same attachment only. A prior enqueue with this stack ID occurred before the current wake. This optimistic retrospective count excludes classification and map-update delays.",
+  "real_boosts_applied": false,
+  "registered_agents": 2,
+  "scheduler_stats": {
+    "boost_dispatch": 0,
+    "boost_request_ready": 0,
+    "boost_response_ready": 0,
+    "dispatch": 123732,
+    "enqueue": 20073,
+    "exit": 1,
+    "expired": 0,
+    "fairness_turn": 0,
+    "id_mismatch": 0,
+    "init": 1,
+    "no_credit": 0,
+    "nonwake": 0,
+    "normal_dispatch": 20073,
+    "normal_enqueue": 20073,
+    "running": 20883,
+    "runtime_budget_exhausted": 0,
+    "runtime_running": 3445,
+    "runtime_trace_dropped": 0,
+    "runtime_wake": 3445,
+    "select_cpu": 0,
+    "trace_dropped": 0,
+    "wake_observed": 0
+  },
+  "selection": {
+    "descendant_exit_in_tool": {
+      "all_phase_pairs": 620,
+      "candidate_pairs": 10,
+      "candidate_pairs_with_prior_id": 10,
+      "first_wake_to_cli_completion_receipt": {
+        "count": 8,
+        "max_ns": 325239223,
+        "median_ns": 31342826.0,
+        "min_ns": 28402646,
+        "p95_ns": 325239223
+      },
+      "first_wake_to_closing_hook_entry": {
+        "count": 8,
+        "max_ns": 413465307,
+        "median_ns": 128515794.0,
+        "min_ns": 104222170,
+        "p95_ns": 413465307
+      },
+      "last_wake_to_cli_completion_receipt": {
+        "count": 8,
+        "max_ns": 40226325,
+        "median_ns": 29679761.0,
+        "min_ns": 28245459,
+        "p95_ns": 40226325
+      },
+      "last_wake_to_closing_hook_entry": {
+        "count": 8,
+        "max_ns": 145255708,
+        "median_ns": 114057601.0,
+        "min_ns": 104222170,
+        "p95_ns": 145255708
+      },
+      "next_steps_all_windows": {
+        "PreModelRequest": 10
+      },
+      "next_steps_with_candidate": {
+        "PreModelRequest": 8
+      },
+      "pairs_between_hook_markers": 598,
+      "phase_windows": 10,
+      "phase_windows_with_tool_item": 10,
+      "relative_to_cli_item": {
+        "between_start_and_completion_receipt": 10
+      },
+      "window_first_candidates_with_prior_id": 8,
+      "windows_with_candidate": 8
+    },
+    "opening_hook_exit_in_continuation": {
+      "all_phase_pairs": 248,
+      "candidate_pairs": 8,
+      "candidate_pairs_with_prior_id": 8,
+      "first_wake_to_closing_hook_entry": {
+        "count": 8,
+        "max_ns": 229838195,
+        "median_ns": 214267181.0,
+        "min_ns": 185953213,
+        "p95_ns": 229838195
+      },
+      "last_wake_to_closing_hook_entry": {
+        "count": 8,
+        "max_ns": 229838195,
+        "median_ns": 214267181.0,
+        "min_ns": 185953213,
+        "p95_ns": 229838195
+      },
+      "next_steps_all_windows": {
+        "PreModelRequest": 10
+      },
+      "next_steps_with_candidate": {
+        "PreModelRequest": 8
+      },
+      "pairs_between_hook_markers": 227,
+      "phase_windows": 10,
+      "window_first_candidates_with_prior_id": 8,
+      "windows_with_candidate": 8
+    },
+    "tcp_readable_epoll_in_model": {
+      "all_phase_pairs": 2577,
+      "candidate_pairs": 216,
+      "candidate_pairs_with_prior_id": 214,
+      "first_wake_to_closing_hook_entry": {
+        "count": 12,
+        "max_ns": 14500980014,
+        "median_ns": 1908675325.0,
+        "min_ns": 454003400,
+        "p95_ns": 14500980014
+      },
+      "last_wake_to_closing_hook_entry": {
+        "count": 12,
+        "max_ns": 154045651,
+        "median_ns": 110810316.5,
+        "min_ns": 100786875,
+        "p95_ns": 154045651
+      },
+      "next_steps_all_windows": {
+        "PreToolUse": 10,
+        "Stop": 2
+      },
+      "next_steps_with_candidate": {
+        "PreToolUse": 10,
+        "Stop": 2
+      },
+      "pairs_between_hook_markers": 2546,
+      "phase_windows": 12,
+      "window_first_candidates_with_prior_id": 11,
+      "windows_with_candidate": 12
+    }
+  },
+  "socket_inventory": {
+    "error_counts": {
+      "FileNotFoundError": 1
+    },
+    "incomplete_samples": 1,
+    "interpretation": "Established TCP sockets owned by the target and registered for EPOLLIN during point samples. Individual wakes lack a socket identifier.",
+    "model_samples_by_candidate_count": {
+      "1": 47
+    },
+    "model_windows": [
+      {
+        "complete_samples": 3,
+        "max_candidates": 1,
+        "min_candidates": 1,
+        "target_pid": 16643,
+        "window_id": 2
+      },
+      {
+        "complete_samples": 2,
+        "max_candidates": 1,
+        "min_candidates": 1,
+        "target_pid": 16643,
+        "window_id": 8
+      },
+      {
+        "complete_samples": 2,
+        "max_candidates": 1,
+        "min_candidates": 1,
+        "target_pid": 16643,
+        "window_id": 13
+      },
+      {
+        "complete_samples": 11,
+        "max_candidates": 1,
+        "min_candidates": 1,
+        "target_pid": 16643,
+        "window_id": 17
+      },
+      {
+        "complete_samples": 2,
+        "max_candidates": 1,
+        "min_candidates": 1,
+        "target_pid": 16643,
+        "window_id": 20
+      },
+      {
+        "complete_samples": 2,
+        "max_candidates": 1,
+        "min_candidates": 1,
+        "target_pid": 16643,
+        "window_id": 26
+      },
+      {
+        "complete_samples": 2,
+        "max_candidates": 1,
+        "min_candidates": 1,
+        "target_pid": 16644,
+        "window_id": 1
+      },
+      {
+        "complete_samples": 2,
+        "max_candidates": 1,
+        "min_candidates": 1,
+        "target_pid": 16644,
+        "window_id": 7
+      },
+      {
+        "complete_samples": 15,
+        "max_candidates": 1,
+        "min_candidates": 1,
+        "target_pid": 16644,
+        "window_id": 14
+      },
+      {
+        "complete_samples": 1,
+        "max_candidates": 1,
+        "min_candidates": 1,
+        "target_pid": 16644,
+        "window_id": 23
+      },
+      {
+        "complete_samples": 3,
+        "max_candidates": 1,
+        "min_candidates": 1,
+        "target_pid": 16644,
+        "window_id": 29
+      },
+      {
+        "complete_samples": 2,
+        "max_candidates": 1,
+        "min_candidates": 1,
+        "target_pid": 16644,
+        "window_id": 32
+      }
+    ],
+    "model_windows_with_samples": 12,
+    "sample_elapsed_ns_sum": 173525020,
+    "samples": 73
+  },
+  "verified_pairs": 3445,
+  "wake_to_capture_done": {
+    "count": 3445,
+    "max_ns": 23835,
+    "median_ns": 3406,
+    "min_ns": 1483,
+    "p95_ns": 9668
+  },
+  "windows": {
+    "1": {
+      "candidates": {
+        "tcp_readable_epoll_in_model": {
+          "first_candidate_id_seen_earlier": false,
+          "first_seq": 133,
+          "first_waking_ns": 5350938286119,
+          "last_seq": 257,
+          "last_waking_ns": 5352774767689,
+          "pairs": 10,
+          "prior_id_pairs": 9,
+          "tids": [
+            16649
+          ]
+        }
+      },
+      "close_event": "PostModelRequest",
+      "close_hook_entry_ns": 5352907148985,
+      "next_step": "PreToolUse",
+      "next_step_entry_ns": 5353340924832,
+      "open_event": "PreModelRequest",
+      "pairs_between_hook_markers": 142,
+      "paths": {
+        "eventfd": 58,
+        "exec_mm_release": 1,
+        "exit_fd_release": 1,
+        "futex": 35,
+        "inotify_epoll": 40,
+        "tcp_readable_epoll": 10
+      },
+      "phase": "model",
+      "prior_id_pairs": 140,
+      "target_pid": 16644,
+      "tool_name": null
+    },
+    "2": {
+      "candidates": {
+        "tcp_readable_epoll_in_model": {
+          "first_candidate_id_seen_earlier": true,
+          "first_seq": 134,
+          "first_waking_ns": 5350941561722,
+          "last_seq": 265,
+          "last_waking_ns": 5352827706993,
+          "pairs": 9,
+          "prior_id_pairs": 9,
+          "tids": [
+            16647
+          ]
+        }
+      },
+      "close_event": "PostModelRequest",
+      "close_hook_entry_ns": 5352981752644,
+      "next_step": "PreToolUse",
+      "next_step_entry_ns": 5353425779633,
+      "open_event": "PreModelRequest",
+      "pairs_between_hook_markers": 143,
+      "paths": {
+        "eventfd": 56,
+        "exec_mm_release": 1,
+        "exit_fd_release": 1,
+        "futex": 34,
+        "inotify_epoll": 42,
+        "tcp_readable_epoll": 9
+      },
+      "phase": "model",
+      "prior_id_pairs": 141,
+      "target_pid": 16643,
+      "tool_name": null
+    },
+    "3": {
+      "candidates": {
+        "descendant_exit_in_tool": {
+          "first_candidate_id_seen_earlier": true,
+          "first_seq": 354,
+          "first_waking_ns": 5353739933760,
+          "last_seq": 354,
+          "last_waking_ns": 5353739933760,
+          "pairs": 1,
+          "prior_id_pairs": 1,
+          "relative_to_cli_item": {
+            "between_start_and_completion_receipt": 1
+          },
+          "tids": [
+            16649
+          ]
+        }
+      },
+      "close_event": "PostToolUse",
+      "close_hook_entry_ns": 5353870738480,
+      "next_step": "PreModelRequest",
+      "next_step_entry_ns": 5354231066310,
+      "open_event": "PreToolUse",
+      "pairs_between_hook_markers": 47,
+      "paths": {
+        "eventfd": 15,
+        "exec_mm_release": 2,
+        "exit_fd_release": 2,
+        "futex": 6,
+        "inotify_epoll": 22,
+        "pipe_write": 1,
+        "socket_writable_epoll": 1,
+        "splice_to_pipe_epoll": 1
+      },
+      "phase": "tool",
+      "prior_id_pairs": 47,
+      "target_pid": 16644,
+      "tool_item": {
+        "item_completed_received_ns": 5353772321709,
+        "item_started_received_ns": 5353682124504,
+        "item_type": "command_execution",
+        "post_tool_entry_ns": 5353870738480,
+        "tool_name": "Bash"
+      },
+      "tool_name": "Bash"
+    },
+    "4": {
+      "candidates": {
+        "descendant_exit_in_tool": {
+          "first_candidate_id_seen_earlier": true,
+          "first_seq": 362,
+          "first_waking_ns": 5353789922925,
+          "last_seq": 362,
+          "last_waking_ns": 5353789922925,
+          "pairs": 1,
+          "prior_id_pairs": 1,
+          "relative_to_cli_item": {
+            "between_start_and_completion_receipt": 1
+          },
+          "tids": [
+            16647
+          ]
+        }
+      },
+      "close_event": "PostToolUse",
+      "close_hook_entry_ns": 5353935178633,
+      "next_step": "PreModelRequest",
+      "next_step_entry_ns": 5354246858240,
+      "open_event": "PreToolUse",
+      "pairs_between_hook_markers": 45,
+      "paths": {
+        "eventfd": 16,
+        "exec_mm_release": 2,
+        "exit_fd_release": 2,
+        "futex": 4,
+        "inotify_epoll": 21,
+        "socket_writable_epoll": 1,
+        "timer": 1
+      },
+      "phase": "tool",
+      "prior_id_pairs": 46,
+      "target_pid": 16643,
+      "tool_item": {
+        "item_completed_received_ns": 5353830149250,
+        "item_started_received_ns": 5353763180132,
+        "item_type": "command_execution",
+        "post_tool_entry_ns": 5353935178633,
+        "tool_name": "Bash"
+      },
+      "tool_name": "Bash"
+    },
+    "5": {
+      "candidates": {},
+      "close_event": "PreModelRequest",
+      "close_hook_entry_ns": 5354231066310,
+      "next_step": "PreModelRequest",
+      "next_step_entry_ns": 5354231066310,
+      "open_event": "PostToolUse",
+      "pairs_between_hook_markers": 25,
+      "paths": {
+        "eventfd": 11,
+        "exec_mm_release": 1,
+        "futex": 5,
+        "inotify_epoll": 10,
+        "pipe_write": 3
+      },
+      "phase": "continuation",
+      "prior_id_pairs": 30,
+      "target_pid": 16644,
+      "tool_name": "Bash"
+    },
+    "6": {
+      "candidates": {
+        "opening_hook_exit_in_continuation": {
+          "first_candidate_id_seen_earlier": true,
+          "first_seq": 389,
+          "first_waking_ns": 5354017020045,
+          "last_seq": 389,
+          "last_waking_ns": 5354017020045,
+          "pairs": 1,
+          "prior_id_pairs": 1,
+          "tids": [
+            16647
+          ]
+        }
+      },
+      "close_event": "PreModelRequest",
+      "close_hook_entry_ns": 5354246858240,
+      "next_step": "PreModelRequest",
+      "next_step_entry_ns": 5354246858240,
+      "open_event": "PostToolUse",
+      "pairs_between_hook_markers": 25,
+      "paths": {
+        "eventfd": 9,
+        "exec_mm_release": 1,
+        "exit_fd_release": 1,
+        "futex": 5,
+        "inotify_epoll": 9,
+        "pipe_write": 2
+      },
+      "phase": "continuation",
+      "prior_id_pairs": 27,
+      "target_pid": 16643,
+      "tool_name": "Bash"
+    },
+    "7": {
+      "candidates": {
+        "tcp_readable_epoll_in_model": {
+          "first_candidate_id_seen_earlier": true,
+          "first_seq": 556,
+          "first_waking_ns": 5354802542273,
+          "last_seq": 642,
+          "last_waking_ns": 5355895462986,
+          "pairs": 5,
+          "prior_id_pairs": 5,
+          "tids": [
+            16649
+          ]
+        }
+      },
+      "close_event": "PostModelRequest",
+      "close_hook_entry_ns": 5356024195193,
+      "next_step": "PreToolUse",
+      "next_step_entry_ns": 5356335728694,
+      "open_event": "PreModelRequest",
+      "pairs_between_hook_markers": 108,
+      "paths": {
+        "eventfd": 45,
+        "exec_mm_release": 1,
+        "exit_fd_release": 1,
+        "futex": 30,
+        "inotify_epoll": 28,
+        "tcp_readable_epoll": 5
+      },
+      "phase": "model",
+      "prior_id_pairs": 110,
+      "target_pid": 16644,
+      "tool_name": null
+    },
+    "8": {
+      "candidates": {
+        "tcp_readable_epoll_in_model": {
+          "first_candidate_id_seen_earlier": true,
+          "first_seq": 553,
+          "first_waking_ns": 5354781451741,
+          "last_seq": 626,
+          "last_waking_ns": 5355785831595,
+          "pairs": 7,
+          "prior_id_pairs": 7,
+          "tids": [
+            16647
+          ]
+        }
+      },
+      "close_event": "PostModelRequest",
+      "close_hook_entry_ns": 5355886618470,
+      "next_step": "PreToolUse",
+      "next_step_entry_ns": 5356213557953,
+      "open_event": "PreModelRequest",
+      "pairs_between_hook_markers": 103,
+      "paths": {
+        "eventfd": 42,
+        "exec_mm_release": 1,
+        "exit_fd_release": 1,
+        "futex": 30,
+        "inotify_epoll": 24,
+        "tcp_readable_epoll": 7
+      },
+      "phase": "model",
+      "prior_id_pairs": 105,
+      "target_pid": 16643,
+      "tool_name": null
+    },
+    "9": {
+      "candidates": {},
+      "close_event": "PostToolUse",
+      "close_hook_entry_ns": 5356703368948,
+      "next_step": "PreModelRequest",
+      "next_step_entry_ns": 5357038043682,
+      "open_event": "PreToolUse",
+      "pairs_between_hook_markers": 47,
+      "paths": {
+        "eventfd": 18,
+        "exec_mm_release": 2,
+        "exit_fd_release": 1,
+        "futex": 5,
+        "inotify_epoll": 20,
+        "socket_writable_epoll": 1
+      },
+      "phase": "tool",
+      "prior_id_pairs": 47,
+      "target_pid": 16643,
+      "tool_item": {
+        "item_completed_received_ns": 5356590138533,
+        "item_started_received_ns": 5356530357795,
+        "item_type": "command_execution",
+        "post_tool_entry_ns": 5356703368948,
+        "tool_name": "Bash"
+      },
+      "tool_name": "Bash"
+    },
+    "10": {
+      "candidates": {
+        "descendant_exit_in_tool": {
+          "first_candidate_id_seen_earlier": true,
+          "first_seq": 757,
+          "first_waking_ns": 5356843867276,
+          "last_seq": 757,
+          "last_waking_ns": 5356843867276,
+          "pairs": 1,
+          "prior_id_pairs": 1,
+          "relative_to_cli_item": {
+            "between_start_and_completion_receipt": 1
+          },
+          "tids": [
+            16649
+          ]
+        }
+      },
+      "close_event": "PostToolUse",
+      "close_hook_entry_ns": 5356970094144,
+      "next_step": "PreModelRequest",
+      "next_step_entry_ns": 5357306260234,
+      "open_event": "PreToolUse",
+      "pairs_between_hook_markers": 55,
+      "paths": {
+        "eventfd": 24,
+        "exec_mm_release": 2,
+        "exit_fd_release": 2,
+        "futex": 6,
+        "inotify_epoll": 25,
+        "socket_writable_epoll": 1
+      },
+      "phase": "tool",
+      "prior_id_pairs": 60,
+      "target_pid": 16644,
+      "tool_item": {
+        "item_completed_received_ns": 5356872269922,
+        "item_started_received_ns": 5356635118351,
+        "item_type": "command_execution",
+        "post_tool_entry_ns": 5356970094144,
+        "tool_name": "Bash"
+      },
+      "tool_name": "Bash"
+    },
+    "11": {
+      "candidates": {},
+      "close_event": "PreModelRequest",
+      "close_hook_entry_ns": 5357038043682,
+      "next_step": "PreModelRequest",
+      "next_step_entry_ns": 5357038043682,
+      "open_event": "PostToolUse",
+      "pairs_between_hook_markers": 26,
+      "paths": {
+        "eventfd": 10,
+        "exec_mm_release": 1,
+        "futex": 5,
+        "inotify_epoll": 11,
+        "pipe_write": 2
+      },
+      "phase": "continuation",
+      "prior_id_pairs": 29,
+      "target_pid": 16643,
+      "tool_name": "Bash"
+    },
+    "12": {
+      "candidates": {
+        "opening_hook_exit_in_continuation": {
+          "first_candidate_id_seen_earlier": true,
+          "first_seq": 796,
+          "first_waking_ns": 5357081083869,
+          "last_seq": 796,
+          "last_waking_ns": 5357081083869,
+          "pairs": 1,
+          "prior_id_pairs": 1,
+          "tids": [
+            16649
+          ]
+        }
+      },
+      "close_event": "PreModelRequest",
+      "close_hook_entry_ns": 5357306260234,
+      "next_step": "PreModelRequest",
+      "next_step_entry_ns": 5357306260234,
+      "open_event": "PostToolUse",
+      "pairs_between_hook_markers": 24,
+      "paths": {
+        "eventfd": 8,
+        "exec_mm_release": 1,
+        "exit_fd_release": 1,
+        "futex": 6,
+        "inotify_epoll": 8,
+        "pipe_write": 3,
+        "timer": 1
+      },
+      "phase": "continuation",
+      "prior_id_pairs": 28,
+      "target_pid": 16644,
+      "tool_name": "Bash"
+    },
+    "13": {
+      "candidates": {
+        "tcp_readable_epoll_in_model": {
+          "first_candidate_id_seen_earlier": true,
+          "first_seq": 925,
+          "first_waking_ns": 5357609328865,
+          "last_seq": 1036,
+          "last_waking_ns": 5359043521717,
+          "pairs": 7,
+          "prior_id_pairs": 7,
+          "tids": [
+            16647
+          ]
+        }
+      },
+      "close_event": "PostModelRequest",
+      "close_hook_entry_ns": 5359144634998,
+      "next_step": "PreToolUse",
+      "next_step_entry_ns": 5359396782456,
+      "open_event": "PreModelRequest",
+      "pairs_between_hook_markers": 122,
+      "paths": {
+        "eventfd": 48,
+        "exec_mm_release": 1,
+        "exit_fd_release": 1,
+        "futex": 31,
+        "inotify_epoll": 36,
+        "tcp_readable_epoll": 7
+      },
+      "phase": "model",
+      "prior_id_pairs": 124,
+      "target_pid": 16643,
+      "tool_name": null
+    },
+    "14": {
+      "candidates": {
+        "tcp_readable_epoll_in_model": {
+          "first_candidate_id_seen_earlier": true,
+          "first_seq": 961,
+          "first_waking_ns": 5357818571863,
+          "last_seq": 2251,
+          "last_waking_ns": 5372173685716,
+          "pairs": 78,
+          "prior_id_pairs": 77,
+          "tids": [
+            16649
+          ]
+        }
+      },
+      "close_event": "PostModelRequest",
+      "close_hook_entry_ns": 5372319551877,
+      "next_step": "PreToolUse",
+      "next_step_entry_ns": 5372602775408,
+      "open_event": "PreModelRequest",
+      "pairs_between_hook_markers": 704,
+      "paths": {
+        "eventfd": 296,
+        "exec_mm_release": 1,
+        "exit_fd_release": 1,
+        "futex": 39,
+        "inotify_epoll": 281,
+        "tcp_readable_epoll": 78,
+        "timer": 10
+      },
+      "phase": "model",
+      "prior_id_pairs": 705,
+      "target_pid": 16644,
+      "tool_name": null
+    },
+    "15": {
+      "candidates": {
+        "descendant_exit_in_tool": {
+          "first_candidate_id_seen_earlier": true,
+          "first_seq": 1141,
+          "first_waking_ns": 5359783162033,
+          "last_seq": 1141,
+          "last_waking_ns": 5359783162033,
+          "pairs": 1,
+          "prior_id_pairs": 1,
+          "relative_to_cli_item": {
+            "between_start_and_completion_receipt": 1
+          },
+          "tids": [
+            16647
+          ]
+        }
+      },
+      "close_event": "PostToolUse",
+      "close_hook_entry_ns": 5359887384203,
+      "next_step": "PreModelRequest",
+      "next_step_entry_ns": 5360149535896,
+      "open_event": "PreToolUse",
+      "pairs_between_hook_markers": 46,
+      "paths": {
+        "eventfd": 17,
+        "exec_mm_release": 2,
+        "exit_fd_release": 2,
+        "futex": 6,
+        "inotify_epoll": 18,
+        "pipe_write": 1,
+        "socket_writable_epoll": 1,
+        "timer": 1
+      },
+      "phase": "tool",
+      "prior_id_pairs": 48,
+      "target_pid": 16643,
+      "tool_item": {
+        "item_completed_received_ns": 5359813459736,
+        "item_started_received_ns": 5359650110783,
+        "item_type": "command_execution",
+        "post_tool_entry_ns": 5359887384203,
+        "tool_name": "Bash"
+      },
+      "tool_name": "Bash"
+    },
+    "16": {
+      "candidates": {
+        "opening_hook_exit_in_continuation": {
+          "first_candidate_id_seen_earlier": true,
+          "first_seq": 1165,
+          "first_waking_ns": 5359950893730,
+          "last_seq": 1165,
+          "last_waking_ns": 5359950893730,
+          "pairs": 1,
+          "prior_id_pairs": 1,
+          "tids": [
+            16647
+          ]
+        }
+      },
+      "close_event": "PreModelRequest",
+      "close_hook_entry_ns": 5360149535896,
+      "next_step": "PreModelRequest",
+      "next_step_entry_ns": 5360149535896,
+      "open_event": "PostToolUse",
+      "pairs_between_hook_markers": 21,
+      "paths": {
+        "eventfd": 8,
+        "exec_mm_release": 1,
+        "exit_fd_release": 1,
+        "futex": 5,
+        "inotify_epoll": 6,
+        "pipe_write": 2
+      },
+      "phase": "continuation",
+      "prior_id_pairs": 23,
+      "target_pid": 16643,
+      "tool_name": "Bash"
+    },
+    "17": {
+      "candidates": {
+        "tcp_readable_epoll_in_model": {
+          "first_candidate_id_seen_earlier": true,
+          "first_seq": 1295,
+          "first_waking_ns": 5361189299835,
+          "last_seq": 2031,
+          "last_waking_ns": 5370802554226,
+          "pairs": 57,
+          "prior_id_pairs": 57,
+          "tids": [
+            16647
+          ]
+        }
+      },
+      "close_event": "PostModelRequest",
+      "close_hook_entry_ns": 5370913246770,
+      "next_step": "PreToolUse",
+      "next_step_entry_ns": 5371192814018,
+      "open_event": "PreModelRequest",
+      "pairs_between_hook_markers": 444,
+      "paths": {
+        "eventfd": 180,
+        "exec_mm_release": 1,
+        "exit_fd_release": 1,
+        "futex": 31,
+        "inotify_epoll": 166,
+        "tcp_readable_epoll": 57,
+        "timer": 8
+      },
+      "phase": "model",
+      "prior_id_pairs": 444,
+      "target_pid": 16643,
+      "tool_name": null
+    },
+    "18": {
+      "candidates": {
+        "descendant_exit_in_tool": {
+          "first_candidate_id_seen_earlier": true,
+          "first_seq": 2150,
+          "first_waking_ns": 5371618888407,
+          "last_seq": 2207,
+          "last_waking_ns": 5371914900719,
+          "pairs": 2,
+          "prior_id_pairs": 2,
+          "relative_to_cli_item": {
+            "between_start_and_completion_receipt": 2
+          },
+          "tids": [
+            16647
+          ]
+        }
+      },
+      "close_event": "PostToolUse",
+      "close_hook_entry_ns": 5372032353714,
+      "next_step": "PreModelRequest",
+      "next_step_entry_ns": 5372327338236,
+      "open_event": "PreToolUse",
+      "pairs_between_hook_markers": 86,
+      "paths": {
+        "eventfd": 38,
+        "exec_mm_release": 3,
+        "exit_fd_release": 3,
+        "futex": 10,
+        "inotify_epoll": 33,
+        "pipe_write": 2
+      },
+      "phase": "tool",
+      "prior_id_pairs": 89,
+      "target_pid": 16643,
+      "tool_item": {
+        "item_completed_received_ns": 5371944127630,
+        "item_started_received_ns": 5371352158712,
+        "item_type": "file_change",
+        "post_tool_entry_ns": 5372032353714,
+        "tool_name": "apply_patch"
+      },
+      "tool_name": "apply_patch"
+    },
+    "19": {
+      "candidates": {
+        "opening_hook_exit_in_continuation": {
+          "first_candidate_id_seen_earlier": true,
+          "first_seq": 2235,
+          "first_waking_ns": 5372098288319,
+          "last_seq": 2235,
+          "last_waking_ns": 5372098288319,
+          "pairs": 1,
+          "prior_id_pairs": 1,
+          "tids": [
+            16647
+          ]
+        }
+      },
+      "close_event": "PreModelRequest",
+      "close_hook_entry_ns": 5372327338236,
+      "next_step": "PreModelRequest",
+      "next_step_entry_ns": 5372327338236,
+      "open_event": "PostToolUse",
+      "pairs_between_hook_markers": 25,
+      "paths": {
+        "eventfd": 9,
+        "exec_mm_release": 1,
+        "exit_fd_release": 1,
+        "futex": 5,
+        "inotify_epoll": 9,
+        "pipe_write": 2
+      },
+      "phase": "continuation",
+      "prior_id_pairs": 27,
+      "target_pid": 16643,
+      "tool_name": "apply_patch"
+    },
+    "20": {
+      "candidates": {
+        "tcp_readable_epoll_in_model": {
+          "first_candidate_id_seen_earlier": true,
+          "first_seq": 2387,
+          "first_waking_ns": 5372910612962,
+          "last_seq": 2545,
+          "last_waking_ns": 5373880428038,
+          "pairs": 7,
+          "prior_id_pairs": 7,
+          "tids": [
+            16647
+          ]
+        }
+      },
+      "close_event": "PostModelRequest",
+      "close_hook_entry_ns": 5373991356127,
+      "next_step": "PreToolUse",
+      "next_step_entry_ns": 5374223385558,
+      "open_event": "PreModelRequest",
+      "pairs_between_hook_markers": 141,
+      "paths": {
+        "eventfd": 58,
+        "exec_mm_release": 1,
+        "exit_fd_release": 1,
+        "futex": 30,
+        "inotify_epoll": 44,
+        "tcp_readable_epoll": 7
+      },
+      "phase": "model",
+      "prior_id_pairs": 141,
+      "target_pid": 16643,
+      "tool_name": null
+    },
+    "21": {
+      "candidates": {
+        "descendant_exit_in_tool": {
+          "first_candidate_id_seen_earlier": true,
+          "first_seq": 2395,
+          "first_waking_ns": 5372971873132,
+          "last_seq": 2447,
+          "last_waking_ns": 5373253893100,
+          "pairs": 2,
+          "prior_id_pairs": 2,
+          "relative_to_cli_item": {
+            "between_start_and_completion_receipt": 2
+          },
+          "tids": [
+            16649
+          ]
+        }
+      },
+      "close_event": "PostToolUse",
+      "close_hook_entry_ns": 5373362666391,
+      "next_step": "PreModelRequest",
+      "next_step_entry_ns": 5373645053192,
+      "open_event": "PreToolUse",
+      "pairs_between_hook_markers": 73,
+      "paths": {
+        "eventfd": 32,
+        "exec_mm_release": 3,
+        "exit_fd_release": 3,
+        "futex": 10,
+        "inotify_epoll": 26,
+        "pipe_write": 2
+      },
+      "phase": "tool",
+      "prior_id_pairs": 76,
+      "target_pid": 16644,
+      "tool_item": {
+        "item_completed_received_ns": 5373282138559,
+        "item_started_received_ns": 5372707167007,
+        "item_type": "file_change",
+        "post_tool_entry_ns": 5373362666391,
+        "tool_name": "apply_patch"
+      },
+      "tool_name": "apply_patch"
+    },
+    "22": {
+      "candidates": {
+        "opening_hook_exit_in_continuation": {
+          "first_candidate_id_seen_earlier": true,
+          "first_seq": 2467,
+          "first_waking_ns": 5373436537418,
+          "last_seq": 2467,
+          "last_waking_ns": 5373436537418,
+          "pairs": 1,
+          "prior_id_pairs": 1,
+          "tids": [
+            16649
+          ]
+        }
+      },
+      "close_event": "PreModelRequest",
+      "close_hook_entry_ns": 5373645053192,
+      "next_step": "PreModelRequest",
+      "next_step_entry_ns": 5373645053192,
+      "open_event": "PostToolUse",
+      "pairs_between_hook_markers": 21,
+      "paths": {
+        "eventfd": 8,
+        "exec_mm_release": 1,
+        "exit_fd_release": 1,
+        "futex": 5,
+        "inotify_epoll": 6,
+        "pipe_write": 2
+      },
+      "phase": "continuation",
+      "prior_id_pairs": 23,
+      "target_pid": 16644,
+      "tool_name": "apply_patch"
+    },
+    "23": {
+      "candidates": {
+        "tcp_readable_epoll_in_model": {
+          "first_candidate_id_seen_earlier": true,
+          "first_seq": 2693,
+          "first_waking_ns": 5374997283814,
+          "last_seq": 2757,
+          "last_waking_ns": 5375342834398,
+          "pairs": 4,
+          "prior_id_pairs": 4,
+          "tids": [
+            16649
+          ]
+        }
+      },
+      "close_event": "PostModelRequest",
+      "close_hook_entry_ns": 5375451287214,
+      "next_step": "PreToolUse",
+      "next_step_entry_ns": 5375683604459,
+      "open_event": "PreModelRequest",
+      "pairs_between_hook_markers": 134,
+      "paths": {
+        "eventfd": 57,
+        "exec_mm_release": 1,
+        "exit_fd_release": 1,
+        "futex": 30,
+        "inotify_epoll": 43,
+        "tcp_readable_epoll": 4
+      },
+      "phase": "model",
+      "prior_id_pairs": 136,
+      "target_pid": 16644,
+      "tool_name": null
+    },
+    "24": {
+      "candidates": {
+        "descendant_exit_in_tool": {
+          "first_candidate_id_seen_earlier": true,
+          "first_seq": 2636,
+          "first_waking_ns": 5374606009156,
+          "last_seq": 2636,
+          "last_waking_ns": 5374606009156,
+          "pairs": 1,
+          "prior_id_pairs": 1,
+          "relative_to_cli_item": {
+            "between_start_and_completion_receipt": 1
+          },
+          "tids": [
+            16647
+          ]
+        }
+      },
+      "close_event": "PostToolUse",
+      "close_hook_entry_ns": 5374716325389,
+      "next_step": "PreModelRequest",
+      "next_step_entry_ns": 5374987167778,
+      "open_event": "PreToolUse",
+      "pairs_between_hook_markers": 37,
+      "paths": {
+        "eventfd": 13,
+        "exec_mm_release": 2,
+        "exit_fd_release": 2,
+        "futex": 5,
+        "inotify_epoll": 14,
+        "socket_writable_epoll": 1,
+        "timer": 2
+      },
+      "phase": "tool",
+      "prior_id_pairs": 38,
+      "target_pid": 16643,
+      "tool_item": {
+        "item_completed_received_ns": 5374636141767,
+        "item_started_received_ns": 5374495106385,
+        "item_type": "command_execution",
+        "post_tool_entry_ns": 5374716325389,
+        "tool_name": "Bash"
+      },
+      "tool_name": "Bash"
+    },
+    "25": {
+      "candidates": {
+        "opening_hook_exit_in_continuation": {
+          "first_candidate_id_seen_earlier": true,
+          "first_seq": 2659,
+          "first_waking_ns": 5374789505401,
+          "last_seq": 2659,
+          "last_waking_ns": 5374789505401,
+          "pairs": 1,
+          "prior_id_pairs": 1,
+          "tids": [
+            16647
+          ]
+        }
+      },
+      "close_event": "PreModelRequest",
+      "close_hook_entry_ns": 5374987167778,
+      "next_step": "PreModelRequest",
+      "next_step_entry_ns": 5374987167778,
+      "open_event": "PostToolUse",
+      "pairs_between_hook_markers": 22,
+      "paths": {
+        "eventfd": 7,
+        "exec_mm_release": 1,
+        "exit_fd_release": 1,
+        "futex": 5,
+        "inotify_epoll": 6,
+        "pipe_write": 2
+      },
+      "phase": "continuation",
+      "prior_id_pairs": 22,
+      "target_pid": 16643,
+      "tool_name": "Bash"
+    },
+    "26": {
+      "candidates": {
+        "tcp_readable_epoll_in_model": {
+          "first_candidate_id_seen_earlier": true,
+          "first_seq": 2785,
+          "first_waking_ns": 5375492908513,
+          "last_seq": 3120,
+          "last_waking_ns": 5377530460273,
+          "pairs": 13,
+          "prior_id_pairs": 13,
+          "tids": [
+            16647
+          ]
+        }
+      },
+      "close_event": "PostModelRequest",
+      "close_hook_entry_ns": 5377640394616,
+      "next_step": "Stop",
+      "next_step_entry_ns": 5377823679221,
+      "open_event": "PreModelRequest",
+      "pairs_between_hook_markers": 224,
+      "paths": {
+        "eventfd": 93,
+        "exec_mm_release": 1,
+        "exit_fd_release": 1,
+        "futex": 40,
+        "inotify_epoll": 75,
+        "tcp_readable_epoll": 13,
+        "timer": 3
+      },
+      "phase": "model",
+      "prior_id_pairs": 226,
+      "target_pid": 16643,
+      "tool_name": null
+    },
+    "27": {
+      "candidates": {},
+      "close_event": "PostToolUse",
+      "close_hook_entry_ns": 5376368705021,
+      "next_step": "PreModelRequest",
+      "next_step_entry_ns": 5376668070993,
+      "open_event": "PreToolUse",
+      "pairs_between_hook_markers": 94,
+      "paths": {
+        "eventfd": 36,
+        "exec_mm_release": 2,
+        "exit_fd_release": 1,
+        "futex": 7,
+        "inotify_epoll": 42,
+        "pipe_write": 3,
+        "socket_writable_epoll": 1,
+        "timer": 2
+      },
+      "phase": "tool",
+      "prior_id_pairs": 94,
+      "target_pid": 16644,
+      "tool_item": {
+        "item_completed_received_ns": 5376223235880,
+        "item_started_received_ns": 5375956089448,
+        "item_type": "command_execution",
+        "post_tool_entry_ns": 5376368705021,
+        "tool_name": "Bash"
+      },
+      "tool_name": "Bash"
+    },
+    "28": {
+      "candidates": {
+        "opening_hook_exit_in_continuation": {
+          "first_candidate_id_seen_earlier": true,
+          "first_seq": 2979,
+          "first_waking_ns": 5376448052405,
+          "last_seq": 2979,
+          "last_waking_ns": 5376448052405,
+          "pairs": 1,
+          "prior_id_pairs": 1,
+          "tids": [
+            16649
+          ]
+        }
+      },
+      "close_event": "PreModelRequest",
+      "close_hook_entry_ns": 5376668070993,
+      "next_step": "PreModelRequest",
+      "next_step_entry_ns": 5376668070993,
+      "open_event": "PostToolUse",
+      "pairs_between_hook_markers": 20,
+      "paths": {
+        "eventfd": 6,
+        "exec_mm_release": 1,
+        "exit_fd_release": 1,
+        "futex": 5,
+        "inotify_epoll": 5,
+        "pipe_write": 2
+      },
+      "phase": "continuation",
+      "prior_id_pairs": 20,
+      "target_pid": 16644,
+      "tool_name": "Bash"
+    },
+    "29": {
+      "candidates": {
+        "tcp_readable_epoll_in_model": {
+          "first_candidate_id_seen_earlier": true,
+          "first_seq": 3095,
+          "first_waking_ns": 5377240223414,
+          "last_seq": 3192,
+          "last_waking_ns": 5378979178614,
+          "pairs": 6,
+          "prior_id_pairs": 6,
+          "tids": [
+            16649
+          ]
+        }
+      },
+      "close_event": "PostModelRequest",
+      "close_hook_entry_ns": 5379088711198,
+      "next_step": "PreToolUse",
+      "next_step_entry_ns": 5379322722100,
+      "open_event": "PreModelRequest",
+      "pairs_between_hook_markers": 143,
+      "paths": {
+        "eventfd": 58,
+        "exec_mm_release": 1,
+        "exit_fd_release": 1,
+        "futex": 32,
+        "inotify_epoll": 42,
+        "tcp_readable_epoll": 6,
+        "timer": 3
+      },
+      "phase": "model",
+      "prior_id_pairs": 143,
+      "target_pid": 16644,
+      "tool_name": null
+    },
+    "30": {
+      "candidates": {
+        "descendant_exit_in_tool": {
+          "first_candidate_id_seen_earlier": true,
+          "first_seq": 3258,
+          "first_waking_ns": 5379845938123,
+          "last_seq": 3258,
+          "last_waking_ns": 5379845938123,
+          "pairs": 1,
+          "prior_id_pairs": 1,
+          "relative_to_cli_item": {
+            "between_start_and_completion_receipt": 1
+          },
+          "tids": [
+            16649
+          ]
+        }
+      },
+      "close_event": "PostToolUse",
+      "close_hook_entry_ns": 5379956600330,
+      "next_step": "PreModelRequest",
+      "next_step_entry_ns": 5380210352978,
+      "open_event": "PreToolUse",
+      "pairs_between_hook_markers": 68,
+      "paths": {
+        "eventfd": 29,
+        "exec_mm_release": 2,
+        "exit_fd_release": 1,
+        "futex": 6,
+        "inotify_epoll": 30,
+        "socket_writable_epoll": 1,
+        "timer": 1
+      },
+      "phase": "tool",
+      "prior_id_pairs": 70,
+      "target_pid": 16644,
+      "tool_item": {
+        "item_completed_received_ns": 5379875124288,
+        "item_started_received_ns": 5379595126377,
+        "item_type": "command_execution",
+        "post_tool_entry_ns": 5379956600330,
+        "tool_name": "Bash"
+      },
+      "tool_name": "Bash"
+    },
+    "31": {
+      "candidates": {
+        "opening_hook_exit_in_continuation": {
+          "first_candidate_id_seen_earlier": true,
+          "first_seq": 3273,
+          "first_waking_ns": 5380024399765,
+          "last_seq": 3273,
+          "last_waking_ns": 5380024399765,
+          "pairs": 1,
+          "prior_id_pairs": 1,
+          "tids": [
+            16649
+          ]
+        }
+      },
+      "close_event": "PreModelRequest",
+      "close_hook_entry_ns": 5380210352978,
+      "next_step": "PreModelRequest",
+      "next_step_entry_ns": 5380210352978,
+      "open_event": "PostToolUse",
+      "pairs_between_hook_markers": 18,
+      "paths": {
+        "eventfd": 6,
+        "exec_mm_release": 1,
+        "exit_fd_release": 1,
+        "futex": 5,
+        "inotify_epoll": 5,
+        "pipe_write": 1
+      },
+      "phase": "continuation",
+      "prior_id_pairs": 19,
+      "target_pid": 16644,
+      "tool_name": "Bash"
+    },
+    "32": {
+      "candidates": {
+        "tcp_readable_epoll_in_model": {
+          "first_candidate_id_seen_earlier": true,
+          "first_seq": 3346,
+          "first_waking_ns": 5380722323764,
+          "last_seq": 3417,
+          "last_waking_ns": 5382677946236,
+          "pairs": 13,
+          "prior_id_pairs": 13,
+          "tids": [
+            16649
+          ]
+        }
+      },
+      "close_event": "PostModelRequest",
+      "close_hook_entry_ns": 5382802156517,
+      "next_step": "Stop",
+      "next_step_entry_ns": 5383031353943,
+      "open_event": "PreModelRequest",
+      "pairs_between_hook_markers": 138,
+      "paths": {
+        "eventfd": 58,
+        "exec_mm_release": 1,
+        "exit_fd_release": 1,
+        "futex": 39,
+        "inotify_epoll": 41,
+        "tcp_readable_epoll": 13,
+        "timer": 1
+      },
+      "phase": "model",
+      "prior_id_pairs": 154,
+      "target_pid": 16644,
+      "tool_name": null
+    }
+  }
+}

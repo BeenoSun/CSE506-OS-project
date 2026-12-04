@@ -1,0 +1,16 @@
+{
+  "implementation_files": [
+    "ring.c",
+    "ring.h"
+  ],
+  "name": "ringbuffer",
+  "prompt_sha256": "254f3c0b0fba6713a6cca735cb37a97e49d0fb06390466f2557442b07740cc59",
+  "public_test_command": "make test",
+  "source_sha256": {
+    "Makefile": "5c4102644fc65f2ad243a66dc7220ee3c03b12a29cbc2a0a126728a45958e898",
+    "README.md": "cf1fa9714d9c03bb722e2a6e51ee65128a2db9e1c9820295de6c9c8ed2570d8c",
+    "ring.c": "d3c8c2011ea2613d1ca4f5bebd126f985b22d7fb778ae6523e6090abe25267b7",
+    "ring.h": "0abc4018c7c924b4bd1220e6fe961cb351392b27540b00907ec81b15dbf0dcbd",
+    "test_ring.c": "8a381b84e0a88eda2fcf1543a6647d52b261eeb6ceee70e7093b80b0c6f6d887"
+  }
+}

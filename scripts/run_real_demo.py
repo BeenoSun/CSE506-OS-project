@@ -164,7 +164,7 @@ def classify_stderr(chunk):
 
 def run_task(args, account, environment, project, runtime_socket, private_dir,
              task_index, stream, overall_deadline, *, command_override=None,
-             prompt_hash=None, max_requests=0, sample_descendants=False):
+             prompt_hash=None, max_requests=0, sample_descendants=False, sample_sockets=False):
     task_id = task_index + 1
     command = command_override or codex_command(args.codex, project, args.output / "hooks.jsonl", runtime_socket, task_index)
     launch_read, launch_write = os.pipe()
@@ -185,6 +185,7 @@ def run_task(args, account, environment, project, runtime_socket, private_dir,
     valid_start, timed_out, budget_exhausted = False, False, False
     next_budget_check = time.monotonic()
     next_tree_snapshot, sampled_processes = time.monotonic(), {}
+    next_socket_snapshot = time.monotonic()
     snapshots = iter((0.25, 1, 3, 10, 30, 50))
     next_snapshot = next(snapshots, None)
     deadline = min(time.monotonic() + args.task_timeout, overall_deadline)
@@ -199,6 +200,10 @@ def run_task(args, account, environment, project, runtime_socket, private_dir,
         launch_write = -1
         while selector.get_map():
             now = time.monotonic()
+            if sample_sockets and now >= next_socket_snapshot:
+                from socket_inventory import snapshot_sockets
+                emit(stream, snapshot_sockets(process.pid, task_id))
+                next_socket_snapshot = now + 1
             if sample_descendants and now >= next_tree_snapshot:
                 from restricted_processes import snapshot_tree
                 tree = snapshot_tree(process.pid)

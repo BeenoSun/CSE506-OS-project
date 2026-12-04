@@ -1,0 +1,205 @@
+{
+  "trials": {
+    "followup01-control": {
+      "workloads": [
+        {
+          "workload": "intervals",
+          "wall_ms": 38049.053,
+          "windows": {
+            "continuation": 5,
+            "model": 6,
+            "tool": 5
+          },
+          "wall_ms_by_published_phase": {
+            "continuation": 1492.836,
+            "model": 23631.041,
+            "tool": 3310.236
+          },
+          "outside_published_windows_ms": 9614.941
+        },
+        {
+          "workload": "ledger",
+          "wall_ms": 40838.319,
+          "windows": {
+            "continuation": 4,
+            "model": 5,
+            "tool": 4
+          },
+          "wall_ms_by_published_phase": {
+            "continuation": 1502.581,
+            "model": 27371.353,
+            "tool": 3170.677
+          },
+          "outside_published_windows_ms": 8793.708
+        }
+      ],
+      "concurrent_task_span_ms": 40841.058,
+      "completed_wake_enqueue_run_pairs": 3500,
+      "waking_to_enqueue": {
+        "n": 3500,
+        "median_ns": 1603.0,
+        "p95_ns": 4098,
+        "total_ns": 6597110
+      },
+      "enqueue_to_running": {
+        "n": 3500,
+        "median_ns": 5976965.0,
+        "p95_ns": 10965373,
+        "total_ns": 23313833995
+      },
+      "runtime_ring_payload_bytes": 448000,
+      "scheduler_jsonl_bytes": 1472872,
+      "wake_capture_interval": null,
+      "socket_inventory_elapsed": null
+    },
+    "followup01-paths-1": {
+      "workloads": [
+        {
+          "workload": "intervals",
+          "wall_ms": 33835.3,
+          "windows": {
+            "continuation": 5,
+            "model": 6,
+            "tool": 5
+          },
+          "wall_ms_by_published_phase": {
+            "continuation": 1445.464,
+            "model": 21384.539,
+            "tool": 2782.61
+          },
+          "outside_published_windows_ms": 8222.686
+        },
+        {
+          "workload": "ledger",
+          "wall_ms": 39043.251,
+          "windows": {
+            "continuation": 5,
+            "model": 6,
+            "tool": 5
+          },
+          "wall_ms_by_published_phase": {
+            "continuation": 1464.873,
+            "model": 26196.842,
+            "tool": 3249.711
+          },
+          "outside_published_windows_ms": 8131.825
+        }
+      ],
+      "concurrent_task_span_ms": 39044.303,
+      "completed_wake_enqueue_run_pairs": 3445,
+      "waking_to_enqueue": {
+        "n": 3445,
+        "median_ns": 4439,
+        "p95_ns": 11652,
+        "total_ns": 19258265
+      },
+      "enqueue_to_running": {
+        "n": 3445,
+        "median_ns": 5979808,
+        "p95_ns": 9919054,
+        "total_ns": 22422310435
+      },
+      "runtime_ring_payload_bytes": 606320,
+      "scheduler_jsonl_bytes": 2185944,
+      "wake_capture_interval": {
+        "n": 3445,
+        "median_ns": 3406,
+        "p95_ns": 9668,
+        "total_ns": 15122284
+      },
+      "socket_inventory_elapsed": {
+        "n": 73,
+        "median_ns": 2413816,
+        "p95_ns": 2825794,
+        "total_ns": 173525020
+      },
+      "stack_dictionary_entries": 13,
+      "stack_capture_errno_counts": {}
+    },
+    "followup01-paths-2": {
+      "workloads": [
+        {
+          "workload": "ringbuffer",
+          "wall_ms": 28205.746,
+          "windows": {
+            "continuation": 4,
+            "model": 5,
+            "tool": 4
+          },
+          "wall_ms_by_published_phase": {
+            "continuation": 1181.837,
+            "model": 16231.972,
+            "tool": 3030.778
+          },
+          "outside_published_windows_ms": 7761.159
+        },
+        {
+          "workload": "intervals",
+          "wall_ms": 33901.227,
+          "windows": {
+            "continuation": 5,
+            "model": 6,
+            "tool": 5
+          },
+          "wall_ms_by_published_phase": {
+            "continuation": 1443.264,
+            "model": 21351.182,
+            "tool": 3161.126
+          },
+          "outside_published_windows_ms": 7945.655
+        }
+      ],
+      "concurrent_task_span_ms": 33901.227,
+      "completed_wake_enqueue_run_pairs": 3239,
+      "waking_to_enqueue": {
+        "n": 3239,
+        "median_ns": 4288,
+        "p95_ns": 11332,
+        "total_ns": 17403190
+      },
+      "enqueue_to_running": {
+        "n": 3239,
+        "median_ns": 5973656,
+        "p95_ns": 10962884,
+        "total_ns": 21132420117
+      },
+      "runtime_ring_payload_bytes": 570064,
+      "scheduler_jsonl_bytes": 2054507,
+      "wake_capture_interval": {
+        "n": 3239,
+        "median_ns": 3256,
+        "p95_ns": 9187,
+        "total_ns": 13656603
+      },
+      "socket_inventory_elapsed": {
+        "n": 62,
+        "median_ns": 2457469.0,
+        "p95_ns": 2795307,
+        "total_ns": 150092570
+      },
+      "stack_dictionary_entries": 13,
+      "stack_capture_errno_counts": {}
+    }
+  },
+  "definitions": {
+    "wall": "Each workload spans the runner’s task start and finish. Concurrent trial span is earliest start to latest finish. Per-phase wall time is summed separately for each agent from BEGIN commit to END publication. Remainder includes unobserved gaps, startup and teardown. Milliseconds are rounded after summing.",
+    "cohort": "Every paired enqueue and first running event on one registered agent TID inside a published window, including all phases and wake paths. One sample per enqueue. Waking-to-enqueue and enqueue-to-running use BPF CLOCK_MONOTONIC. P95 uses nearest rank. Median averages the central pair for even counts.",
+    "wake_capture_interval": "Elapsed between the waking timestamp after the TGID map lookup and the timestamp after identity, task storage, bounded ancestry and bpf_get_stackid, including error returns. Omits work on either side of those reads. Only observable with wake paths enabled.",
+    "socket_inventory_elapsed": "Elapsed runner time for each attempted procfs socket scan including incomplete samples. The sampler runs roughly once a second per target and is outside the wake path. Elapsed time includes descheduling.",
+    "comparison": "Control used the previous 64-byte observer with the current CLI configuration. Only compare workloads shared by two trials. Concurrent model runtime, model replies, generated tool calls, kernel wake mix and host load can differ across runs. Wall times and wake latencies do not isolate overhead.",
+    "bytes": "Runtime ring payload uses the number of emitted enqueue and running records times the compiled struct size. It excludes ring bookkeeping, other event types and JSON. The on-disk scheduler log includes dictionaries, markers and statistics."
+  },
+  "instrumentation_limits": {
+    "control_runtime_trace_record_bytes": 64,
+    "followup_runtime_trace_record_bytes": 88,
+    "max_wake_stacks": 2048,
+    "frames_per_stack": 48,
+    "stack_slot_bytes": 8,
+    "max_stack_map_frame_payload_bytes": 786432,
+    "new_loader_stack_map_entries_when_wake_paths_disabled": 1,
+    "max_ancestry_parent_hops": 4,
+    "wake_pairs_per_target_window_cap": 2048,
+    "runtime_ring_capacity_bytes": 1048576,
+    "bounds_scope": "Frame payload excludes kernel map metadata, task storage, transient post-detach symbol resolution and allocator overhead. Final resident memory and whole-system CPU cost were not profiled."
+  }
+}

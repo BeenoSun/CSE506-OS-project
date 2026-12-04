@@ -12,6 +12,7 @@ import json
 import os
 from pathlib import Path
 import pwd
+import re
 import shlex
 import signal
 import subprocess
@@ -121,7 +122,7 @@ def launch_agent(index, name, args, account, env, directory, runtime_socket, dea
         result = run_task(child_args, account, env, project, runtime_socket, private,
                           index, log, deadline, command_override=command,
                           prompt_hash=fixture["prompt_sha256"], max_requests=args.max_requests,
-                          sample_descendants=True)
+                          sample_descendants=True, sample_sockets=args.wake_paths)
     # Acceptance executes model-edited code only as the selected non-root user.
     # Its own process groups/timeouts bound generated code, and only fixed
     # public implementation filenames are copied into its independent test dir.
@@ -149,6 +150,8 @@ def main():
     parser.add_argument("--task-timeout", type=float, default=180)
     parser.add_argument("--max-requests", type=int, default=16)
     parser.add_argument("--cpu", type=int)
+    parser.add_argument("--wake-paths", action="store_true",
+                        help="record kernel stack IDs at target wakeups and their symbol names")
     args = parser.parse_args()
     if os.geteuid() != 0 or args.uid <= 0:
         parser.error("root runner and non-root target UID required")
@@ -164,8 +167,14 @@ def main():
     args.cpu = min(allowed) if args.cpu is None else args.cpu
     if args.cpu not in allowed:
         parser.error("CPU outside allowed affinity")
-    args.output.mkdir(parents=True, exist_ok=False)
     env = user_environment(account)
+    version_probe = subprocess.run([str(args.codex), "--version"], capture_output=True,
+        text=True, timeout=10, stdin=subprocess.DEVNULL, env=env,
+        user=account.pw_uid, group=account.pw_gid, extra_groups=[])
+    version = re.fullmatch(r"codex-cli ([0-9]+\.[0-9]+\.[0-9]+(?:[-+][\w.+-]+)?)", version_probe.stdout.strip())
+    if version_probe.returncode or not version:
+        parser.error("could not identify the installed Codex version")
+    args.output.mkdir(parents=True, exist_ok=False)
     result = {"ok": False, "synthetic": False, "observer_only": True, "uid": args.uid,
               "task_count": 0, "background_count": 0, "tasks": []}
     metadata = {"utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
@@ -173,7 +182,8 @@ def main():
                 "workloads": args.workloads, "task_timeout_seconds": args.task_timeout,
                 "max_model_attempts_per_agent": args.max_requests,
                 "model_budget_enforcement": "poll hook metadata every 250ms; an extra attempt may start before termination",
-                "restrictions": restrictions_manifest(), "config_arguments": config_arguments(),
+                "codex_version": version.group(1), "wake_paths": args.wake_paths,
+                "restrictions": restrictions_manifest(version.group(1)), "config_arguments": config_arguments(),
                 "sandbox": "workspace-write; command network disabled",
                 "hook_trust": "reviewed inline commands for this invocation only"}
     inputs = [ROOT / "Makefile", *ROOT.glob("src/*"), *ROOT.glob("scripts/*.py"),
@@ -196,6 +206,8 @@ def main():
             command = [str(ROOT / "build/scx_agent"), "--socket", str(directory / "control.sock"),
                        "--runtime-socket", runtime_socket, "--runtime-uid", str(args.uid),
                        "--duration", "240", "--no-boost"]
+            if args.wake_paths:
+                command.append("--wake-paths")
             metadata["loader_command"] = command
             loader = subprocess.Popen(command, stdout=scheduler_log, stderr=scheduler_err)
             backgrounds = []

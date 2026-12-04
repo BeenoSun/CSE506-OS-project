@@ -2,6 +2,7 @@
 #define _GNU_SOURCE
 #include <bpf/bpf.h>
 #include <bpf/libbpf.h>
+#include <ctype.h>
 #include <errno.h>
 #include <limits.h>
 #include <poll.h>
@@ -95,9 +96,138 @@ static int on_trace(void *context, void *data, size_t size)
     return 0;
 }
 
+/* Keep hot-path work to counting enqueue results. Resolve names only after
+ * detaching. Raw PCs never leave the privileged loader or appear in JSON.
+ */
+struct path_report {
+    bool seen[AGENT_WAKE_STACK_ENTRIES];
+    unsigned long long errors[4096], observed, captured, missing, invalid;
+};
+
+struct kernel_symbol {
+    __u64 address;
+    char *name; /* NULL also records a non-text boundary for lookup */
+};
+
+struct symbol_table {
+    struct kernel_symbol *symbols;
+    size_t count;
+    const char *status;
+};
+
+static int compare_symbols(const void *lhs, const void *rhs)
+{
+    const struct kernel_symbol *a = lhs, *b = rhs;
+    if (a->address != b->address) return a->address < b->address ? -1 : 1;
+    if (!a->name || !b->name) return (a->name != NULL) - (b->name != NULL);
+    return strcmp(a->name, b->name);
+}
+
+static bool permitted_symbol(const char *name)
+{
+    if ((!isalpha((unsigned char)*name) && *name != '_') ||
+        !strncmp(name, "bpf_prog_", 9) || strlen(name) >= 256) return false;
+    return strspn(name, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.$") == strlen(name);
+}
+
+static struct symbol_table load_symbols(void)
+{
+    struct symbol_table table = { .status = "unavailable" };
+    FILE *file = fopen("/proc/kallsyms", "re");
+    if (!file) return table;
+    size_t capacity = 0, line_size = 0;
+    char *line = NULL;
+    table.status = "ok";
+    while (getline(&line, &line_size, file) >= 0) {
+        __u64 address;
+        char type, name[512];
+        if (sscanf(line, "%llx %c %511s", &address, &type, name) != 3 || !address) continue;
+        if (table.count == capacity) {
+            if (capacity >= (1U << 20)) { table.status = "symbol_limit"; break; }
+            capacity = capacity ? capacity * 2 : 16384;
+            void *more = reallocarray(table.symbols, capacity, sizeof(*table.symbols));
+            if (!more) { table.status = "allocation_error"; break; }
+            table.symbols = more;
+        }
+        char *saved_name = NULL;
+        if (strchr("tTwW", type) && permitted_symbol(name)) {
+            saved_name = strdup(name);
+            if (!saved_name) { table.status = "allocation_error"; break; }
+        }
+        table.symbols[table.count++] = (struct kernel_symbol){address, saved_name};
+    }
+    if (ferror(file)) table.status = "read_error";
+    else if (!table.count && !strcmp(table.status, "ok")) table.status = "hidden_or_empty";
+    free(line);
+    fclose(file);
+    if (!strcmp(table.status, "ok"))
+        qsort(table.symbols, table.count, sizeof(*table.symbols), compare_symbols);
+    return table;
+}
+
+static const char *frame_symbol(const struct symbol_table *table, __u64 pc)
+{
+    if (strcmp(table->status, "ok")) return NULL;
+    size_t lo = 0, hi = table->count;
+    while (lo < hi) {
+        size_t mid = lo + (hi - lo) / 2;
+        if (table->symbols[mid].address <= pc) lo = mid + 1;
+        else hi = mid;
+    }
+    /* Do not carry an unrelated text symbol across a large layout gap or
+     * beyond the last known symbol. Keep uncertain frames explicitly null.
+     */
+    if (!lo || (lo == table->count && table->symbols[lo - 1].address != pc) ||
+        pc - table->symbols[lo - 1].address > 65536) return NULL;
+    return table->symbols[lo - 1].name;
+}
+
+static void emit_wake_paths(const struct path_report *report, int stack_fd)
+{
+    const struct symbol_table table = load_symbols();
+    unsigned int referenced = 0, lookup_failures = 0, unresolved_total = 0, limited_total = 0;
+    for (__u32 id = 0; id < AGENT_WAKE_STACK_ENTRIES; id++) {
+        if (!report->seen[id]) continue;
+        referenced++;
+        __u64 ips[AGENT_WAKE_STACK_DEPTH] = {0};
+        int lookup_errno = bpf_map_lookup_elem(stack_fd, &id, ips) ? errno : 0;
+        if (lookup_errno) lookup_failures++;
+        unsigned int depth = 0, unresolved = 0;
+        printf("{\"type\":\"wake_stack\",\"stack_id\":%u,\"frames\":[", id);
+        while (!lookup_errno && depth < AGENT_WAKE_STACK_DEPTH && ips[depth]) {
+            const char *name = frame_symbol(&table, ips[depth]);
+            if (depth) putchar(',');
+            if (name) json_string(name);
+            else { fputs("null", stdout); unresolved++; }
+            depth++;
+        }
+        bool limited = depth == AGENT_WAKE_STACK_DEPTH;
+        printf("],\"unresolved_frames\":%u,\"depth_limited\":%s,\"lookup_errno\":%d}\n",
+               unresolved, limited ? "true" : "false", lookup_errno);
+        unresolved_total += unresolved;
+        limited_total += limited;
+    }
+    printf("{\"type\":\"wake_path_summary\",\"stack_depth\":%u,\"stack_capacity\":%u,"
+           "\"observed_enqueues\":%llu,\"captured_enqueues\":%llu,\"missing_context\":%llu,"
+           "\"invalid_ids\":%llu,\"referenced_stacks\":%u,\"lookup_failures\":%u,"
+           "\"unresolved_frames\":%u,\"depth_limited_stacks\":%u,\"symbol_status\":\"%s\","
+           "\"capture_errors\":{", AGENT_WAKE_STACK_DEPTH, AGENT_WAKE_STACK_ENTRIES,
+           report->observed, report->captured, report->missing, report->invalid,
+           referenced, lookup_failures, unresolved_total, limited_total, table.status);
+    bool first = true;
+    for (unsigned int err = 1; err < 4096; err++) {
+        if (!report->errors[err]) continue;
+        printf("%s\"-%u\":%llu", first ? "" : ",", err, report->errors[err]);
+        first = false;
+    }
+    puts("}}");
+    for (size_t i = 0; i < table.count; i++) free(table.symbols[i].name);
+    free(table.symbols);
+}
+
 static int on_runtime_trace(void *context, void *data, size_t size)
 {
-    (void)context;
+    struct path_report *paths = context;
     if (size != sizeof(struct runtime_trace)) return -EINVAL;
     const struct runtime_trace *t = data;
     const char *kind = t->type == RUNTIME_TRACE_ENQUEUE ? "enqueue" :
@@ -105,9 +235,25 @@ static int on_runtime_trace(void *context, void *data, size_t size)
     if (!kind) return -EINVAL;
     printf("{\"type\":\"runtime_trace\",\"kind\":\"%s\",\"window_id\":%llu,"
            "\"seq\":%llu,\"ts_ns\":%llu,\"waking_ns\":%llu,\"pid\":%u,\"tid\":%u,"
-           "\"waker_pid\":%u,\"waker_tid\":%u,\"enq_flags\":%llu,\"boosted\":false}\n",
+           "\"waker_pid\":%u,\"waker_tid\":%u,\"enq_flags\":%llu,\"boosted\":false",
            kind, t->window_id, t->seq, t->ts_ns, t->waking_ns, t->tgid, t->tid,
            t->waker_tgid, t->waker_tid, t->enq_flags);
+    if (paths) {
+        int id = t->wake_stack_id;
+        printf(",\"wake_stack_id\":%d,\"wake_stack_done_ns\":%llu,"
+               "\"waker_start_ticks\":%llu,\"waker_target_depth\":%d",
+               id, t->wake_stack_done_ns, t->waker_start_ticks, t->waker_target_depth);
+        if (t->type == RUNTIME_TRACE_ENQUEUE) {
+            paths->observed++;
+            if (id >= 0 && id < AGENT_WAKE_STACK_ENTRIES) {
+                paths->seen[id] = true;
+                paths->captured++;
+            } else if (id == AGENT_WAKE_STACK_NONE) paths->missing++;
+            else if (id < 0 && id > -4096) paths->errors[-id]++;
+            else paths->invalid++;
+        }
+    }
+    puts("}");
     return 0;
 }
 
@@ -116,7 +262,7 @@ int main(int argc, char **argv)
 	const char *path = NULL, *runtime_path = NULL;
 	uid_t runtime_uid = (uid_t)-1;
 	unsigned long duration = 30;
-	bool boost = true;
+	bool boost = true, wake_paths = false;
 	for (int i = 1; i < argc; i++) {
 		if (!strcmp(argv[i], "--socket") && i + 1 < argc) path = argv[++i];
 		else if (!strcmp(argv[i], "--runtime-socket") && i + 1 < argc) runtime_path = argv[++i];
@@ -129,9 +275,10 @@ int main(int argc, char **argv)
 			char *end; errno = 0; duration = strtoul(argv[++i], &end, 10);
 			if (errno || !*argv[i] || *end || duration < 1 || duration > 3600) goto usage;
 		} else if (!strcmp(argv[i], "--no-boost")) boost = false;
+		else if (!strcmp(argv[i], "--wake-paths")) wake_paths = true;
 		else goto usage;
 	}
-	if (!path || (!!runtime_path != (runtime_uid != (uid_t)-1))) goto usage;
+	if (!path || (!!runtime_path != (runtime_uid != (uid_t)-1)) || (wake_paths && !runtime_path)) goto usage;
 	umask(077);
 	setvbuf(stdout, NULL, _IOLBF, 0);
 	libbpf_set_print(libbpf_log);
@@ -139,19 +286,24 @@ int main(int argc, char **argv)
 	int rc = 1, fd = -1, runtime_fd = -1, ncpu = libbpf_num_possible_cpus();
 	struct bpf_link *link = NULL, *waking_link = NULL;
 	struct ring_buffer *ring = NULL, *runtime_ring = NULL;
+	struct path_report *paths = wake_paths ? calloc(1, sizeof(*paths)) : NULL;
 	__u64 *values = ncpu > 0 ? calloc(ncpu, sizeof(*values)) : NULL;
 	struct scx_agent *skel = scx_agent__open();
-	if (!skel || !values) { fprintf(stderr, "open/allocate failed\n"); goto out; }
+	if (!skel || !values || (wake_paths && !paths)) { fprintf(stderr, "open/allocate failed\n"); goto out; }
 	long hz = sysconf(_SC_CLK_TCK);
 	if (hz <= 0 || 1000000000ULL % hz) { fprintf(stderr, "unsupported USER_HZ\n"); goto out; }
 	skel->rodata->user_hz = hz;
 	skel->rodata->boosts_enabled = boost;
+	skel->rodata->capture_wake_stacks = wake_paths;
+	if (!wake_paths && bpf_map__set_max_entries(skel->maps.wake_stacks, 1)) {
+		fprintf(stderr, "configure inactive wake stack map failed\n"); goto out;
+	}
 	bpf_program__set_autoload(skel->progs.runtime_waking, runtime_path != NULL);
 	if (scx_agent__load(skel)) { fprintf(stderr, "BPF load failed (root and host BPF access required)\n"); goto out; }
 	ring = ring_buffer__new(bpf_map__fd(skel->maps.events), on_trace, NULL, NULL);
 	if (!ring) { perror("trace ring buffer"); goto out; }
 	if (runtime_path) {
-        runtime_ring = ring_buffer__new(bpf_map__fd(skel->maps.runtime_events), on_runtime_trace, NULL, NULL);
+        runtime_ring = ring_buffer__new(bpf_map__fd(skel->maps.runtime_events), on_runtime_trace, paths, NULL);
         if (!runtime_ring) { perror("runtime trace ring"); goto out; }
         waking_link = bpf_program__attach(skel->progs.runtime_waking);
         if (!waking_link) { perror("runtime waking tracepoint"); goto out; }
@@ -167,8 +319,9 @@ int main(int argc, char **argv)
         }
     }
 	printf("{\"type\":\"attached\",\"protocol_version\":2,\"name\":\"agent_demo\",\"boosts_enabled\":%s,"
-	       "\"partial\":true,\"slice_ns\":%llu,\"lease_ns\":%llu,\"cooldown_ns\":%llu}\n",
-	       boost ? "true" : "false", (unsigned long long)AGENT_SLICE_NS, AGENT_LEASE_NS, AGENT_COOLDOWN_NS);
+	       "\"partial\":true,\"slice_ns\":%llu,\"lease_ns\":%llu,\"cooldown_ns\":%llu%s}\n",
+	       boost ? "true" : "false", (unsigned long long)AGENT_SLICE_NS, AGENT_LEASE_NS, AGENT_COOLDOWN_NS,
+	       wake_paths ? ",\"wake_paths\":true" : "");
 	__u64 deadline = now_ns() + duration * 1000000000ULL, next_stats = 0;
 	rc = 0;
 	while (!stop && !skel->bss->exit_kind && now_ns() < deadline) {
@@ -197,6 +350,7 @@ out:
         if (runtime_ring && ring_buffer__consume(runtime_ring) < 0) rc = 1;
 		if (ring_buffer__consume(ring) < 0) rc = 1;
 		if (emit_stats(skel, ncpu, values)) rc = 1;
+		if (paths) emit_wake_paths(paths, bpf_map__fd(skel->maps.wake_stacks));
 		printf("{\"type\":\"detached\",\"normal\":%s,\"exit_kind\":%u,\"exit_code\":%lld,\"exit_reason\":",
 		       rc ? "false" : "true", skel->bss->exit_kind, skel->bss->exit_code);
 		json_string(skel->bss->exit_reason); puts("}");
@@ -206,8 +360,9 @@ out:
 	ring_buffer__free(ring);
 	scx_agent__destroy(skel);
 	free(values);
+	free(paths);
 	return rc;
 usage:
-	fprintf(stderr, "Usage: %s --socket PATH [--duration 1..3600] [--no-boost] [--runtime-socket PATH --runtime-uid UID]\n", argv[0]);
+	fprintf(stderr, "Usage: %s --socket PATH [--duration 1..3600] [--no-boost] [--runtime-socket PATH --runtime-uid UID [--wake-paths]]\n", argv[0]);
 	return 2;
 }

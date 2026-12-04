@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Invocation-local Codex 0.167.1 settings for restricted coding experiments.
+"""Invocation-local Codex settings for restricted coding experiments.
 
 Use with ``exec --ignore-user-config``, an empty disposable project, the reviewed
 tool guard, and the existing unprivileged runner. These overrides neither edit
 the user's configuration nor replace managed requirements. They are deliberately
 not presented as proof that every requested restriction holds in a live run.
 
-Sources checked against the installed parser on 2026-11-11:
+Sources checked against the installed parsers for 0.167.1 and 0.169.0:
 https://learn.chatgpt.com/docs/config-file/config-reference
 https://learn.chatgpt.com/docs/hooks
 """
 
-TESTED_CODEX_VERSION = "0.167.1"
+TESTED_CODEX_VERSIONS = ("0.167.1", "0.169.0")
 
 # `unified_exec=false` is intentionally absent: this version ignores user
 # opt-outs. `parallel_tool_calls` and `model_supports_parallel_tool_calls` are
@@ -49,10 +49,11 @@ def config_arguments():
     return result
 
 
-def restrictions_manifest():
+def restrictions_manifest(installed_version):
     """Describe mechanisms and their limits, separately from live verification."""
     return {
-        "tested_codex_version": TESTED_CODEX_VERSION,
+        "installed_codex_version": installed_version,
+        "parser_tested_versions": list(TESTED_CODEX_VERSIONS),
         "configuration_scope": "single invocation; use exec --ignore-user-config",
         "no_subagents": {
             "configuration": "agents.enabled=false; features.multi_agent=false",

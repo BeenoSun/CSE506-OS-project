@@ -14,6 +14,11 @@
  */
 #define AGENT_RUNTIME_MAX_EVENTS 2048
 #define AGENT_RUNTIME_WINDOW_NS 120000000000ULL
+#define AGENT_WAKE_STACK_DEPTH 48
+#define AGENT_WAKE_STACK_ENTRIES 2048
+#define AGENT_WAKE_ANCESTOR_LIMIT 4
+/* Outside Linux's negative errno range returned by bpf_get_stackid(). */
+#define AGENT_WAKE_STACK_NONE (-4096)
 
 enum agent_phase {
 	AGENT_REQUEST_READY = 1,
@@ -80,12 +85,16 @@ struct runtime_trace {
 	__u32 waker_tgid;
 	__u32 waker_tid;
 	__u32 type;
-	__u32 reserved;
+	__s32 wake_stack_id;
 	__u64 enq_flags;
+	__u64 wake_stack_done_ns;
+	__u64 waker_start_ticks;
+	__s32 waker_target_depth;
+	__u32 reserved;
 };
 
 _Static_assert(sizeof(struct runtime_window) == 40, "runtime window ABI");
-_Static_assert(sizeof(struct runtime_trace) == 64, "runtime trace ABI");
+_Static_assert(sizeof(struct runtime_trace) == 88, "runtime trace ABI");
 
 enum agent_stat {
 	STAT_INIT,

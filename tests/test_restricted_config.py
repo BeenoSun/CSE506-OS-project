@@ -19,8 +19,8 @@ class InstalledConfigTests(unittest.TestCase):
     def setUpClass(cls):
         cls.codex = shutil.which("codex")
         result = subprocess.run([cls.codex, "--version"], capture_output=True, text=True, timeout=10)
-        if result.returncode or config.TESTED_CODEX_VERSION not in result.stdout:
-            raise unittest.SkipTest("compatibility checks target Codex 0.167.1")
+        if result.returncode or result.stdout.strip().removeprefix("codex-cli ") not in config.TESTED_CODEX_VERSIONS:
+            raise unittest.SkipTest("compatibility checks target known Codex versions")
 
     def parse(self, arguments):
         # This documented subcommand only validates/prints startup config. It
@@ -47,6 +47,18 @@ class InstalledConfigTests(unittest.TestCase):
         fields = next(line.split() for line in result.stdout.splitlines()
                       if line.startswith("unified_exec "))
         self.assertEqual(fields[-1], "true")
+
+    def test_effective_restrictions_enable_hooks_and_disable_native_tools(self):
+        # features list accepts -c overrides. Strict-config compatibility is
+        # checked separately through the parser above.
+        command = [self.codex, *config.config_arguments()[1:], "--enable", "hooks", "features", "list"]
+        result = subprocess.run(command, capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0)
+        flags = {fields[0]: fields[-1] for line in result.stdout.splitlines() if (fields := line.split())}
+        for name in ("multi_agent", "apps", "plugins", "browser_use", "computer_use", "image_generation",
+                     "goals", "memories", "async_compaction", "code_mode", "shell_snapshot"):
+            self.assertEqual(flags.get(name), "false", name)
+        self.assertEqual(flags.get("hooks"), "true")
 
 
 if __name__ == "__main__":

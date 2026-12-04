@@ -37,6 +37,7 @@ extern s32 scx_bpf_select_cpu_dfl(struct task_struct *p, s32 prev_cpu,
 
 const volatile __u64 user_hz = 100;
 const volatile bool boosts_enabled = true;
+const volatile bool capture_wake_stacks = false;
 
 __u32 exit_kind;
 __s64 exit_code;
@@ -94,6 +95,18 @@ struct {
 	__uint(max_entries, 1 << 20);
 } runtime_events SEC(".maps");
 
+/* A stack ID is stable for this map's lifetime. Leave REUSE_STACKID off so
+ * collisions report an errno and never silently replace a previously seen path.
+ * Raw frames stay in this unpinned map for the privileged loader to symbolize.
+ */
+struct {
+	__uint(type, BPF_MAP_TYPE_STACK_TRACE);
+	__uint(key_size, sizeof(__u32));
+	__uint(value_size, sizeof(__u64) * AGENT_WAKE_STACK_DEPTH);
+	__uint(max_entries, AGENT_WAKE_STACK_ENTRIES);
+	__uint(map_flags, BPF_F_RDONLY);
+} wake_stacks SEC(".maps");
+
 /* sched_waking metadata and an enqueue's pending first-running record are
  * separate, so a later map deletion does not erase an already captured pair.
  */
@@ -103,7 +116,10 @@ struct runtime_task_context {
 	__u32 waker_tgid;
 	__u32 waker_tid;
 	__u32 pending;
-	__u32 reserved;
+	__s32 wake_stack_id;
+	__u64 wake_stack_done_ns;
+	__u64 waker_start_ticks;
+	__s32 waker_target_depth;
 	struct runtime_trace next;
 };
 
@@ -163,6 +179,29 @@ static __always_inline void emit_runtime_trace(struct runtime_trace *record,
 	bpf_ringbuf_submit(trace, 0);
 }
 
+/* Compare process lifetimes through live task pointers. Record only the
+ * relationship to the target, including when the target's own thread wakes
+ * a peer. A reparented or deeper descendant can legitimately return -1.
+ */
+static __always_inline __s32 waker_target_depth(struct task_struct *leader,
+						struct task_struct *target)
+{
+#pragma unroll
+	for (int depth = 0; depth <= AGENT_WAKE_ANCESTOR_LIMIT; depth++) {
+		if (!leader)
+			break;
+		if (leader == target)
+			return depth;
+		if (depth == AGENT_WAKE_ANCESTOR_LIMIT || leader->tgid <= 1)
+			break;
+		struct task_struct *parent = leader->real_parent;
+		if (!parent)
+			break;
+		leader = parent->group_leader;
+	}
+	return -1;
+}
+
 /* Explicitly attached by the loader. This observes kernel wake context only;
  * it does not decide that a complete response or request continuation is ready.
  */
@@ -188,6 +227,16 @@ int BPF_PROG(runtime_waking, struct task_struct *p)
 	context->waking_ns = now;
 	context->waker_tgid = waker >> 32;
 	context->waker_tid = (__u32)waker;
+	if (capture_wake_stacks) {
+		struct task_struct *current = bpf_get_current_task_btf();
+		struct task_struct *leader = current->group_leader;
+		__u64 hz = user_hz;
+		context->waker_start_ticks = leader && hz && hz <= NSEC_PER_SEC ?
+			leader->start_boottime / (NSEC_PER_SEC / hz) : 0;
+		context->waker_target_depth = waker_target_depth(leader, p->group_leader);
+		context->wake_stack_id = bpf_get_stackid(ctx, &wake_stacks, 0);
+		context->wake_stack_done_ns = bpf_ktime_get_ns();
+	}
 	return 0;
 }
 
@@ -225,6 +274,10 @@ static __always_inline void observe_runtime_enqueue(struct task_struct *p, __u64
 		context->waking_ns = 0;
 		context->waker_tgid = 0;
 		context->waker_tid = 0;
+		context->wake_stack_id = AGENT_WAKE_STACK_NONE;
+		context->wake_stack_done_ns = 0;
+		context->waker_start_ticks = 0;
+		context->waker_target_depth = -1;
 		stat_inc(STAT_RUNTIME_TRACE_DROPPED);
 	}
 	if (context->pending)
@@ -237,6 +290,10 @@ static __always_inline void observe_runtime_enqueue(struct task_struct *p, __u64
 		.tid = p->pid,
 		.waker_tgid = context->waker_tgid,
 		.waker_tid = context->waker_tid,
+		.wake_stack_id = capture_wake_stacks ? context->wake_stack_id : AGENT_WAKE_STACK_NONE,
+		.wake_stack_done_ns = capture_wake_stacks ? context->wake_stack_done_ns : 0,
+		.waker_start_ticks = capture_wake_stacks ? context->waker_start_ticks : 0,
+		.waker_target_depth = capture_wake_stacks ? context->waker_target_depth : -1,
 		.enq_flags = flags,
 	};
 	/* Consume the wake context. A missing future tracepoint observation must
