@@ -28,10 +28,12 @@ from run_real_demo import (ROOT, emit, finish_background, process_ids, run_task,
 from restricted_processes import cleanup_sampled, snapshot_tree
 
 
-def command_for(codex, project, log, guard_state, runtime_socket, prompt):
-    hook = shlex.join([sys.executable, str(ROOT / "scripts/restricted_hook.py"),
-                      "--output", str(log), "--state", str(guard_state),
-                      "--socket", runtime_socket])
+def command_for(codex, project, log, guard_state, runtime_socket, prompt, *, classify_wakes=False):
+    hook_args = [sys.executable, str(ROOT / "scripts/restricted_hook.py"),
+                 "--output", str(log), "--state", str(guard_state), "--socket", runtime_socket]
+    if classify_wakes:
+        hook_args.append("--classify-wakes")
+    hook = shlex.join(hook_args)
     command = [str(codex), "--no-daemon", "-a", "never", "exec", "--ignore-user-config",
                "--ephemeral", "--skip-git-repo-check", "--sandbox", "workspace-write",
                "--json", "--dangerously-bypass-hook-trust", "--enable", "hooks",
@@ -115,7 +117,7 @@ def launch_agent(index, name, args, account, env, directory, runtime_socket, dea
     private.mkdir(mode=0o700)
     os.chown(private, account.pw_uid, account.pw_gid)
     command = command_for(args.codex, project, hook_log, private / "state.json",
-                          runtime_socket, prompt)
+                          runtime_socket, prompt, classify_wakes=args.classify_wakes)
     child_args = SimpleNamespace(codex=args.codex, cpu=args.cpu, output=evidence,
                                  task_timeout=args.task_timeout)
     with open(evidence / "tasks.jsonl", "w") as log:
@@ -152,7 +154,10 @@ def main():
     parser.add_argument("--cpu", type=int)
     parser.add_argument("--wake-paths", action="store_true",
                         help="record kernel stack IDs at target wakeups and their symbol names")
+    parser.add_argument("--classify-wakes", action="store_true",
+                        help="classify wake candidates before enqueue with phase binding (implies --wake-paths)")
     args = parser.parse_args()
+    args.wake_paths = args.wake_paths or args.classify_wakes
     if os.geteuid() != 0 or args.uid <= 0:
         parser.error("root runner and non-root target UID required")
     if not 30 <= args.task_timeout <= 180 or not 2 <= args.max_requests <= 16:
@@ -183,11 +188,12 @@ def main():
                 "max_model_attempts_per_agent": args.max_requests,
                 "model_budget_enforcement": "poll hook metadata every 250ms; an extra attempt may start before termination",
                 "codex_version": version.group(1), "wake_paths": args.wake_paths,
+                "classify_wakes": args.classify_wakes,
                 "restrictions": restrictions_manifest(version.group(1)), "config_arguments": config_arguments(),
                 "sandbox": "workspace-write; command network disabled",
                 "hook_trust": "reviewed inline commands for this invocation only"}
     inputs = [ROOT / "Makefile", *ROOT.glob("src/*"), *ROOT.glob("scripts/*.py"),
-              *ROOT.glob("tests/*.py"), ROOT / "build/scx_agent"]
+              *ROOT.glob("tests/*.py"), *ROOT.glob("tests/*.c"), ROOT / "build/scx_agent"]
     write_json(args.output / "source-sha256.json", {
         str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest()
         for p in sorted(inputs) if p.is_file()})
@@ -208,6 +214,8 @@ def main():
                        "--duration", "240", "--no-boost"]
             if args.wake_paths:
                 command.append("--wake-paths")
+            if args.classify_wakes:
+                command.append("--classify-wakes")
             metadata["loader_command"] = command
             loader = subprocess.Popen(command, stdout=scheduler_log, stderr=scheduler_err)
             backgrounds = []

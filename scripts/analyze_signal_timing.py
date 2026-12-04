@@ -24,21 +24,32 @@ EXIT_PATHS = {'exit_fd_release', 'child_exit_notify'}
 CHILD_ROLES = {'direct_descendant', 'nested_descendant'}
 
 
-def classify_stack(frames):
-    """Use ordered, specific kernel symbols; a missing symbol cannot imply a match."""
+def causal_frames(frames):
     names = []
     for frame in frames:
         if frame is None:
+            if names:
+                break  # An unresolved intervening frame could be an interrupt entry.
             continue
         name = frame.split('.', 1)[0]
         if name in INTERRUPT_ROOTS or name.startswith(('asm_sysvec_', 'asm_common_interrupt', 'asm_exc_')):
             break
         names.append(name)
+    return names
+
+
+def ordered_frames(names, *groups):
+    following = iter(names)
+    return all(any(name in group for name in following) for group in groups)
+
+
+def classify_stack(frames):
+    """Use ordered, specific kernel symbols; a missing symbol cannot imply a match."""
+    names = causal_frames(frames)
     if not names:
         return 'unresolved'
     def ordered(*groups):
-        following = iter(names)
-        return all(any(name in group for name in following) for group in groups)
+        return ordered_frames(names, *groups)
     poll = {'ep_poll_callback'}
     readable = {'sock_def_readable', 'tcp_data_ready'}
     if ordered(poll, readable, TCP_INPUT):
@@ -155,6 +166,101 @@ def distribution(values):
     values = sorted(values)
     return {'count': len(values), 'min_ns': values[0], 'median_ns': median(values),
             'p95_ns': values[(95 * len(values) + 99) // 100 - 1], 'max_ns': values[-1]}
+
+
+def verify_online_pairs(pairs, diagnostics):
+    """Check prospective decisions on both sides of every verified dispatch pair."""
+    counts = {0: 0, 1: 0, 2: 0}
+    for pair in pairs:
+        if diagnostics is None:
+            require(all(type(row.get('wake_candidate', 0)) is int and row.get('wake_candidate', 0) == 0
+                        for row in pair.values()), 'unexpected prospective candidate while disabled')
+            continue
+        enqueue, running = pair['enqueue'], pair['running']
+        decision = enqueue.get('wake_candidate')
+        require(type(decision) is int and decision in counts and type(running.get('wake_candidate')) is int
+                and running['wake_candidate'] == decision, 'invalid prospective candidate or changed before running')
+        counts[decision] += 1
+    if diagnostics is not None:
+        for code, counter in ((1, 'tcp_candidates'), (2, 'exit_pipe_candidates')):
+            require(type(diagnostics.get(counter)) is int and diagnostics[counter] == counts[code],
+                    'prospective candidate total differs from enqueue pairs')
+    return counts if diagnostics is not None else None
+
+
+ONLINE_RULES = {1: 'model_tcp_readable_epoll', 2: 'post_tool_helper_pipe_exit'}
+
+
+def online_report(pairs, stacks, windows, roles, diagnostics, seen, publications):
+    """Compare actual pre-enqueue decisions with symbolized stacks and independent hooks."""
+    counts = verify_online_pairs(pairs, diagnostics)
+    records = []
+    for pair in pairs:
+        enq, run = pair['enqueue'], pair['running']
+        window = windows[enq['window_id']]
+        role = roles.classify(enq)
+        names = stacks.get(enq['wake_stack_id'], {}).get('frames', [])
+        path = classify_stack(names)
+        expected = 0
+        if window['phase'] == 'model' and path == 'tcp_readable_epoll':
+            expected = 1
+        if (window['phase'] == 'continuation' and window['open']['event'] == 'PostToolUse'
+                and role['role'] == 'opening_hook_helper' and path == 'exit_fd_release'
+                and ordered_frames(causal_frames(names), {'ep_poll_callback'}, {'pipe_release'}, EXIT)):
+            expected = 2
+        sid, flag, done = enq['wake_stack_id'], enq['wake_candidate'], enq['wake_stack_done_ns']
+        publication = publications.get(sid)
+        if flag:
+            require(publication is not None and publication['class_id'] == flag and
+                    publication['update_begin_ns'] <= done, 'prospective decision precedes matching class publication')
+        if publication is None:
+            state = 'no_class_published'
+        elif done < publication['update_begin_ns']:
+            state = 'prior_id_awaiting_publication' if enq['seq'] in seen else 'cold_id'
+        elif enq['waking_ns'] <= publication['update_end_ns']:
+            state = 'overlapping_publication_interval'
+        else:
+            state = 'already_published'
+        records.append({'window_id': enq['window_id'], 'seq': enq['seq'], 'stack_id': sid,
+                        'phase': window['phase'], 'path': path, 'waker_role': role['role'],
+                        'target_pid': enq['pid'], 'target_tid': enq['tid'], 'waker_pid': enq['waker_pid'],
+                        'waker_start_ticks': enq['waker_start_ticks'], 'opening_hook_pid': window['open']['pid'],
+                        'expected': expected, 'observed': flag, 'prior_id': enq['seq'] in seen,
+                        'publication_state': state, 'class_publication': publication,
+                        'inside_hook_markers': window['open']['write_ns'] <= enq['waking_ns'] < window['close']['entry_ns'],
+                        'waking_ns': enq['waking_ns'], 'capture_done_ns': enq['wake_stack_done_ns'],
+                        'enqueue_ns': enq['ts_ns'], 'running_ns': run['ts_ns']})
+    rules = {}
+    for candidate, name in ONLINE_RULES.items():
+        rule = {}
+        for scope in ('published_window', 'between_hook_markers'):
+            scoped = [r for r in records if scope == 'published_window' or r['inside_hook_markers']]
+            flagged = [r for r in scoped if r['observed'] == candidate]
+            expected = [r for r in scoped if r['expected'] == candidate]
+            false_positives = [r for r in flagged if r['expected'] != candidate]
+            misses = [r for r in expected if r['observed'] != candidate]
+            rule[scope] = {'flagged_pairs': len(flagged), 'offline_path_pairs': len(expected),
+                           'matching_pairs': len(flagged) - len(false_positives), 'unexpected_flags': len(false_positives),
+                           'missed_pairs': len(misses), 'misses_with_prior_id': sum(r['prior_id'] for r in misses),
+                           'miss_publication_states': dict(Counter(r['publication_state'] for r in misses)),
+                           'flag_publication_states': dict(Counter(r['publication_state'] for r in flagged)),
+                           'flagged_windows': len({r['window_id'] for r in flagged}),
+                           'offline_path_windows': len({r['window_id'] for r in expected}),
+                           'boundary_outcomes': dict(Counter(windows[r['window_id']]['next']['event'] for r in flagged
+                                                           if windows[r['window_id']]['next'])),
+                           'window_boundary_outcomes': dict(Counter(windows[wid]['next']['event']
+                               for wid in {r['window_id'] for r in flagged} if windows[wid]['next'])),
+                           'wake_to_classification_done': distribution([r['capture_done_ns'] - r['waking_ns'] for r in flagged]),
+                           'classification_done_to_enqueue': distribution([r['enqueue_ns'] - r['capture_done_ns'] for r in flagged])}
+        rules[name] = rule
+    mismatches = [r for r in records if r['observed'] != r['expected']]
+    return {'loader': diagnostics, 'candidate_values': counts, 'rules': rules,
+            'publication_update_elapsed': distribution([p['update_end_ns'] - p['update_begin_ns']
+                                                       for p in publications.values()]),
+            'unexpected_flags': sum(r['observed'] != 0 for r in mismatches),
+            'mismatches': mismatches, 'first_flag_by_rule': {name: next((r for r in records
+                if r['observed'] == code), None) for code, name in ONLINE_RULES.items()},
+            'interpretation': 'Ground truth here is the symbolized kernel path and hook lifetime. An authenticated workflow boundary is the next observed operation. Application-level readiness is unobserved.'}
 
 
 def index_windows(agents):
@@ -296,7 +402,7 @@ def analyze(directory):
                 selection[name][position + '_wake_to_cli_completion_receipt'] = distribution(
                     [w['tool_item']['item_completed_received_ns'] - w['candidates'][name][marker]
                      for w in hits if w['tool_item'] is not None])
-    return {'ok': True, 'verified_pairs': verified['wake_running_pairs'], 'registered_agents': verified['agent_count'],
+    result = {'ok': True, 'verified_pairs': verified['wake_running_pairs'], 'registered_agents': verified['agent_count'],
             'scheduler_stats': verified['stats'], 'real_boosts_applied': False,
             'path_capture': diagnostics, 'wake_to_capture_done': distribution(costs),
             'capture_done_to_enqueue': distribution(decision_leads), 'enqueue_to_running': distribution(service_delays),
@@ -305,6 +411,18 @@ def analyze(directory):
             'prior_id_scope': 'Same attachment only. A prior enqueue with this stack ID occurred before the current wake. This optimistic retrospective count excludes classification and map-update delays.',
             'path_role_counts': [{'phase': phase, 'path': path, 'counts': counts} for (phase, path), counts in sorted(by_role.items())],
             'windows': per_window, 'examples': examples, 'socket_inventory': inventory}
+    classify_wakes = only(scheduler, 'attached').get('classify_wakes', False)
+    require(type(classify_wakes) is bool, 'invalid prospective classifier mode')
+    if classify_wakes:
+        online = only(scheduler, 'wake_classifier_summary')
+        from wake_publications import verify_publications
+        publications = verify_publications(scheduler, pairs, stacks, online)
+        result['online_classification'] = online_report(pairs, stacks, windows, roles, online, previously_seen, publications)
+    else:
+        require(not any(r['type'] in ('wake_class_publication', 'wake_classifier_summary') for r in scheduler),
+                'unexpected class publication or summary while disabled')
+        verify_online_pairs(pairs, None)
+    return result
 
 
 def main():

@@ -26,6 +26,7 @@ MAX_INPUT = 1 << 20
 SAFE_TOKEN = re.compile(r"[A-Za-z0-9_.:/-]{1,128}\Z")
 SAFE_KEY = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}\Z")
 EVENTS = {"PreModelRequest", "PostModelRequest"}
+WINDOW_PHASES = ("model", "tool", "continuation")
 
 
 def identifier(value):
@@ -154,6 +155,12 @@ def bridge_event(record, server, expected_tgid=None):
         action, pid, key = bridge_identity(record, expected_tgid)
     except ValueError:
         return result
+    marker = f"{action} {pid} {key} {record['entry_ns']}"
+    if "wire_phase" in record:
+        phase = record["wire_phase"]
+        if action != "BEGIN" or phase not in WINDOW_PHASES:
+            return result
+        marker += f" {phase}"
     result.update(action=action, target_pid=pid, request_key=key)
     deadline = time.monotonic() + 1.0
     try:
@@ -163,7 +170,7 @@ def bridge_event(record, server, expected_tgid=None):
                 connection.settimeout(max(0.001, deadline - time.monotonic()))
                 connection.connect(server)
                 result["send_ns"] = time.monotonic_ns()
-                connection.send(f"{action} {pid} {key} {record['entry_ns']}".encode("ascii"))
+                connection.send(marker.encode("ascii"))
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
                     raise TimeoutError

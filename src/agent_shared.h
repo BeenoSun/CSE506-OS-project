@@ -55,6 +55,24 @@ struct agent_trace {
 	__u32 reserved;
 };
 
+enum runtime_phase {
+	RUNTIME_PHASE_MODEL = 1,
+	RUNTIME_PHASE_TOOL = 2,
+	RUNTIME_PHASE_CONTINUATION = 3,
+};
+
+enum wake_class {
+	WAKE_CLASS_OTHER = 0,
+	WAKE_CLASS_TCP_READABLE_EPOLL = 1,
+	WAKE_CLASS_EXIT_PIPE_EPOLL = 2,
+};
+
+enum wake_candidate {
+	WAKE_CANDIDATE_NONE = 0,
+	WAKE_CANDIDATE_MODEL_TCP = 1,
+	WAKE_CANDIDATE_HOOK_CONTINUATION = 2,
+};
+
 /* Real-runtime request windows are observational only: never boost from this
  * map. Key: the verified initial-namespace Codex TGID, not its hook helper PID.
  */
@@ -64,7 +82,9 @@ struct runtime_window {
 	__u64 published_ns;
 	__u64 deadline_ns;
 	__u32 observed; /* atomic wake index; at most MAX_EVENTS pairs are emitted */
-	__u32 reserved;
+	__u32 phase;
+	__u32 opener_pid; /* authenticated TGID of the hook that opened the window */
+	__u64 opener_start_ticks;
 };
 
 enum runtime_trace_type {
@@ -90,10 +110,10 @@ struct runtime_trace {
 	__u64 wake_stack_done_ns;
 	__u64 waker_start_ticks;
 	__s32 waker_target_depth;
-	__u32 reserved;
+	__u32 wake_candidate; /* classified in sched_waking; copied unchanged at running */
 };
 
-_Static_assert(sizeof(struct runtime_window) == 40, "runtime window ABI");
+_Static_assert(sizeof(struct runtime_window) == 56, "runtime window ABI");
 _Static_assert(sizeof(struct runtime_trace) == 88, "runtime trace ABI");
 
 enum agent_stat {

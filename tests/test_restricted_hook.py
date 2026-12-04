@@ -84,6 +84,20 @@ class RestrictedHookTests(unittest.TestCase):
         stop = self.step(state, "Stop")
         self.assertEqual([(b["action"], b["phase"]) for b in stop["bridges"]], [("END", "continuation")])
 
+    def test_live_opt_in_tags_only_unambiguous_begin_markers(self):
+        events = ("PreModelRequest", "PreToolUse", "PostModelRequest", "PostToolUse", "Stop")
+        for enabled in (False, True):
+            state, markers = hook.initial_state(), []
+            def observe(record, server, expected):
+                markers.append(record.get("wire_phase"))
+                return self.fake_bridge(record, server, expected)
+            for event in events:
+                record, payload = self.record(event)
+                hook.advance(record, payload, state)
+                hook.change_phase(record, state, "unused", observe, classify_wakes=enabled)
+            expected = ["model", None, None, None, "tool", None, "continuation", None]
+            self.assertEqual(markers, expected if enabled else [None] * len(expected))
+
     def test_model_overlap_is_detected_but_not_claimed_prevented(self):
         state = hook.initial_state()
         self.step(state, "PreModelRequest")

@@ -32,7 +32,36 @@ object and skeleton, and links `build/scx_agent`. The target kernel must enable
 `CONFIG_SCHED_CLASS_EXT`, `CONFIG_BPF_SYSCALL`, and BTF. The kfunc declarations
 target Linux 7.0; sched_ext is not a stable cross-version ABI.
 
-## Real Codex observation
+## Follow-up 01 — reproduce real-agent wake timing
+
+The December experiment used Codex CLI 0.169.0. The restricted runner launches
+two coding agents as your normal user under CPU contention. `--classify-wakes`
+captures kernel wake paths. Before the target thread’s enqueue, it can label TCP
+readability during a model request or exit of the authenticated `PostToolUse`
+helper during a continuation. A label requires a previously
+classified stack ID. Both agents use the ordinary queue throughout the trial.
+[Signal timing results](docs/SIGNAL_TIMING_RESULTS.md)
+
+After building, run from the repository root with your authenticated CLI and a
+fresh output directory.
+
+```sh
+trial=docs/evidence/my-wake-paths
+sudo python3 scripts/run_restricted_demo.py --output "$trial" \
+  --uid "$(id -u)" --codex "$(command -v codex)" \
+  --workloads intervals ledger --classify-wakes
+python3 scripts/verify_restricted_demo.py "$trial"
+python3 scripts/analyze_signal_timing.py "$trial"
+```
+
+For path capture alone, use `--wake-paths` in place of `--classify-wakes`.
+The verifier checks workload acceptance, phase integrity, matched wake/run
+pairs, worker progress and scheduler cleanup. The timing analysis reports which
+kernel paths preceded enqueue, which threads ran, and how often each candidate
+occurred before a tool, a model request or a terminal response. Both commands
+also accept a saved instrumented trial directory for offline review.
+
+## Earlier single-agent Codex observation
 
 With Codex CLI 0.167.1 already installed and authenticated as your normal user:
 
@@ -99,7 +128,7 @@ built and run. The [round plan](docs/IMPLEMENTATION_PLAN.md) defines the objecti
 
 ## Restricted concurrent coding experiments
 
-The current round completed five concurrent pairs (ten accepted coding tasks),
+The November round completed five concurrent pairs (ten accepted coding tasks),
 with three complete published-window trials totaling 9,215 wake/running pairs.
 It adds disposable Python/C repair tasks, a supported-tool guard,
 per-agent model/tool/continuation observation windows, and independent acceptance

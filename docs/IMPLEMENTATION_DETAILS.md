@@ -1,6 +1,99 @@
-# Implementation Details — Restricted Concurrent Coding Agents
+# Scheduler implementation details
 
-This round extends the real Codex observer into a reproducible experiment with
+## Follow-up 01 — identifying wake paths before enqueue, 2026-12-04
+
+The follow-up asks whether a real Codex thread waking during a model or tool
+phase carries enough information for a decision at enqueue. A hook identifies
+the logical phase, but a thread can wake many times in that phase. Capturing the
+kernel call stack at `sched_waking` distinguishes several causes of the wake
+while preserving the target TID and its subsequent enqueue and running times.
+Every real task uses the ordinary queue. The control provides baseline timings.
+The first two `--wake-paths` captures record stack IDs for retrospective
+classification. The third trial uses `--classify-wakes` to test which candidate
+wakes the scheduler can identify during execution. The flag also enables
+`--wake-paths`, so the subsequent analysis can check each live observation.
+
+1. The runner launches two unprivileged Codex processes in separate workspaces
+   with ordinary CPU workers on the same CPU. Its six inline command hooks call
+   `restricted_hook.py` with per-agent log and guard state and a shared control
+   socket. `PreModelRequest` and `PostModelRequest` delimit attempts.
+   `PreToolUse` and `PostToolUse` delimit supported calls and drive the foreground
+   guard. `Stop` records the turn boundary and `SubagentStart` flags unexpected delegation.
+   During live classification the hook appends `model`, `tool` or `continuation`
+   to a BEGIN marker. The controller authenticates the sending hook's PID and
+   UID from the Unix datagram credentials, checks its ancestry against the
+   registered target and reads its start ticks from procfs. It publishes the
+   phase, opener PID and opener start ticks together in the BPF window.
+   Overlapping model and tool activity uses an untyped window. The control and
+   retrospective runs use the original WATCH, BEGIN and END messages.
+   [Runner](../scripts/run_restricted_demo.py) ·
+   [Hook](../scripts/restricted_hook.py) · [Controller](../src/runtime_control.c)
+2. With `--wake-paths`, `runtime_waking` filters the wake by target and active
+   window, then calls `bpf_get_stackid` on the waker's kernel stack. It records
+   capture completion time, waker identity and ancestry in target task storage.
+   `observe_runtime_enqueue` consumes the wake on a wakeup enqueue, and
+   `observe_runtime_running` completes the pair for that TID. The stack map
+   holds up to 2,048 entries of 48 frames. After detach the loader resolves
+   referenced IDs to kernel symbol names and records capture errors, missing
+   symbols and depth limits. A successful capture makes an ID available before
+   enqueue. The first two captures assigned path names after detach. The third
+   trial lets the loader learn stack classes from earlier enqueues during the
+   same attachment. At `sched_waking`, BPF looks up the captured stack ID. A
+   known TCP-readability-to-epoll class in a model window marks a transport
+   opportunity. An exit-to-pipe-release-to-epoll class in a continuation window
+   marks a continuation only when the waker has the opening hook's PID and
+   start ticks. Unknown IDs and failed captures yield no candidate. The callback
+   saves the candidate in the awakened thread's task storage before recording
+   capture completion. Enqueue and running records carry the decision through
+   to offline verification. Each attachment starts with an empty class cache.
+   [BPF callbacks](../src/scx_agent.bpf.c) · [Loader](../src/scx_agent.c)
+3. The analyzer looks for TCP receive/readability leading to an epoll wake during
+   a model wait and for tool output, descriptor release or child exit during a
+   tool call. It compares each candidate with the next observed hook and
+   distinguishes known hook helpers using process lifetimes. A periodic procfs
+   sample counts established TCP sockets owned by each target and watched for
+   epoll input. It records counts, timestamps and sampling errors. Individual
+   socket ownership at wake time, response contents and the application work
+   performed by the awakened TID remain unknown.
+   [Timing analysis](../scripts/analyze_signal_timing.py) ·
+   [Socket inventory](../scripts/socket_inventory.py)
+
+**Codex CLI 0.169.0.** Each invocation enables `hooks` and uses
+`exec --ignore-user-config` with `--strict-config`. Both `agents.enabled` and
+`features.multi_agent` are false. The disabled `features` flags are `apps`,
+`plugins`, `browser_use`, `computer_use`, `image_generation`, `goals`, `memories`,
+`async_compaction`, `code_mode` and `shell_snapshot`. The runner sets
+`web_search="disabled"`, `mcp_servers={}` and
+`sandbox_workspace_write.network_access=false`. The CLI version and applied
+restrictions are recorded for each trial. [Configuration](../scripts/restricted_config.py) ·
+[Installed-CLI checks](../tests/test_restricted_config.py)
+
+The CLI rejects the top-level keys `parallel_tool_calls` and
+`model_supports_parallel_tool_calls` and ignores the user opt-out for unified
+exec. The guard serializes supported calls through the original `PostToolUse`,
+including commands that require `write_stdin` polling. It rejects explicit
+detach syntax. Arbitrary child programs and specialized tools limit that
+coverage. Model hooks report attempts, and the verifier checks for overlap per
+registered agent. Sandboxed command networking and the Codex model connection
+have separate scopes.
+
+From the repository root, after `make`, use a fresh output directory for each
+trial. This command requests live classification. Use `--wake-paths` alone
+for retrospective capture or omit both flags for the control.
+
+```bash
+sudo python3 scripts/run_restricted_demo.py --uid "$(id -u)" --codex "$(command -v codex)" \
+  --workloads intervals ledger --classify-wakes --output docs/evidence/classify-wakes-example
+python3 scripts/analyze_signal_timing.py docs/evidence/classify-wakes-example
+```
+
+The measured lead times, coverage, ambiguous cases and control comparison are in
+the [signal timing results](SIGNAL_TIMING_RESULTS.md). The [progress log](PROGRESS.md)
+records the actual trial commands and test evidence.
+
+## Historical restricted concurrent coding implementation — 2026-11-11
+
+The November round extended the real Codex observer into a reproducible experiment with
 independent coding agents, disposable source projects, foreground tool guards,
 and separately identified model, tool and continuation phases. The runner keeps
 Codex unprivileged and uses the existing `agent_demo` scheduler without granting
@@ -9,12 +102,12 @@ each agent completed six real model attempts and five tools, and its changed
 implementation passed independent acceptance. Strict verification matched 2,122
 wake/running pairs across 24 target threads with no dropped records. Phase
 boundaries make candidate signals measurable; they do not identify a
-response-processing thread by themselves. Current aggregate results and executed
-commands are recorded in [PROGRESS.md](PROGRESS.md).
+response-processing thread by themselves. The aggregate results and executed
+commands are recorded in the [November progress log](https://github.com/BeenoSun/CSE506-OS-project/blob/38df078a0ccaa78f5857e606730f37874c4b328d/docs/PROGRESS.md).
 
 The previous request-window implementation and its 189-pair demonstration are
 preserved at [commit 8fcd9f6](https://github.com/BeenoSun/CSE506-OS-project/blob/8fcd9f6bd950b11202d4e984e3ae66179e88e5a8/docs/IMPLEMENTATION_DETAILS.md).
-The current continuation trace and the separate historical trace below are
+The November continuation trace and the earlier model-only trace below are
 explicitly identified by their evidence directories.
 The synthetic readiness scheduler and both callback screenshots remain intact.
 
@@ -37,7 +130,7 @@ hook and whether the first wake context repeatedly matches an instrumentation
 helper. These remain observations, not a trained readiness predictor or a latency
 comparison. A single logical request still runs in a multithreaded Codex process.
 
-The installed CLI is 0.167.1. Its supported model hooks identify attempts and
+The November trials used CLI 0.167.1. Its supported model hooks identify attempts and
 outcomes; tool hooks identify local calls and their output boundaries. Bash,
 `apply_patch` and ordinary local function tools use the tool hook path. Unified
 exec can return a running session; its later `write_stdin` completion delivers
@@ -260,7 +353,7 @@ uses a one-credit, 50 ms event lease and 100 ms cooldown; eligible first wakeups
 may enter its preferred DSQ, with an ordinary turn requested after each preferred
 dispatch. [Historical synthetic walkthrough](https://github.com/BeenoSun/CSE506-OS-project/blob/a8459dc1c0a9206f6d8fac8103098a35755aee6a/docs/IMPLEMENTATION_DETAILS.md)
 
-## Current trace: tool result to the next real model request
+## November trace — tool result to the next real model request
 
 The first concurrent experiment ran interval normalization and CSV ledger agents
 at the same time. Both repaired source files and passed independent acceptance;

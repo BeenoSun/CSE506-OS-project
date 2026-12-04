@@ -134,6 +134,23 @@ class ProbeTests(unittest.TestCase):
         self.assertEqual(result["status"], "socket_error")
         self.assertNotIn("private-server", json.dumps(result))
 
+    def test_typed_phase_is_a_closed_begin_only_wire_field(self):
+        for event, phase in (("PreModelRequest", "model"), ("PreModelRequest", "tool"),
+                             ("PreModelRequest", "continuation"), ("PreModelRequest", "overlap"),
+                             ("PostModelRequest", "model"), ("PreModelRequest", "model extra")):
+            row = dict(fixture(event), wire_phase=phase)
+            with self.subTest(event=event, phase=phase), patch.object(probe.socket, "socket") as sock:
+                connection = sock.return_value.__enter__.return_value
+                connection.recvmsg.return_value = (b"OK 1 1 2", [], 0, None)
+                result = probe.bridge_event(row, "/fixture", "100")
+                if event == "PreModelRequest" and phase in ("model", "tool", "continuation"):
+                    wire = f"BEGIN 100 {row['request_key']} {row['entry_ns']} {phase}"
+                    connection.send.assert_called_once_with(wire.encode())
+                    self.assertEqual(result["status"], "ok")
+                else:
+                    sock.assert_not_called()
+                    self.assertEqual(result, {"status": "identity_error"})
+
     def test_append_refuses_symlink(self):
         with tempfile.TemporaryDirectory(prefix="probe-test-") as directory:
             target = Path(directory) / "target"

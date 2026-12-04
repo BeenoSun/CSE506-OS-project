@@ -5,6 +5,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import analyze_signal_timing as timing
+from wake_roles import WakeRoleIndex
 
 
 class WakePathTests(unittest.TestCase):
@@ -146,12 +147,83 @@ class OnlineCandidateTests(unittest.TestCase):
         return {'enqueue': {'kind': 'enqueue', 'wake_candidate': enqueued},
                 'running': {'kind': 'running', 'wake_candidate': running}}
 
+    @staticmethod
+    def summary(tcp=0, exit_pipe=0):
+        return {'type': 'wake_classifier_summary', 'tcp_stacks': 1, 'exit_pipe_stacks': 1,
+                'other_stacks': 1, 'lookup_failures': 0, 'update_failures': 0,
+                'tcp_candidates': tcp, 'exit_pipe_candidates': exit_pipe}
+
     def test_baseline_trials_allow_historical_or_zero_candidate(self):
         historical = {'enqueue': {'kind': 'enqueue'}, 'running': {'kind': 'running'}}
         self.assertIsNone(timing.verify_online_pairs([historical], None))
         self.assertIsNone(timing.verify_online_pairs([self.pair(0, 0)], None))
         with self.assertRaises(ValueError):
             timing.verify_online_pairs([self.pair(1, 1)], None)
+
+    def test_online_counts_each_enqueue_once_and_keeps_unmarked_pairs(self):
+        pairs = [self.pair(code, code) for code in (1, 2, 1, 0, 0, 0)]
+        self.assertEqual(timing.verify_online_pairs(pairs, self.summary(2, 1)), {0: 3, 1: 2, 2: 1})
+
+    def test_online_rejects_missing_or_changed_decisions_and_non_integer_codes(self):
+        for enqueued, running in ((1, 0), (-1, -1), (3, 3), (True, 1), (1, True),
+                                  (False, 0), (0, False), (1.0, 1), (1, 1.0), ('1', 1)):
+            with self.subTest(enqueued=enqueued, running=running):
+                counts = self.summary(int(enqueued == 1))
+                with self.assertRaises(ValueError):
+                    timing.verify_online_pairs([self.pair(enqueued, running)], counts)
+        for callback in ('running', 'enqueue'):
+            with self.subTest(callback=callback):
+                pair = self.pair(0, 0)
+                del pair[callback]['wake_candidate']
+                with self.assertRaises(ValueError):
+                    timing.verify_online_pairs([pair], self.summary())
+
+    def test_online_checks_loader_totals_for_both_candidate_classes(self):
+        pairs = [self.pair(1, 1), self.pair(1, 1), self.pair(2, 2)]
+        for tcp, exit_pipe in ((1, 1), (2, 2), (1, 2), (2, True), (2.0, 1)):
+            with self.subTest(tcp=tcp, exit_pipe=exit_pipe), self.assertRaises(ValueError):
+                timing.verify_online_pairs(pairs, self.summary(tcp, exit_pipe))
+
+    def test_report_keeps_unexpected_flags_and_cold_misses(self):
+        stacks = {10: {'frames': ['ep_poll_callback', 'sock_def_readable', 'tcp_rcv_established']},
+                  11: {'frames': ['ep_poll_callback', 'sk_stream_write_space', 'tcp_sendmsg']},
+                  12: {'frames': ['ep_poll_callback', 'pipe_release', 'do_exit']}}
+        windows = {1: {'phase': 'model', 'open': {'event': 'PreModelRequest', 'pid': 60, 'write_ns': 50},
+                       'close': {'entry_ns': 350}, 'next': {'event': 'PreToolUse'}},
+                   2: {'phase': 'continuation', 'open': {'event': 'PostToolUse', 'pid': 61, 'write_ns': 360},
+                       'close': {'entry_ns': 600}, 'next': {'event': 'PreModelRequest'}}}
+        roles = WakeRoleIndex([{'tasks': [{'type': 'task_start', 'pid': 50, 'start_ticks': 52}],
+                                'hooks': [{'pid': 61, 'event': 'PostToolUse', 'ancestors': [{'start_ticks': 63}],
+                                           'bridges': [{'action': 'BEGIN', 'window_id': 2}]}]}])
+        pairs = []
+        publications = {}
+        for seq, (window, stack, flag, class_id) in enumerate(
+                [(1, 10, 0, 1), (1, 11, 0, 1), (1, 11, 1, 1),
+                 (2, 12, 0, 2), (2, 12, 2, 2)], start=1):
+            wake = seq * 100
+            # The final waker has the opening hook's numeric PID and a different lifetime.
+            common = {'window_id': window, 'seq': seq, 'pid': 50, 'tid': 51,
+                      'waker_pid': 61, 'waker_start_ticks': 64, 'waker_target_depth': 1,
+                      'wake_stack_id': stack, 'wake_candidate': flag, 'waking_ns': wake,
+                      'wake_stack_done_ns': wake + 1}
+            pairs.append({'enqueue': {**common, 'kind': 'enqueue', 'ts_ns': wake + 2},
+                          'running': {**common, 'kind': 'running', 'ts_ns': wake + 3}})
+            publications.setdefault(stack, {'stack_id': stack, 'class_id': class_id, 'first_seq': seq,
+                                             'update_begin_ns': wake + 5, 'update_end_ns': wake + 6})
+        diagnostics = {**self.summary(tcp=1, exit_pipe=1), 'tcp_stacks': 2, 'other_stacks': 0}
+        report = timing.online_report(pairs, stacks, windows, roles, diagnostics, {3, 5}, publications)
+        self.assertEqual(report['unexpected_flags'], 2)
+        mismatches = {row['seq']: row for row in report['mismatches']}
+        self.assertEqual(set(mismatches), {1, 3, 5})
+        self.assertEqual(mismatches[3]['path'], 'socket_writable_epoll')
+        self.assertEqual(mismatches[5]['waker_role'], 'direct_descendant')
+        model = report['rules']['model_tcp_readable_epoll']['between_hook_markers']
+        self.assertEqual(model['unexpected_flags'], 1)
+        self.assertEqual(model['miss_publication_states'], {'cold_id': 1})
+        self.assertEqual(model['misses_with_prior_id'], 0)
+        tool = report['rules']['post_tool_helper_pipe_exit']['between_hook_markers']
+        self.assertEqual(tool['unexpected_flags'], 1)
+        self.assertEqual(tool['matching_pairs'], 0)
 
 
 if __name__ == "__main__":

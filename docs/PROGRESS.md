@@ -1,4 +1,35 @@
-# Restricted concurrent coding workflow — 2026-11-11
+# Follow-up 01 — real-agent signal timing, 2026-12-04
+
+We ran Codex CLI 0.169.0 on the project Linux host with two concurrent agents under contention in each trial. Each agent edited a disposable project and ran local tests as UID 1000. Independent acceptance checked the resulting code. The reports link wakeup, enqueue and running records for each registered target lifetime. [Findings and scheduling decision](SIGNAL_TIMING_RESULTS.md) · [Implementation and restrictions](IMPLEMENTATION_DETAILS.md)
+
+| Real trial | Projects | Model windows / accepted tools | Matched wake/run pairs | Verification |
+| --- | --- | ---: | ---: | --- |
+| Pre-instrumentation control | Intervals, ledger | 11 / 9 | 3,500 | [Control audit](evidence/followup01-control-analysis.json) |
+| Kernel paths 1 | Intervals, ledger | 12 / 10 | 3,445 | [Verified paths](evidence/followup01-paths-1-analysis.json) |
+| Kernel paths 2 | C ring buffer, intervals | 11 / 9 | 3,239 | [Verified paths](evidence/followup01-paths-2-analysis.json) |
+| Live candidate labels | Ledger, C ring buffer | 11 / 9 | 3,230 | [Verified live decisions](evidence/followup01-online-analysis.json) |
+
+The first three pairs passed acceptance with zero runtime trace drops, budget exhaustion or boosts. The two ordinary workers received a combined 36.24, 35.18 and 30.31 CPU-seconds respectively. The host reported `disabled` after every detach. The control used the previous scheduler binary and this round's CLI configuration. The two diagnostic runs used the capture implementation in [6093a00](https://github.com/BeenoSun/CSE506-OS-project/commit/6093a00). Each run directory includes the binary and input source hashes at launch, the kernel and CLI configuration, the loader result, and the accepted code.
+
+The final pair recorded 180 TCP readability labels and seven authenticated PostToolUse continuation labels before enqueue, with four cold TCP misses. Both tasks passed, the ordinary workers accumulated 32.57 CPU-seconds and the scheduler detached cleanly. A full rebuild produced the same binary SHA-256 as the live run. All 117 tests passed as the unprivileged host user, including Unix-socket credential tests. The final binary also passed both synthetic modes, validating 28 readiness events per mode. [Live result](evidence/followup01-online/result.json) · [Build](evidence/followup01-build.log) · [Host tests](evidence/followup01-tests.log) · [Synthetic preference disabled](evidence/followup01-fallback/disabled.verification.json) · [Synthetic preference enabled](evidence/followup01-fallback/enabled.verification.json)
+
+All eight CLI sessions emitted two sanitized error items each. Their payloads were discarded. All attempts closed, all tools remained serialized, and independent acceptance passed.
+
+The following commands reproduce the three instrumented trial configurations from the repository root. Each output directory must be new. The measured control used the scheduler from `38df078` with the updated CLI configuration in a temporary checkout. [Control configuration](evidence/followup01-control/run.json) · [Control source hashes](evidence/followup01-control/source-sha256.json)
+
+```bash
+make -B -j4
+make test
+common=(--uid "$(id -u)" --codex "$(command -v codex)")
+sudo python3 scripts/run_restricted_demo.py "${common[@]}" --output /tmp/followup-paths-1 --workloads intervals ledger --wake-paths
+sudo python3 scripts/run_restricted_demo.py "${common[@]}" --output /tmp/followup-paths-2 --workloads ringbuffer intervals --wake-paths
+sudo python3 scripts/run_restricted_demo.py "${common[@]}" --output /tmp/followup-online --workloads ledger ringbuffer --classify-wakes
+python3 scripts/verify_restricted_demo.py /tmp/followup-online
+python3 scripts/analyze_signal_timing.py /tmp/followup-online
+sudo python3 scripts/run_demo.py --seconds 2 --output /tmp/followup-fallback
+```
+
+# Historical restricted concurrent coding workflow — 2026-11-11
 
 **Completed: five concurrent trial pairs, ten accepted real coding tasks, and
 three trials with complete published-window traces.** The fully verified trials

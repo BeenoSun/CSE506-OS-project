@@ -150,7 +150,7 @@ def advance(record, payload, state):
     return guard
 
 
-def change_phase(record, state, server, bridge=probe.bridge_event):
+def change_phase(record, state, server, bridge=probe.bridge_event, *, classify_wakes=False):
     desired = selected_phase(state)
     record["bridges"] = []
     if desired == state["phase"]:
@@ -168,6 +168,8 @@ def change_phase(record, state, server, bridge=probe.bridge_event):
         state["sequence"] += 1
         window_key = digest([record["request_key"], desired, state["tool"], state["sequence"]])
         opening = dict(record, event="PreModelRequest", request_key=window_key)
+        if classify_wakes and desired in probe.WINDOW_PHASES:
+            opening["wire_phase"] = desired
         result = bridge(opening, server, os.environ.get("CSE506_EXPECTED_TGID"))
         result["phase"] = desired
         record["bridges"].append(result)
@@ -209,6 +211,7 @@ def main():
     parser.add_argument("--output", required=True)
     parser.add_argument("--state", required=True)
     parser.add_argument("--socket", required=True)
+    parser.add_argument("--classify-wakes", action="store_true")
     args = parser.parse_args()
     record, payload = collect(sys.stdin.buffer.read(probe.MAX_INPUT + 1), entry_ns)
     fd = None
@@ -217,7 +220,7 @@ def main():
         record["phase_before"] = state["phase"]
         guard = advance(record, payload, state)
         if guard["reason"] != "invalid_hook_identity" and guard["decision"] != "deny":
-            change_phase(record, state, args.socket)
+            change_phase(record, state, args.socket, classify_wakes=args.classify_wakes)
         else:
             record["bridges"] = []
         record["activity"] = activity(state)

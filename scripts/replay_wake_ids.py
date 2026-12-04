@@ -6,8 +6,8 @@ def known_stack_sequences(pairs):
 
     The loader could start resolving an ID when its first enqueue is emitted.
     This replay assumes instant delivery, symbolization and map publication. It
-    bounds coverage for a hypothetical per-attachment cache. The live observer
-    resolves symbols after detach. Capture errors never warm the cache.
+    bounds coverage for a hypothetical per-attachment cache. Capture-only trials
+    resolve symbols after detach. Capture errors never warm the cache.
     """
     first_enqueue = {}
     for pair in pairs:
