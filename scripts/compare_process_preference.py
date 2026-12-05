@@ -215,11 +215,9 @@ def compare(batch):
                      and (m := TRIAL.fullmatch(p.name))), key=lambda row: row[0])
     require(trials and [i for i, _, _ in trials] == list(range(1, len(trials) + 1)),
             'expected consecutive trial numbers')
-    manifest_path = batch / 'batch.json'
-    batch_metadata = json.loads(manifest_path.read_text()) if manifest_path.exists() else None
-    if batch_metadata:
-        require(batch_metadata.get('trial_order') == [mode for _, mode, _ in trials],
-                'incomplete batch or unexpected trial order')
+    batch_metadata = json.loads((batch / 'batch.json').read_text())
+    require(batch_metadata.get('trial_order') == [mode for _, mode, _ in trials],
+            'incomplete batch or unexpected trial order')
     require(len(trials) % len(MODES) == 0, 'expected complete blocks of three modes')
     for offset in range(0, len(trials), 3):
         require({mode for _, mode, _ in trials[offset:offset + 3]} == set(MODES),
@@ -241,10 +239,11 @@ def compare(batch):
         mode_samples[mode].extend(samples)
         by_mode[mode].append(trial)
         results.append(trial)
-    if batch_metadata:
-        require(batch_metadata['loader_sha256'] == reference['binary_sha256']
-                and batch_metadata['cpu'] == reference['cpu'] and batch_metadata['workloads'] == reference['workloads'],
-                'batch and real trials disagree on the loader, CPU or workloads')
+    require(batch_metadata['loader_sha256'] == reference['binary_sha256'] and batch_metadata['uid'] == reference['uid']
+            and batch_metadata['cpu'] == reference['cpu'] and batch_metadata['workloads'] == reference['workloads'],
+            'batch and real trials disagree on the loader, UID, CPU or workloads')
+    real_status = [(r['name'], r['real_policy'], r['ok']) for r in batch_metadata['runs'] if r['real_policy']]
+    require(real_status == [(p.name, mode, True) for _, mode, p in trials], 'incomplete real-trial status in batch')
     summary = {}
     for mode in MODES:
         rounds = by_mode[mode]

@@ -1,10 +1,13 @@
 """Timing and competing-worker denominators for the matched policy comparison."""
 from pathlib import Path
+import json
 import sys
+import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from compare_process_preference import summarize_policy, transition_samples, worker_progress
+from compare_process_preference import compare, summarize_policy, transition_samples, worker_progress
 
 
 def wake_pair(window, seq, candidate, decision, enqueue, running):
@@ -124,6 +127,32 @@ class AdmissionPressureTests(unittest.TestCase):
         self.assertEqual(model["windows_with_admissions"], 1)
         self.assertEqual(model["per_window_max"], 3)
         self.assertEqual(model["per_window_mean"], 1.0)
+
+
+class MatchedBuildTests(unittest.TestCase):
+    def test_incomplete_declared_batch_fails_before_measurement(self):
+        with tempfile.TemporaryDirectory() as name:
+            batch = Path(name)
+            modes = ["off", "single", "process"]
+            for index, mode in enumerate(modes, 1):
+                (batch / f"trial-{index}-{mode}").mkdir()
+            (batch / "batch.json").write_text(json.dumps({"trial_order": modes + list(reversed(modes))}))
+            with patch("compare_process_preference.read_trial") as reader:
+                with self.assertRaisesRegex(ValueError, "incomplete batch"):
+                    compare(batch)
+                reader.assert_not_called()
+
+    def test_distinct_runtime_inputs_cannot_be_pooled(self):
+        with tempfile.TemporaryDirectory() as name:
+            batch = Path(name)
+            for index, mode in enumerate(("off", "single", "process"), 1):
+                (batch / f"trial-{index}-{mode}").mkdir()
+            (batch / "batch.json").write_text(json.dumps({"trial_order": ["off", "single", "process"]}))
+            with patch("compare_process_preference.read_trial", side_effect=[
+                    ({"mode": "off"}, [], {"binary_sha256": "first"}, {}),
+                    ({"mode": "single"}, [], {"binary_sha256": "changed"}, {})]):
+                with self.assertRaisesRegex(ValueError, "trials differ"):
+                    compare(batch)
 
 
 if __name__ == "__main__":

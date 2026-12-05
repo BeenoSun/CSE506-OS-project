@@ -1,0 +1,32 @@
+{
+  "changed_implementation": [
+    "ledger.py"
+  ],
+  "checks": [
+    {
+      "elapsed_ns": 64290424,
+      "kind": "acceptance",
+      "ok": true,
+      "returncode": 0,
+      "timed_out": false
+    }
+  ],
+  "euid": 1000,
+  "implementation_sha256": {
+    "ledger.py": "d79d1b1575ffcbfca367671294fa6fd35b039bbab9ab5cd7d3b0d0c90e12f082"
+  },
+  "name": "ledger",
+  "ok": true,
+  "uid": 1000,
+  "validation_cleanup": {
+    "errors": [],
+    "gone": [],
+    "identity_mismatch": [],
+    "include_root": false,
+    "killed": [],
+    "root_pid": 61960,
+    "skipped": [],
+    "ts_ns": 51180400929158,
+    "type": "sampled_descendant_cleanup"
+  }
+}

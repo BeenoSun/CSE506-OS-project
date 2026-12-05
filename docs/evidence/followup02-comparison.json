@@ -1,0 +1,1413 @@
+{
+  "by_mode": {
+    "off": {
+      "activations": 0,
+      "admissions": 0,
+      "combined_worker_cpu_fraction": [
+        0.883025,
+        0.892585
+      ],
+      "pair_wall_s": [
+        41.782,
+        38.303
+      ],
+      "readmissions_within_activation": 0,
+      "transitions": {
+        "continuation/PreModelRequest": {
+          "all_flag_enqueue_to_running_ms": {
+            "max": 8.732,
+            "p50": 5.481,
+            "p95": 8.732
+          },
+          "first_flag_enqueue_to_running_ms": {
+            "max": 8.732,
+            "p50": 5.481,
+            "p95": 8.732
+          },
+          "first_verdict_to_boundary_ms": {
+            "max": 297.362,
+            "p50": 211.316,
+            "p95": 297.362
+          },
+          "flags": 17,
+          "last_verdict_to_boundary_ms": {
+            "max": 297.362,
+            "p50": 211.316,
+            "p95": 297.362
+          },
+          "late_flags": 0,
+          "longest_first_to_boundary": {
+            "first_seq": 394,
+            "trial": "trial-6-off",
+            "window_id": 5
+          },
+          "signalled_windows": 17,
+          "sum_flag_queue_per_window_ms": {
+            "max": 8.732,
+            "p50": 5.481,
+            "p95": 8.732
+          },
+          "windows": 19
+        },
+        "model/PreToolUse": {
+          "all_flag_enqueue_to_running_ms": {
+            "max": 8.912,
+            "p50": 4.565,
+            "p95": 7.011
+          },
+          "first_flag_enqueue_to_running_ms": {
+            "max": 7.979,
+            "p50": 5.104,
+            "p95": 7.979
+          },
+          "first_verdict_to_boundary_ms": {
+            "max": 16607.277,
+            "p50": 1968.947,
+            "p95": 16607.277
+          },
+          "flags": 365,
+          "last_verdict_to_boundary_ms": {
+            "max": 767.538,
+            "p50": 438.033,
+            "p95": 767.538
+          },
+          "late_flags": 0,
+          "longest_first_to_boundary": {
+            "first_seq": 1128,
+            "trial": "trial-6-off",
+            "window_id": 13
+          },
+          "signalled_windows": 19,
+          "sum_flag_queue_per_window_ms": {
+            "max": 397.188,
+            "p50": 30.262,
+            "p95": 397.188
+          },
+          "windows": 19
+        },
+        "model/Stop": {
+          "all_flag_enqueue_to_running_ms": {
+            "max": 8.77,
+            "p50": 4.879,
+            "p95": 7.176
+          },
+          "first_flag_enqueue_to_running_ms": {
+            "max": 5.483,
+            "p50": 4.704,
+            "p95": 5.483
+          },
+          "first_verdict_to_boundary_ms": {
+            "max": 2513.415,
+            "p50": 2306.661,
+            "p95": 2513.415
+          },
+          "flags": 43,
+          "last_verdict_to_boundary_ms": {
+            "max": 393.618,
+            "p50": 340.215,
+            "p95": 393.618
+          },
+          "late_flags": 0,
+          "longest_first_to_boundary": {
+            "first_seq": 3679,
+            "trial": "trial-1-off",
+            "window_id": 32
+          },
+          "signalled_windows": 4,
+          "sum_flag_queue_per_window_ms": {
+            "max": 66.62,
+            "p50": 49.835,
+            "p95": 66.62
+          },
+          "windows": 4
+        }
+      },
+      "trials": 2,
+      "worker_loop_cpu_fraction": [
+        0.884875,
+        0.893568
+      ]
+    },
+    "process": {
+      "activations": 38,
+      "admissions": 608,
+      "combined_worker_cpu_fraction": [
+        0.892691,
+        0.893019
+      ],
+      "pair_wall_s": [
+        37.38,
+        43.215
+      ],
+      "readmissions_within_activation": 570,
+      "transitions": {
+        "continuation/PreModelRequest": {
+          "all_flag_enqueue_to_running_ms": {
+            "max": 0.087,
+            "p50": 0.049,
+            "p95": 0.087
+          },
+          "first_flag_enqueue_to_running_ms": {
+            "max": 0.087,
+            "p50": 0.049,
+            "p95": 0.087
+          },
+          "first_verdict_to_boundary_ms": {
+            "max": 277.444,
+            "p50": 205.321,
+            "p95": 277.444
+          },
+          "flags": 17,
+          "last_verdict_to_boundary_ms": {
+            "max": 277.444,
+            "p50": 205.321,
+            "p95": 277.444
+          },
+          "late_flags": 0,
+          "longest_first_to_boundary": {
+            "first_seq": 386,
+            "trial": "trial-3-process",
+            "window_id": 5
+          },
+          "signalled_windows": 17,
+          "sum_flag_queue_per_window_ms": {
+            "max": 0.087,
+            "p50": 0.049,
+            "p95": 0.087
+          },
+          "windows": 17
+        },
+        "model/PreToolUse": {
+          "all_flag_enqueue_to_running_ms": {
+            "max": 8.916,
+            "p50": 4.652,
+            "p95": 7.61
+          },
+          "first_flag_enqueue_to_running_ms": {
+            "max": 2.936,
+            "p50": 1.609,
+            "p95": 2.936
+          },
+          "first_verdict_to_boundary_ms": {
+            "max": 15370.593,
+            "p50": 2095.564,
+            "p95": 15370.593
+          },
+          "flags": 349,
+          "last_verdict_to_boundary_ms": {
+            "max": 780.359,
+            "p50": 499.83,
+            "p95": 780.359
+          },
+          "late_flags": 0,
+          "longest_first_to_boundary": {
+            "first_seq": 1536,
+            "trial": "trial-4-process",
+            "window_id": 17
+          },
+          "signalled_windows": 17,
+          "sum_flag_queue_per_window_ms": {
+            "max": 390.875,
+            "p50": 39.12,
+            "p95": 390.875
+          },
+          "windows": 17
+        },
+        "model/Stop": {
+          "all_flag_enqueue_to_running_ms": {
+            "max": 7.278,
+            "p50": 4.148,
+            "p95": 5.8
+          },
+          "first_flag_enqueue_to_running_ms": {
+            "max": 2.197,
+            "p50": 1.685,
+            "p95": 2.197
+          },
+          "first_verdict_to_boundary_ms": {
+            "max": 3935.937,
+            "p50": 2615.468,
+            "p95": 3935.937
+          },
+          "flags": 40,
+          "last_verdict_to_boundary_ms": {
+            "max": 380.48,
+            "p50": 355.309,
+            "p95": 380.48
+          },
+          "late_flags": 0,
+          "longest_first_to_boundary": {
+            "first_seq": 3272,
+            "trial": "trial-4-process",
+            "window_id": 29
+          },
+          "signalled_windows": 4,
+          "sum_flag_queue_per_window_ms": {
+            "max": 48.943,
+            "p50": 44.603,
+            "p95": 48.943
+          },
+          "windows": 4
+        }
+      },
+      "trials": 2,
+      "worker_loop_cpu_fraction": [
+        0.893859,
+        0.894375
+      ]
+    },
+    "single": {
+      "activations": 473,
+      "admissions": 473,
+      "combined_worker_cpu_fraction": [
+        0.885175,
+        0.889201
+      ],
+      "pair_wall_s": [
+        38.573,
+        42.268
+      ],
+      "readmissions_within_activation": 0,
+      "transitions": {
+        "continuation/PreModelRequest": {
+          "all_flag_enqueue_to_running_ms": {
+            "max": 0.061,
+            "p50": 0.046,
+            "p95": 0.061
+          },
+          "first_flag_enqueue_to_running_ms": {
+            "max": 0.061,
+            "p50": 0.046,
+            "p95": 0.061
+          },
+          "first_verdict_to_boundary_ms": {
+            "max": 387.116,
+            "p50": 249.549,
+            "p95": 387.116
+          },
+          "flags": 15,
+          "last_verdict_to_boundary_ms": {
+            "max": 387.116,
+            "p50": 249.549,
+            "p95": 387.116
+          },
+          "late_flags": 0,
+          "longest_first_to_boundary": {
+            "first_seq": 3106,
+            "trial": "trial-2-single",
+            "window_id": 22
+          },
+          "signalled_windows": 15,
+          "sum_flag_queue_per_window_ms": {
+            "max": 0.061,
+            "p50": 0.046,
+            "p95": 0.061
+          },
+          "windows": 18
+        },
+        "model/PreToolUse": {
+          "all_flag_enqueue_to_running_ms": {
+            "max": 4.16,
+            "p50": 1.544,
+            "p95": 2.85
+          },
+          "first_flag_enqueue_to_running_ms": {
+            "max": 3.265,
+            "p50": 1.132,
+            "p95": 3.265
+          },
+          "first_verdict_to_boundary_ms": {
+            "max": 17519.215,
+            "p50": 1806.545,
+            "p95": 17519.215
+          },
+          "flags": 418,
+          "last_verdict_to_boundary_ms": {
+            "max": 705.929,
+            "p50": 451.66,
+            "p95": 705.929
+          },
+          "late_flags": 0,
+          "longest_first_to_boundary": {
+            "first_seq": 1284,
+            "trial": "trial-2-single",
+            "window_id": 14
+          },
+          "signalled_windows": 18,
+          "sum_flag_queue_per_window_ms": {
+            "max": 128.586,
+            "p50": 12.788,
+            "p95": 128.586
+          },
+          "windows": 18
+        },
+        "model/Stop": {
+          "all_flag_enqueue_to_running_ms": {
+            "max": 2.826,
+            "p50": 1.125,
+            "p95": 2.8
+          },
+          "first_flag_enqueue_to_running_ms": {
+            "max": 2.743,
+            "p50": 1.809,
+            "p95": 2.743
+          },
+          "first_verdict_to_boundary_ms": {
+            "max": 2329.706,
+            "p50": 2129.554,
+            "p95": 2329.706
+          },
+          "flags": 40,
+          "last_verdict_to_boundary_ms": {
+            "max": 517.027,
+            "p50": 483.415,
+            "p95": 517.027
+          },
+          "late_flags": 0,
+          "longest_first_to_boundary": {
+            "first_seq": 3335,
+            "trial": "trial-2-single",
+            "window_id": 24
+          },
+          "signalled_windows": 4,
+          "sum_flag_queue_per_window_ms": {
+            "max": 20.057,
+            "p50": 16.615,
+            "p95": 20.057
+          },
+          "windows": 4
+        }
+      },
+      "trials": 2,
+      "worker_loop_cpu_fraction": [
+        0.886247,
+        0.890173
+      ]
+    }
+  },
+  "codex_version": "0.169.0",
+  "cpu": 0,
+  "definitions": {
+    "coverage": "Rows without a flag contribute to coverage and have no signal-to-boundary estimate. Outside-published-window time is task wall less the sum of BEGIN commit to END publication. It includes startup, gaps between windows and shutdown.",
+    "phase_endpoint": "Model and continuation windows grouped by the next accepted PreToolUse, PreModelRequest or Stop hook entry. Classifier completion is the verdict timestamp. Late flags at the trailing boundary are counted separately. Hook entry follows resumed execution and does not establish a particular useful handler.",
+    "pressure": "Admissions group by the activation source window, including work after PostModelRequest. Admissions after model-window closure use the END commit timestamp. Kernel terminations and later authenticated epoch-end boundaries are counted separately. Re-admissions count every admission after the first in one activation. Repeating-TID admissions require that the same TID was served earlier in that activation. Nonwake admissions include eligible re-enqueues. An admission requests a 2 ms slice. Actual service may be shorter.",
+    "queue": "First-flag queue delay gives each observed window one vote. The all-flag queue delay weights individual wake enqueues. The per-window sum can include overlapping threads. Last-flag timing uses hindsight and is a proxy for late stream activity.",
+    "sources": "All trials use identical measured runtime sources, harness, fixtures, restrictions and loader binary. Per-trial source-sha256.json also includes offline scripts and tests. Varying paths outside the measurement inputs are listed.",
+    "tails": "Times are milliseconds. P95 uses nearest rank. The longest-window reference joins directly to the raw scheduler log and hook window.",
+    "wake_instrumentation": "Elapsed from the filtered sched_waking timestamp to completion of identity checks, stack capture, class lookup and any activation attempt. Units are microseconds. Queue admission and dispatch occur afterward. These intervals do not isolate the marginal CPU cost of preference.",
+    "wall": "Per-task wall time covers spawn through runner cleanup. Pair wall spans earliest task start through latest finish. Independent real model executions may choose different tools, request counts and streaming patterns. Descriptive differences do not isolate scheduler effects.",
+    "workers": "Both competing workers share one CPU. Combined fraction is their summed measured loop CPU time divided by elapsed time from run_start to the last worker finish. The same denominator normalizes loop rounds, each targeting 10 ms of CPU. The interval includes agent setup and independent acceptance checks. Loop-envelope fraction instead uses earliest measured worker-loop start to latest loop end, with individual loop-wall shares provided for each worker."
+  },
+  "matched_blocks": [
+    {
+      "observed_minus_off": {
+        "process": {
+          "pair_wall_s": -4.402,
+          "worker_loop_cpu_percentage_points": 0.898
+        },
+        "single": {
+          "pair_wall_s": -3.209,
+          "worker_loop_cpu_percentage_points": 0.137
+        }
+      },
+      "order": [
+        "off",
+        "single",
+        "process"
+      ]
+    },
+    {
+      "observed_minus_off": {
+        "process": {
+          "pair_wall_s": 4.912,
+          "worker_loop_cpu_percentage_points": 0.081
+        },
+        "single": {
+          "pair_wall_s": 3.965,
+          "worker_loop_cpu_percentage_points": -0.34
+        }
+      },
+      "order": [
+        "process",
+        "single",
+        "off"
+      ]
+    }
+  ],
+  "scheduler_sha256": "4bb50e9805f77fad3de6a6b9b2d0e4770fac70034e2ad0bc46dd4d87c0964e2c",
+  "trials": [
+    {
+      "competing_workers": {
+        "combined_cpu_fraction": 0.883025,
+        "combined_cpu_ns": 37042661019,
+        "combined_rounds_per_second": 88.225,
+        "loop_cpu_fraction": 0.884875,
+        "loop_envelope_ns": 41862005101,
+        "loop_rounds_per_second": 88.41,
+        "observation_ns": 41949741686,
+        "workers": [
+          {
+            "cpu_ns": 18529641475,
+            "loop_cpu_fraction": 0.44333566,
+            "loop_wall_ns": 41795964381,
+            "pid": 58453,
+            "rounds": 1851
+          },
+          {
+            "cpu_ns": 18513019544,
+            "loop_cpu_fraction": 0.442239198,
+            "loop_wall_ns": 41862005101,
+            "pid": 58454,
+            "rounds": 1850
+          }
+        ]
+      },
+      "detector": {
+        "model_tcp_readable_epoll": {
+          "flagged_pairs": 202,
+          "matching_pairs": 202,
+          "missed_pairs": 5,
+          "offline_path_pairs": 207,
+          "unexpected_flags": 0
+        },
+        "post_tool_helper_pipe_exit": {
+          "flagged_pairs": 8,
+          "matching_pairs": 8,
+          "missed_pairs": 0,
+          "offline_path_pairs": 8,
+          "unexpected_flags": 0
+        }
+      },
+      "mode": "off",
+      "pair_wall_s": 41.782,
+      "policy": {
+        "activations": 0,
+        "activations_admitting_multiple_tids": 0,
+        "admissions": 0,
+        "admissions_after_model_window_closed": 0,
+        "admissions_by_source_phase": {
+          "continuation": {
+            "activations": 0,
+            "admissions": 0,
+            "per_window_max": 0,
+            "per_window_mean": 0.0,
+            "windows": 10,
+            "windows_with_admissions": 0
+          },
+          "model": {
+            "activations": 0,
+            "admissions": 0,
+            "per_window_max": 0,
+            "per_window_mean": 0.0,
+            "windows": 12,
+            "windows_with_admissions": 0
+          }
+        },
+        "admissions_repeating_a_tid_in_same_activation": 0,
+        "admitted_tids": [],
+        "all_sched_ext_enqueues": 21482,
+        "cap_exhaustion_ms": null,
+        "classified_pairs": 210,
+        "distinct_admitted_tids": 0,
+        "eligible_classified_pairs": 210,
+        "epoch_end_boundaries": {
+          "pre_model": 10,
+          "pre_tool": 10,
+          "stop": 2
+        },
+        "kernel_terminations": {},
+        "nonwake_admissions": 0,
+        "readmissions_within_activation": 0,
+        "share_of_all_sched_ext_enqueues": 0.0
+      },
+      "tasks": {
+        "intervals": {
+          "accepted_tools": 5,
+          "model_attempts": 6,
+          "outside_published_windows_s": 9.591,
+          "turn_usage_tokens": {
+            "cached_input_tokens": 54144,
+            "input_tokens": 66915,
+            "output_tokens": 722
+          },
+          "wall_s": 35.787
+        },
+        "ledger": {
+          "accepted_tools": 5,
+          "model_attempts": 6,
+          "outside_published_windows_s": 9.377,
+          "turn_usage_tokens": {
+            "cached_input_tokens": 42240,
+            "input_tokens": 66666,
+            "output_tokens": 917
+          },
+          "wall_s": 41.782
+        }
+      },
+      "transitions": {
+        "continuation/PreModelRequest": {
+          "first_flag_enqueue_to_running_ms_p50": 5.444,
+          "first_verdict_to_boundary_ms_p50": 208.543,
+          "flags": 8,
+          "late_flags": 0,
+          "signalled_windows": 8,
+          "windows": 10
+        },
+        "model/PreToolUse": {
+          "first_flag_enqueue_to_running_ms_p50": 5.337,
+          "first_verdict_to_boundary_ms_p50": 2112.11,
+          "flags": 182,
+          "late_flags": 0,
+          "signalled_windows": 10,
+          "windows": 10
+        },
+        "model/Stop": {
+          "first_flag_enqueue_to_running_ms_p50": 4.719,
+          "first_verdict_to_boundary_ms_p50": 2382.58,
+          "flags": 20,
+          "late_flags": 0,
+          "signalled_windows": 2,
+          "windows": 2
+        }
+      },
+      "trial": "trial-1-off",
+      "wake_instrumentation_us": {
+        "all": {
+          "max": 39.044,
+          "p50": 3.767,
+          "p95": 12.704
+        },
+        "helper_exit": {
+          "max": 11.392,
+          "p50": 9.348,
+          "p95": 11.392
+        },
+        "tcp": {
+          "max": 21.51,
+          "p50": 10.595,
+          "p95": 16.641
+        }
+      }
+    },
+    {
+      "competing_workers": {
+        "combined_cpu_fraction": 0.885175,
+        "combined_cpu_ns": 34290872064,
+        "combined_rounds_per_second": 88.438,
+        "loop_cpu_fraction": 0.886247,
+        "loop_envelope_ns": 38692226762,
+        "loop_rounds_per_second": 88.545,
+        "observation_ns": 38739089459,
+        "workers": [
+          {
+            "cpu_ns": 17107358598,
+            "loop_cpu_fraction": 0.442502508,
+            "loop_wall_ns": 38660478277,
+            "pid": 59978,
+            "rounds": 1709
+          },
+          {
+            "cpu_ns": 17183513466,
+            "loop_cpu_fraction": 0.444490621,
+            "loop_wall_ns": 38658888713,
+            "pid": 59979,
+            "rounds": 1717
+          }
+        ]
+      },
+      "detector": {
+        "model_tcp_readable_epoll": {
+          "flagged_pairs": 227,
+          "matching_pairs": 227,
+          "missed_pairs": 3,
+          "offline_path_pairs": 230,
+          "unexpected_flags": 0
+        },
+        "post_tool_helper_pipe_exit": {
+          "flagged_pairs": 7,
+          "matching_pairs": 7,
+          "missed_pairs": 0,
+          "offline_path_pairs": 7,
+          "unexpected_flags": 0
+        }
+      },
+      "mode": "single",
+      "pair_wall_s": 38.573,
+      "policy": {
+        "activations": 234,
+        "activations_admitting_multiple_tids": 0,
+        "admissions": 234,
+        "admissions_after_model_window_closed": 0,
+        "admissions_by_source_phase": {
+          "continuation": {
+            "activations": 7,
+            "admissions": 7,
+            "per_window_max": 1,
+            "per_window_mean": 0.778,
+            "windows": 9,
+            "windows_with_admissions": 7
+          },
+          "model": {
+            "activations": 227,
+            "admissions": 227,
+            "per_window_max": 84,
+            "per_window_mean": 20.636,
+            "windows": 11,
+            "windows_with_admissions": 11
+          }
+        },
+        "admissions_repeating_a_tid_in_same_activation": 0,
+        "admitted_tids": [
+          59986,
+          59987
+        ],
+        "all_sched_ext_enqueues": 20416,
+        "cap_exhaustion_ms": null,
+        "classified_pairs": 234,
+        "distinct_admitted_tids": 2,
+        "eligible_classified_pairs": 234,
+        "epoch_end_boundaries": {
+          "pre_model": 9,
+          "pre_tool": 9,
+          "stop": 2
+        },
+        "kernel_terminations": {},
+        "nonwake_admissions": 0,
+        "readmissions_within_activation": 0,
+        "share_of_all_sched_ext_enqueues": 0.011462
+      },
+      "tasks": {
+        "intervals": {
+          "accepted_tools": 5,
+          "model_attempts": 6,
+          "outside_published_windows_s": 8.187,
+          "turn_usage_tokens": {
+            "cached_input_tokens": 56960,
+            "input_tokens": 71596,
+            "output_tokens": 735
+          },
+          "wall_s": 35.066
+        },
+        "ledger": {
+          "accepted_tools": 4,
+          "model_attempts": 5,
+          "outside_published_windows_s": 7.965,
+          "turn_usage_tokens": {
+            "cached_input_tokens": 44288,
+            "input_tokens": 57841,
+            "output_tokens": 994
+          },
+          "wall_s": 38.573
+        }
+      },
+      "transitions": {
+        "continuation/PreModelRequest": {
+          "first_flag_enqueue_to_running_ms_p50": 0.045,
+          "first_verdict_to_boundary_ms_p50": 249.549,
+          "flags": 7,
+          "late_flags": 0,
+          "signalled_windows": 7,
+          "windows": 9
+        },
+        "model/PreToolUse": {
+          "first_flag_enqueue_to_running_ms_p50": 1.176,
+          "first_verdict_to_boundary_ms_p50": 1835.262,
+          "flags": 207,
+          "late_flags": 0,
+          "signalled_windows": 9,
+          "windows": 9
+        },
+        "model/Stop": {
+          "first_flag_enqueue_to_running_ms_p50": 2.741,
+          "first_verdict_to_boundary_ms_p50": 2036.021,
+          "flags": 20,
+          "late_flags": 0,
+          "signalled_windows": 2,
+          "windows": 2
+        }
+      },
+      "trial": "trial-2-single",
+      "wake_instrumentation_us": {
+        "all": {
+          "max": 81.784,
+          "p50": 3.651,
+          "p95": 13.946
+        },
+        "helper_exit": {
+          "max": 12.113,
+          "p50": 8.316,
+          "p95": 12.113
+        },
+        "tcp": {
+          "max": 29.065,
+          "p50": 12.393,
+          "p95": 21.19
+        }
+      }
+    },
+    {
+      "competing_workers": {
+        "combined_cpu_fraction": 0.892691,
+        "combined_cpu_ns": 33513447767,
+        "combined_rounds_per_second": 89.207,
+        "loop_cpu_fraction": 0.893859,
+        "loop_envelope_ns": 37492997643,
+        "loop_rounds_per_second": 89.323,
+        "observation_ns": 37542035065,
+        "workers": [
+          {
+            "cpu_ns": 16699688116,
+            "loop_cpu_fraction": 0.44578518,
+            "loop_wall_ns": 37461290506,
+            "pid": 61987,
+            "rounds": 1669
+          },
+          {
+            "cpu_ns": 16813759651,
+            "loop_cpu_fraction": 0.448866159,
+            "loop_wall_ns": 37458292029,
+            "pid": 61988,
+            "rounds": 1680
+          }
+        ]
+      },
+      "detector": {
+        "model_tcp_readable_epoll": {
+          "flagged_pairs": 186,
+          "matching_pairs": 186,
+          "missed_pairs": 5,
+          "offline_path_pairs": 191,
+          "unexpected_flags": 0
+        },
+        "post_tool_helper_pipe_exit": {
+          "flagged_pairs": 8,
+          "matching_pairs": 8,
+          "missed_pairs": 0,
+          "offline_path_pairs": 8,
+          "unexpected_flags": 0
+        }
+      },
+      "mode": "process",
+      "pair_wall_s": 37.38,
+      "policy": {
+        "activations": 18,
+        "activations_admitting_multiple_tids": 18,
+        "admissions": 288,
+        "admissions_after_model_window_closed": 0,
+        "admissions_by_source_phase": {
+          "continuation": {
+            "activations": 8,
+            "admissions": 128,
+            "per_window_max": 16,
+            "per_window_mean": 16.0,
+            "windows": 8,
+            "windows_with_admissions": 8
+          },
+          "model": {
+            "activations": 10,
+            "admissions": 160,
+            "per_window_max": 16,
+            "per_window_mean": 16.0,
+            "windows": 10,
+            "windows_with_admissions": 10
+          }
+        },
+        "admissions_repeating_a_tid_in_same_activation": 228,
+        "admitted_tids": [
+          61993,
+          61994,
+          61995,
+          61996,
+          61997,
+          62207,
+          62211,
+          62244,
+          62245,
+          62246,
+          62248,
+          62250,
+          62445
+        ],
+        "all_sched_ext_enqueues": 19092,
+        "cap_exhaustion_ms": {
+          "max": 655.85,
+          "p50": 149.343,
+          "p95": 655.85
+        },
+        "classified_pairs": 194,
+        "distinct_admitted_tids": 13,
+        "eligible_classified_pairs": 194,
+        "epoch_end_boundaries": {
+          "pre_model": 8,
+          "pre_tool": 8,
+          "stop": 2
+        },
+        "kernel_terminations": {
+          "budget": 18
+        },
+        "nonwake_admissions": 0,
+        "readmissions_within_activation": 270,
+        "share_of_all_sched_ext_enqueues": 0.015085
+      },
+      "tasks": {
+        "intervals": {
+          "accepted_tools": 4,
+          "model_attempts": 5,
+          "outside_published_windows_s": 8.609,
+          "turn_usage_tokens": {
+            "cached_input_tokens": 32640,
+            "input_tokens": 56514,
+            "output_tokens": 641
+          },
+          "wall_s": 33.171
+        },
+        "ledger": {
+          "accepted_tools": 4,
+          "model_attempts": 5,
+          "outside_published_windows_s": 8.249,
+          "turn_usage_tokens": {
+            "cached_input_tokens": 43776,
+            "input_tokens": 55673,
+            "output_tokens": 874
+          },
+          "wall_s": 37.38
+        }
+      },
+      "transitions": {
+        "continuation/PreModelRequest": {
+          "first_flag_enqueue_to_running_ms_p50": 0.051,
+          "first_verdict_to_boundary_ms_p50": 200.318,
+          "flags": 8,
+          "late_flags": 0,
+          "signalled_windows": 8,
+          "windows": 8
+        },
+        "model/PreToolUse": {
+          "first_flag_enqueue_to_running_ms_p50": 1.1,
+          "first_verdict_to_boundary_ms_p50": 2172.56,
+          "flags": 165,
+          "late_flags": 0,
+          "signalled_windows": 8,
+          "windows": 8
+        },
+        "model/Stop": {
+          "first_flag_enqueue_to_running_ms_p50": 1.141,
+          "first_verdict_to_boundary_ms_p50": 2548.371,
+          "flags": 21,
+          "late_flags": 0,
+          "signalled_windows": 2,
+          "windows": 2
+        }
+      },
+      "trial": "trial-3-process",
+      "wake_instrumentation_us": {
+        "all": {
+          "max": 31.088,
+          "p50": 3.627,
+          "p95": 12.744
+        },
+        "helper_exit": {
+          "max": 14.287,
+          "p50": 11.567,
+          "p95": 14.287
+        },
+        "tcp": {
+          "max": 25.177,
+          "p50": 10.585,
+          "p95": 17.383
+        }
+      }
+    },
+    {
+      "competing_workers": {
+        "combined_cpu_fraction": 0.893019,
+        "combined_cpu_ns": 38737309881,
+        "combined_rounds_per_second": 89.216,
+        "loop_cpu_fraction": 0.894375,
+        "loop_envelope_ns": 43312166564,
+        "loop_rounds_per_second": 89.351,
+        "observation_ns": 43377900098,
+        "workers": [
+          {
+            "cpu_ns": 19378171523,
+            "loop_cpu_fraction": 0.447942251,
+            "loop_wall_ns": 43260423622,
+            "pid": 62542,
+            "rounds": 1936
+          },
+          {
+            "cpu_ns": 19359138358,
+            "loop_cpu_fraction": 0.446967674,
+            "loop_wall_ns": 43312166564,
+            "pid": 62543,
+            "rounds": 1934
+          }
+        ]
+      },
+      "detector": {
+        "model_tcp_readable_epoll": {
+          "flagged_pairs": 203,
+          "matching_pairs": 203,
+          "missed_pairs": 5,
+          "offline_path_pairs": 208,
+          "unexpected_flags": 0
+        },
+        "post_tool_helper_pipe_exit": {
+          "flagged_pairs": 9,
+          "matching_pairs": 9,
+          "missed_pairs": 0,
+          "offline_path_pairs": 9,
+          "unexpected_flags": 0
+        }
+      },
+      "mode": "process",
+      "pair_wall_s": 43.215,
+      "policy": {
+        "activations": 20,
+        "activations_admitting_multiple_tids": 20,
+        "admissions": 320,
+        "admissions_after_model_window_closed": 0,
+        "admissions_by_source_phase": {
+          "continuation": {
+            "activations": 9,
+            "admissions": 144,
+            "per_window_max": 16,
+            "per_window_mean": 16.0,
+            "windows": 9,
+            "windows_with_admissions": 9
+          },
+          "model": {
+            "activations": 11,
+            "admissions": 176,
+            "per_window_max": 16,
+            "per_window_mean": 16.0,
+            "windows": 11,
+            "windows_with_admissions": 11
+          }
+        },
+        "admissions_repeating_a_tid_in_same_activation": 247,
+        "admitted_tids": [
+          62548,
+          62549,
+          62550,
+          62551,
+          62552,
+          62553,
+          62748,
+          62752,
+          62784,
+          62785,
+          62786,
+          62787,
+          62788,
+          62789,
+          63160,
+          63278
+        ],
+        "all_sched_ext_enqueues": 21632,
+        "cap_exhaustion_ms": {
+          "max": 631.847,
+          "p50": 223.296,
+          "p95": 487.507
+        },
+        "classified_pairs": 212,
+        "distinct_admitted_tids": 16,
+        "eligible_classified_pairs": 212,
+        "epoch_end_boundaries": {
+          "pre_model": 9,
+          "pre_tool": 9,
+          "stop": 2
+        },
+        "kernel_terminations": {
+          "budget": 20
+        },
+        "nonwake_admissions": 1,
+        "readmissions_within_activation": 300,
+        "share_of_all_sched_ext_enqueues": 0.014793
+      },
+      "tasks": {
+        "intervals": {
+          "accepted_tools": 4,
+          "model_attempts": 5,
+          "outside_published_windows_s": 8.42,
+          "turn_usage_tokens": {
+            "cached_input_tokens": 43776,
+            "input_tokens": 57495,
+            "output_tokens": 668
+          },
+          "wall_s": 32.572
+        },
+        "ledger": {
+          "accepted_tools": 5,
+          "model_attempts": 6,
+          "outside_published_windows_s": 9.1,
+          "turn_usage_tokens": {
+            "cached_input_tokens": 44288,
+            "input_tokens": 67049,
+            "output_tokens": 914
+          },
+          "wall_s": 43.215
+        }
+      },
+      "transitions": {
+        "continuation/PreModelRequest": {
+          "first_flag_enqueue_to_running_ms_p50": 0.049,
+          "first_verdict_to_boundary_ms_p50": 206.078,
+          "flags": 9,
+          "late_flags": 0,
+          "signalled_windows": 9,
+          "windows": 9
+        },
+        "model/PreToolUse": {
+          "first_flag_enqueue_to_running_ms_p50": 2.165,
+          "first_verdict_to_boundary_ms_p50": 1920.055,
+          "flags": 184,
+          "late_flags": 0,
+          "signalled_windows": 9,
+          "windows": 9
+        },
+        "model/Stop": {
+          "first_flag_enqueue_to_running_ms_p50": 1.685,
+          "first_verdict_to_boundary_ms_p50": 3102.292,
+          "flags": 19,
+          "late_flags": 0,
+          "signalled_windows": 2,
+          "windows": 2
+        }
+      },
+      "trial": "trial-4-process",
+      "wake_instrumentation_us": {
+        "all": {
+          "max": 34.475,
+          "p50": 3.727,
+          "p95": 13.796
+        },
+        "helper_exit": {
+          "max": 30.237,
+          "p50": 13.445,
+          "p95": 30.237
+        },
+        "tcp": {
+          "max": 27.04,
+          "p50": 11.722,
+          "p95": 18.365
+        }
+      }
+    },
+    {
+      "competing_workers": {
+        "combined_cpu_fraction": 0.889201,
+        "combined_cpu_ns": 37727113301,
+        "combined_rounds_per_second": 88.833,
+        "loop_cpu_fraction": 0.890173,
+        "loop_envelope_ns": 42381756359,
+        "loop_rounds_per_second": 88.93,
+        "observation_ns": 42428126952,
+        "workers": [
+          {
+            "cpu_ns": 18816591575,
+            "loop_cpu_fraction": 0.444287488,
+            "loop_wall_ns": 42352287812,
+            "pid": 63348,
+            "rounds": 1880
+          },
+          {
+            "cpu_ns": 18910521726,
+            "loop_cpu_fraction": 0.44654645,
+            "loop_wall_ns": 42348386648,
+            "pid": 63349,
+            "rounds": 1889
+          }
+        ]
+      },
+      "detector": {
+        "model_tcp_readable_epoll": {
+          "flagged_pairs": 231,
+          "matching_pairs": 231,
+          "missed_pairs": 5,
+          "offline_path_pairs": 236,
+          "unexpected_flags": 0
+        },
+        "post_tool_helper_pipe_exit": {
+          "flagged_pairs": 8,
+          "matching_pairs": 8,
+          "missed_pairs": 0,
+          "offline_path_pairs": 8,
+          "unexpected_flags": 0
+        }
+      },
+      "mode": "single",
+      "pair_wall_s": 42.268,
+      "policy": {
+        "activations": 239,
+        "activations_admitting_multiple_tids": 0,
+        "admissions": 239,
+        "admissions_after_model_window_closed": 0,
+        "admissions_by_source_phase": {
+          "continuation": {
+            "activations": 8,
+            "admissions": 8,
+            "per_window_max": 1,
+            "per_window_mean": 0.889,
+            "windows": 9,
+            "windows_with_admissions": 8
+          },
+          "model": {
+            "activations": 231,
+            "admissions": 231,
+            "per_window_max": 88,
+            "per_window_mean": 21.0,
+            "windows": 11,
+            "windows_with_admissions": 11
+          }
+        },
+        "admissions_repeating_a_tid_in_same_activation": 0,
+        "admitted_tids": [
+          63356,
+          63357
+        ],
+        "all_sched_ext_enqueues": 21344,
+        "cap_exhaustion_ms": null,
+        "classified_pairs": 239,
+        "distinct_admitted_tids": 2,
+        "eligible_classified_pairs": 239,
+        "epoch_end_boundaries": {
+          "pre_model": 9,
+          "pre_tool": 9,
+          "stop": 2
+        },
+        "kernel_terminations": {},
+        "nonwake_admissions": 0,
+        "readmissions_within_activation": 0,
+        "share_of_all_sched_ext_enqueues": 0.011198
+      },
+      "tasks": {
+        "intervals": {
+          "accepted_tools": 4,
+          "model_attempts": 5,
+          "outside_published_windows_s": 8.567,
+          "turn_usage_tokens": {
+            "cached_input_tokens": 32640,
+            "input_tokens": 56620,
+            "output_tokens": 690
+          },
+          "wall_s": 32.875
+        },
+        "ledger": {
+          "accepted_tools": 5,
+          "model_attempts": 6,
+          "outside_published_windows_s": 8.9,
+          "turn_usage_tokens": {
+            "cached_input_tokens": 56960,
+            "input_tokens": 71735,
+            "output_tokens": 975
+          },
+          "wall_s": 42.268
+        }
+      },
+      "transitions": {
+        "continuation/PreModelRequest": {
+          "first_flag_enqueue_to_running_ms_p50": 0.051,
+          "first_verdict_to_boundary_ms_p50": 241.635,
+          "flags": 8,
+          "late_flags": 0,
+          "signalled_windows": 8,
+          "windows": 9
+        },
+        "model/PreToolUse": {
+          "first_flag_enqueue_to_running_ms_p50": 1.041,
+          "first_verdict_to_boundary_ms_p50": 1777.828,
+          "flags": 211,
+          "late_flags": 0,
+          "signalled_windows": 9,
+          "windows": 9
+        },
+        "model/Stop": {
+          "first_flag_enqueue_to_running_ms_p50": 0.853,
+          "first_verdict_to_boundary_ms_p50": 2129.554,
+          "flags": 20,
+          "late_flags": 0,
+          "signalled_windows": 2,
+          "windows": 2
+        }
+      },
+      "trial": "trial-5-single",
+      "wake_instrumentation_us": {
+        "all": {
+          "max": 31.059,
+          "p50": 3.932,
+          "p95": 14.217
+        },
+        "helper_exit": {
+          "max": 19.326,
+          "p50": 13.511,
+          "p95": 19.326
+        },
+        "tcp": {
+          "max": 27.883,
+          "p50": 11.482,
+          "p95": 21.009
+        }
+      }
+    },
+    {
+      "competing_workers": {
+        "combined_cpu_fraction": 0.892585,
+        "combined_cpu_ns": 34334319066,
+        "combined_rounds_per_second": 89.169,
+        "loop_cpu_fraction": 0.893568,
+        "loop_envelope_ns": 38423829260,
+        "loop_rounds_per_second": 89.268,
+        "observation_ns": 38466175266,
+        "workers": [
+          {
+            "cpu_ns": 17186385242,
+            "loop_cpu_fraction": 0.448025947,
+            "loop_wall_ns": 38360245324,
+            "pid": 64166,
+            "rounds": 1717
+          },
+          {
+            "cpu_ns": 17147933824,
+            "loop_cpu_fraction": 0.446283834,
+            "loop_wall_ns": 38423829260,
+            "pid": 64167,
+            "rounds": 1713
+          }
+        ]
+      },
+      "detector": {
+        "model_tcp_readable_epoll": {
+          "flagged_pairs": 206,
+          "matching_pairs": 206,
+          "missed_pairs": 1,
+          "offline_path_pairs": 207,
+          "unexpected_flags": 0
+        },
+        "post_tool_helper_pipe_exit": {
+          "flagged_pairs": 9,
+          "matching_pairs": 9,
+          "missed_pairs": 0,
+          "offline_path_pairs": 9,
+          "unexpected_flags": 0
+        }
+      },
+      "mode": "off",
+      "pair_wall_s": 38.303,
+      "policy": {
+        "activations": 0,
+        "activations_admitting_multiple_tids": 0,
+        "admissions": 0,
+        "admissions_after_model_window_closed": 0,
+        "admissions_by_source_phase": {
+          "continuation": {
+            "activations": 0,
+            "admissions": 0,
+            "per_window_max": 0,
+            "per_window_mean": 0.0,
+            "windows": 9,
+            "windows_with_admissions": 0
+          },
+          "model": {
+            "activations": 0,
+            "admissions": 0,
+            "per_window_max": 0,
+            "per_window_mean": 0.0,
+            "windows": 11,
+            "windows_with_admissions": 0
+          }
+        },
+        "admissions_repeating_a_tid_in_same_activation": 0,
+        "admitted_tids": [],
+        "all_sched_ext_enqueues": 20388,
+        "cap_exhaustion_ms": null,
+        "classified_pairs": 215,
+        "distinct_admitted_tids": 0,
+        "eligible_classified_pairs": 215,
+        "epoch_end_boundaries": {
+          "pre_model": 9,
+          "pre_tool": 9,
+          "stop": 2
+        },
+        "kernel_terminations": {},
+        "nonwake_admissions": 0,
+        "readmissions_within_activation": 0,
+        "share_of_all_sched_ext_enqueues": 0.0
+      },
+      "tasks": {
+        "intervals": {
+          "accepted_tools": 5,
+          "model_attempts": 6,
+          "outside_published_windows_s": 8.809,
+          "turn_usage_tokens": {
+            "cached_input_tokens": 45824,
+            "input_tokens": 71391,
+            "output_tokens": 717
+          },
+          "wall_s": 35.874
+        },
+        "ledger": {
+          "accepted_tools": 4,
+          "model_attempts": 5,
+          "outside_published_windows_s": 8.229,
+          "turn_usage_tokens": {
+            "cached_input_tokens": 43264,
+            "input_tokens": 55836,
+            "output_tokens": 965
+          },
+          "wall_s": 38.303
+        }
+      },
+      "transitions": {
+        "continuation/PreModelRequest": {
+          "first_flag_enqueue_to_running_ms_p50": 6.019,
+          "first_verdict_to_boundary_ms_p50": 239.953,
+          "flags": 9,
+          "late_flags": 0,
+          "signalled_windows": 9,
+          "windows": 9
+        },
+        "model/PreToolUse": {
+          "first_flag_enqueue_to_running_ms_p50": 4.999,
+          "first_verdict_to_boundary_ms_p50": 1670.983,
+          "flags": 183,
+          "late_flags": 0,
+          "signalled_windows": 9,
+          "windows": 9
+        },
+        "model/Stop": {
+          "first_flag_enqueue_to_running_ms_p50": 4.542,
+          "first_verdict_to_boundary_ms_p50": 2273.687,
+          "flags": 23,
+          "late_flags": 0,
+          "signalled_windows": 2,
+          "windows": 2
+        }
+      },
+      "trial": "trial-6-off",
+      "wake_instrumentation_us": {
+        "all": {
+          "max": 40.076,
+          "p50": 3.526,
+          "p95": 12.283
+        },
+        "helper_exit": {
+          "max": 8.556,
+          "p50": 7.154,
+          "p95": 8.556
+        },
+        "tcp": {
+          "max": 40.076,
+          "p50": 10.691,
+          "p95": 16.591
+        }
+      }
+    }
+  ],
+  "varying_non_runtime_manifest_paths": [
+    "scripts/compare_process_preference.py",
+    "scripts/verify_process_preference.py",
+    "tests/test_process_preference.py"
+  ],
+  "verified": true
+}

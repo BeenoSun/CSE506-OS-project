@@ -1,0 +1,153 @@
+{
+  "batch": "docs/evidence/followup02/batch.json",
+  "scope": "Independent comparison of acquisition inputs, retained agent artifacts and scheduler cleanup within this batch. Scheduling effects and trace replay are evaluated separately.",
+  "ok": true,
+  "findings": [],
+  "same_across_real_trials": {
+    "checked": [
+      "kernel",
+      "codex_version",
+      "agent_models",
+      "cpu",
+      "uid",
+      "active_loader_sha256",
+      "fixture_sha256",
+      "restriction_config_sha256",
+      "workloads",
+      "launch_hashes",
+      "timeout_seconds",
+      "max_attempts",
+      "classifier_enabled",
+      "loader_args_excluding_policy_or_socket"
+    ],
+    "workloads": [
+      "intervals",
+      "ledger"
+    ],
+    "fixture_sha256": {
+      "intervals": "aba7ee72e93a467fb9ca784e56e61e299126b0ce57c063a70344d1fafb179f06",
+      "ledger": "48a8c8e73251c054e12d233c4d2b389067ce8cba228d2b4a8dee03953034f942"
+    },
+    "restriction_config_sha256": "c9e3d2fc6a9c37a24687bcd99d4cc2d71ef9a611c17ce6e9dd83be4749907529",
+    "acquisition_sources_sha256": "0c307ccb1516335d4099e6e3233038ac1aab6b89e6f2867858c6d0d529d7027b",
+    "loader_sha256": "4bb50e9805f77fad3de6a6b9b2d0e4770fac70034e2ad0bc46dd4d87c0964e2c",
+    "cpu": 0,
+    "uid": 1000,
+    "models": [
+      "gpt-6.2-sol"
+    ]
+  },
+  "hash_method": "File and binary hashes are SHA-256 over exact bytes. Object hashes use UTF-8 Python json.dumps with sort_keys=True and separators=(comma, colon). Each fixture digest covers its public input hashes and prompt digest. The acquisition source digest covers the map of the Makefile, src entries, preflight, batch, runner, hooks, fixture, and sampling scripts from source-sha256.json.",
+  "manifest_paths_varying_during_acquisition": [
+    "scripts/compare_process_preference.py",
+    "scripts/verify_process_preference.py",
+    "tests/test_process_preference.py"
+  ],
+  "artifact_checks": {
+    "independent_acceptance_replays_by_workload": {
+      "intervals": 6,
+      "ledger": 6
+    },
+    "replay_command": "python3 scripts/restricted_workloads.py validate WORKLOAD EVIDENCE/agents/ID/implementation",
+    "acceptance_euid": 1000,
+    "checks": [
+      "Retained implementation filenames and SHA-256 digests match both fixture and independent acceptance records. Each target and each ordinary worker used the requested CPU, non-root UID and SCHED_EXT policy (7).",
+      "Task and hook JSON were traversed recursively for raw prompt, command, tool input/output, endpoint, credential and transcript-path keys. Socket inventory contained only aggregate counts, sample quality, identity and timing. Stack frames were symbol names or null. Hook rows recorded zero guard violations.",
+      "Scanned all trial files for private-key, token and credential markers. Inspected the per-trial file list, symlinks and loader stderr. The checks cover retained artifacts. Point-in-time sampling and configured sandbox networking limit what the traces can establish about unrelated network or short-lived process activity."
+    ]
+  },
+  "trials": [
+    {
+      "trial": "trial-1-off",
+      "mode": "off",
+      "scheduler_sha256": "d6127ba18126a50fce59938644053813a0132491d21189a7c31d1f9ce7636aa0",
+      "accepted_agents": 2,
+      "socket_samples": 77,
+      "incomplete_socket_samples": 0,
+      "wake_stack_rows": 14,
+      "policy_events": {
+        "pidfd_exit_after_clear": 2
+      }
+    },
+    {
+      "trial": "trial-2-single",
+      "mode": "single",
+      "scheduler_sha256": "06465fb2db1552b715fdc99fcb0789eed4e1ce4ac3fb2a79a8dbfd605788cbb0",
+      "accepted_agents": 2,
+      "socket_samples": 73,
+      "incomplete_socket_samples": 0,
+      "wake_stack_rows": 18,
+      "policy_events": {
+        "activate": 234,
+        "admit": 234,
+        "pidfd_exit_after_clear": 2
+      }
+    },
+    {
+      "trial": "trial-3-process",
+      "mode": "process",
+      "scheduler_sha256": "f59c3ee625ec732f332a846cdbac4e2298460be19b5a52443f216e6253c05413",
+      "accepted_agents": 2,
+      "socket_samples": 70,
+      "incomplete_socket_samples": 0,
+      "wake_stack_rows": 18,
+      "policy_events": {
+        "activate": 18,
+        "admit": 288,
+        "budget": 18,
+        "pidfd_exit_after_clear": 2
+      }
+    },
+    {
+      "trial": "trial-4-process",
+      "mode": "process",
+      "scheduler_sha256": "937eab7ad7eec27b128a940e6f570faf3dae4fc58454c74095b6fd685ba6f8e1",
+      "accepted_agents": 2,
+      "socket_samples": 76,
+      "incomplete_socket_samples": 0,
+      "wake_stack_rows": 16,
+      "policy_events": {
+        "activate": 20,
+        "admit": 320,
+        "budget": 20,
+        "pidfd_exit_after_clear": 2
+      }
+    },
+    {
+      "trial": "trial-5-single",
+      "mode": "single",
+      "scheduler_sha256": "ad5eed88cf6f2069148a50b679430787bc50efeccd6c5296d187145c9531a695",
+      "accepted_agents": 2,
+      "socket_samples": 75,
+      "incomplete_socket_samples": 0,
+      "wake_stack_rows": 16,
+      "policy_events": {
+        "activate": 239,
+        "admit": 239,
+        "pidfd_exit_after_clear": 2
+      }
+    },
+    {
+      "trial": "trial-6-off",
+      "mode": "off",
+      "scheduler_sha256": "0ce8a400d330b02b2d4fc97aa3f5b4451387d26acfc2e9f2a20984294caaea9b",
+      "accepted_agents": 2,
+      "socket_samples": 74,
+      "incomplete_socket_samples": 0,
+      "wake_stack_rows": 10,
+      "policy_events": {
+        "pidfd_exit_after_clear": 2
+      }
+    }
+  ],
+  "operating_system_observed_after_batch": {
+    "kernel_release": "7.0.0-43-generic",
+    "codex_cli": "codex-cli 0.169.0",
+    "sched_ext": {
+      "state": "disabled",
+      "enable_seq": "14",
+      "switch_all": "0",
+      "nr_rejected": "0"
+    }
+  }
+}

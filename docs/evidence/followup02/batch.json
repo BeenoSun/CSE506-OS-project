@@ -1,0 +1,62 @@
+{
+  "cpu": 0,
+  "loader_sha256": "4bb50e9805f77fad3de6a6b9b2d0e4770fac70034e2ad0bc46dd4d87c0964e2c",
+  "ok": true,
+  "runs": [
+    {
+      "name": "trial-1-off",
+      "ok": true,
+      "real_policy": "off",
+      "returncode": 0
+    },
+    {
+      "name": "trial-2-single",
+      "ok": true,
+      "real_policy": "single",
+      "returncode": 0
+    },
+    {
+      "name": "trial-3-process",
+      "ok": true,
+      "real_policy": "process",
+      "returncode": 0
+    },
+    {
+      "name": "trial-4-process",
+      "ok": true,
+      "real_policy": "process",
+      "returncode": 0
+    },
+    {
+      "name": "trial-5-single",
+      "ok": true,
+      "real_policy": "single",
+      "returncode": 0
+    },
+    {
+      "name": "trial-6-off",
+      "ok": true,
+      "real_policy": "off",
+      "returncode": 0
+    },
+    {
+      "name": "synthetic",
+      "ok": true,
+      "real_policy": null,
+      "returncode": 0
+    }
+  ],
+  "trial_order": [
+    "off",
+    "single",
+    "process",
+    "process",
+    "single",
+    "off"
+  ],
+  "uid": 1000,
+  "workloads": [
+    "intervals",
+    "ledger"
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "changed_implementation": [
+    "intervals.py"
+  ],
+  "checks": [
+    {
+      "elapsed_ns": 31963370,
+      "kind": "acceptance",
+      "ok": true,
+      "returncode": 0,
+      "timed_out": false
+    }
+  ],
+  "euid": 1000,
+  "implementation_sha256": {
+    "intervals.py": "db6ee6f8c8bfa3ca82f0a91c3c02f6d21e0365ecf755cbfa92c5afeaa02a481e"
+  },
+  "name": "intervals",
+  "ok": true,
+  "uid": 1000,
+  "validation_cleanup": {
+    "errors": [],
+    "gone": [],
+    "identity_mismatch": [],
+    "include_root": false,
+    "killed": [],
+    "root_pid": 61909,
+    "skipped": [],
+    "ts_ns": 51176855597320,
+    "type": "sampled_descendant_cleanup"
+  }
+}

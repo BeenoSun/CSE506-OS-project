@@ -1,0 +1,13 @@
+{
+  "implementation_files": [
+    "ledger.py"
+  ],
+  "name": "ledger",
+  "prompt_sha256": "cd53221150c1b316f2e8315faf633791218201951879e3f733bb50a88fca3ce9",
+  "public_test_command": "python3 -m unittest -v",
+  "source_sha256": {
+    "README.md": "8481e223d02ba3f9e4894d964127ab97814b1cc8532b4d7fbe01ed87ef4bbc12",
+    "ledger.py": "2dce934bcbda64dd916b08218d5bb9378bc44c33fde5432bb2143d43b7f62a02",
+    "test_ledger.py": "c83c6a70c37260ecc80a6483487b90a11f2a10dd89e144c591cb6923df8779c5"
+  }
+}

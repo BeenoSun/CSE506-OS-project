@@ -71,7 +71,8 @@ def verify_lifecycle(rows, agents, targets):
             checked.add(identity)
             marker = boundaries[identity]
             helper = hook['ancestors'][0]
-            require(bridge.get('action') == marker.get('action') == 'POLICY' and bridge['status'] == 'ok' and
+            require(all(integer(marker.get(k)) for k in ('sequence', 'generation', 'prior_generation')) and
+                    bridge.get('action') == marker.get('action') == 'POLICY' and bridge['status'] == 'ok' and
                     bridge.get('sequence') == seq and bridge['target_pid'] == pid and
                     marker.get('boundary') == bridge['boundary'] == expected and
                     marker.get('request_key') == bridge['request_key'] == key and
@@ -98,7 +99,7 @@ def verify_lifecycle(rows, agents, targets):
                 phase = phase_bridge['phase']
                 candidate = 1 if (phase, expected) == ('model', 'pre_model') else (
                             2 if (phase, expected) == ('continuation', 'tool_ok') else 0)
-                require(row.get('preference_epoch') == (wid if candidate else 0),
+                require(integer(row.get('preference_epoch')) and row['preference_epoch'] == (wid if candidate else 0),
                         'wrong eligibility for policy epoch installation')
                 if candidate:
                     require(not generation and wid not in epochs, 'replacement of an unclosed policy epoch')
@@ -144,7 +145,8 @@ def verify_policy_events(rows, mode, targets, epochs, stats, limit, expiry_ns):
     for row in events:
         kind, wid, pid = row['kind'], row.get('window_id'), row.get('pid')
         epoch = epochs.get(wid)
-        require(epoch and pid in targets and epoch['pid'] == pid and
+        require(all(integer(row.get(k), 1) for k in ('window_id', 'pid', 'start_ticks', 'candidate')) and
+                epoch and pid in targets and epoch['pid'] == pid and
                 epoch['start_ticks'] == targets[pid] == row.get('start_ticks') and epoch['candidate'] == row.get('candidate'),
                 'policy event does not identify an eligible process lifetime and phase')
         fields = ('tid', 'ts_ns', 'activation_ns', 'waking_ns', 'ordinal', 'enq_flags')
@@ -291,6 +293,7 @@ def verify_trial(directory):
     verified = verify_policy_events(scheduler, mode, targets, epochs, stats, LIMIT[mode], EXPIRY_NS)
     admissions = verified['admissions']
     return {'ok': True, 'mode': mode, 'target_count': len(targets), 'registered_targets': targets,
+            'admission_limit': LIMIT[mode], 'expiry_ns': EXPIRY_NS, 'slice_ns': attached['slice_ns'],
             'lifecycle': epochs, 'stats': stats, 'signal_verification': signals,
             'queue_accounting': {'preferred_dispatches': stats['boost_dispatch'],
                                  'normal_dispatches': stats['normal_dispatch'], **accounting},
