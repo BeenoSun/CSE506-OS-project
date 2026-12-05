@@ -28,11 +28,14 @@ from run_real_demo import (ROOT, emit, finish_background, process_ids, run_task,
 from restricted_processes import cleanup_sampled, snapshot_tree
 
 
-def command_for(codex, project, log, guard_state, runtime_socket, prompt, *, classify_wakes=False):
+def command_for(codex, project, log, guard_state, runtime_socket, prompt, *,
+                classify_wakes=False, process_policy=False):
     hook_args = [sys.executable, str(ROOT / "scripts/restricted_hook.py"),
                  "--output", str(log), "--state", str(guard_state), "--socket", runtime_socket]
     if classify_wakes:
         hook_args.append("--classify-wakes")
+    if process_policy:
+        hook_args.append("--process-policy")
     hook = shlex.join(hook_args)
     command = [str(codex), "--no-daemon", "-a", "never", "exec", "--ignore-user-config",
                "--ephemeral", "--skip-git-repo-check", "--sandbox", "workspace-write",
@@ -117,7 +120,8 @@ def launch_agent(index, name, args, account, env, directory, runtime_socket, dea
     private.mkdir(mode=0o700)
     os.chown(private, account.pw_uid, account.pw_gid)
     command = command_for(args.codex, project, hook_log, private / "state.json",
-                          runtime_socket, prompt, classify_wakes=args.classify_wakes)
+                          runtime_socket, prompt, classify_wakes=args.classify_wakes,
+                          process_policy=args.real_policy is not None)
     child_args = SimpleNamespace(codex=args.codex, cpu=args.cpu, output=evidence,
                                  task_timeout=args.task_timeout)
     with open(evidence / "tasks.jsonl", "w") as log:
@@ -156,7 +160,10 @@ def main():
                         help="record kernel stack IDs at target wakeups and their symbol names")
     parser.add_argument("--classify-wakes", action="store_true",
                         help="classify wake candidates before enqueue with phase binding (implies --wake-paths)")
+    parser.add_argument("--real-policy", choices=("off", "single", "process"),
+                        help="evaluate real-agent preference with the same classifier and lifecycle hooks in every mode")
     args = parser.parse_args()
+    args.classify_wakes = args.classify_wakes or args.real_policy is not None
     args.wake_paths = args.wake_paths or args.classify_wakes
     if os.geteuid() != 0 or args.uid <= 0:
         parser.error("root runner and non-root target UID required")
@@ -180,7 +187,10 @@ def main():
     if version_probe.returncode or not version:
         parser.error("could not identify the installed Codex version")
     args.output.mkdir(parents=True, exist_ok=False)
-    result = {"ok": False, "synthetic": False, "observer_only": True, "uid": args.uid,
+    policy_info = {"observer_only": args.real_policy in (None, "off")}
+    if args.real_policy is not None:
+        policy_info["real_policy"] = args.real_policy
+    result = {"ok": False, "synthetic": False, **policy_info, "uid": args.uid,
               "task_count": 0, "background_count": 0, "tasks": []}
     metadata = {"utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                 "before": state(), "cpu": args.cpu, "uid": args.uid,
@@ -192,6 +202,8 @@ def main():
                 "restrictions": restrictions_manifest(version.group(1)), "config_arguments": config_arguments(),
                 "sandbox": "workspace-write; command network disabled",
                 "hook_trust": "reviewed inline commands for this invocation only"}
+    if args.real_policy is not None:
+        metadata.update(policy_info)
     inputs = [ROOT / "Makefile", *ROOT.glob("src/*"), *ROOT.glob("scripts/*.py"),
               *ROOT.glob("tests/*.py"), *ROOT.glob("tests/*.c"), ROOT / "build/scx_agent"]
     write_json(args.output / "source-sha256.json", {
@@ -216,6 +228,8 @@ def main():
                 command.append("--wake-paths")
             if args.classify_wakes:
                 command.append("--classify-wakes")
+            if args.real_policy is not None:
+                command.extend(["--real-policy", args.real_policy])
             metadata["loader_command"] = command
             loader = subprocess.Popen(command, stdout=scheduler_log, stderr=scheduler_err)
             backgrounds = []
@@ -229,7 +243,7 @@ def main():
                 if metadata["active"]["state"] != "enabled" or metadata["active"]["root/ops"] != "agent_demo":
                     raise RuntimeError("unexpected_scheduler")
                 loader_uid, loader_euid = process_ids(loader.pid)
-                emit(worker_log, {"type": "run_start", "synthetic": False, "observer_only": True,
+                emit(worker_log, {"type": "run_start", "synthetic": False, **policy_info,
                     "uid": args.uid, "cpu": args.cpu, "tasks_requested": 2,
                     "runner_uid": os.getuid(), "runner_euid": os.geteuid(),
                     "loader_pid": loader.pid, "loader_uid": loader_uid, "loader_euid": loader_euid,

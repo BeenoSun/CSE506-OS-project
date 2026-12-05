@@ -20,6 +20,10 @@ COUNTERS = ("init", "exit", "select_cpu", "enqueue", "dispatch", "running",
             "fairness_turn", "wake_observed", "nonwake", "trace_dropped",
             "runtime_wake", "runtime_running", "runtime_trace_dropped",
             "runtime_budget_exhausted")
+POLICY_EVENT_COUNTERS = {"activate": "policy_activations", "admit": "policy_admissions",
+                         "budget": "policy_budget", "expire": "policy_expired", "exit": "policy_exit"}
+POLICY_COUNTERS = (*POLICY_EVENT_COUNTERS.values(), "policy_dropped")
+LOSS_COUNTERS = ("runtime_trace_dropped", "runtime_budget_exhausted", "trace_dropped")
 HOOK_FIELDS = {"type", "schema_version", "synthetic", "entry_ns", "parsed_ns", "write_ns",
                "pid", "ppid", "uid", "euid", "event", "valid_json", "input_too_large",
                "input_fields", "request_key", "session_id", "turn_id", "agent_id",
@@ -66,6 +70,57 @@ def only(rows, kind):
     matches = [r for r in rows if r.get("type") == kind]
     require(len(matches) == 1, f"missing or repeated {kind} record")
     return matches[0]
+
+
+def verify_real_accounting(scheduler, real_policy=None):
+    """Reconcile every enqueue, preference trace and final loader counter snapshot."""
+    attached = only(scheduler, "attached")
+    require(real_policy in (None, "off", "single", "process"), "unknown real preference mode")
+    if real_policy is None:
+        require("real_policy" not in attached, "unexpected preference-mode attachment")
+        require(not any(r.get("type") in ("policy_event", "policy_accounting", "policy_marker")
+                        for r in scheduler), "preference records in historical observation")
+    else:
+        require(attached.get("real_policy") == real_policy and attached.get("boosts_enabled") is False
+                and attached.get("wake_paths") is True and attached.get("classify_wakes") is True,
+                "real preference mode or instrumentation differs from attachment")
+    counters = dict.fromkeys(COUNTERS + POLICY_COUNTERS, 0)
+    snapshots = [r.get("stats") for r in scheduler if r.get("type") == "stats"]
+    require(snapshots, "missing kernel counter snapshots")
+    for snapshot in snapshots:
+        require(isinstance(snapshot, dict), "invalid kernel counter snapshot")
+        for key in COUNTERS + POLICY_COUNTERS:
+            if key in POLICY_COUNTERS and real_policy is None:
+                require(integer(snapshot.get(key, 0)) and snapshot.get(key, 0) == 0,
+                        "unexpected real preference counter in historical observation")
+                continue
+            require(integer(snapshot.get(key)) and snapshot[key] >= counters[key],
+                    f"invalid or decreasing counter: {key}")
+        counters = snapshot
+    for key in ("init", "exit", "enqueue", "dispatch", "running", "normal_enqueue", "normal_dispatch"):
+        require(counters[key] > 0, f"missing scheduler activity: {key}")
+    require(all(counters[key] == 0 for key in ("boost_request_ready", "boost_response_ready", "wake_observed",
+                                              "id_mismatch")), "real trial recorded a synthetic grant or wake")
+    losses = {key: counters[key] for key in LOSS_COUNTERS}
+    if real_policy is not None:
+        losses["policy_dropped"] = counters["policy_dropped"]
+    require(not any(losses.values()), "trace loss or exhausted observation budget", observation_complete=False, **losses)
+    admissions = counters.get("policy_admissions", 0)
+    require(counters["enqueue"] == counters["normal_enqueue"] + admissions and
+            counters["boost_dispatch"] <= admissions, "real enqueue or preferred dispatch accounting mismatch")
+    if real_policy is not None:
+        events = Counter(r.get("kind") for r in scheduler if r.get("type") == "policy_event")
+        require(all(k in POLICY_EVENT_COUNTERS for k in events) and
+                all(events[kind] == counters[key] for kind, key in POLICY_EVENT_COUNTERS.items()),
+                "preference event counts differ from kernel counters")
+        require(real_policy != "off" or not events, "preference activity in control mode")
+        accounting = only(scheduler, "policy_accounting")
+        totals = {"enqueues": counters["enqueue"], "accounted_enqueues": counters["enqueue"],
+                  "policy_admissions": admissions, "traced_admissions": admissions}
+        require(accounting.get("complete") is True and
+                all(integer(accounting.get(k)) and accounting[k] == v for k, v in totals.items()),
+                "final loader preference accounting differs from trace and kernel counters")
+    return counters
 
 
 def verify_tasks(tasks):
@@ -148,24 +203,7 @@ def verify(scheduler, hooks, tasks):
     require(attached.get("name") == "agent_demo", "missing custom scheduler attachment")
     require(detached.get("normal") is True and detached.get("exit_code") == 0,
             "missing graceful scheduler detach")
-    counters = dict.fromkeys(COUNTERS, 0)
-    snapshots = [r.get("stats") for r in scheduler if r.get("type") == "stats"]
-    require(snapshots, "missing kernel counter snapshots")
-    for snapshot in snapshots:
-        require(isinstance(snapshot, dict), "invalid kernel counter snapshot")
-        for key in COUNTERS:
-            require(integer(snapshot.get(key)) and snapshot[key] >= counters[key],
-                    f"invalid or decreasing counter: {key}")
-        counters = snapshot
-    for key in ("init", "exit", "enqueue", "dispatch", "running", "normal_enqueue", "normal_dispatch"):
-        require(counters[key] > 0, f"missing scheduler activity: {key}")
-    require(all(counters[key] == 0 for key in ("boost_request_ready", "boost_response_ready",
-                                              "boost_dispatch", "wake_observed", "id_mismatch")),
-            "real observation applied an unproven boost or synthetic signal")
-    require(counters["enqueue"] == counters["normal_enqueue"], "real enqueue classification mismatch")
-    losses = {key: counters[key] for key in ("runtime_trace_dropped", "runtime_budget_exhausted", "trace_dropped")}
-    require(not any(losses.values()), "trace loss or observation budget exhaustion prevents complete verification",
-            observation_complete=False, **losses)
+    counters = verify_real_accounting(scheduler)
 
     watches, windows = {}, {}
     for row in (r for r in scheduler if r.get("type") == "runtime_marker"):
@@ -326,7 +364,7 @@ def verify(scheduler, hooks, tasks):
             "cpu": cpu, "uid": uid, "task_count": len(targets), "ordinary_workers": worker_count,
             "ordinary_worker_cpu_ns": worker_cpu, "request_windows": len(windows),
             "wake_running_pairs": len(traces), "unique_target_tids": len(tids), "windows": observations,
-            "stats": counters, **totals, **losses,
+            "stats": counters, **totals, **{key: counters[key] for key in LOSS_COUNTERS},
             "claim": "real Codex hook windows are associated with verified SCHED_EXT target wakes; waker execution context and local activity do not identify response completion"}
 
 

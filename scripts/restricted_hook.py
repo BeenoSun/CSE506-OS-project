@@ -63,10 +63,10 @@ def collect(raw, entry_ns):
     if record["valid_json"]:
         payload = json.loads(raw)
     event = payload.get("hook_event_name")
-    record["event"] = event if event in EVENTS else "UNEXPECTED"
+    record["event"] = event if isinstance(event, str) and event in EVENTS else "UNEXPECTED"
     if event in ("PreToolUse", "PostToolUse"):
         name = payload.get("tool_name")
-        record["tool_name"] = TOOL_NAMES.get(name, probe.identifier(name))
+        record["tool_name"] = TOOL_NAMES.get(name, probe.identifier(name)) if isinstance(name, str) else None
         tool_id = payload.get("tool_use_id")
         if isinstance(tool_id, str) and tool_id:
             record["tool_use_id"] = digest(tool_id)
@@ -122,7 +122,8 @@ def advance(record, payload, state):
             guard["violations"].append("unmatched_model_outcome")
     elif event == "PreToolUse":
         guard["tool_overlap"] = state["tool"] is not None
-        reason = command_guard(payload, TOOL_NAMES.get(payload.get("tool_name")))
+        name = payload.get("tool_name")
+        reason = command_guard(payload, TOOL_NAMES.get(name) if isinstance(name, str) else None)
         if not record.get("tool_key"):
             reason = "missing_tool_identity"
         if guard["tool_overlap"]:
@@ -179,6 +180,56 @@ def change_phase(record, state, server, bridge=probe.bridge_event, *, classify_w
         state["phase"], state["window_key"], state["window_id"] = desired, window_key, result["window_id"]
 
 
+def publish_policy(record, state, server):
+    """Deliver every boundary once under the same per-target hook lock as the windows."""
+    event, guard = record["event"], record["guard"]
+    key = record.get("request_key")
+    if event in ("PreToolUse", "PostToolUse"):
+        key = record.get("tool_key") or key
+    # A missing logical identity can still revoke preference for the authenticated target.
+    key = key or digest(["abandon", record["entry_ns"]])
+    pending = state.pop("policy_pending", None)
+    boundary = "abandon"
+    if event == "Stop" and record.get("valid_json"):
+        boundary = "stop"
+    elif (not guard["violations"] and guard["decision"] != "deny" and
+          not guard["phase_overlap"] and not guard["tool_overlap"]):
+        if event == "PreModelRequest":
+            boundary = "pre_model"
+        elif event == "PreToolUse":
+            boundary = "pre_tool"
+        elif (event == "PostModelRequest" and pending == ["pre_model", key] and
+              record.get("status") == "completed" and record.get("error_present") is False):
+            boundary = "model_ok"
+        elif event == "PostToolUse" and pending == ["pre_tool", key] and record.get("tool_response_present"):
+            boundary = "tool_ok"
+
+    reply = probe.bridge_policy(record, server, boundary, key, os.environ.get("CSE506_EXPECTED_TGID"))
+    record["policy_bridge"] = reply
+    if reply.get("status") == "ok":
+        previous, current = state.get("policy_sequence", 0), reply.get("sequence")
+        if type(current) is int and current > previous:
+            state["policy_sequence"] = current
+        if type(current) is not int or current != previous + 1:
+            reply["status"] = "sequence_error"
+    if reply.get("status") != "ok":
+        guard["violations"].append("policy_bridge_failed")
+    elif boundary in ("pre_model", "pre_tool"):
+        state["policy_pending"] = [boundary, key]
+
+
+def observe(record, payload, state, args):
+    record["phase_before"] = state["phase"]
+    guard = advance(record, payload, state)
+    if args.process_policy:
+        publish_policy(record, state, args.socket)
+    if guard["reason"] != "invalid_hook_identity" and guard["decision"] != "deny":
+        change_phase(record, state, args.socket, classify_wakes=args.classify_wakes)
+    else:
+        record["bridges"] = []
+    return guard
+
+
 def activity(state):
     return {"model_active": len(state["models"]), "tool_active": int(state["tool"] is not None),
             "model_starts": state["model_starts"], "tool_starts": state["tool_starts"],
@@ -212,17 +263,13 @@ def main():
     parser.add_argument("--state", required=True)
     parser.add_argument("--socket", required=True)
     parser.add_argument("--classify-wakes", action="store_true")
+    parser.add_argument("--process-policy", action="store_true")
     args = parser.parse_args()
     record, payload = collect(sys.stdin.buffer.read(probe.MAX_INPUT + 1), entry_ns)
     fd = None
     try:
         fd, state = locked_state(args.state)
-        record["phase_before"] = state["phase"]
-        guard = advance(record, payload, state)
-        if guard["reason"] != "invalid_hook_identity" and guard["decision"] != "deny":
-            change_phase(record, state, args.socket, classify_wakes=args.classify_wakes)
-        else:
-            record["bridges"] = []
+        guard = observe(record, payload, state, args)
         record["activity"] = activity(state)
         if record["event"] == "PreToolUse" and guard["violations"]:
             guard["decision"], guard["reason"] = "deny", "guard_failure"

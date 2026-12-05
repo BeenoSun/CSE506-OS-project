@@ -134,6 +134,37 @@ class ProbeTests(unittest.TestCase):
         self.assertEqual(result["status"], "socket_error")
         self.assertNotIn("private-server", json.dumps(result))
 
+    def test_policy_wire_uses_authenticated_target_and_fixed_boundary(self):
+        row = fixture("PostToolUse")
+        with patch.object(probe.socket, "socket") as sock:
+            peer = sock.return_value.__enter__.return_value
+            def reply(_):
+                stamp = time.monotonic_ns()
+                return f"OK 2 {stamp} {stamp}".encode(), [], 0, None
+            peer.recvmsg.side_effect = reply
+            result = probe.bridge_policy(row, "/fixture", "tool_ok", row["request_key"], "100")
+            wire = f"POLICY 100 {row['request_key']} {row['entry_ns']} tool_ok"
+            peer.send.assert_called_once_with(wire.encode())
+        self.assertEqual(result["status"], "ok")
+        self.assertEqual(result["sequence"], 2)
+        self.assertNotIn("window_id", result)
+        for boundary, key, target in (("tool_ok data", row["request_key"], "100"),
+                ("tool_ok", "sensitive data", "100"), ("model_ok", row["request_key"], "100"),
+                ("abandon", row["request_key"], "999")):
+            with self.subTest(boundary=boundary, target=target), patch.object(probe.socket, "socket") as sock:
+                self.assertEqual(probe.bridge_policy(row, "/fixture", boundary, key, target),
+                                 {"status": "identity_error"})
+                sock.assert_not_called()
+
+    def test_policy_rejects_stale_or_malformed_controller_ack(self):
+        row = fixture("Stop")
+        for reply in (b"OK 1 1 2", b"ERR policy conflict", b"OK 0 1 2"):
+            with self.subTest(reply=reply), patch.object(probe.socket, "socket") as sock:
+                peer = sock.return_value.__enter__.return_value
+                peer.recvmsg.return_value = (reply, [], 0, None)
+                result = probe.bridge_policy(row, "/fixture", "stop", row["request_key"], "100")
+                self.assertEqual(result["status"], "invalid_reply")
+
     def test_typed_phase_is_a_closed_begin_only_wire_field(self):
         for event, phase in (("PreModelRequest", "model"), ("PreModelRequest", "tool"),
                              ("PreModelRequest", "continuation"), ("PreModelRequest", "overlap"),

@@ -50,6 +50,7 @@ def main():
             parser.error("background duration must be at most 300 seconds")
         signal.signal(signal.SIGTERM, on_stop)
         signal.signal(signal.SIGINT, on_stop)
+        measured_loop_start_ns = time.monotonic_ns()
         before = time.process_time_ns()
         deadline = time.monotonic() + args.seconds
         rounds, value = 0, 1
@@ -60,7 +61,10 @@ def main():
                     value = (value * 1664525 + 1013904223) & 0xFFFFFFFF
             rounds += 1
         cpu_ns = time.process_time_ns() - before
+        measured_loop_end_ns = time.monotonic_ns()
         record = {"type": "background", **identity(args.cpu), "cpu_ns": cpu_ns,
+                  "measured_loop_start_ns": measured_loop_start_ns,
+                  "measured_loop_end_ns": measured_loop_end_ns,
                   "rounds": rounds, "completed": rounds > 0 and cpu_ns > 0,
                   "ts_ns": time.monotonic_ns()}
         print(json.dumps(record, sort_keys=True), flush=True)

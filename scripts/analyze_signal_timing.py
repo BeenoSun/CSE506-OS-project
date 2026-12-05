@@ -8,7 +8,7 @@ import re
 from statistics import median
 import sys
 
-from verify_restricted_demo import EvidenceError, integer, only, read_jsonl, require, verify_records
+from verify_restricted_demo import EvidenceError, SHA256, integer, only, read_jsonl, require, verify_records
 
 
 # Kernel stacks are leaf first. Ignore the interrupted execution context beyond
@@ -191,7 +191,31 @@ def verify_online_pairs(pairs, diagnostics):
 ONLINE_RULES = {1: 'model_tcp_readable_epoll', 2: 'post_tool_helper_pipe_exit'}
 
 
-def online_report(pairs, stacks, windows, roles, diagnostics, seen, publications):
+def publication_class(frames):
+    """Replay the two strict loader signatures on the retained kernel symbols."""
+    epoll = readable = pipe = False
+    for frame in frames:
+        if frame is None:
+            if epoll:
+                break
+            continue
+        name = frame.split('.', 1)[0]
+        if name in INTERRUPT_ROOTS or name.startswith(('asm_sysvec_', 'asm_common_interrupt', 'asm_exc_')):
+            break
+        if readable and name in ('tcp_data_ready', 'tcp_data_queue'):
+            return 1
+        if pipe and name == 'do_exit':
+            return 2
+        if epoll and name == 'sock_def_readable':
+            readable = True
+        if epoll and name == 'pipe_release':
+            pipe = True
+        if name == 'ep_poll_callback':
+            epoll = True
+    return 0
+
+
+def online_report(pairs, stacks, windows, roles, diagnostics, seen, publications, source_classes=None):
     """Compare actual pre-enqueue decisions with symbolized stacks and independent hooks."""
     counts = verify_online_pairs(pairs, diagnostics)
     records = []
@@ -202,11 +226,16 @@ def online_report(pairs, stacks, windows, roles, diagnostics, seen, publications
         names = stacks.get(enq['wake_stack_id'], {}).get('frames', [])
         path = classify_stack(names)
         expected = 0
-        if window['phase'] == 'model' and path == 'tcp_readable_epoll':
+        tcp = path == 'tcp_readable_epoll'
+        exit_pipe = path == 'exit_fd_release' and ordered_frames(
+            causal_frames(names), {'ep_poll_callback'}, {'pipe_release'}, EXIT)
+        if source_classes is not None:
+            exact_class = source_classes.get(enq['wake_stack_id'], 0)
+            tcp, exit_pipe = exact_class == 1, exact_class == 2
+        if window['phase'] == 'model' and tcp:
             expected = 1
         if (window['phase'] == 'continuation' and window['open']['event'] == 'PostToolUse'
-                and role['role'] == 'opening_hook_helper' and path == 'exit_fd_release'
-                and ordered_frames(causal_frames(names), {'ep_poll_callback'}, {'pipe_release'}, EXIT)):
+                and role['role'] == 'opening_hook_helper' and exit_pipe):
             expected = 2
         sid, flag, done = enq['wake_stack_id'], enq['wake_candidate'], enq['wake_stack_done_ns']
         publication = publications.get(sid)
@@ -279,6 +308,49 @@ def index_windows(agents):
                     window['next'] = next((h for h in hooks[i:] if h['event'] in ('PreModelRequest', 'Stop')
                                           or h['event'] == 'PreToolUse' and h['guard']['decision'] == 'allow'), None)
     return dict(windows)
+
+
+def recorded_signal_sources(directory):
+    """Return the recorded runtime inputs for comparison across policy trials."""
+    sources = json.loads((directory / 'source-sha256.json').read_text())
+    required = {'Makefile', 'build/scx_agent', 'src/agent_shared.h', 'src/controller.c',
+                'src/controller.h', 'src/runtime_control.c', 'src/runtime_control.h',
+                'src/scx_agent.c', 'src/scx_agent.bpf.c', 'scripts/restricted_config.py',
+                'scripts/run_restricted_demo.py', 'scripts/run_real_demo.py',
+                'scripts/restricted_hook.py', 'scripts/codex_hook_probe.py',
+                'scripts/codex_exec_child.py', 'scripts/restricted_processes.py',
+                'scripts/restricted_workloads.py', 'scripts/socket_inventory.py'}
+    require(isinstance(sources, dict) and required <= sources.keys() and
+            all(isinstance(value, str) and SHA256.fullmatch(value) for value in sources.values()),
+            'incomplete or invalid runtime source digests')
+    return {name: sources[name] for name in sorted(sources) if name in required or name.startswith('src/')}
+
+
+def verify_signal_source(directory, scheduler, agents):
+    """Reconcile a typed policy trial's wake classifications against independent evidence."""
+    from replay_wake_ids import known_stack_sequences
+    from wake_publications import verify_publications
+    from wake_roles import WakeRoleIndex
+
+    attached = only(scheduler, 'attached')
+    require(attached.get('real_policy') in ('off', 'single', 'process') and
+            attached.get('classify_wakes') is True, 'policy trial lacks prospective wake classification')
+    sources = recorded_signal_sources(directory)
+    stacks, pairs, capture = verify_paths(scheduler)
+    classifier = only(scheduler, 'wake_classifier_summary')
+    publications = verify_publications(scheduler, pairs, stacks, classifier)
+    classes = {sid: publication_class(row['frames']) for sid, row in stacks.items()}
+    require(all(classes[sid] == p['class_id'] for sid, p in publications.items()),
+            'published wake class disagrees with its kernel frames')
+    unpublished = sum(bool(kind) and sid not in publications for sid, kind in classes.items())
+    require(unpublished <= classifier['lookup_failures'] + classifier['update_failures'],
+            'matching kernel stacks missing from publication accounting')
+    online = online_report(pairs, stacks, index_windows(agents), WakeRoleIndex(agents), classifier,
+                           known_stack_sequences(pairs), publications, source_classes=classes)
+    require(online['unexpected_flags'] == 0, 'wake candidate disagrees with its kernel path or hook lifetime')
+    return {'runtime_source_sha256': sources, 'capture': capture, 'classifier': classifier,
+            'unpublished_matching_stacks': unpublished,
+            'rules': {name: rule['published_window'] for name, rule in online['rules'].items()}}
 
 
 def analyze(directory):
@@ -403,7 +475,7 @@ def analyze(directory):
                     [w['tool_item']['item_completed_received_ns'] - w['candidates'][name][marker]
                      for w in hits if w['tool_item'] is not None])
     result = {'ok': True, 'verified_pairs': verified['wake_running_pairs'], 'registered_agents': verified['agent_count'],
-            'scheduler_stats': verified['stats'], 'real_boosts_applied': False,
+            'scheduler_stats': verified['stats'], 'real_boosts_applied': verified['real_boosts_applied'],
             'path_capture': diagnostics, 'wake_to_capture_done': distribution(costs),
             'capture_done_to_enqueue': distribution(decision_leads), 'enqueue_to_running': distribution(service_delays),
             'category_pairs_by_phase': dict(by_phase), 'selection': selection,

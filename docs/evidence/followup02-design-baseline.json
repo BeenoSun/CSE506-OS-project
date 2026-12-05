@@ -1,0 +1,450 @@
+{
+  "description": "Offline baseline from the two real agents in the Follow-up 01 classification-only run. No policy admission, CPU service, or latency benefit is inferred.",
+  "sources": [
+    "docs/evidence/followup01-online/scheduler.jsonl",
+    "docs/evidence/followup01-online-analysis.json"
+  ],
+  "method": [
+    "For each model or continuation window of the matching LLM client TGID, find the earliest online classified wake_stack_done_ns (wake_candidate 1 for response, 2 for request). Link its window_id to the audited next_step_entry_ns for PreToolUse, Stop or PreModelRequest.",
+    "Count recorded target wake enqueues whose ts_ns is in [first signal done, next hook entry), ordered by enqueue timestamp. Count only their paired running records with ts_ns below the boundary. A running callback does not measure the duration of CPU service.",
+    "Reported endpoints use actual userspace hook entry. A deployed policy clears when the kernel authority receives that boundary. Historical tracing ran only in published active windows and omitted runnable re-enqueues, so these are partial observed callback counts. In particular, the original model window closed at PostModelRequest before the next boundary.",
+    "Fourth and eighth wake offsets describe callback multiplicity and how early a small count could be exhausted. Actual wake and dispatch order may change under real preference.",
+    "Overlap sums intersection time of two different TGIDs with detected intervals. Each TGID has disjoint intervals in this run."
+  ],
+  "integrity": {
+    "registered_agents": 2,
+    "verified_wake_running_pairs": 3230,
+    "real_boosts_applied": false,
+    "runtime_trace_dropped": 0
+  },
+  "cross_tgid_overlap_ms": 15754.038,
+  "phases": {
+    "RESPONSE_READY": {
+      "original_windows": 11,
+      "detected_windows": 11,
+      "undetected_window_ids": [],
+      "total_flags": 180,
+      "total_wake_enqueues": 1699,
+      "total_paired_runs_before_boundary": 1699,
+      "distributions": {
+        "phase_ms": {
+          "min": 1390.878,
+          "median": 1803.271,
+          "max": 15351.954
+        },
+        "wake_enqueues": {
+          "min": 48,
+          "median": 69,
+          "max": 744
+        },
+        "distinct_tids": {
+          "min": 3,
+          "median": 4,
+          "max": 8
+        },
+        "paired_runs_before_boundary": {
+          "min": 48,
+          "median": 69,
+          "max": 744
+        },
+        "fourth_wake_ms": {
+          "min": 8.088,
+          "median": 75.446,
+          "max": 102.987
+        },
+        "eighth_wake_ms": {
+          "min": 36.762,
+          "median": 163.845,
+          "max": 302.898
+        },
+        "eighth_wake_to_boundary_ms": {
+          "min": 1289.718,
+          "median": 1734.279,
+          "max": 15174.533
+        },
+        "prior_close_hook_to_boundary_ms": {
+          "min": 171.943,
+          "median": 252.596,
+          "max": 450.251
+        }
+      },
+      "durations_exceeding_ms": {
+        "250": 11,
+        "1000": 11,
+        "2000": 4,
+        "5000": 2,
+        "10000": 1
+      },
+      "windows": [
+        {
+          "window_id": 1,
+          "tgid": 26819,
+          "first_signal_seq": 152,
+          "first_signal_done_ns": 5751543109719,
+          "boundary": "PreToolUse",
+          "boundary_entry_ns": 5753324389814,
+          "phase_ms": 1781.28,
+          "same_rule_flags_in_window": 9,
+          "wake_enqueues": 53,
+          "distinct_tids": 3,
+          "paired_runs_before_boundary": 53,
+          "fourth_wake_ms": 102.987,
+          "eighth_wake_ms": 198.534,
+          "eighth_wake_to_boundary_ms": 1582.746,
+          "prior_close_hook_to_boundary_ms": 440.714
+        },
+        {
+          "window_id": 2,
+          "tgid": 26820,
+          "first_signal_seq": 126,
+          "first_signal_done_ns": 5751070862006,
+          "boundary": "PreToolUse",
+          "boundary_entry_ns": 5753476973149,
+          "phase_ms": 2406.111,
+          "same_rule_flags_in_window": 11,
+          "wake_enqueues": 81,
+          "distinct_tids": 4,
+          "paired_runs_before_boundary": 81,
+          "fourth_wake_ms": 100.892,
+          "eighth_wake_ms": 302.898,
+          "eighth_wake_to_boundary_ms": 2103.213,
+          "prior_close_hook_to_boundary_ms": 450.251
+        },
+        {
+          "window_id": 7,
+          "tgid": 26819,
+          "first_signal_seq": 595,
+          "first_signal_done_ns": 5754744863072,
+          "boundary": "PreToolUse",
+          "boundary_entry_ns": 5756260429567,
+          "phase_ms": 1515.566,
+          "same_rule_flags_in_window": 7,
+          "wake_enqueues": 61,
+          "distinct_tids": 4,
+          "paired_runs_before_boundary": 61,
+          "fourth_wake_ms": 19.163,
+          "eighth_wake_ms": 36.762,
+          "eighth_wake_to_boundary_ms": 1478.804,
+          "prior_close_hook_to_boundary_ms": 272.889
+        },
+        {
+          "window_id": 8,
+          "tgid": 26820,
+          "first_signal_seq": 604,
+          "first_signal_done_ns": 5754777952464,
+          "boundary": "PreToolUse",
+          "boundary_entry_ns": 5756588306874,
+          "phase_ms": 1810.354,
+          "same_rule_flags_in_window": 1,
+          "wake_enqueues": 66,
+          "distinct_tids": 4,
+          "paired_runs_before_boundary": 66,
+          "fourth_wake_ms": 8.088,
+          "eighth_wake_ms": 76.075,
+          "eighth_wake_to_boundary_ms": 1734.279,
+          "prior_close_hook_to_boundary_ms": 295.778
+        },
+        {
+          "window_id": 13,
+          "tgid": 26819,
+          "first_signal_seq": 980,
+          "first_signal_done_ns": 5757887095304,
+          "boundary": "PreToolUse",
+          "boundary_entry_ns": 5773239048958,
+          "phase_ms": 15351.954,
+          "same_rule_flags_in_window": 74,
+          "wake_enqueues": 744,
+          "distinct_tids": 8,
+          "paired_runs_before_boundary": 744,
+          "fourth_wake_ms": 75.446,
+          "eighth_wake_ms": 177.421,
+          "eighth_wake_to_boundary_ms": 15174.533,
+          "prior_close_hook_to_boundary_ms": 293.258
+        },
+        {
+          "window_id": 14,
+          "tgid": 26820,
+          "first_signal_seq": 982,
+          "first_signal_done_ns": 5757894346798,
+          "boundary": "PreToolUse",
+          "boundary_entry_ns": 5759421858535,
+          "phase_ms": 1527.512,
+          "same_rule_flags_in_window": 3,
+          "wake_enqueues": 48,
+          "distinct_tids": 4,
+          "paired_runs_before_boundary": 48,
+          "fourth_wake_ms": 68.177,
+          "eighth_wake_ms": 170.16,
+          "eighth_wake_to_boundary_ms": 1357.352,
+          "prior_close_hook_to_boundary_ms": 243.93
+        },
+        {
+          "window_id": 17,
+          "tgid": 26820,
+          "first_signal_seq": 1388,
+          "first_signal_done_ns": 5760961002333,
+          "boundary": "PreToolUse",
+          "boundary_entry_ns": 5769037858491,
+          "phase_ms": 8076.856,
+          "same_rule_flags_in_window": 45,
+          "wake_enqueues": 310,
+          "distinct_tids": 5,
+          "paired_runs_before_boundary": 310,
+          "fourth_wake_ms": 86.103,
+          "eighth_wake_ms": 152.021,
+          "eighth_wake_to_boundary_ms": 7924.835,
+          "prior_close_hook_to_boundary_ms": 252.596
+        },
+        {
+          "window_id": 20,
+          "tgid": 26820,
+          "first_signal_seq": 2258,
+          "first_signal_done_ns": 5770574860306,
+          "boundary": "PreToolUse",
+          "boundary_entry_ns": 5772080857303,
+          "phase_ms": 1505.997,
+          "same_rule_flags_in_window": 5,
+          "wake_enqueues": 56,
+          "distinct_tids": 4,
+          "paired_runs_before_boundary": 56,
+          "fourth_wake_ms": 80.866,
+          "eighth_wake_ms": 183.167,
+          "eighth_wake_to_boundary_ms": 1322.83,
+          "prior_close_hook_to_boundary_ms": 245.041
+        },
+        {
+          "window_id": 23,
+          "tgid": 26820,
+          "first_signal_seq": 2698,
+          "first_signal_done_ns": 5773616125327,
+          "boundary": "Stop",
+          "boundary_entry_ns": 5775419395949,
+          "phase_ms": 1803.271,
+          "same_rule_flags_in_window": 9,
+          "wake_enqueues": 88,
+          "distinct_tids": 4,
+          "paired_runs_before_boundary": 88,
+          "fourth_wake_ms": 45.65,
+          "eighth_wake_ms": 65.401,
+          "eighth_wake_to_boundary_ms": 1737.87,
+          "prior_close_hook_to_boundary_ms": 176.874
+        },
+        {
+          "window_id": 26,
+          "tgid": 26819,
+          "first_signal_seq": 2869,
+          "first_signal_done_ns": 5774764076247,
+          "boundary": "PreToolUse",
+          "boundary_entry_ns": 5776154954477,
+          "phase_ms": 1390.878,
+          "same_rule_flags_in_window": 4,
+          "wake_enqueues": 69,
+          "distinct_tids": 4,
+          "paired_runs_before_boundary": 69,
+          "fourth_wake_ms": 81.305,
+          "eighth_wake_ms": 101.161,
+          "eighth_wake_to_boundary_ms": 1289.718,
+          "prior_close_hook_to_boundary_ms": 245.806
+        },
+        {
+          "window_id": 29,
+          "tgid": 26819,
+          "first_signal_seq": 3108,
+          "first_signal_done_ns": 5777753111617,
+          "boundary": "Stop",
+          "boundary_entry_ns": 5780207652951,
+          "phase_ms": 2454.541,
+          "same_rule_flags_in_window": 12,
+          "wake_enqueues": 123,
+          "distinct_tids": 4,
+          "paired_runs_before_boundary": 123,
+          "fourth_wake_ms": 15.197,
+          "eighth_wake_ms": 163.845,
+          "eighth_wake_to_boundary_ms": 2290.696,
+          "prior_close_hook_to_boundary_ms": 171.943
+        }
+      ]
+    },
+    "REQUEST_READY": {
+      "original_windows": 9,
+      "detected_windows": 7,
+      "undetected_window_ids": [
+        19,
+        22
+      ],
+      "total_flags": 7,
+      "total_wake_enqueues": 164,
+      "total_paired_runs_before_boundary": 159,
+      "distributions": {
+        "phase_ms": {
+          "min": 196.704,
+          "median": 233.346,
+          "max": 282.594
+        },
+        "wake_enqueues": {
+          "min": 20,
+          "median": 23,
+          "max": 28
+        },
+        "distinct_tids": {
+          "min": 4,
+          "median": 5,
+          "max": 6
+        },
+        "paired_runs_before_boundary": {
+          "min": 19,
+          "median": 23,
+          "max": 27
+        },
+        "fourth_wake_ms": {
+          "min": 8.446,
+          "median": 20.927,
+          "max": 53.723
+        },
+        "eighth_wake_ms": {
+          "min": 51.765,
+          "median": 71.729,
+          "max": 103.698
+        },
+        "eighth_wake_to_boundary_ms": {
+          "min": 124.975,
+          "median": 169.464,
+          "max": 207.643
+        },
+        "prior_close_hook_to_boundary_ms": {
+          "min": 0.0,
+          "median": 0.0,
+          "max": 0.0
+        }
+      },
+      "durations_exceeding_ms": {
+        "250": 2,
+        "1000": 0,
+        "2000": 0,
+        "5000": 0,
+        "10000": 0
+      },
+      "windows": [
+        {
+          "window_id": 5,
+          "tgid": 26819,
+          "first_signal_seq": 361,
+          "first_signal_done_ns": 5753944348457,
+          "boundary": "PreModelRequest",
+          "boundary_entry_ns": 5754203756708,
+          "phase_ms": 259.408,
+          "same_rule_flags_in_window": 1,
+          "wake_enqueues": 28,
+          "distinct_tids": 5,
+          "paired_runs_before_boundary": 27,
+          "fourth_wake_ms": 11.739,
+          "eighth_wake_ms": 51.765,
+          "eighth_wake_to_boundary_ms": 207.643,
+          "prior_close_hook_to_boundary_ms": 0.0
+        },
+        {
+          "window_id": 6,
+          "tgid": 26820,
+          "first_signal_seq": 376,
+          "first_signal_done_ns": 5754024397174,
+          "boundary": "PreModelRequest",
+          "boundary_entry_ns": 5754257743635,
+          "phase_ms": 233.346,
+          "same_rule_flags_in_window": 1,
+          "wake_enqueues": 26,
+          "distinct_tids": 5,
+          "paired_runs_before_boundary": 25,
+          "fourth_wake_ms": 32.734,
+          "eighth_wake_ms": 63.882,
+          "eighth_wake_to_boundary_ms": 169.464,
+          "prior_close_hook_to_boundary_ms": 0.0
+        },
+        {
+          "window_id": 11,
+          "tgid": 26819,
+          "first_signal_seq": 808,
+          "first_signal_done_ns": 5757027456428,
+          "boundary": "PreModelRequest",
+          "boundary_entry_ns": 5757267919498,
+          "phase_ms": 240.463,
+          "same_rule_flags_in_window": 1,
+          "wake_enqueues": 23,
+          "distinct_tids": 5,
+          "paired_runs_before_boundary": 23,
+          "fourth_wake_ms": 14.595,
+          "eighth_wake_ms": 70.559,
+          "eighth_wake_to_boundary_ms": 169.904,
+          "prior_close_hook_to_boundary_ms": 0.0
+        },
+        {
+          "window_id": 12,
+          "tgid": 26820,
+          "first_signal_seq": 820,
+          "first_signal_done_ns": 5757117583484,
+          "boundary": "PreModelRequest",
+          "boundary_entry_ns": 5757400177418,
+          "phase_ms": 282.594,
+          "same_rule_flags_in_window": 1,
+          "wake_enqueues": 26,
+          "distinct_tids": 6,
+          "paired_runs_before_boundary": 25,
+          "fourth_wake_ms": 36.276,
+          "eighth_wake_ms": 103.698,
+          "eighth_wake_to_boundary_ms": 178.896,
+          "prior_close_hook_to_boundary_ms": 0.0
+        },
+        {
+          "window_id": 16,
+          "tgid": 26820,
+          "first_signal_seq": 1262,
+          "first_signal_done_ns": 5760198293229,
+          "boundary": "PreModelRequest",
+          "boundary_entry_ns": 5760394997293,
+          "phase_ms": 196.704,
+          "same_rule_flags_in_window": 1,
+          "wake_enqueues": 20,
+          "distinct_tids": 5,
+          "paired_runs_before_boundary": 19,
+          "fourth_wake_ms": 53.723,
+          "eighth_wake_ms": 71.729,
+          "eighth_wake_to_boundary_ms": 124.975,
+          "prior_close_hook_to_boundary_ms": 0.0
+        },
+        {
+          "window_id": 25,
+          "tgid": 26819,
+          "first_signal_seq": 2766,
+          "first_signal_done_ns": 5774058176236,
+          "boundary": "PreModelRequest",
+          "boundary_entry_ns": 5774256372546,
+          "phase_ms": 198.196,
+          "same_rule_flags_in_window": 1,
+          "wake_enqueues": 20,
+          "distinct_tids": 4,
+          "paired_runs_before_boundary": 20,
+          "fourth_wake_ms": 20.927,
+          "eighth_wake_ms": 72.586,
+          "eighth_wake_to_boundary_ms": 125.61,
+          "prior_close_hook_to_boundary_ms": 0.0
+        },
+        {
+          "window_id": 28,
+          "tgid": 26819,
+          "first_signal_seq": 3023,
+          "first_signal_done_ns": 5776838582700,
+          "boundary": "PreModelRequest",
+          "boundary_entry_ns": 5777056959301,
+          "phase_ms": 218.377,
+          "same_rule_flags_in_window": 1,
+          "wake_enqueues": 21,
+          "distinct_tids": 4,
+          "paired_runs_before_boundary": 20,
+          "fourth_wake_ms": 8.446,
+          "eighth_wake_ms": 77.432,
+          "eighth_wake_to_boundary_ms": 140.944,
+          "prior_close_hook_to_boundary_ms": 0.0
+        }
+      ]
+    }
+  }
+}

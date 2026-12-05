@@ -5,7 +5,9 @@ import os
 from pathlib import Path
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import restricted_hook as hook
@@ -97,6 +99,78 @@ class RestrictedHookTests(unittest.TestCase):
                 hook.change_phase(record, state, "unused", observe, classify_wakes=enabled)
             expected = ["model", None, None, None, "tool", None, "continuation", None]
             self.assertEqual(markers, expected if enabled else [None] * len(expected))
+
+    def test_policy_boundaries_precede_windows_even_on_denied_and_terminal_hooks(self):
+        state, calls = hook.initial_state(), []
+        args = SimpleNamespace(process_policy=True, classify_wakes=True, socket="unused")
+        def send(record, server, boundary, key, expected):
+            calls.append(boundary)
+            self.assertEqual(key, record.get("tool_key", record["request_key"]))
+            return {"status": "ok", "sequence": state.get("policy_sequence", 0) + 1}
+        def window(record, server, expected):
+            calls.append("BEGIN" if record["event"] == "PreModelRequest" else "END")
+            return self.fake_bridge(record, server, expected)
+        original = hook.change_phase
+        def windows(record, state, server, **kwargs):
+            return original(record, state, server, window, **kwargs)
+        with patch.object(hook.probe, "bridge_policy", side_effect=send), \
+             patch.object(hook, "change_phase", side_effect=windows):
+            for event, name in (("PreModelRequest", "Bash"), ("PostModelRequest", "Bash"),
+                                ("PreToolUse", "mcp__blocked"), ("PreToolUse", "Bash"),
+                                ("PostToolUse", "Bash"), ("PreModelRequest", "Bash"),
+                                ("PostModelRequest", "Bash"), ("Stop", "Bash")):
+                record, payload = self.record(event, name=name)
+                hook.observe(record, payload, state, args)
+                self.assertIn("policy_bridge", record)
+            self.assertEqual(calls, ["pre_model", "BEGIN", "model_ok", "END", "abandon",
+                "pre_tool", "BEGIN", "tool_ok", "END", "BEGIN", "pre_model", "END",
+                "BEGIN", "model_ok", "END", "stop"])
+            self.assertEqual(state["policy_sequence"], 8)
+            args.process_policy = False
+            calls.clear()
+            record, payload = self.record("Stop")
+            hook.observe(record, payload, state, args)
+            self.assertNotIn("policy_bridge", record)
+            self.assertEqual(calls, [])
+
+    def test_policy_abandons_failed_unmatched_interleaved_and_invalid_inputs(self):
+        state, boundaries = hook.initial_state(), []
+        def send(record, server, boundary, key, expected):
+            boundaries.append(boundary)
+            self.assertRegex(key, r"^[a-f0-9]{64}$")
+            return {"status": "ok", "sequence": len(boundaries)}
+        with patch.object(hook.probe, "bridge_policy", side_effect=send):
+            for event, status in (("PostModelRequest", "completed"), ("PreModelRequest", None),
+                    ("PostModelRequest", "failed"), ("PreToolUse", None), ("PreModelRequest", None),
+                    ("PostModelRequest", "completed"), ("PostToolUse", None), ("PreToolUse", None),
+                    ("PostToolUse", "missing output"), ("PreModelRequest", None),
+                    ("PostModelRequest", "completed with error")):
+                record, payload = self.record(event)
+                if status == "missing output":
+                    record["tool_response_present"] = False
+                elif status == "completed with error":
+                    record["error_present"] = True
+                elif status:
+                    record["status"] = status
+                hook.advance(record, payload, state)
+                hook.publish_policy(record, state, "unused")
+            for raw in (b"invalid", b'{"hook_event_name": {}}'):
+                record, payload = hook.collect(raw, 1)
+                hook.advance(record, payload, state)
+                hook.publish_policy(record, state, "unused")
+        self.assertEqual(boundaries, ["abandon", "pre_model", "abandon", "pre_tool", "abandon",
+                         "abandon", "abandon", "pre_tool", "abandon", "pre_model", "abandon",
+                         "abandon", "abandon"])
+
+    def test_policy_refuses_gapped_or_duplicate_sequence(self):
+        state = hook.initial_state()
+        for number, expected in ((1, "ok"), (1, "sequence_error"), (4, "sequence_error")):
+            record, payload = self.record("Stop")
+            hook.advance(record, payload, state)
+            with patch.object(hook.probe, "bridge_policy", return_value={"status": "ok", "sequence": number}):
+                hook.publish_policy(record, state, "unused")
+            self.assertEqual(record["policy_bridge"]["status"], expected)
+            self.assertEqual("policy_bridge_failed" in record["guard"]["violations"], expected != "ok")
 
     def test_model_overlap_is_detected_but_not_claimed_prevented(self):
         state = hook.initial_state()

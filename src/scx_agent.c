@@ -47,10 +47,58 @@ static void json_string(const char *text)
 	putchar('"');
 }
 
-static int emit_stats(struct scx_agent *skel, int ncpu, __u64 *values)
+struct policy_report {
+	__u64 events[POLICY_EXIT + 1];
+};
+
+static int on_policy_event(void *context, void *data, size_t size)
+{
+	static const char *const kinds[] = {
+		[POLICY_ACTIVATE] = "activate", [POLICY_ADMIT] = "admit",
+		[POLICY_BUDGET] = "budget", [POLICY_EXPIRE] = "expire", [POLICY_EXIT] = "exit",
+	};
+	const struct policy_event *event = data;
+	struct policy_report *report = context;
+	if (size != sizeof(*event) || event->kind >= sizeof(kinds) / sizeof(kinds[0]) ||
+	    !kinds[event->kind]) return -EINVAL;
+	report->events[event->kind]++;
+	printf("{\"type\":\"policy_event\",\"kind\":\"%s\",\"pid\":%u,\"tid\":%u,"
+	       "\"window_id\":%llu,\"start_ticks\":%llu,\"activation_ns\":%llu,"
+	       "\"ts_ns\":%llu,\"waking_ns\":%llu,\"enq_flags\":%llu,"
+	       "\"candidate\":%u,\"ordinal\":%u}\n",
+	       kinds[event->kind], event->tgid, event->tid, event->window_id, event->start_ticks,
+	       event->activation_ns, event->ts_ns, event->waking_ns, event->enq_flags,
+	       event->candidate, event->ordinal);
+	return 0;
+}
+
+/* Run only after detaching the producers and draining both rings. Periodic
+ * per-CPU counter snapshots may split the increments from a single enqueue.
+ */
+static int check_policy_counts(const __u64 *totals, const struct policy_report *report)
+{
+	__u64 admissions = totals[STAT_POLICY_ADMISSIONS];
+	__u64 accounted = totals[STAT_NORMAL_ENQUEUE] + totals[STAT_BOOST_REQUEST_READY] +
+	                  totals[STAT_BOOST_RESPONSE_READY] + admissions;
+	bool complete = totals[STAT_ENQUEUE] == accounted && !totals[STAT_POLICY_DROPPED] &&
+	                report->events[POLICY_ACTIVATE] == totals[STAT_POLICY_ACTIVATIONS] &&
+	                report->events[POLICY_ADMIT] == admissions &&
+	                report->events[POLICY_BUDGET] == totals[STAT_POLICY_BUDGET] &&
+	                report->events[POLICY_EXPIRE] == totals[STAT_POLICY_EXPIRED] &&
+	                report->events[POLICY_EXIT] == totals[STAT_POLICY_EXIT];
+	printf("{\"type\":\"policy_accounting\",\"enqueues\":%llu,\"accounted_enqueues\":%llu,"
+	       "\"policy_admissions\":%llu,\"traced_admissions\":%llu,\"complete\":%s}\n",
+	       totals[STAT_ENQUEUE], accounted, admissions, report->events[POLICY_ADMIT],
+	       complete ? "true" : "false");
+	return complete ? 0 : -1;
+}
+
+static int emit_stats(struct scx_agent *skel, int ncpu, __u64 *values,
+                      const struct policy_report *report, bool final)
 {
 	__u64 totals[STAT_COUNT] = {0};
-	for (__u32 key = 0; key < STAT_COUNT; key++) {
+	const __u32 count = report ? STAT_COUNT : STAT_POLICY_ACTIVATIONS;
+	for (__u32 key = 0; key < count; key++) {
 		if (bpf_map_lookup_elem(bpf_map__fd(skel->maps.stats), &key, values)) {
 			fprintf(stderr, "read stats: %s\n", strerror(errno));
 			return -1;
@@ -58,10 +106,10 @@ static int emit_stats(struct scx_agent *skel, int ncpu, __u64 *values)
 		for (int cpu = 0; cpu < ncpu; cpu++) totals[key] += values[cpu];
 	}
 	printf("{\"type\":\"stats\",\"monotonic_ns\":%llu,\"stats\":{", now_ns());
-	for (__u32 key = 0; key < STAT_COUNT; key++)
+	for (__u32 key = 0; key < count; key++)
 		printf("%s\"%s\":%llu", key ? "," : "", agent_stat_names[key], totals[key]);
 	puts("}}");
-	return 0;
+	return final && report ? check_policy_counts(totals, report) : 0;
 }
 
 static int open_socket(const char *path)
@@ -304,9 +352,9 @@ static int on_runtime_trace(void *context, void *data, size_t size)
     bool learn = false;
     printf("{\"type\":\"runtime_trace\",\"kind\":\"%s\",\"window_id\":%llu,"
            "\"seq\":%llu,\"ts_ns\":%llu,\"waking_ns\":%llu,\"pid\":%u,\"tid\":%u,"
-           "\"waker_pid\":%u,\"waker_tid\":%u,\"enq_flags\":%llu,\"boosted\":false",
+           "\"waker_pid\":%u,\"waker_tid\":%u,\"enq_flags\":%llu,\"boosted\":%s",
            kind, t->window_id, t->seq, t->ts_ns, t->waking_ns, t->tgid, t->tid,
-           t->waker_tgid, t->waker_tid, t->enq_flags);
+           t->waker_tgid, t->waker_tid, t->enq_flags, t->boosted ? "true" : "false");
     if (paths) {
         int id = t->wake_stack_id;
         printf(",\"wake_stack_id\":%d,\"wake_stack_done_ns\":%llu,"
@@ -335,7 +383,8 @@ static int on_runtime_trace(void *context, void *data, size_t size)
 
 int main(int argc, char **argv)
 {
-	const char *path = NULL, *runtime_path = NULL;
+	const char *path = NULL, *runtime_path = NULL, *policy_name = NULL;
+	__u32 real_policy = REAL_POLICY_OFF;
 	uid_t runtime_uid = (uid_t)-1;
 	unsigned long duration = 30;
 	bool boost = true, wake_paths = false, classify_wakes = false;
@@ -353,6 +402,14 @@ int main(int argc, char **argv)
 		} else if (!strcmp(argv[i], "--no-boost")) boost = false;
 		else if (!strcmp(argv[i], "--wake-paths")) wake_paths = true;
 		else if (!strcmp(argv[i], "--classify-wakes")) classify_wakes = wake_paths = true;
+		else if (!strcmp(argv[i], "--real-policy") && i + 1 < argc && !policy_name) {
+			policy_name = argv[++i];
+			if (!strcmp(policy_name, "off")) real_policy = REAL_POLICY_OFF;
+			else if (!strcmp(policy_name, "single")) real_policy = REAL_POLICY_SINGLE;
+			else if (!strcmp(policy_name, "process")) real_policy = REAL_POLICY_PROCESS;
+			else goto usage;
+			wake_paths = classify_wakes = true;
+		}
 		else goto usage;
 	}
 	if (!path || (!!runtime_path != (runtime_uid != (uid_t)-1)) || (wake_paths && !runtime_path)) goto usage;
@@ -361,7 +418,9 @@ int main(int argc, char **argv)
 	libbpf_set_print(libbpf_log);
 	signal(SIGINT, on_signal); signal(SIGTERM, on_signal);
 	int rc = 1, fd = -1, runtime_fd = -1, ncpu = libbpf_num_possible_cpus();
-	struct bpf_link *link = NULL, *waking_link = NULL;
+	struct bpf_link *link = NULL, *waking_link = NULL, *exit_link = NULL;
+	int window_map_fd = -1, policy_map_fd = -1;
+	struct policy_report counts = {0}, *report = policy_name ? &counts : NULL;
 	struct ring_buffer *ring = NULL, *runtime_ring = NULL;
 	struct path_report *paths = wake_paths ? calloc(1, sizeof(*paths)) : NULL;
 	struct symbol_table symbols = {0};
@@ -374,6 +433,7 @@ int main(int argc, char **argv)
 	skel->rodata->boosts_enabled = boost;
 	skel->rodata->capture_wake_stacks = wake_paths;
 	skel->rodata->classify_wakes = classify_wakes;
+	skel->rodata->real_policy = real_policy;
 	if (!wake_paths && bpf_map__set_max_entries(skel->maps.wake_stacks, 1)) {
 		fprintf(stderr, "configure inactive wake stack map failed\n"); goto out;
 	}
@@ -381,6 +441,7 @@ int main(int argc, char **argv)
 		fprintf(stderr, "configure inactive wake class map failed\n"); goto out;
 	}
 	bpf_program__set_autoload(skel->progs.runtime_waking, runtime_path != NULL);
+	bpf_program__set_autoload(skel->progs.policy_process_exit, real_policy != REAL_POLICY_OFF);
 	if (scx_agent__load(skel)) { fprintf(stderr, "BPF load failed (root and host BPF access required)\n"); goto out; }
 	if (paths) paths->stack_fd = bpf_map__fd(skel->maps.wake_stacks);
 	if (classify_wakes) {
@@ -390,7 +451,18 @@ int main(int argc, char **argv)
 	}
 	ring = ring_buffer__new(bpf_map__fd(skel->maps.events), on_trace, NULL, NULL);
 	if (!ring) { perror("trace ring buffer"); goto out; }
+	if (report) {
+		policy_map_fd = bpf_map__fd(skel->maps.preference_states);
+		if (ring_buffer__add(ring, bpf_map__fd(skel->maps.policy_events), on_policy_event, report)) {
+			fprintf(stderr, "attach policy event ring failed\n"); goto out;
+		}
+	}
+	if (real_policy != REAL_POLICY_OFF) {
+		exit_link = bpf_program__attach(skel->progs.policy_process_exit);
+		if (!exit_link) { perror("policy process exit tracepoint"); goto out; }
+	}
 	if (runtime_path) {
+		window_map_fd = bpf_map__fd(skel->maps.runtime_windows);
         runtime_ring = ring_buffer__new(bpf_map__fd(skel->maps.runtime_events), on_runtime_trace, paths, NULL);
         if (!runtime_ring) { perror("runtime trace ring"); goto out; }
         waking_link = bpf_program__attach(skel->progs.runtime_waking);
@@ -407,14 +479,20 @@ int main(int argc, char **argv)
         }
     }
 	printf("{\"type\":\"attached\",\"protocol_version\":2,\"name\":\"agent_demo\",\"boosts_enabled\":%s,"
-	       "\"partial\":true,\"slice_ns\":%llu,\"lease_ns\":%llu,\"cooldown_ns\":%llu%s%s}\n",
+	       "\"partial\":true,\"slice_ns\":%llu,\"lease_ns\":%llu,\"cooldown_ns\":%llu%s%s",
 	       boost ? "true" : "false", (unsigned long long)AGENT_SLICE_NS, AGENT_LEASE_NS, AGENT_COOLDOWN_NS,
 	       wake_paths ? ",\"wake_paths\":true" : "", classify_wakes ? ",\"classify_wakes\":true" : "");
-	__u64 deadline = now_ns() + duration * 1000000000ULL, next_stats = 0;
+	if (report)
+		printf(",\"real_policy\":\"%s\",\"policy_admission_limit\":%u,\"policy_expiry_ns\":%llu",
+		       policy_name, real_policy == REAL_POLICY_SINGLE ? 1U :
+		       real_policy == REAL_POLICY_PROCESS ? (unsigned int)AGENT_POLICY_MAX_ADMISSIONS : 0U,
+		       (unsigned long long)AGENT_POLICY_TTL_NS);
+	puts("}");
+	__u64 deadline = now_ns() + duration * 1000000000ULL, next_stats = 0, next_reap = 0;
 	rc = 0;
 	while (!stop && !skel->bss->exit_kind && now_ns() < deadline) {
 		if (now_ns() >= next_stats) {
-			if (emit_stats(skel, ncpu, values)) { rc = 1; break; }
+			if (emit_stats(skel, ncpu, values, report, false)) { rc = 1; break; }
 			next_stats = now_ns() + 1000000000ULL;
 		}
 		struct pollfd pfds[2] = {{ .fd = fd, .events = POLLIN },
@@ -423,7 +501,11 @@ int main(int argc, char **argv)
 		if (ret < 0 && errno != EINTR) { perror("poll"); rc = 1; break; }
 		if (ret > 0 && pfds[0].revents & POLLIN) controller_receive(bpf_map__fd(skel->maps.signals), fd);
 		if (ret > 0 && pfds[1].revents & POLLIN)
-            runtime_receive(bpf_map__fd(skel->maps.runtime_windows), runtime_fd, runtime_uid);
+			runtime_receive_policy(window_map_fd, policy_map_fd, runtime_fd, runtime_uid);
+		if (report && now_ns() >= next_reap) {
+			runtime_policy_reap(window_map_fd, policy_map_fd);
+			next_reap = now_ns() + 50000000ULL;
+		}
         if (runtime_ring && ring_buffer__consume(runtime_ring) < 0) { rc = 1; break; }
         if (ring_buffer__consume(ring) < 0) { fprintf(stderr, "trace read failed\n"); rc = 1; break; }
 	}
@@ -435,9 +517,11 @@ out:
 	if (link) {
 		bpf_link__destroy(link);
         bpf_link__destroy(waking_link); waking_link = NULL;
+		bpf_link__destroy(exit_link); exit_link = NULL;
+		if (report) runtime_policy_reap(window_map_fd, policy_map_fd);
         if (runtime_ring && ring_buffer__consume(runtime_ring) < 0) rc = 1;
 		if (ring_buffer__consume(ring) < 0) rc = 1;
-		if (emit_stats(skel, ncpu, values)) rc = 1;
+		if (emit_stats(skel, ncpu, values, report, true)) rc = 1;
 		if (paths) {
 			if (!classify_wakes) symbols = load_symbols();
 			emit_wake_paths(paths, &symbols);
@@ -447,6 +531,7 @@ out:
 		json_string(skel->bss->exit_reason); puts("}");
 	}
 	bpf_link__destroy(waking_link);
+	bpf_link__destroy(exit_link);
 	ring_buffer__free(runtime_ring);
 	ring_buffer__free(ring);
 	scx_agent__destroy(skel);
@@ -456,6 +541,6 @@ out:
 	free(paths);
 	return rc;
 usage:
-	fprintf(stderr, "Usage: %s --socket PATH [--duration 1..3600] [--no-boost] [--runtime-socket PATH --runtime-uid UID [--wake-paths | --classify-wakes]]\n", argv[0]);
+	fprintf(stderr, "Usage: %s --socket PATH [--duration 1..3600] [--no-boost] [--runtime-socket PATH --runtime-uid UID [--wake-paths | --classify-wakes | --real-policy off|single|process]]\n", argv[0]);
 	return 2;
 }

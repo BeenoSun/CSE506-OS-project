@@ -13,7 +13,7 @@ import sys
 
 from verify_real_demo import (ANCESTOR_FIELDS, BRIDGE_FIELDS, COUNTERS, HOOK_FIELDS,
                               EvidenceError, integer, only, read_jsonl, require,
-                              verify_tasks)
+                              verify_real_accounting, verify_tasks)
 from restricted_config import config_arguments
 
 SHA256 = re.compile(r"[0-9a-f]{64}\Z")
@@ -21,6 +21,8 @@ PHASES = ("model", "tool", "continuation", "overlap")
 LEASE_NS = 120_000_000_000
 EXTRA_HOOK_FIELDS = {"tool_key", "tool_use_id", "tool_name", "command_sha256",
                      "tool_response_present", "guard", "activity", "bridges", "phase_before"}
+POLICY_BRIDGE_FIELDS = {"action", "target_pid", "request_key", "boundary", "status", "send_ns",
+                        "ack_ns", "sequence", "published_ns", "committed_ns"}
 
 
 def hash_json(value):
@@ -54,29 +56,13 @@ def verify_acceptance(agent, uid):
             "acceptance_checks": len(checks)}
 
 
-def verify_kernel(scheduler):
+def verify_kernel(scheduler, real_policy=None):
     attached, detached = only(scheduler, "attached"), only(scheduler, "detached")
     require(attached.get("name") == "agent_demo" and attached.get("boosts_enabled") is False,
-            "restricted trial must use observer-only agent_demo")
+            "restricted trial must use agent_demo with synthetic grants disabled")
     require(detached.get("normal") is True and detached.get("exit_code") == 0,
             "scheduler did not detach gracefully")
-    stats = dict.fromkeys(COUNTERS, 0)
-    snapshots = [r.get("stats") for r in scheduler if r.get("type") == "stats"]
-    require(snapshots, "missing BPF counter snapshots")
-    for snapshot in snapshots:
-        require(isinstance(snapshot, dict), "invalid BPF counter snapshot")
-        for key in COUNTERS:
-            require(integer(snapshot.get(key)) and snapshot[key] >= stats[key],
-                    f"invalid or decreasing BPF counter: {key}")
-        stats = snapshot
-    for key in ("init", "exit", "enqueue", "dispatch", "running", "normal_enqueue", "normal_dispatch"):
-        require(stats[key] > 0, f"no live custom callback activity: {key}")
-    require(all(stats[key] == 0 for key in ("boost_request_ready", "boost_response_ready",
-            "boost_dispatch", "wake_observed", "id_mismatch")), "unproven real preference or synthetic grant")
-    require(stats["enqueue"] == stats["normal_enqueue"], "normal enqueue classification mismatch")
-    losses = {key: stats[key] for key in ("runtime_trace_dropped", "runtime_budget_exhausted", "trace_dropped")}
-    require(not any(losses.values()), "trace loss or exhausted observation budget", **losses)
-    return stats
+    return verify_real_accounting(scheduler, real_policy)
 
 
 def verify_markers(scheduler, targets, uid):
@@ -120,8 +106,14 @@ def verify_markers(scheduler, targets, uid):
     return windows
 
 
-def verify_pairs(scheduler, windows, stats):
+def verify_pairs(scheduler, windows, stats, real_policy=None):
     traces = defaultdict(dict)
+    admissions = defaultdict(list)
+    for i, row in enumerate(scheduler):
+        if row.get("type") == "policy_event" and row.get("kind") == "admit":
+            require(all(integer(row.get(k)) for k in ("pid", "tid", "ts_ns", "waking_ns", "enq_flags")),
+                    "invalid preferred admission identity or timestamp")
+            admissions[row["pid"], row["tid"], row["enq_flags"]].append((i, row))
     for row in (r for r in scheduler if r.get("type") == "runtime_trace"):
         wid, seq, kind = row.get("window_id"), row.get("seq"), row.get("kind")
         require(wid in windows and integer(seq, 1) and kind in ("enqueue", "running"),
@@ -131,22 +123,33 @@ def verify_pairs(scheduler, windows, stats):
                 all(integer(row.get(k), 1) for k in ("tid", "ts_ns", "waking_ns")) and
                 all(integer(row.get(k)) for k in ("waker_pid", "waker_tid")),
                 "kernel phase trace target or provenance mismatch")
-        require(row.get("boosted") is False and integer(row.get("enq_flags")) and row["enq_flags"] & 1,
-                "phase trace is preferred or not a wakeup enqueue")
+        require(type(row.get("boosted")) is bool and (not row["boosted"] or real_policy in ("single", "process"))
+                and integer(row.get("enq_flags")) and row["enq_flags"] & 1,
+                "phase trace has an invalid preference decision or is not a wakeup enqueue")
         traces[seq][kind] = row
     require(traces, "missing live target wake/running pairs")
     by_window = defaultdict(list)
     races = Counter()
+    matched_admissions = set()
     for pair in traces.values():
         require(set(pair) == {"enqueue", "running"}, "incomplete kernel phase trace pair")
         enq, run = pair["enqueue"], pair["running"]
         require(all(enq[key] == run[key] for key in
-                    ("window_id", "seq", "pid", "tid", "waking_ns", "waker_pid", "waker_tid", "enq_flags")),
+                    ("window_id", "seq", "pid", "tid", "waking_ns", "waker_pid", "waker_tid", "enq_flags", "boosted")),
                 "kernel phase pair identity mismatch")
         window = windows[enq["window_id"]]
         begin, end = window["BEGIN"], window["END"]
         require(begin["published_ns"] <= enq["waking_ns"] < begin["published_ns"] + LEASE_NS and
                 enq["waking_ns"] <= enq["ts_ns"] <= run["ts_ns"], "invalid phase wake/run ordering")
+        # The admission callback runs before the in-window trace is emitted. A
+        # zero admission waking_ns can occur across a phase change. Off-window
+        # enqueues and slice re-enqueues have no corresponding runtime pair.
+        matches = [i for i, event in admissions[enq["pid"], enq["tid"], enq["enq_flags"]]
+                   if enq["waking_ns"] <= event["ts_ns"] <= enq["ts_ns"] and
+                   event["waking_ns"] in (0, enq["waking_ns"])]
+        require(len(matches) == int(enq["boosted"]) and not matched_admissions.intersection(matches),
+                "runtime wake preference decision differs from preferred admission evidence")
+        matched_admissions.update(matches)
         races["waking_before_begin_commit"] += int(enq["waking_ns"] < begin["committed_ns"])
         races["enqueue_before_begin_commit"] += int(enq["ts_ns"] < begin["committed_ns"])
         races["waking_after_end_commit"] += int(enq["waking_ns"] > end["committed_ns"])
@@ -160,8 +163,11 @@ def verify_pairs(scheduler, windows, stats):
     return by_window, dict(races)
 
 
-def hook_identity(row, target, uid):
-    require(set(row) <= (HOOK_FIELDS - {"bridge"}) | EXTRA_HOOK_FIELDS,
+def hook_identity(row, target, uid, real_policy=None):
+    allowed = (HOOK_FIELDS - {"bridge"}) | EXTRA_HOOK_FIELDS
+    if real_policy is not None:
+        allowed.add("policy_bridge")
+    require(set(row) <= allowed,
             "hook contains a non-allowlisted field")
     require(row.get("type") == "codex_hook" and row.get("schema_version") == 1 and
             row.get("synthetic") is False and row.get("valid_json") is True and
@@ -189,7 +195,7 @@ def hook_identity(row, target, uid):
     require(row.get("nearest_codex_ancestor") == nearest, "nearest Codex ancestor mismatch")
 
 
-def verify_hooks(hooks, target, uid, windows, paired):
+def verify_hooks(hooks, target, uid, windows, paired, real_policy=None):
     require(hooks, "missing real coding-agent hooks")
     model, tool, continuation = None, None, False
     phase, active_window, sequence = None, None, 0
@@ -199,8 +205,8 @@ def verify_hooks(hooks, target, uid, windows, paired):
     requests, tools_completed = [], []
     previous_write = 0
     stop_count = 0
-    for row in hooks:
-        hook_identity(row, target, uid)
+    for index, row in enumerate(hooks, start=1):
+        hook_identity(row, target, uid, real_policy)
         require(row["write_ns"] >= previous_write, "hook log does not follow serialized state order")
         previous_write = row["write_ns"]
         event = row.get("event")
@@ -279,6 +285,18 @@ def verify_hooks(hooks, target, uid, windows, paired):
         bridges = row.get("bridges")
         require(isinstance(bridges, list) and len(bridges) == len(expected), "missing or extra phase transitions")
         previous_ack = row["parsed_ns"]
+        if real_policy is not None:
+            policy = row.get("policy_bridge")
+            require(isinstance(policy, dict) and set(policy) == POLICY_BRIDGE_FIELDS and
+                    policy["status"] == "ok" and policy["action"] == "POLICY" and
+                    integer(policy["sequence"], 1) and policy["sequence"] == index and
+                    policy["target_pid"] == target["pid"] and isinstance(policy["request_key"], str) and
+                    SHA256.fullmatch(policy["request_key"]) and isinstance(policy["boundary"], str),
+                    "invalid authenticated policy bridge")
+            times = [previous_ack, policy["send_ns"], policy["published_ns"], policy["committed_ns"],
+                     policy["ack_ns"], row["write_ns"]]
+            require(all(integer(t, 1) for t in times) and times == sorted(times), "invalid policy bridge ordering")
+            previous_ack = policy["ack_ns"]
         for bridge, (action, tag, closing_id) in zip(bridges, expected):
             require(isinstance(bridge, dict) and set(bridge) <= BRIDGE_FIELDS | {"phase"} and
                     bridge.get("status") == "ok" and bridge.get("action") == action and
@@ -471,7 +489,22 @@ def verify_records(scheduler, workers, agents, run, result):
     combined = workers + [row for agent in agents for row in agent["tasks"]]
     uid, cpu, targets, worker_cpu, worker_count = verify_tasks(combined)
     require(len(targets) == len(agents), "agent evidence population mismatch")
-    stats = verify_kernel(scheduler)
+    manifests = [run, result, only(workers, "run_start"), only(workers, "run_result")]
+    real_policy = run.get("real_policy")
+    if any("real_policy" in record for record in manifests):
+        require(real_policy in ("off", "single", "process") and all(
+                record.get("real_policy") == real_policy and record.get("observer_only") is (real_policy == "off")
+                for record in manifests), "real preference mode differs across runner records")
+        require(run.get("wake_paths") is True and run.get("classify_wakes") is True,
+                "preference trial requires recorded wake-path classification")
+    else:
+        require(all(record.get("observer_only", True) is True for record in manifests),
+                "historical trial does not record observer-only operation")
+    stats = verify_kernel(scheduler, real_policy)
+    for event in (r for r in scheduler if r.get("type") == "policy_event"):
+        pid = event.get("pid")
+        require(pid in targets and event.get("start_ticks") == targets[pid]["start_ticks"],
+                "preference event for an unregistered or stale process lifetime")
     windows = verify_markers(scheduler, targets, uid)
     paired, requests, summaries = set(), {}, []
     task_intervals = []
@@ -491,20 +524,21 @@ def verify_records(scheduler, workers, agents, run, result):
                     "agent emitted disallowed external or subagent activity")
         accepted = verify_acceptance(agent, uid)
         process_samples = verify_process_samples(agent["tasks"], target, uid)
-        summary, attempts = verify_hooks(agent["hooks"], target, uid, windows, paired)
+        summary, attempts = verify_hooks(agent["hooks"], target, uid, windows, paired, real_policy)
         requests[pid] = attempts
         summaries.append({"pid": pid, "task_id": target["task_id"], "process_sampling": process_samples,
                           **accepted, **summary})
     require(max(start for start, _ in task_intervals) < min(end for _, end in task_intervals),
             "agent tasks did not overlap in wall-clock execution")
     require(len(paired) == 2 * len(windows), "controller phase window lacks hook provenance")
-    by_window, races = verify_pairs(scheduler, windows, stats)
+    by_window, races = verify_pairs(scheduler, windows, stats, real_policy)
     observed_targets = {pair["enqueue"]["pid"] for pairs in by_window.values() for pair in pairs}
     require(observed_targets == set(targets), "missing live wakes for one or more coding agents")
     analysis = analyze(windows, by_window, requests)
     return {"ok": True, "synthetic": False, "observation_complete": True,
             "observation_scope": "complete retained wake/running pairs within published phase windows; not an uninterrupted agent or descendant trace",
-            "real_response_wakeup_identified": False, "real_boosts_applied": False, "speedup_claim": False,
+            "real_response_wakeup_identified": False, "real_boosts_applied": stats.get("policy_admissions", 0) > 0,
+            "speedup_claim": False, **({"real_policy": real_policy} if real_policy is not None else {}),
             "uid": uid, "cpu": cpu, "agent_count": len(agents), "agents": summaries,
             "phase_windows": len(windows), "wake_running_pairs": stats["runtime_wake"],
             "unique_target_tids": len({(p["enqueue"]["pid"], p["enqueue"]["tid"])

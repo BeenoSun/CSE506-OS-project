@@ -279,6 +279,11 @@ def run_task(args, account, environment, project, runtime_socket, private_dir,
                               "event_type": event_type, "received_ns": time.monotonic_ns()}
                     if isinstance(row.get("item"), dict):
                         record["item_type"] = safe_tag(row["item"].get("type"))
+                    if event_type == "turn.completed" and isinstance(row.get("usage"), dict):
+                        usage = row["usage"]
+                        record["usage"] = {key: usage[key] for key in
+                            ("input_tokens", "cached_input_tokens", "output_tokens")
+                            if type(usage.get(key)) is int and usage[key] >= 0}
                     if isinstance(row.get("thread_id"), str):
                         record["thread_id_sha256"] = hashlib.sha256(row["thread_id"].encode()).hexdigest()
                     emit(stream, record)
@@ -324,9 +329,12 @@ def finish_background(process, stream):
         row = json.loads(stdout)
     except (ValueError, UnicodeError):
         raise RuntimeError("background_output_invalid") from None
-    fields = ("pid", "start_ticks", "uid", "euid", "policy", "cpu", "cpu_ns", "rounds", "ts_ns")
+    fields = ("pid", "start_ticks", "uid", "euid", "policy", "cpu", "cpu_ns", "rounds",
+              "measured_loop_start_ns", "measured_loop_end_ns", "ts_ns")
     if not isinstance(row, dict) or not all(type(row.get(k)) is int for k in fields):
         raise RuntimeError("background_metadata_invalid")
+    if not 0 < row["measured_loop_start_ns"] < row["measured_loop_end_ns"] <= row["ts_ns"]:
+        raise RuntimeError("background_interval_invalid")
     result = {"type": "background", **{k: row[k] for k in fields},
               "completed": row.get("completed") is True, "returncode": process.returncode}
     emit(stream, result)

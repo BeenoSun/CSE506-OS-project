@@ -27,6 +27,8 @@ SAFE_TOKEN = re.compile(r"[A-Za-z0-9_.:/-]{1,128}\Z")
 SAFE_KEY = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}\Z")
 EVENTS = {"PreModelRequest", "PostModelRequest"}
 WINDOW_PHASES = ("model", "tool", "continuation")
+POLICY_EVENTS = {"pre_model": "PreModelRequest", "pre_tool": "PreToolUse",
+                 "model_ok": "PostModelRequest", "tool_ok": "PostToolUse", "stop": "Stop"}
 
 
 def identifier(value):
@@ -108,17 +110,12 @@ def collect_metadata(raw, entry_ns):
     return record
 
 
-def bridge_identity(record, expected_tgid=None):
+def bridge_target(record, expected_tgid=None):
     """Select an observed Codex ancestor, not an arbitrary supplied PID.
 
     A Codex helper can share the executable name. A known launch PID, when
     supplied, wins over the nearest Codex ancestor but must occur in the chain.
     """
-    if not record.get("valid_json") or record.get("event") not in EVENTS:
-        raise ValueError("invalid event identity")
-    key = record.get("request_key")
-    if not isinstance(key, str) or re.fullmatch(r"[0-9a-f]{64}", key) is None:
-        raise ValueError("missing logical identity")
     candidates = [p for p in record.get("ancestors", [])[1:]
                   if p.get("exe") == "codex" and p.get("uid") == os.geteuid()]
     if expected_tgid is not None:
@@ -131,6 +128,16 @@ def bridge_identity(record, expected_tgid=None):
     pid = candidates[0].get("pid")
     if type(pid) is not int or pid <= 0:
         raise ValueError("invalid ancestor identity")
+    return pid
+
+
+def bridge_identity(record, expected_tgid=None):
+    if not record.get("valid_json") or record.get("event") not in EVENTS:
+        raise ValueError("invalid event identity")
+    key = record.get("request_key")
+    if not isinstance(key, str) or re.fullmatch(r"[0-9a-f]{64}", key) is None:
+        raise ValueError("missing logical identity")
+    pid = bridge_target(record, expected_tgid)
     action = "BEGIN" if record["event"] == "PreModelRequest" else "END"
     return action, pid, key
 
@@ -161,7 +168,34 @@ def bridge_event(record, server, expected_tgid=None):
         if action != "BEGIN" or phase not in WINDOW_PHASES:
             return result
         marker += f" {phase}"
-    result.update(action=action, target_pid=pid, request_key=key)
+    return send_marker(server, marker, {"action": action, "target_pid": pid, "request_key": key})
+
+
+def bridge_policy(record, server, boundary, key, expected_tgid=None):
+    result = {"status": "identity_error"}
+    if boundary != "abandon" and (boundary not in POLICY_EVENTS or
+            not record.get("valid_json") or record.get("event") != POLICY_EVENTS[boundary]):
+        return result
+    if not isinstance(key, str) or not re.fullmatch(r"[0-9a-f]{64}", key):
+        return result
+    try:
+        pid = bridge_target(record, expected_tgid)
+    except ValueError:
+        return result
+    entry = record.get("entry_ns")
+    if type(entry) is not int or not 0 < entry < 1 << 64:
+        return result
+    marker = f"POLICY {pid} {key} {entry} {boundary}"
+    result = send_marker(server, marker, {"action": "POLICY", "target_pid": pid,
+                                          "request_key": key, "boundary": boundary})
+    if result["status"] == "ok":
+        result["sequence"] = result.pop("window_id")
+        if not entry <= result["send_ns"] <= result["published_ns"]:
+            result["status"] = "invalid_reply"
+    return result
+
+
+def send_marker(server, marker, result):
     deadline = time.monotonic() + 1.0
     try:
         with tempfile.TemporaryDirectory(prefix="cse506-hook-") as directory:
