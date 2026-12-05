@@ -1,18 +1,18 @@
 # Agent-aware sched_ext: real runtime observation and readiness scheduling
 
-A small Linux 7.0 eBPF scheduler for CSE506. Real Codex `PreModelRequest` and
-`PostModelRequest` hooks now publish authenticated observation windows for an
-unprivileged Codex process. Kernel instrumentation records its actual thread
-wakeups, enqueue decisions and next running callbacks. The prior single-task round verified 189
-wake/running pairs across 11 threads. These boundaries do not identify which wake
-delivers a usable model response, so this path applies no scheduling preference.
+A small Linux 7.0 eBPF scheduler for CSE506. Codex hooks publish authenticated
+phase boundaries for each registered, unprivileged agent. The kernel uses a
+thread's wake path to identify TCP readability during a model request or the
+completion of a synchronous post-tool hook. The restricted runner can use
+either signal to give the agent preferred service. Earlier observation-only
+experiments established which signals were available before enqueue.
 
 The preserved **synthetic producer** publishes `REQUEST_READY` (required tool results
 are available) or `RESPONSE_READY` (simulated model output is available) before
 releasing a registered agent blocked on a private pipe. The first matching wakeup
 can earn one preferred queue admission with a configured 2 ms slice. Coarse `LOCAL` and late `RETURN` signals are
-rejected. This provides a verified scheduling mechanism; no real-agent performance
-improvement is claimed.
+rejected. The synthetic demo independently checks signal publication, queue
+admission and dispatch.
 
 ## Build
 
@@ -31,6 +31,33 @@ The build generates `vmlinux.h` from `/sys/kernel/btf/vmlinux`, compiles the BPF
 object and skeleton, and links `build/scx_agent`. The target kernel must enable
 `CONFIG_SCHED_CLASS_EXT`, `CONFIG_BPF_SYSCALL`, and BTF. The kfunc declarations
 target Linux 7.0; sched_ext is not a stable cross-version ABI.
+
+## Follow-up 02 — compare real-agent scheduling policies
+
+After building, run the final confirmation from the repository root with your
+authenticated CLI and a fresh output directory. One block runs three two-agent
+trials under CPU contention, followed by a synthetic regression. All three
+scheduling modes use the same wake classifier and hook instrumentation.
+
+```sh
+batch=docs/evidence/my-policy-confirmation
+sudo python3 scripts/run_preference_trials.py --blocks 1 --output "$batch" \
+  --uid "$(id -u)" --codex "$(command -v codex)"
+python3 scripts/verify_process_preference.py "$batch/trial-3-process"
+python3 scripts/compare_process_preference.py "$batch" --output "$batch/comparison.json"
+```
+
+The exploratory run used six trials on an earlier build. The confirmation uses
+separate, bounded counters for each scheduling transition. Use `--blocks 2`
+for the full six-trial order on the current build. [Exploratory build](https://github.com/BeenoSun/CSE506-OS-project/commit/9e529334c20aef4315e7a59ca57acb3cd8392fe5) · [Exploratory comparison](docs/evidence/followup02-comparison.json)
+
+To run one pair, pass `--real-policy off`, `single` or `process` to the
+restricted runner shown below. `off` uses the ordinary queue. `single` tests
+one preferred admission per eligible signal. `process` allows other threads
+of the same registered agent and later enqueues to receive preferred service. The
+scheduler requests a 2 ms slice and gives ordinary work the first dispatch
+attempt after a preferred dispatch. [Process preference results](docs/PROCESS_PREFERENCE_RESULTS.md) ·
+[Implementation details](docs/IMPLEMENTATION_DETAILS.md) · [Progress](docs/PROGRESS.md)
 
 ## Follow-up 01 — reproduce real-agent wake timing
 
@@ -63,7 +90,8 @@ also accept a saved instrumented trial directory for offline review.
 
 ## Earlier single-agent Codex observation
 
-With Codex CLI 0.167.1 already installed and authenticated as your normal user:
+The single-agent round verified 189 wake/running pairs across 11 threads.
+It used Codex CLI 0.167.1 authenticated as the normal user.
 
 ```sh
 sudo python3 scripts/run_real_demo.py --output docs/evidence/my-real-run \
@@ -148,5 +176,5 @@ with network access disabled. A hook rejects overlapping supported tools and
 obvious detached shell commands. General shell background prevention is not
 fully enforceable through this interface, and model hooks cannot veto overlapping
 requests; the verifier checks observed activity and reports the remaining limits.
-The kernel policy remains observation-only for real agents. See the progress
-record for which trials have actually completed.
+The November trials observed all real agents in the ordinary queue. See the
+progress record for the completed trials.

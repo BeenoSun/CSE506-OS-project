@@ -1,3 +1,30 @@
+# Follow-up 02 — process-level scheduling preference, 2026-12-05
+
+The December 5 plan adopts the two verified real-agent signals and asks how long a process should keep preference. In the previous live trace, the median time from the first TCP signal to the next tool or stop hook was 1.80 seconds, with a maximum of 15.35 seconds. The median for a PostToolUse helper wake to the next model request was 233 ms. These observations motivated an admission cap shared by all threads and an independent safety expiry. [Plan](IMPLEMENTATION_PLAN.md) · [Historical timing evidence](evidence/followup02-design-baseline.json) · [Policy and results](PROCESS_PREFERENCE_RESULTS.md)
+
+The batch runner compares preference off, one preferred admission per classified wake, and process-wide preference. Every real trial ran the same intervals and ledger projects concurrently on one CPU with two ordinary workers, the same live classifier and the same hook instrumentation. Reversing mode order in the second block balanced the position of each mode across the initial batch. All 18 unprivileged agent tasks passed independent acceptance. The verifiers matched 32,245 wake/enqueue/running triples across the two builds.
+
+| Evidence | Six exploratory trials | Three final-build trials |
+| --- | --- | --- |
+| Mode order | Off, single, process, process, single, off | Off, single, process |
+| Verified wake/run pairs | 21,278 | 10,967 |
+| Real preferred admissions, single / process | 473 / 608 | 258 / 320 |
+| Source and results | [Exploratory implementation](https://github.com/BeenoSun/CSE506-OS-project/commit/9e52933) · [Comparison](evidence/followup02-comparison.json) · [Integrity](evidence/followup02-integrity.json) | [Final implementation](https://github.com/BeenoSun/CSE506-OS-project/commit/b3a6d3c) · [Comparison](evidence/followup02-confirmation-comparison.json) · [Integrity](evidence/followup02-confirmation-integrity.json) |
+
+The final build isolates each transition's counters from later kernel hash-entry reuse. Its 185 host tests passed, including concurrent claims, generation changes, exact expiry, failed publications and pidfd cleanup. Trace replay found zero lost policy records or unmatched preferred dispatches. Normal hooks ended all live process-policy transitions after their allowance was spent. Expiry and abnormal cleanup coverage came from the regression tests. Both batches passed 28 synthetic ready events per mode and restored sched_ext to `disabled`. [Build](evidence/followup02-build.log) · [Host tests](evidence/followup02-tests.log) · [Final synthetic control](evidence/followup02-confirmation/synthetic/disabled.verification.json) · [Final synthetic preference](evidence/followup02-confirmation/synthetic/enabled.verification.json)
+
+From the repository root, a single privileged launch runs the three final-build modes and both synthetic checks. Use `--blocks 2` for the reversed, six-trial order. Use a fresh output directory for each invocation.
+
+```bash
+make -B -j4
+make test
+trial=/tmp/cse506-preference
+sudo python3 scripts/run_preference_trials.py --blocks 1 --output "$trial" \
+  --uid "$(id -u)" --codex "$(command -v codex)"
+python3 scripts/verify_process_preference.py "$trial/trial-3-process"
+python3 scripts/compare_process_preference.py "$trial" --output /tmp/cse506-comparison.json
+```
+
 # Follow-up 01 — real-agent signal timing, 2026-12-04
 
 We ran Codex CLI 0.169.0 on the project Linux host with two concurrent agents under contention in each trial. Each agent edited a disposable project and ran local tests as UID 1000. Independent acceptance checked the resulting code. The reports link wakeup, enqueue and running records for each registered target lifetime. [Findings and scheduling decision](SIGNAL_TIMING_RESULTS.md) · [Implementation and restrictions](IMPLEMENTATION_DETAILS.md)

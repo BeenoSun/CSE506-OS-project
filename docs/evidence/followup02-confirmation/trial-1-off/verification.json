@@ -1,0 +1,389 @@
+{
+  "activations": [],
+  "admission_limit": 0,
+  "admissions": [],
+  "admitted_tids": [],
+  "classified_pairs": 214,
+  "controller_race_classified_pairs": 0,
+  "eligible_classified_pairs": 214,
+  "expiry_ns": 5000000000,
+  "kernel_terminations": [],
+  "lifecycle": {
+    "1": {
+      "begin_commit_ns": 51489344057854,
+      "begin_ns": 51489343954799,
+      "candidate": 1,
+      "end_begin_ns": 51493228562544,
+      "end_ns": 51493228571130,
+      "pid": 68139,
+      "start_ticks": 9823610,
+      "termination": "pre_tool"
+    },
+    "2": {
+      "begin_commit_ns": 51489409665901,
+      "begin_ns": 51489409649540,
+      "candidate": 1,
+      "end_begin_ns": 51492187459115,
+      "end_ns": 51492187473231,
+      "pid": 68140,
+      "start_ticks": 9823610,
+      "termination": "pre_tool"
+    },
+    "4": {
+      "begin_commit_ns": 51492759864072,
+      "begin_ns": 51492759805391,
+      "candidate": 2,
+      "end_begin_ns": 51493117049894,
+      "end_ns": 51493117065594,
+      "pid": 68140,
+      "start_ticks": 9823610,
+      "termination": "pre_model"
+    },
+    "5": {
+      "begin_commit_ns": 51493134477953,
+      "begin_ns": 51493134398312,
+      "candidate": 1,
+      "end_begin_ns": 51495459100175,
+      "end_ns": 51495459106406,
+      "pid": 68140,
+      "start_ticks": 9823610,
+      "termination": "pre_tool"
+    },
+    "7": {
+      "begin_commit_ns": 51493665349658,
+      "begin_ns": 51493665337035,
+      "candidate": 2,
+      "end_begin_ns": 51493938572526,
+      "end_ns": 51493938578246,
+      "pid": 68139,
+      "start_ticks": 9823610,
+      "termination": "pre_model"
+    },
+    "8": {
+      "begin_commit_ns": 51493950297709,
+      "begin_ns": 51493950288983,
+      "candidate": 1,
+      "end_begin_ns": 51496525551243,
+      "end_ns": 51496525556553,
+      "pid": 68139,
+      "start_ticks": 9823610,
+      "termination": "pre_tool"
+    },
+    "10": {
+      "begin_commit_ns": 51495899360285,
+      "begin_ns": 51495899348182,
+      "candidate": 2,
+      "end_begin_ns": 51496301781377,
+      "end_ns": 51496301789793,
+      "pid": 68140,
+      "start_ticks": 9823610,
+      "termination": "pre_model"
+    },
+    "11": {
+      "begin_commit_ns": 51496313956409,
+      "begin_ns": 51496313939477,
+      "candidate": 1,
+      "end_begin_ns": 51498469846850,
+      "end_ns": 51498469852631,
+      "pid": 68140,
+      "start_ticks": 9823610,
+      "termination": "pre_tool"
+    },
+    "13": {
+      "begin_commit_ns": 51497104637302,
+      "begin_ns": 51497104590123,
+      "candidate": 2,
+      "end_begin_ns": 51497382208738,
+      "end_ns": 51497382214298,
+      "pid": 68139,
+      "start_ticks": 9823610,
+      "termination": "pre_model"
+    },
+    "14": {
+      "begin_commit_ns": 51497394296095,
+      "begin_ns": 51497394287278,
+      "candidate": 1,
+      "end_begin_ns": 51513541299775,
+      "end_ns": 51513541307630,
+      "pid": 68139,
+      "start_ticks": 9823610,
+      "termination": "pre_tool"
+    },
+    "16": {
+      "begin_commit_ns": 51499016541825,
+      "begin_ns": 51499016490077,
+      "candidate": 2,
+      "end_begin_ns": 51499297219755,
+      "end_ns": 51499297224855,
+      "pid": 68140,
+      "start_ticks": 9823610,
+      "termination": "pre_model"
+    },
+    "17": {
+      "begin_commit_ns": 51499309291543,
+      "begin_ns": 51499309282496,
+      "candidate": 1,
+      "end_begin_ns": 51511796733342,
+      "end_ns": 51511796741177,
+      "pid": 68140,
+      "start_ticks": 9823610,
+      "termination": "pre_tool"
+    },
+    "19": {
+      "begin_commit_ns": 51512635305969,
+      "begin_ns": 51512635292033,
+      "candidate": 2,
+      "end_begin_ns": 51512922796810,
+      "end_ns": 51512922804925,
+      "pid": 68140,
+      "start_ticks": 9823610,
+      "termination": "pre_model"
+    },
+    "20": {
+      "begin_commit_ns": 51512934315824,
+      "begin_ns": 51512934304903,
+      "candidate": 1,
+      "end_begin_ns": 51515013642827,
+      "end_ns": 51515013648638,
+      "pid": 68140,
+      "start_ticks": 9823610,
+      "termination": "pre_tool"
+    },
+    "22": {
+      "begin_commit_ns": 51514376384237,
+      "begin_ns": 51514376373978,
+      "candidate": 2,
+      "end_begin_ns": 51514642351718,
+      "end_ns": 51514642357068,
+      "pid": 68139,
+      "start_ticks": 9823610,
+      "termination": "pre_model"
+    },
+    "23": {
+      "begin_commit_ns": 51514659395161,
+      "begin_ns": 51514659385613,
+      "candidate": 1,
+      "end_begin_ns": 51517459632943,
+      "end_ns": 51517459641880,
+      "pid": 68139,
+      "start_ticks": 9823610,
+      "termination": "pre_tool"
+    },
+    "25": {
+      "begin_commit_ns": 51515528333989,
+      "begin_ns": 51515528324161,
+      "candidate": 2,
+      "end_begin_ns": 51515778767097,
+      "end_ns": 51515778772136,
+      "pid": 68140,
+      "start_ticks": 9823610,
+      "termination": "pre_model"
+    },
+    "26": {
+      "begin_commit_ns": 51515790295649,
+      "begin_ns": 51515790287163,
+      "candidate": 1,
+      "end_begin_ns": 51519215090867,
+      "end_ns": 51519215102539,
+      "pid": 68140,
+      "start_ticks": 9823610,
+      "termination": "stop"
+    },
+    "28": {
+      "begin_commit_ns": 51518136434252,
+      "begin_ns": 51518136424223,
+      "candidate": 2,
+      "end_begin_ns": 51518414363684,
+      "end_ns": 51518414369004,
+      "pid": 68139,
+      "start_ticks": 9823610,
+      "termination": "pre_model"
+    },
+    "29": {
+      "begin_commit_ns": 51518426276561,
+      "begin_ns": 51518426267243,
+      "candidate": 1,
+      "end_begin_ns": 51521090046302,
+      "end_ns": 51521090053957,
+      "pid": 68139,
+      "start_ticks": 9823610,
+      "termination": "stop"
+    }
+  },
+  "mode": "off",
+  "nonwake_admissions": 0,
+  "ok": true,
+  "ordinary_worker_cpu_ns": 34586908560,
+  "ordinary_workers": 2,
+  "queue_accounting": {
+    "accounted_enqueues": 20273,
+    "complete": true,
+    "enqueues": 20273,
+    "normal_dispatches": 20273,
+    "policy_admissions": 0,
+    "preferred_dispatches": 0,
+    "traced_admissions": 0,
+    "type": "policy_accounting"
+  },
+  "real_boosts_applied": false,
+  "registered_targets": {
+    "68139": 9823610,
+    "68140": 9823610
+  },
+  "signal_verification": {
+    "capture": {
+      "capture_errors": {},
+      "captured_enqueues": 3467,
+      "depth_limited_stacks": 0,
+      "invalid_ids": 0,
+      "lookup_failures": 0,
+      "missing_context": 0,
+      "observed_enqueues": 3467,
+      "referenced_stacks": 15,
+      "stack_capacity": 2048,
+      "stack_depth": 48,
+      "symbol_status": "ok",
+      "type": "wake_path_summary",
+      "unresolved_frames": 15
+    },
+    "classifier": {
+      "exit_pipe_candidates": 9,
+      "exit_pipe_stacks": 1,
+      "lookup_failures": 0,
+      "other_stacks": 10,
+      "tcp_candidates": 205,
+      "tcp_stacks": 4,
+      "type": "wake_classifier_summary",
+      "update_failures": 0
+    },
+    "rules": {
+      "model_tcp_readable_epoll": {
+        "boundary_outcomes": {
+          "PreToolUse": 191,
+          "Stop": 14
+        },
+        "classification_done_to_enqueue": {
+          "count": 205,
+          "max_ns": 5520,
+          "median_ns": 1713,
+          "min_ns": 1213,
+          "p95_ns": 3026
+        },
+        "flag_publication_states": {
+          "already_published": 205
+        },
+        "flagged_pairs": 205,
+        "flagged_windows": 11,
+        "matching_pairs": 205,
+        "miss_publication_states": {
+          "cold_id": 4,
+          "prior_id_awaiting_publication": 1
+        },
+        "missed_pairs": 5,
+        "misses_with_prior_id": 1,
+        "offline_path_pairs": 210,
+        "offline_path_windows": 11,
+        "unexpected_flags": 0,
+        "wake_to_classification_done": {
+          "count": 205,
+          "max_ns": 24837,
+          "median_ns": 10049,
+          "min_ns": 5139,
+          "p95_ns": 16281
+        },
+        "window_boundary_outcomes": {
+          "PreToolUse": 9,
+          "Stop": 2
+        }
+      },
+      "post_tool_helper_pipe_exit": {
+        "boundary_outcomes": {
+          "PreModelRequest": 9
+        },
+        "classification_done_to_enqueue": {
+          "count": 9,
+          "max_ns": 6652,
+          "median_ns": 2093,
+          "min_ns": 1523,
+          "p95_ns": 6652
+        },
+        "flag_publication_states": {
+          "already_published": 9
+        },
+        "flagged_pairs": 9,
+        "flagged_windows": 9,
+        "matching_pairs": 9,
+        "miss_publication_states": {},
+        "missed_pairs": 0,
+        "misses_with_prior_id": 0,
+        "offline_path_pairs": 9,
+        "offline_path_windows": 9,
+        "unexpected_flags": 0,
+        "wake_to_classification_done": {
+          "count": 9,
+          "max_ns": 18765,
+          "median_ns": 8216,
+          "min_ns": 6533,
+          "p95_ns": 18765
+        },
+        "window_boundary_outcomes": {
+          "PreModelRequest": 9
+        }
+      }
+    },
+    "runtime_source_sha256": {
+      "Makefile": "a1ea5d58525ec48dc83f9c1388312ddb01b6f3a4770da1eade6ffe91906ce564",
+      "build/scx_agent": "6d962efbede4939931d9ceb4bb7a127291f4504146ca831470a6d5a823beb917",
+      "scripts/codex_exec_child.py": "19d723434bd9b0495486620aad46b06ba08543cfb60ce95578628f8ff9ccd564",
+      "scripts/codex_hook_probe.py": "10a9ca0dce581fd6a67cf6d92057d5a359c399062c68963da0afcddc26a922eb",
+      "scripts/restricted_config.py": "67002660749912a39b003ddccc141c4908a4789725d6ceb0bfae564861a4a90a",
+      "scripts/restricted_hook.py": "7e41d4f204e68f3e670607bc8b5a1b9511eddacb21f01cc8a198fdef9187d5fc",
+      "scripts/restricted_processes.py": "0d959d06b41c539abdd7f7f902d126b8d7c0469ac8cf3ceac1a294f186d08e01",
+      "scripts/restricted_workloads.py": "6bf03a15438343a216373bd6866f2e7da19bef1fa1803805a02f3be1502b6460",
+      "scripts/run_real_demo.py": "d46651dbaf97ed1d57b1cc73c571bff0a3b93f92490505659d9df2e5380bfaa9",
+      "scripts/run_restricted_demo.py": "b5f179db842f9f0154e718f2d80928c10e400759375d4d0128dac5eae687d39c",
+      "scripts/socket_inventory.py": "19b51189d913a3e9e510b6f56566f477fa1e001f2d4b9fc8127f2d0701f1abc4",
+      "src/agent_shared.h": "7eab9088dc286e412fc85d60537cbe93917f3c8eec38c35356dcb416ccf586a7",
+      "src/controller.c": "21aa86729fd125cfed04d56a9b18ebeeea659c510255bad01337502dea180d14",
+      "src/controller.h": "1299542099529476243529a60315937bbeed042547521a9da5e6c7ae6d1a5ab6",
+      "src/runtime_control.c": "b0123a8e06325de347842dd435d89ea34591e482401f0ef980e52cfdfaa8a9da",
+      "src/runtime_control.h": "8e46e1e9469ca4b82f114a043e0f1440e06bb739a102df007841a6f44eaf6891",
+      "src/scx_agent.bpf.c": "fe2e99c14b5fca7a31bfd37b4cf0e1ae444719cdaca198514ec66091164fe04b",
+      "src/scx_agent.c": "b78435251b4fe14f4c39ef10d0c559ec2da0f0a99bd6f0ea1e1adf218c4dc2ad"
+    },
+    "unpublished_matching_stacks": 0
+  },
+  "slice_ns": 2000000,
+  "stats": {
+    "boost_dispatch": 0,
+    "boost_request_ready": 0,
+    "boost_response_ready": 0,
+    "dispatch": 109456,
+    "enqueue": 20273,
+    "exit": 1,
+    "expired": 0,
+    "fairness_turn": 0,
+    "id_mismatch": 0,
+    "init": 1,
+    "no_credit": 0,
+    "nonwake": 0,
+    "normal_dispatch": 20273,
+    "normal_enqueue": 20273,
+    "policy_activations": 0,
+    "policy_admissions": 0,
+    "policy_budget": 0,
+    "policy_dropped": 0,
+    "policy_exit": 0,
+    "policy_expired": 0,
+    "running": 20987,
+    "runtime_budget_exhausted": 0,
+    "runtime_running": 3467,
+    "runtime_trace_dropped": 0,
+    "runtime_wake": 3467,
+    "select_cpu": 0,
+    "trace_dropped": 0,
+    "wake_observed": 0
+  },
+  "target_count": 2,
+  "verified_eligible_wake_admissions": 0
+}

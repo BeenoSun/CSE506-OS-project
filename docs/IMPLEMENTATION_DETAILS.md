@@ -1,5 +1,109 @@
 # Scheduler implementation details
 
+## Follow-up 02 — process-level scheduling preference, 2026-12-05
+
+The policy operates at enqueue. It can give a Codex process preferred service
+after either of two signals first identified in Follow-up 01. A TCP receive
+path through socket readability and epoll in a model window signals
+`RESPONSE_READY`. In a continuation window, a pipe-release-to-epoll wake during
+exit of the authenticated `PostToolUse` helper signals `REQUEST_READY`. The
+first can precede completion of a streamed response. The second occurs after
+the initial tool result has already reached Codex. Each signal identifies the
+actual awakened TID and registered TGID. Several threads of that TGID may need
+to run before the next model or tool boundary. [Classifier evidence](SIGNAL_TIMING_RESULTS.md)
+
+The runner's `--real-policy` option selects `off`, `single` or `process` and
+enables both kernel wake-path classification and synchronous lifecycle hooks
+in all three modes. The runner supplies the same restricted Codex invocation,
+two foreground coding workloads and two ordinary CPU workers. The experiment
+runner and scheduler loader run as root. Codex and the workers run
+under the selected non-root UID on the same CPU. [Restricted runner](../scripts/run_restricted_demo.py)
+
+**Hook lifecycle.** Each policy-mode hook holds its per-agent guard lock and
+sends a `POLICY` boundary before changing the observation window. The message
+carries the target TGID, a hashed key, monotonic hook-entry time, and an action.
+The controller authenticates the Unix datagram sender and checks it against the
+registered process lifetime. A matching typed `BEGIN` from the same helper
+identifies which model or continuation window may activate preference. A
+successful `PostModelRequest` can close its observation window while leaving
+preference active until `PreToolUse`, `PreModelRequest`, `Stop` or abandonment.
+This covers coordinator execution between the model outcome and the next hook.
+Model and tool successes must match a preceding accepted event's key. Failures,
+denials and overlap publish `abandon`. The hook records the controller's
+monotonic publication/commit times and checks its per-target acknowledgement
+sequence. When the last thread exits, `sched_process_exit` revokes the TGID's
+preference. The controller reaps the process through its pidfd and clears any
+remaining observation window or preference gate.
+[Hook](../scripts/restricted_hook.py) · [Controller](../src/runtime_control.c)
+
+**Policy state.** The final build uses two BPF hash maps. `preference_states`
+maps each eligible TGID to its current window ID. `policy_epochs` maps that
+ID to the owning TGID and start ticks, the expected candidate, the opening
+helper's identity, the activation time and the shared admission counter.
+The controller creates the epoch with `BPF_NOEXIST`, installs the TGID gate,
+then publishes the observation window. If that final write fails, the controller
+attempts to remove the gate and retries a failed removal before accepting the
+next transaction for that process. Each attachment can allocate
+up to 8,192 epochs on demand. Exhaustion fails the new publication. The maps
+are unpinned and their entries are released at teardown.
+
+A scheduling callback reads the TGID's current ID once and checks that the
+epoch belongs to that process lifetime. Closing a transition removes the gate.
+An enqueue already in flight can finish against the old epoch. Its counter
+remains allocated until teardown, so the enqueue cannot consume the next
+transition's allowance. Opening a new transition always uses a fresh ID.
+`sched_waking` captures the observation window for that wake and consults the
+attachment's stack-class cache. Continuation activation also checks the waker's
+TGID and start ticks against the helper recorded in the epoch. An unknown stack
+ID becomes eligible on a later hit after the loader publishes its class. In `single`
+mode, the matching awakened thread may claim one preferred wakeup enqueue for
+that signal. In `process` mode, the first qualified wake atomically sets the
+activation time before enqueue. Subsequent enqueues of threads sharing the
+verified TGID can claim preferred admissions, including slice re-enqueues.
+A tool subprocess has its own TGID and stays on the ordinary queue.
+[Shared policy state](../src/agent_shared.h) · [Loader](../src/scx_agent.c)
+
+In `process` mode, one epoch allows up to **16 preferred admissions across the entire process**.
+The admission count is shared and updated by compare-and-swap. At a requested
+2 ms per admission, the cap represents up to 32 ms of requested slices. A task
+can block or be preempted before using its slice. A fixed **five-second expiry**
+starts at the first classified wake. Repeated stream signals leave both the
+count and expiry unchanged, including after the epoch spends its last slot.
+In Follow-up 01, the first live TCP signal preceded the next model-window
+endpoint by 1.8 seconds at the median, with 69 subsequent wake enqueues at
+the median. The cap limits interference when TCP readability starts early in a response,
+and expiry bounds late admissions if a hook fails to arrive. A cap event is
+emitted on the last allowed admission. Expiry becomes observable when an
+enqueue attempts a claim after the deadline. [Baseline counts](evidence/followup02-design-baseline.json) · [Policy admission logic](../src/agent_shared.h)
+
+**Dispatch.** Enqueue selects the ordinary or preferred dispatch queue and
+requests a 2 ms slice. After a preferred dispatch the next dispatch on that CPU
+tries the ordinary queue first. An empty or ineligible queue allows the other
+queue to supply work. A phase boundary affects future enqueues. Work already
+inserted retains its queue membership. [BPF scheduler](../src/scx_agent.bpf.c)
+
+**Comparison.** The exploratory build kept mutable counters directly in the
+TGID map. It ran `off`, `single`, `process`, `process`, `single`, `off` in
+two blocks. The final build uses the separate gate and epoch maps described
+above. Its confirmation uses one `off`, `single`, `process` block. The
+comparison reports each build separately. [Exploratory build](https://github.com/BeenoSun/CSE506-OS-project/commit/9e529334c20aef4315e7a59ca57acb3cd8392fe5) · [Six-trial comparison](evidence/followup02-comparison.json)
+
+Both experiments use the same `intervals` and `ledger` fixtures on a fixed
+CPU. `run_preference_trials.py --blocks 1` runs the confirmation order and
+`--blocks 2` runs both orders. The runner checks the loader hash between
+trials, saves each run separately, and finishes with the synthetic scheduler
+regression. The verifier joins policy events, target
+identity, classifier signals and authenticated boundaries. The comparison
+reports task outcomes, transition timing and ordinary worker progress. The
+workers record CPU time and elapsed loop time, allowing service to be compared
+across runs of different lengths. Running the same public fixtures controls
+the inputs. Independent model calls can still produce
+different tools, token counts and remote wait times. [Batch runner](../scripts/run_preference_trials.py) ·
+[Trial verifier](../scripts/verify_process_preference.py) · [Comparison](../scripts/compare_process_preference.py)
+
+The exact commands, retained evidence, and measured results are in the
+[progress log](PROGRESS.md) and [process preference results](PROCESS_PREFERENCE_RESULTS.md).
+
 ## Follow-up 01 — identifying wake paths before enqueue, 2026-12-04
 
 The follow-up asks whether a real Codex thread waking during a model or tool
@@ -7,7 +111,7 @@ phase carries enough information for a decision at enqueue. A hook identifies
 the logical phase, but a thread can wake many times in that phase. Capturing the
 kernel call stack at `sched_waking` distinguishes several causes of the wake
 while preserving the target TID and its subsequent enqueue and running times.
-Every real task uses the ordinary queue. The control provides baseline timings.
+Every real task in Follow-up 01 used the ordinary queue. Its control provided baseline timings.
 The first two `--wake-paths` captures record stack IDs for retrospective
 classification. The third trial uses `--classify-wakes` to test which candidate
 wakes the scheduler can identify during execution. The flag also enables
