@@ -79,3 +79,45 @@ For each transition, report:
 Write concise findings to `docs/SIGNAL_TIMING_RESULTS.md`. The focus of this round is selecting and validating a feasible signal-generation approach, not a full performance evaluation or a scheduler redesign. Keep the working synthetic path intact and avoid enabling real preference on unvalidated signals.
 
 This is a course project with a limited time budget. A useful approximation under our restricted workload setting is acceptable; exact semantic identification and universal coverage are not required. Prefer simple solutions and report partial success separately for the two transitions rather than pursuing an expensive perfect solution.
+
+---
+
+## Follow-up 02 — Process-Level Scheduling Preference (2026-12-05)
+
+### Background and problem
+
+[Follow-up 01 results](SIGNAL_TIMING_RESULTS.md) demonstrated two real-agent wakeup classifiers that produce verdicts before enqueue. Adopt both as approximate readiness signals:
+
+- **RESPONSE_READY:** TCP-readable epoll wakeup of a registered agent during its model-request phase.
+- **REQUEST_READY:** wakeup caused by pipe release on exit of the authenticated PostToolUse helper during the post-tool continuation phase.
+
+The signals need not identify every critical computation or exclude every irrelevant one. TCP streaming may generate multiple signals during a request, and PostToolUse completion misses the initial tool-result handling. We accept these limitations if the resulting policy is sufficiently selective and produces net acceleration.
+
+The existing one-credit policy permits only one preferred admission per signal. A transition can require multiple CPU slices and involve several threads of the same agent process. **Investigate and implement a practical mechanism that preferentially serves these multithreaded transitions without excessive interference with other workloads.**
+
+### Proposed design
+
+Use process-level, phase-driven preference rather than predicting a fixed wall-clock transition duration.
+
+- On either adopted readiness signal, activate preference for the registered agent TGID before the triggering wakeup enqueue.
+- While preference is active, allow any thread belonging to that process to enter the preferred queue on enqueue, including wakeups and re-enqueues after slice exhaustion. Do not automatically prioritize tool subprocesses or unrelated process groups.
+- Retain the two dispatch queues, alternating dispatch policy, and 2 ms requested time slice initially.
+- Repeated signals while preference is active leave it active; they do not accumulate credits or extend an independent budget.
+- Deactivate preference at PreToolUse or PreModelRequest, or when the agent stops, fails, exits, or otherwise abandons the relevant transition. A successful PostModelRequest should not by itself end preference before the tool-bound continuation. Handle missing or delayed boundaries and stale process state safely.
+- Preference controls future queue admissions; already queued tasks need not be migrated for this course project.
+
+Investigate whether phase-based termination alone is sufficient. In particular, the first TCP signal can occur early in a streamed model response. If necessary, consider a shared per-agent CPU-service budget (or a simple preferred-admission limit) and a safety expiry. Avoid extensive parameter tuning. The agent is free to refine these rules or choose another lightweight solution that addresses the same problem.
+
+### Implementation and preliminary evaluation
+
+Reuse the existing restricted concurrent workloads and Follow-up 01 instrumentation. Integrate the adopted signals into the real scheduling path and validate the selected policy under CPU contention. Preserve the verified synthetic path and historical evidence.
+
+Compare three configurations in a small set of comparable experiments:
+
+1. Custom scheduler with preference disabled (internal control).
+2. Single-credit preference using the adopted real-agent signals.
+3. Process-level preference using the same signals.
+
+Keep workload configuration and instrumentation comparable across modes. Record actual preference admissions, re-admissions, TIDs, activation/termination events, transition latency proxies, end-to-end task completion time, and competing-worker progress. Distinguish kernel-event detection accuracy from semantic scheduling relevance; use practical phase-level proxies where exact ground truth is unavailable. Check whether overhead and interference outweigh any benefit, and report negative or inconclusive results honestly. These are preliminary design-validation experiments; the full EEVDF comparison will be planned separately.
+
+Write concise results and the recommended policy to `docs/PROCESS_PREFERENCE_RESULTS.md`. Update `docs/IMPLEMENTATION_DETAILS.md` and `docs/PROGRESS.md` for the implemented changes and reproducible evidence. Prioritize a working design within the course-project time budget rather than research-grade completeness.
