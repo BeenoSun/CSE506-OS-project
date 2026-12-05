@@ -1,0 +1,251 @@
+python3 -m unittest discover -s tests -v
+test_append_refuses_symlink (test_codex_hook_probe.ProbeTests.test_append_refuses_symlink) ... ok
+test_bridge_sends_only_pid_key_and_timestamp (test_codex_hook_probe.ProbeTests.test_bridge_sends_only_pid_key_and_timestamp) ... ok
+test_expected_target_selects_verified_outer_codex (test_codex_hook_probe.ProbeTests.test_expected_target_selects_verified_outer_codex) ... ok
+test_invalid_and_oversized_input_are_not_echoed (test_codex_hook_probe.ProbeTests.test_invalid_and_oversized_input_are_not_echoed) ... ok
+test_logical_key_excludes_request_contents (test_codex_hook_probe.ProbeTests.test_logical_key_excludes_request_contents) ... ok
+test_main_rejects_malformed_input_silently_and_logs_metadata (test_codex_hook_probe.ProbeTests.test_main_rejects_malformed_input_silently_and_logs_metadata) ... ok
+test_parent_walk_preserves_lifetime_and_nearest_identity (test_codex_hook_probe.ProbeTests.test_parent_walk_preserves_lifetime_and_nearest_identity) ... ok
+test_policy_rejects_stale_or_malformed_controller_ack (test_codex_hook_probe.ProbeTests.test_policy_rejects_stale_or_malformed_controller_ack) ... ok
+test_policy_wire_uses_authenticated_target_and_fixed_boundary (test_codex_hook_probe.ProbeTests.test_policy_wire_uses_authenticated_target_and_fixed_boundary) ... ok
+test_private_values_never_appear_in_metadata (test_codex_hook_probe.ProbeTests.test_private_values_never_appear_in_metadata) ... ok
+test_reply_parser_requires_exact_safe_ordered_integers (test_codex_hook_probe.ProbeTests.test_reply_parser_requires_exact_safe_ordered_integers) ... ok
+test_typed_phase_is_a_closed_begin_only_wire_field (test_codex_hook_probe.ProbeTests.test_typed_phase_is_a_closed_begin_only_wire_field) ... ok
+test_unavailable_bridge_does_not_log_raw_failure (test_codex_hook_probe.ProbeTests.test_unavailable_bridge_does_not_log_raw_failure) ... ok
+test_unsupported_event_cannot_publish (test_codex_hook_probe.ProbeTests.test_unsupported_event_cannot_publish) ... ok
+test_repeated_admissions_group_by_process_and_activation (test_compare_process_preference.AdmissionPressureTests.test_repeated_admissions_group_by_process_and_activation) ... ok
+test_distinct_runtime_inputs_cannot_be_pooled (test_compare_process_preference.MatchedBuildTests.test_distinct_runtime_inputs_cannot_be_pooled) ... ok
+test_incomplete_declared_batch_fails_before_measurement (test_compare_process_preference.MatchedBuildTests.test_incomplete_declared_batch_fails_before_measurement) ... ok
+test_continuation_candidate_at_boundary_has_zero_remaining_latency (test_compare_process_preference.TransitionComparisonTests.test_continuation_candidate_at_boundary_has_zero_remaining_latency) ... ok
+test_repeated_flags_count_once_each_and_keep_first_and_last_landmarks (test_compare_process_preference.TransitionComparisonTests.test_repeated_flags_count_once_each_and_keep_first_and_last_landmarks) ... ok
+test_terminal_and_missing_opportunities_remain_separate_windows (test_compare_process_preference.TransitionComparisonTests.test_terminal_and_missing_opportunities_remain_separate_windows) ... ok
+test_cpu_fraction_and_work_rate_share_the_trial_wall_denominator (test_compare_process_preference.WorkerComparisonTests.test_cpu_fraction_and_work_rate_share_the_trial_wall_denominator) ... ok
+test_measured_loop_envelope_excludes_launch_and_reporting_delays (test_compare_process_preference.WorkerComparisonTests.test_measured_loop_envelope_excludes_launch_and_reporting_delays) ... ok
+test_loader_signature_is_narrower_than_offline_tcp_category (test_policy_signal_source.PolicySignalSourceTests.test_loader_signature_is_narrower_than_offline_tcp_category) ... ok
+test_only_ordered_pipe_release_from_exit_matches_completion (test_policy_signal_source.PolicySignalSourceTests.test_only_ordered_pipe_release_from_exit_matches_completion) ... ok
+test_preserved_source_provenance_uses_the_trial_manifest (test_policy_signal_source.PolicySignalSourceTests.test_preserved_source_provenance_uses_the_trial_manifest) ... ok
+test_publications_are_checked_even_before_a_label_is_reused (test_policy_signal_source.PolicySignalSourceTests.test_publications_are_checked_even_before_a_label_is_reused) ... ok
+test_concurrent_activations_and_ordinal_uniqueness (test_preference_kernel.PreferenceKernelTests.test_concurrent_activations_and_ordinal_uniqueness) ... ok
+test_expiry_edge_and_no_rearm (test_preference_kernel.PreferenceKernelTests.test_expiry_edge_and_no_rearm) ... ok
+test_gate_replacement_keeps_retained_claims_on_the_original_epoch (test_preference_kernel.PreferenceKernelTests.test_gate_replacement_keeps_retained_claims_on_the_original_epoch) ... ok
+test_process_lifetime_and_window_generation (test_preference_kernel.PreferenceKernelTests.test_process_lifetime_and_window_generation) ... ok
+test_shared_budget_and_repeated_signals (test_preference_kernel.PreferenceKernelTests.test_shared_budget_and_repeated_signals) ... ok
+test_single_wake_identity_and_deadline (test_preference_kernel.PreferenceKernelTests.test_single_wake_identity_and_deadline) ... ok
+test_changed_loader_cannot_count_as_a_comparable_batch (test_preference_trials.PreferenceTrialsTests.test_changed_loader_cannot_count_as_a_comparable_batch) ... Running trial-1-off
+ok
+test_completed_batch_records_all_results_from_pinned_loader (test_preference_trials.PreferenceTrialsTests.test_completed_batch_records_all_results_from_pinned_loader) ... Running trial-1-off
+Running trial-2-single
+Running trial-3-process
+Running trial-4-process
+Running trial-5-single
+Running trial-6-off
+Running synthetic
+ok
+test_explicit_policy_enables_guard_in_each_configured_hook (test_preference_trials.PreferenceTrialsTests.test_explicit_policy_enables_guard_in_each_configured_hook) ... ok
+test_modes_share_fixtures_and_preserve_a_failed_workload (test_preference_trials.PreferenceTrialsTests.test_modes_share_fixtures_and_preserve_a_failed_workload) ... Running trial-1-off
+Running trial-2-single
+Running trial-3-process
+Running trial-4-process
+Running trial-5-single
+Running trial-6-off
+Running synthetic
+ok
+test_one_block_checks_each_policy_and_synthetic_fallback (test_preference_trials.PreferenceTrialsTests.test_one_block_checks_each_policy_and_synthetic_fallback) ... Running trial-1-off
+Running trial-2-single
+Running trial-3-process
+Running synthetic
+ok
+test_boosted_runtime_pair_needs_matching_thread_wake_and_enqueue (test_preference_verifier.PreferenceVerifierTests.test_boosted_runtime_pair_needs_matching_thread_wake_and_enqueue) ... ok
+test_enabled_policies_account_for_real_admissions_once (test_preference_verifier.PreferenceVerifierTests.test_enabled_policies_account_for_real_admissions_once) ... ok
+test_explicit_mode_requires_ordered_policy_boundaries_for_each_target (test_preference_verifier.PreferenceVerifierTests.test_explicit_mode_requires_ordered_policy_boundaries_for_each_target) ... ok
+test_explicit_off_rejects_an_admission_even_when_event_and_counters_match (test_preference_verifier.PreferenceVerifierTests.test_explicit_off_rejects_an_admission_even_when_event_and_counters_match) ... ok
+test_historical_observers_still_validate (test_preference_verifier.PreferenceVerifierTests.test_historical_observers_still_validate) ... ok
+test_old_observers_require_zero_explicit_policy_counters (test_preference_verifier.PreferenceVerifierTests.test_old_observers_require_zero_explicit_policy_counters) ... ok
+test_policy_counters_must_be_complete_monotone_and_lossless (test_preference_verifier.PreferenceVerifierTests.test_policy_counters_must_be_complete_monotone_and_lossless) ... ok
+test_process_mode_accounts_for_both_traced_wakeup_and_slice_readmission (test_preference_verifier.PreferenceVerifierTests.test_process_mode_accounts_for_both_traced_wakeup_and_slice_readmission) ... ok
+test_run_and_kernel_mode_must_agree (test_preference_verifier.PreferenceVerifierTests.test_run_and_kernel_mode_must_agree) ... ok
+test_guard_violations_cannot_publish_eligible_tool_completion (test_process_preference.PolicyLifecycleTests.test_guard_violations_cannot_publish_eligible_tool_completion) ... ok
+test_pidfd_cleanup_closes_outstanding_generation_without_stop (test_process_preference.PolicyLifecycleTests.test_pidfd_cleanup_closes_outstanding_generation_without_stop) ... ok
+test_pre_model_starts_new_epoch_after_abandoned_prior_response (test_process_preference.PolicyLifecycleTests.test_pre_model_starts_new_epoch_after_abandoned_prior_response) ... ok
+test_reject_forged_lifetime_sequence_time_and_generation (test_process_preference.PolicyLifecycleTests.test_reject_forged_lifetime_sequence_time_and_generation) ... ok
+test_response_epoch_survives_success_until_pre_tool_and_stop_revokes_continuation (test_process_preference.PolicyLifecycleTests.test_response_epoch_survives_success_until_pre_tool_and_stop_revokes_continuation) ... ok
+test_revoke_if_model_failed_or_completion_did_not_match (test_process_preference.PolicyLifecycleTests.test_revoke_if_model_failed_or_completion_did_not_match) ... ok
+test_activation_requires_verified_candidate_before_enqueue (test_process_preference.PolicyReplayTests.test_activation_requires_verified_candidate_before_enqueue) ... ok
+test_admission_requires_registered_process_lifetime (test_process_preference.PolicyReplayTests.test_admission_requires_registered_process_lifetime) ... ok
+test_counter_mismatch_or_loss_is_not_valid_evidence (test_process_preference.PolicyReplayTests.test_counter_mismatch_or_loss_is_not_valid_evidence) ... ok
+test_epoch_budget_and_contiguous_ordinals (test_process_preference.PolicyReplayTests.test_epoch_budget_and_contiguous_ordinals) ... ok
+test_exhausted_process_budget_allows_ordinary_sibling_wakeup (test_process_preference.PolicyReplayTests.test_exhausted_process_budget_allows_ordinary_sibling_wakeup) ... ok
+test_exit_stops_subsequent_enqueues (test_process_preference.PolicyReplayTests.test_exit_stops_subsequent_enqueues) ... ok
+test_expiry_marker_explains_number_previously_admitted (test_process_preference.PolicyReplayTests.test_expiry_marker_explains_number_previously_admitted) ... ok
+test_full_budget_requires_matching_terminal_even_with_unordered_delivery (test_process_preference.PolicyReplayTests.test_full_budget_requires_matching_terminal_even_with_unordered_delivery) ... ok
+test_further_signal_can_use_existing_process_budget (test_process_preference.PolicyReplayTests.test_further_signal_can_use_existing_process_budget) ... ok
+test_future_admissions_stop_at_expiry_and_epoch_end (test_process_preference.PolicyReplayTests.test_future_admissions_stop_at_expiry_and_epoch_end) ... ok
+test_kernel_cleanup_before_first_candidate_and_after_single_credit (test_process_preference.PolicyReplayTests.test_kernel_cleanup_before_first_candidate_and_after_single_credit) ... ok
+test_new_single_credit_must_come_from_a_new_signal (test_process_preference.PolicyReplayTests.test_new_single_credit_must_come_from_a_new_signal) ... ok
+test_off_mode_accepts_positive_classifier_only (test_process_preference.PolicyReplayTests.test_off_mode_accepts_positive_classifier_only) ... ok
+test_process_includes_sibling_and_reenqueued_threads (test_process_preference.PolicyReplayTests.test_process_includes_sibling_and_reenqueued_threads) ... ok
+test_repeated_classified_wake_cannot_rearm_process (test_process_preference.PolicyReplayTests.test_repeated_classified_wake_cannot_rearm_process) ... ok
+test_sibling_wakeup_must_be_admitted_while_process_budget_remains (test_process_preference.PolicyReplayTests.test_sibling_wakeup_must_be_admitted_while_process_budget_remains) ... ok
+test_single_credit_cannot_pay_for_another_enqueue (test_process_preference.PolicyReplayTests.test_single_credit_cannot_pay_for_another_enqueue) ... ok
+test_single_credit_requires_exact_waking_thread_and_signal (test_process_preference.PolicyReplayTests.test_single_credit_requires_exact_waking_thread_and_signal) ... ok
+test_single_mode_must_admit_the_activated_wakeup (test_process_preference.PolicyReplayTests.test_single_mode_must_admit_the_activated_wakeup) ... ok
+test_foreign_target_or_stale_identity_is_rejected (test_real_verification.VerifyRealTests.test_foreign_target_or_stale_identity_is_rejected) ... ok
+test_inflight_map_visibility_is_reported_without_false_rejection (test_real_verification.VerifyRealTests.test_inflight_map_visibility_is_reported_without_false_rejection) ... ok
+test_malformed_json_does_not_echo_private_payload (test_real_verification.VerifyRealTests.test_malformed_json_does_not_echo_private_payload) ... ok
+test_missing_duplicate_or_cross_thread_pair_is_rejected (test_real_verification.VerifyRealTests.test_missing_duplicate_or_cross_thread_pair_is_rejected) ... ok
+test_no_background_progress_or_real_boost_is_rejected (test_real_verification.VerifyRealTests.test_no_background_progress_or_real_boost_is_rejected) ... ok
+test_publication_after_enqueue_and_future_waking_are_rejected (test_real_verification.VerifyRealTests.test_publication_after_enqueue_and_future_waking_are_rejected) ... ok
+test_raw_payload_or_invalid_hook_input_is_rejected (test_real_verification.VerifyRealTests.test_raw_payload_or_invalid_hook_input_is_rejected) ... ok
+test_records_observation_without_response_or_speedup_claim (test_real_verification.VerifyRealTests.test_records_observation_without_response_or_speedup_claim) ... ok
+test_root_agent_or_hook_or_unscheduled_thread_is_rejected (test_real_verification.VerifyRealTests.test_root_agent_or_hook_or_unscheduled_thread_is_rejected) ... ok
+test_same_binary_helper_does_not_replace_expected_target (test_real_verification.VerifyRealTests.test_same_binary_helper_does_not_replace_expected_target) ... ok
+test_trace_loss_and_budget_exhaustion_are_separate_explicit_failures (test_real_verification.VerifyRealTests.test_trace_loss_and_budget_exhaustion_are_separate_explicit_failures) ... ok
+test_ids_are_local_to_each_attachment_and_errors_stay_unknown (test_replay_wake_ids.ReplayWakeIdsTests.test_ids_are_local_to_each_attachment_and_errors_stay_unknown) ... ok
+test_requires_strict_time_order_across_overlapping_wakes (test_replay_wake_ids.ReplayWakeIdsTests.test_requires_strict_time_order_across_overlapping_wakes) ... ok
+test_effective_restrictions_enable_hooks_and_disable_native_tools (test_restricted_config.InstalledConfigTests.test_effective_restrictions_enable_hooks_and_disable_native_tools) ... ok
+test_restriction_overrides_are_accepted_by_installed_parser (test_restricted_config.InstalledConfigTests.test_restriction_overrides_are_accepted_by_installed_parser) ... ok
+test_unsupported_parallel_settings_are_not_silently_trusted (test_restricted_config.InstalledConfigTests.test_unsupported_parallel_settings_are_not_silently_trusted) ... ok
+test_user_unified_exec_opt_out_is_ignored (test_restricted_config.InstalledConfigTests.test_user_unified_exec_opt_out_is_ignored) ... ok
+test_bridge_failure_does_not_claim_successful_window (test_restricted_hook.RestrictedHookTests.test_bridge_failure_does_not_claim_successful_window) ... ok
+test_denies_subagents_external_and_unknown_tools (test_restricted_hook.RestrictedHookTests.test_denies_subagents_external_and_unknown_tools) ... ok
+test_detects_actual_subagent_start_without_claiming_veto (test_restricted_hook.RestrictedHookTests.test_detects_actual_subagent_start_without_claiming_veto) ... ok
+test_live_opt_in_tags_only_unambiguous_begin_markers (test_restricted_hook.RestrictedHookTests.test_live_opt_in_tags_only_unambiguous_begin_markers) ... ok
+test_metadata_retains_hashes_not_tool_contents (test_restricted_hook.RestrictedHookTests.test_metadata_retains_hashes_not_tool_contents) ... ok
+test_missing_identity_and_unmatched_outcomes_rejected (test_restricted_hook.RestrictedHookTests.test_missing_identity_and_unmatched_outcomes_rejected) ... ok
+test_model_overlap_is_detected_but_not_claimed_prevented (test_restricted_hook.RestrictedHookTests.test_model_overlap_is_detected_but_not_claimed_prevented) ... ok
+test_model_tool_overlap_observed_without_false_violation (test_restricted_hook.RestrictedHookTests.test_model_tool_overlap_observed_without_false_violation) ... ok
+test_obvious_detaches_denied_foreground_parallel_build_allowed (test_restricted_hook.RestrictedHookTests.test_obvious_detaches_denied_foreground_parallel_build_allowed) ... ok
+test_overlapping_tools_denied_without_changing_state (test_restricted_hook.RestrictedHookTests.test_overlapping_tools_denied_without_changing_state) ... ok
+test_policy_abandons_failed_unmatched_interleaved_and_invalid_inputs (test_restricted_hook.RestrictedHookTests.test_policy_abandons_failed_unmatched_interleaved_and_invalid_inputs) ... ok
+test_policy_boundaries_precede_windows_even_on_denied_and_terminal_hooks (test_restricted_hook.RestrictedHookTests.test_policy_boundaries_precede_windows_even_on_denied_and_terminal_hooks) ... ok
+test_policy_refuses_gapped_or_duplicate_sequence (test_restricted_hook.RestrictedHookTests.test_policy_refuses_gapped_or_duplicate_sequence) ... ok
+test_realistic_sequential_model_tool_model_cycle (test_restricted_hook.RestrictedHookTests.test_realistic_sequential_model_tool_model_cycle) ... ok
+test_state_file_rejects_symlink_and_is_private (test_restricted_hook.RestrictedHookTests.test_state_file_rejects_symlink_and_is_private) ... ok
+test_cleanup_explicit_root_and_same_identity_use_pidfd (test_restricted_processes.RestrictedProcessTests.test_cleanup_explicit_root_and_same_identity_use_pidfd) ... ok
+test_cleanup_rejects_reused_pid_and_excludes_root_by_default (test_restricted_processes.RestrictedProcessTests.test_cleanup_rejects_reused_pid_and_excludes_root_by_default) ... ok
+test_invalid_and_missing_root_report_cleanly (test_restricted_processes.RestrictedProcessTests.test_invalid_and_missing_root_report_cleanly) ... ok
+test_metadata_contains_only_identity_and_scheduling_fields (test_restricted_processes.RestrictedProcessTests.test_metadata_contains_only_identity_and_scheduling_fields) ... ok
+test_thread_children_are_found_bound_is_reported_and_cleanup_spares_root (test_restricted_processes.RestrictedProcessTests.test_thread_children_are_found_bound_is_reported_and_cleanup_spares_root) ... ok
+test_boosted_live_workflow_rejected (test_restricted_verification.RestrictedVerificationTests.test_boosted_live_workflow_rejected) ... ok
+test_concurrent_multiround_tool_use_and_empty_windows (test_restricted_verification.RestrictedVerificationTests.test_concurrent_multiround_tool_use_and_empty_windows) ... ok
+test_denied_attempt_does_not_count_as_executed_tool (test_restricted_verification.RestrictedVerificationTests.test_denied_attempt_does_not_count_as_executed_tool) ... ok
+test_descendant_cleanup_error_rejected (test_restricted_verification.RestrictedVerificationTests.test_descendant_cleanup_error_rejected) ... ok
+test_disabled_network_configuration_required (test_restricted_verification.RestrictedVerificationTests.test_disabled_network_configuration_required) ... ok
+test_failed_acceptance_or_unchanged_source_rejected (test_restricted_verification.RestrictedVerificationTests.test_failed_acceptance_or_unchanged_source_rejected) ... ok
+test_foreign_phase_bridge_rejected (test_restricted_verification.RestrictedVerificationTests.test_foreign_phase_bridge_rejected) ... ok
+test_gap_accounting_stays_with_each_concurrent_target (test_restricted_verification.RestrictedVerificationTests.test_gap_accounting_stays_with_each_concurrent_target) ... ok
+test_missing_running_pair_rejected (test_restricted_verification.RestrictedVerificationTests.test_missing_running_pair_rejected) ... ok
+test_model_observation_excludes_previous_continuation_tail (test_restricted_verification.RestrictedVerificationTests.test_model_observation_excludes_previous_continuation_tail) ... ok
+test_model_overlap_violation_rejected (test_restricted_verification.RestrictedVerificationTests.test_model_overlap_violation_rejected) ... ok
+test_phase_reports_distinguish_empty_windows_and_helper_context (test_restricted_verification.RestrictedVerificationTests.test_phase_reports_distinguish_empty_windows_and_helper_context) ... ok
+test_privileged_sampled_descendant_rejected (test_restricted_verification.RestrictedVerificationTests.test_privileged_sampled_descendant_rejected) ... ok
+test_raw_tool_payload_rejected (test_restricted_verification.RestrictedVerificationTests.test_raw_tool_payload_rejected) ... ok
+test_root_agent_rejected (test_restricted_verification.RestrictedVerificationTests.test_root_agent_rejected) ... ok
+test_sampling_errors_are_reported_without_universal_absence_claim (test_restricted_verification.RestrictedVerificationTests.test_sampling_errors_are_reported_without_universal_absence_claim) ... ok
+test_silent_lease_expiry_rejects_completeness (test_restricted_verification.RestrictedVerificationTests.test_silent_lease_expiry_rejects_completeness) ... ok
+test_trace_loss_rejected (test_restricted_verification.RestrictedVerificationTests.test_trace_loss_rejected) ... ok
+test_unmatched_tool_outcome_rejected (test_restricted_verification.RestrictedVerificationTests.test_unmatched_tool_outcome_rejected) ... ok
+test_fixtures_are_local_and_do_not_include_acceptance (test_restricted_workloads.RestrictedWorkloadTests.test_fixtures_are_local_and_do_not_include_acceptance) ... ok
+test_modifying_public_tests_cannot_make_seeded_code_pass (test_restricted_workloads.RestrictedWorkloadTests.test_modifying_public_tests_cannot_make_seeded_code_pass) ... ok
+test_prepare_refuses_to_overwrite_existing_work (test_restricted_workloads.RestrictedWorkloadTests.test_prepare_refuses_to_overwrite_existing_work) ... ok
+test_seeded_bugs_fail_and_correct_repairs_pass (test_restricted_workloads.RestrictedWorkloadTests.test_seeded_bugs_fail_and_correct_repairs_pass) ... ok
+test_symlink_and_changed_header_are_rejected (test_restricted_workloads.RestrictedWorkloadTests.test_symlink_and_changed_header_are_rejected) ... ok
+test_validation_refuses_privileged_execution (test_restricted_workloads.RestrictedWorkloadTests.test_validation_refuses_privileged_execution) ... ok
+test_failed_gate_rollback_is_cold_and_recoverable (test_runtime_protocol.RuntimeProtocolTests.test_failed_gate_rollback_is_cold_and_recoverable) ... ok
+test_marker_grammar (test_runtime_protocol.RuntimeProtocolTests.test_marker_grammar) ... ok
+test_phase_opener_uses_kernel_sender_and_process_lifetime (test_runtime_protocol.RuntimeProtocolTests.test_phase_opener_uses_kernel_sender_and_process_lifetime) ... ok
+test_pidfd_reaps_epoch_window_and_registration_only_after_exit (test_runtime_protocol.RuntimeProtocolTests.test_pidfd_reaps_epoch_window_and_registration_only_after_exit) ... ok
+test_policy_abandon_requires_a_fresh_matching_opener_to_rearm (test_runtime_protocol.RuntimeProtocolTests.test_policy_abandon_requires_a_fresh_matching_opener_to_rearm) ... {"type":"policy_marker","action":"POLICY","boundary":"pre_model","result":"OK","target_pid":69165,"start_ticks":9828966,"sender_pid":69330,"sender_uid":1000,"sender_start_ticks":9829130,"request_key":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","hook_entry_ns":51537563399924,"published_ns":51537564233398,"committed_ns":51537564237034,"sequence":1,"prior_generation":0,"generation":0}
+{"type":"runtime_marker","action":"BEGIN","result":"ERR map update","target_pid":69165,"sender_pid":69330,"sender_uid":1000,"start_ticks":9828966,"request_key":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","hook_entry_ns":51537563399924,"window_id":0,"published_ns":51537564416373,"committed_ns":0,"boosted":false}
+{"type":"runtime_marker","action":"BEGIN","result":"OK","target_pid":69165,"sender_pid":69330,"sender_uid":1000,"start_ticks":9828966,"request_key":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","hook_entry_ns":51537563399924,"window_id":2,"published_ns":51537564979386,"committed_ns":51537564979887,"boosted":false,"phase":1,"opener_pid":69330,"opener_start_ticks":9829130,"preference_epoch":2}
+{"type":"policy_marker","action":"POLICY","boundary":"abandon","result":"OK","target_pid":69165,"start_ticks":9828966,"sender_pid":69330,"sender_uid":1000,"sender_start_ticks":9829130,"request_key":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","hook_entry_ns":51537565035362,"published_ns":51537565121986,"committed_ns":51537565122286,"sequence":2,"prior_generation":2,"generation":0}
+{"type":"runtime_marker","action":"BEGIN","result":"OK","target_pid":69165,"sender_pid":69331,"sender_uid":1000,"start_ticks":9828966,"request_key":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","hook_entry_ns":1,"window_id":3,"published_ns":51537568355933,"committed_ns":51537568361403,"boosted":false,"phase":2,"opener_pid":69331,"opener_start_ticks":9829131}
+{"type":"runtime_marker","action":"BEGIN","result":"ERR hook identity","target_pid":69331,"sender_pid":69165,"sender_uid":1000,"start_ticks":9829131,"request_key":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","hook_entry_ns":1,"window_id":0,"published_ns":0,"committed_ns":0,"boosted":false}
+{"type":"policy_exit","target_pid":69332,"start_ticks":9829131,"prior_generation":1,"published_ns":51537573267297,"committed_ns":51537573267628}
+{"type":"policy_marker","action":"POLICY","boundary":"pre_model","result":"OK","target_pid":69165,"start_ticks":9828966,"sender_pid":69333,"sender_uid":1000,"sender_start_ticks":9829131,"request_key":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","hook_entry_ns":51537575292061,"published_ns":51537575548916,"committed_ns":51537575552232,"sequence":1,"prior_generation":0,"generation":0}
+{"type":"runtime_marker","action":"BEGIN","result":"OK","target_pid":69165,"sender_pid":69334,"sender_uid":1000,"start_ticks":9828966,"request_key":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","hook_entry_ns":51537575292061,"window_id":4,"published_ns":51537575968458,"committed_ns":51537575973648,"boosted":false,"phase":1,"opener_pid":69334,"opener_start_ticks":9829131,"preference_epoch":0}
+{"type":"policy_marker","action":"POLICY","boundary":"abandon","result":"OK","target_pid":69165,"start_ticks":9828966,"sender_pid":69333,"sender_uid":1000,"sender_start_ticks":9829131,"request_key":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","hook_entry_ns":51537576051435,"published_ns":51537576160832,"committed_ns":51537576160952,"sequence":2,"prior_generation":0,"generation":0}
+{"type":"policy_marker","action":"POLICY","boundary":"pre_model","result":"OK","target_pid":69165,"start_ticks":9828966,"sender_pid":69336,"sender_uid":1000,"sender_start_ticks":9829132,"request_key":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","hook_entry_ns":51537578635375,"published_ns":51537579212204,"committed_ns":51537579215681,"sequence":1,"prior_generation":0,"generation":0}
+{"type":"runtime_marker","action":"BEGIN","result":"ok
+test_policy_epochs_follow_authenticated_phase_handoffs (test_runtime_protocol.RuntimeProtocolTests.test_policy_epochs_follow_authenticated_phase_handoffs) ... OK","target_pid":69165,"sender_pid":69336,"sender_uid":1000,"start_ticks":9828966,"request_key":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","hook_entry_ns":51537578635375,"window_id":5,"published_ns":51537579345416,"committed_ns":51537579349553,"boosted":false,"phase":1,"opener_pid":69336,"opener_start_ticks":9829132,"preference_epoch":5}
+{"type":"policy_marker","action":"POLICY","boundary":"abandon","result":"OK","target_pid":69165,"start_ticks":9828966,"sender_pid":69336,"sender_uid":1000,"sender_start_ticks":9829132,"request_key":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","hook_entry_ns":51537579407563,"published_ns":51537579486883,"committed_ns":51537579487113,"sequence":2,"prior_generation":5,"generation":0}
+{"type":"policy_marker","action":"POLICY","boundary":"pre_model","result":"OK","target_pid":69165,"start_ticks":9828966,"sender_pid":69337,"sender_uid":1000,"sender_start_ticks":9829132,"request_key":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","hook_entry_ns":51537581234994,"published_ns":51537581745959,"committed_ns":51537581749716,"sequence":1,"prior_generation":0,"generation":0}
+{"type":"runtime_marker","action":"BEGIN","result":"OK","target_pid":69165,"sender_pid":69337,"sender_uid":1000,"start_ticks":9828966,"request_key":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","hook_entry_ns":51537581234994,"window_id":6,"published_ns":51537581885192,"committed_ns":51537581889139,"boosted":false,"phase":1,"opener_pid":69337,"opener_start_ticks":9829132,"preference_epoch":6}
+{"type":"policy_marker","action":"POLICY","boundary":"model_ok","result":"OK","target_pid":69165,"start_ticks":9828966,"sender_pid":69337,"sender_uid":1000,"sender_start_ticks":9829132,"request_key":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","hook_entry_ns":51537582292441,"published_ns":51537582395275,"committed_ns":51537582395445,"sequence":2,"prior_generation":6,"generation":6}
+{"type":"runtime_marker","action":"END","result":"OK","target_pid":69165,"sender_pid":69337,"sender_uid":1000,"start_ticks":9828966,"request_key":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","hook_entry_ns":51537582292441,"window_id":6,"published_ns":51537582515873,"committed_ns":51537582516103,"boosted":false}
+{"type":"policy_marker","action":"POLICY","boundary":"pre_tool","result":"OK","target_pid":69165,"start_ticks":9828966,"sender_pid":69337,"sender_uid":1000,"sender_start_ticks":9829132,"request_key":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","hook_entry_ns":51537582598108,"published_ns":51537582690342,"committed_ns":51537582690563,"sequence":3,"prior_generation":6,"generation":0}
+{"type":"runtime_marker","action":"BEGIN","result":"OK","target_pid":69165,"sender_pid":69337,"sender_uid":1000,"start_ticks":9828966,"request_key":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","hook_entry_ns":51537582598108,"window_id":7,"published_ns":51537582805580,"committed_ns":51537582805850,"boosted":false,"phase":2,"opener_pid":69337,"opener_start_ticks":9829132,"preference_epoch":0}
+{"type":"policy_marker","action":"POLICY","boundary":"tool_ok","result":"OK","target_pid":69165,"start_ticks":9828966,"sender_pid":69337,"sender_uid":1000,"sender_start_ticks":9829132,"request_key":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","hook_entry_ns":51537582847289,"published_ns":51537582913253,"committed_ns":51537582913404,"sequence":4,"prior_generation":0,"generation":0}
+{"type":"runtime_marker","action":"END","result":"OK","target_pid":69165,"sender_pid":69337,"sender_uid":1000,"start_ticks":9828966,"request_key":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","hook_entry_ns":51537582847289,"window_id":7,"published_ns":51537582995929,"committed_ns":51537582996110,"boosted":false}
+{"type":"runtime_marker","action":"BEGIN","result":"OK","target_pid":69165,"sender_pid":69337,"sender_uid":1000,"start_ticks":9828966,"request_key":"cccccccccccccccccccccccccccccccccccccccccccccccok
+test_policy_rejects_replays_and_clears_unmatched_outcomes (test_runtime_protocol.RuntimeProtocolTests.test_policy_rejects_replays_and_clears_unmatched_outcomes) ... ccccccccccccccccc","hook_entry_ns":51537582847289,"window_id":8,"published_ns":51537583088394,"committed_ns":51537583088825,"boosted":false,"phase":3,"opener_pid":69337,"opener_start_ticks":9829132,"preference_epoch":8}
+{"type":"policy_marker","action":"POLICY","boundary":"pre_model","result":"OK","target_pid":69165,"start_ticks":9828966,"sender_pid":69337,"sender_uid":1000,"sender_start_ticks":9829132,"request_key":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","hook_entry_ns":51537583128710,"published_ns":51537583193202,"committed_ns":51537583193452,"sequence":5,"prior_generation":8,"generation":0}
+{"type":"runtime_marker","action":"END","result":"OK","target_pid":69165,"sender_pid":69337,"sender_uid":1000,"start_ticks":9828966,"request_key":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","hook_entry_ns":51537583128710,"window_id":8,"published_ns":51537583278523,"committed_ns":51537583278713,"boosted":false}
+{"type":"runtime_marker","action":"BEGIN","result":"OK","target_pid":69165,"sender_pid":69337,"sender_uid":1000,"start_ticks":9828966,"request_key":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","hook_entry_ns":51537583128710,"window_id":9,"published_ns":51537583358795,"committed_ns":51537583359205,"boosted":false,"phase":1,"opener_pid":69337,"opener_start_ticks":9829132,"preference_epoch":9}
+{"type":"policy_marker","action":"POLICY","boundary":"stop","result":"OK","target_pid":69165,"start_ticks":9828966,"sender_pid":69337,"sender_uid":1000,"sender_start_ticks":9829132,"request_key":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","hook_entry_ns":51537583381057,"published_ns":51537583442463,"committed_ns":51537583442643,"sequence":6,"prior_generation":9,"generation":0}
+{"type":"policy_marker","action":"POLICY","boundary":"pre_model","result":"ERR policy disabled","target_pid":69165,"start_ticks":9828966,"sender_pid":69338,"sender_uid":1000,"sender_start_ticks":9829132,"request_key":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","hook_entry_ns":51537585120822,"published_ns":51537585705967,"committed_ns":0,"sequence":0,"prior_generation":0,"generation":0}
+{"type":"policy_marker","action":"POLICY","boundary":"pre_model","result":"OK","target_pid":69165,"start_ticks":9828966,"sender_pid":69338,"sender_uid":1000,"sender_start_ticks":9829132,"request_key":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","hook_entry_ns":51537585120822,"published_ns":51537585814833,"committed_ns":51537585818930,"sequence":1,"prior_generation":0,"generation":0}
+{"type":"runtime_marker","action":"BEGIN","result":"OK","target_pid":69165,"sender_pid":69338,"sender_uid":1000,"start_ticks":9828966,"request_key":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","hook_entry_ns":51537585120822,"window_id":10,"published_ns":51537585942534,"committed_ns":51537585946742,"boosted":false,"phase":1,"opener_pid":69338,"opener_start_ticks":9829132,"preference_epoch":10}
+{"type":"policy_marker","action":"POLICY","boundary":"pre_tool","result":"ERR stale boundary","target_pid":69165,"start_ticks":9828966,"sender_pid":69338,"sender_uid":1000,"sender_start_ticks":9829132,"request_key":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","hook_entry_ns":51537585120822,"published_ns":51537586073040,"committed_ns":0,"sequence":0,"prior_generation":10,"generation":10}
+{"type":"policy_marker","action":"POLICY","boundary":"pre_tool","result":"ERR stale boundary","target_pid":69165,"start_ticks":9828966,"sender_pid":69338,"sender_uid":1000,"sender_start_ticks":9829132,"request_key":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","hook_entry_ns":51537585120821,"published_ns":51537586208676,"committed_ns":0,"sequence":0,"prior_generation":10,"generation":10}
+{"type":"policy_marker","action":"POLICY","boundary":"model_ok","result":"ERR unmatched policy outcome","target_pid":69165,"start_ticks":9828966,"sender_pid":69338,"sender_uid":1000,"sender_start_ticks":9829132,"request_key":"ddddddddddddddddddddddddddok
+test_publication_faults_leave_only_unpublished_slots (test_runtime_protocol.RuntimeProtocolTests.test_publication_faults_leave_only_unpublished_slots) ... ok
+test_baseline_trials_allow_historical_or_zero_candidate (test_signal_timing.OnlineCandidateTests.test_baseline_trials_allow_historical_or_zero_candidate) ... ok
+test_online_checks_loader_totals_for_both_candidate_classes (test_signal_timing.OnlineCandidateTests.test_online_checks_loader_totals_for_both_candidate_classes) ... ok
+test_online_counts_each_enqueue_once_and_keeps_unmarked_pairs (test_signal_timing.OnlineCandidateTests.test_online_counts_each_enqueue_once_and_keeps_unmarked_pairs) ... ok
+test_online_rejects_missing_or_changed_decisions_and_non_integer_codes (test_signal_timing.OnlineCandidateTests.test_online_rejects_missing_or_changed_decisions_and_non_integer_codes) ... ok
+test_report_keeps_unexpected_flags_and_cold_misses (test_signal_timing.OnlineCandidateTests.test_report_keeps_unexpected_flags_and_cold_misses) ... ok
+test_capture_completed_before_enqueue_on_the_same_pair (test_signal_timing.WakePathEvidenceTests.test_capture_completed_before_enqueue_on_the_same_pair) ... ok
+test_capture_errno_keeps_measured_wake_pair (test_signal_timing.WakePathEvidenceTests.test_capture_errno_keeps_measured_wake_pair) ... ok
+test_dictionary_bounds_and_unresolved_summary (test_signal_timing.WakePathEvidenceTests.test_dictionary_bounds_and_unresolved_summary) ... ok
+test_failed_lookup_retains_the_id_without_pretending_to_resolve_symbols (test_signal_timing.WakePathEvidenceTests.test_failed_lookup_retains_the_id_without_pretending_to_resolve_symbols) ... ok
+test_missing_dictionary_does_not_silently_classify_an_unknown_id (test_signal_timing.WakePathEvidenceTests.test_missing_dictionary_does_not_silently_classify_an_unknown_id) ... ok
+test_child_notification_needs_kernel_exit_evidence (test_signal_timing.WakePathTests.test_child_notification_needs_kernel_exit_evidence) ... ok
+test_interrupted_receive_context_does_not_identify_an_epoll_timer_wake (test_signal_timing.WakePathTests.test_interrupted_receive_context_does_not_identify_an_epoll_timer_wake) ... ok
+test_missing_receive_specificity_remains_visible (test_signal_timing.WakePathTests.test_missing_receive_specificity_remains_visible) ... ok
+test_network_readiness_requires_an_ordered_receive_path (test_signal_timing.WakePathTests.test_network_readiness_requires_an_ordered_receive_path) ... ok
+test_pipe_writes_and_releases_have_distinct_provenance (test_signal_timing.WakePathTests.test_pipe_writes_and_releases_have_distinct_provenance) ... ok
+test_fd_alias_stale_fd_write_only_and_foreign_tcp_are_excluded (test_socket_inventory.SocketInventoryTests.test_fd_alias_stale_fd_write_only_and_foreign_tcp_are_excluded) ... ok
+test_summary_requires_full_temporal_containment_and_matching_target (test_socket_inventory.SocketInventoryTests.test_summary_requires_full_temporal_containment_and_matching_target) ... ok
+test_accepts_enabled_and_disabled_first_wakeup_evidence (test_verification.VerifyTests.test_accepts_enabled_and_disabled_first_wakeup_evidence) ... ok
+test_admission_accounting_must_match_signals (test_verification.VerifyTests.test_admission_accounting_must_match_signals) ... ok
+test_background_must_make_cpu_progress (test_verification.VerifyTests.test_background_must_make_cpu_progress) ... ok
+test_coarse_local_or_return_signal_must_not_be_accepted (test_verification.VerifyTests.test_coarse_local_or_return_signal_must_not_be_accepted) ... ok
+test_disabled_policy_must_choose_normal_on_first_wake (test_verification.VerifyTests.test_disabled_policy_must_choose_normal_on_first_wake) ... ok
+test_duplicate_first_wake_is_rejected (test_verification.VerifyTests.test_duplicate_first_wake_is_rejected) ... ok
+test_earlier_ack_wakeup_cannot_masquerade_as_target_wake (test_verification.VerifyTests.test_earlier_ack_wakeup_cannot_masquerade_as_target_wake) ... ok
+test_enabled_policy_must_change_first_wake_decision (test_verification.VerifyTests.test_enabled_policy_must_change_first_wake_decision) ... ok
+test_loader_must_detach_cleanly (test_verification.VerifyTests.test_loader_must_detach_cleanly) ... ok
+test_malformed_json_is_rejected (test_verification.VerifyTests.test_malformed_json_is_rejected) ... ok
+test_missing_and_boolean_counters_are_rejected (test_verification.VerifyTests.test_missing_and_boolean_counters_are_rejected) ... ok
+test_missing_first_running_is_rejected (test_verification.VerifyTests.test_missing_first_running_is_rejected) ... ok
+test_signal_expired_before_first_wake_is_rejected (test_verification.VerifyTests.test_signal_expired_before_first_wake_is_rejected) ... ok
+test_signal_published_after_release_is_rejected (test_verification.VerifyTests.test_signal_published_after_release_is_rejected) ... ok
+test_slice_requeue_cannot_count_as_response_wakeup (test_verification.VerifyTests.test_slice_requeue_cannot_count_as_response_wakeup) ... ok
+test_target_must_not_use_ack_socket (test_verification.VerifyTests.test_target_must_not_use_ack_socket) ... ok
+test_trace_loss_is_not_success (test_verification.VerifyTests.test_trace_loss_is_not_success) ... ok
+test_wrong_affinity_or_scheduling_class_is_rejected (test_verification.VerifyTests.test_wrong_affinity_or_scheduling_class_is_rejected) ... ok
+test_wrong_target_or_producer_identity_is_rejected (test_verification.VerifyTests.test_wrong_target_or_producer_identity_is_rejected) ... ok
+test_wrong_trace_thread_or_event_is_rejected (test_verification.VerifyTests.test_wrong_trace_thread_or_event_is_rejected) ... ok
+test_accounting_includes_unrecognized_and_failed_ids (test_wake_publications.WakePublicationTests.test_accounting_includes_unrecognized_and_failed_ids) ... ok
+test_invalid_or_duplicate_publication_rejected (test_wake_publications.WakePublicationTests.test_invalid_or_duplicate_publication_rejected) ... ok
+test_valid_update_is_tied_to_first_consumed_enqueue (test_wake_publications.WakePublicationTests.test_valid_update_is_tied_to_first_consumed_enqueue) ... ok
+test_exec_names_remain_sampling_history_without_tool_identity (test_wake_roles.WakeRolesTests.test_exec_names_remain_sampling_history_without_tool_identity) ... ok
+test_foreign_hook_context_keeps_its_owner_separate (test_wake_roles.WakeRolesTests.test_foreign_hook_context_keeps_its_owner_separate) ... ok
+test_same_pid_in_another_lifetime_does_not_match_helper (test_wake_roles.WakeRolesTests.test_same_pid_in_another_lifetime_does_not_match_helper) ... ok
+test_tool_result_requires_one_ordered_item_pair_inside_hook_interval (test_wake_roles.WakeRolesTests.test_tool_result_requires_one_ordered_item_pair_inside_hook_interval) ... ok
+
+----------------------------------------------------------------------
+Ran 185 tests in 1.592s
+
+OK
+dddddddddddddddddddddddddddddddddddddd","hook_entry_ns":51537586256146,"published_ns":51537586326900,"committed_ns":0,"sequence":0,"prior_generation":10,"generation":0}
+{"type":"policy_marker","action":"POLICY","boundary":"pre_model","result":"OK","target_pid":69165,"start_ticks":9828966,"sender_pid":69340,"sender_uid":1000,"sender_start_ticks":9829133,"request_key":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","hook_entry_ns":51537588058890,"published_ns":51537588605292,"committed_ns":51537588608739,"sequence":1,"prior_generation":0,"generation":0}
+{"type":"runtime_marker","action":"BEGIN","result":"ERR map update","target_pid":69165,"sender_pid":69340,"sender_uid":1000,"start_ticks":9828966,"request_key":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","hook_entry_ns":51537588058890,"window_id":0,"published_ns":51537588725790,"committed_ns":0,"boosted":false}
+{"type":"runtime_marker","action":"BEGIN","result":"OK","target_pid":69165,"sender_pid":69340,"sender_uid":1000,"start_ticks":9828966,"request_key":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","hook_entry_ns":51537588058890,"window_id":12,"published_ns":51537588880783,"committed_ns":51537588881153,"boosted":false,"phase":1,"opener_pid":69340,"opener_start_ticks":9829133,"preference_epoch":12}
+{"type":"policy_marker","action":"POLICY","boundary":"pre_model","result":"OK","target_pid":69165,"start_ticks":9828966,"sender_pid":69341,"sender_uid":1000,"sender_start_ticks":9829133,"request_key":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","hook_entry_ns":51537590499960,"published_ns":51537591105534,"committed_ns":51537591108910,"sequence":1,"prior_generation":0,"generation":0}
+{"type":"runtime_marker","action":"BEGIN","result":"ERR map update","target_pid":69165,"sender_pid":69341,"sender_uid":1000,"start_ticks":9828966,"request_key":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","hook_entry_ns":51537590499960,"window_id":0,"published_ns":51537591288499,"committed_ns":0,"boosted":false}
+{"type":"runtime_marker","action":"BEGIN","result":"OK","target_pid":69165,"sender_pid":69341,"sender_uid":1000,"start_ticks":9828966,"request_key":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","hook_entry_ns":51537590499960,"window_id":14,"published_ns":51537591492976,"committed_ns":51537591493356,"boosted":false,"phase":1,"opener_pid":69341,"opener_start_ticks":9829133,"preference_epoch":14}
+{"type":"policy_marker","action":"POLICY","boundary":"pre_model","result":"OK","target_pid":69165,"start_ticks":9828966,"sender_pid":69342,"sender_uid":1000,"sender_start_ticks":9829133,"request_key":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","hook_entry_ns":51537593270322,"published_ns":51537593872940,"committed_ns":51537593876437,"sequence":1,"prior_generation":0,"generation":0}
+{"type":"runtime_marker","action":"BEGIN","result":"ERR map update","target_pid":69165,"sender_pid":69342,"sender_uid":1000,"start_ticks":9828966,"request_key":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","hook_entry_ns":51537593270322,"window_id":0,"published_ns":51537594034134,"committed_ns":0,"boosted":false}
+{"type":"runtime_marker","action":"BEGIN","result":"OK","target_pid":69165,"sender_pid":69342,"sender_uid":1000,"start_ticks":9828966,"request_key":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","hook_entry_ns":51537593270322,"window_id":16,"published_ns":51537594227219,"committed_ns":51537594227600,"boosted":false,"phase":1,"opener_pid":69342,"opener_start_ticks":9829133,"preference_epoch":16}

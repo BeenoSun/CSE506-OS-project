@@ -29,3 +29,18 @@ class PreferenceKernelTests(unittest.TestCase):
 
     def test_concurrent_activations_and_ordinal_uniqueness(self):
         subprocess.run([self.fixture, "concurrent"], check=True, timeout=5)
+
+    def test_gate_replacement_keeps_retained_claims_on_the_original_epoch(self):
+        source = Path(__file__).resolve().with_name("preference_epoch_lookup_fixture.c")
+        root = source.parents[1]
+        with tempfile.TemporaryDirectory() as directory:
+            include = root / "build"
+            if not (include / "vmlinux.h").is_file():
+                include = Path(directory)
+                subprocess.run(["make", "-s", f"BUILD={include}", str(include / "vmlinux.h")],
+                               cwd=root, check=True)
+            fixture = Path(directory) / "epoch_lookup"
+            subprocess.run(["clang", "-O2", "-ffunction-sections", "-fdata-sections",
+                            "-Wl,--gc-sections", "-I", str(include), str(source),
+                            "-o", str(fixture)], check=True)
+            subprocess.run([fixture], check=True, timeout=5)

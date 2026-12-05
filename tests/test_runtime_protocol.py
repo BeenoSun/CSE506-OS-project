@@ -13,6 +13,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 KEY = "a" * 64
+WINDOW_FD, GATE_FD, EPOCH_FD = 41, 42, 43
 
 
 def start_ticks(pid):
@@ -33,11 +34,16 @@ class RuntimeProtocolTests(unittest.TestCase):
         cls.lib.watch_for_test.restype = None
         cls.lib.runtime_receive.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_uint]
         cls.lib.runtime_receive.restype = None
-        cls.lib.runtime_receive_policy.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_uint]
+        cls.lib.runtime_receive_policy.argtypes = [ctypes.c_int] * 4 + [ctypes.c_uint]
         cls.lib.runtime_receive_policy.restype = None
         cls.lib.opener_matches.argtypes = [ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint64]
         cls.lib.policy_generation.restype = ctypes.c_uint64
-        cls.lib.cold_policy_for.argtypes = [ctypes.c_uint64, ctypes.c_uint32]
+        cls.lib.trace_generation.restype = cls.lib.last_epoch.restype = ctypes.c_uint64
+        cls.lib.cold_epoch_for.argtypes = [ctypes.c_uint64, ctypes.c_uint32, ctypes.c_uint64,
+                                          ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint64]
+        cls.lib.fail_next.argtypes = [ctypes.c_int, ctypes.c_int]
+        cls.lib.fail_next.restype = None
+        cls.lib.map_calls.restype = ctypes.c_char_p
         cls.lib.arm_for_reaping.argtypes = [ctypes.c_int]
         cls.lib.arm_for_reaping.restype = None
         cls.lib.runtime_policy_reap.argtypes = [ctypes.c_int, ctypes.c_int]
@@ -74,13 +80,15 @@ class RuntimeProtocolTests(unittest.TestCase):
             child.close()
             parent.settimeout(4)
 
-            def exchange(action, key, stamp, tag="", policy_fd=42):
+            def exchange(action, key, stamp, tag="", policy_fd=GATE_FD):
                 marker = f"{action} {target} {key} {stamp}" + (f" {tag}" if tag else "")
                 parent.send(marker.encode())
                 self.assertTrue(select.select([receiver], [], [], 4)[0])
-                self.lib.runtime_receive_policy(-1, policy_fd, receiver.fileno(), os.getuid())
+                epochs = EPOCH_FD if policy_fd >= 0 else -1
+                self.lib.runtime_receive_policy(WINDOW_FD, policy_fd, epochs, receiver.fileno(), os.getuid())
                 return parent.recv(256).decode()
 
+            exchange.sender_pid = pid
             try:
                 yield exchange
             finally:
@@ -113,15 +121,17 @@ class RuntimeProtocolTests(unittest.TestCase):
             pidfd = os.pidfd_open(target.pid)
             self.lib.arm_for_reaping(pidfd)
             try:
-                self.lib.runtime_policy_reap(-1, 42)
+                self.lib.runtime_policy_reap(WINDOW_FD, GATE_FD)
                 self.assertEqual(self.lib.registered_pid(), target.pid)
                 self.assertEqual(self.lib.policy_generation(), 1)
                 self.assertEqual(ctypes.c_uint.in_dll(self.lib, "window_deletes").value, 0)
                 target.stdin.close()
                 self.assertEqual(target.wait(timeout=4), 0)
-                self.lib.runtime_policy_reap(-1, 42)
+                self.lib.runtime_policy_reap(WINDOW_FD, GATE_FD)
                 self.assertEqual(self.lib.registered_pid(), 0)
                 self.assertEqual(self.lib.policy_generation(), 0)
+                self.assertEqual(self.lib.last_epoch(), 1)
+                self.assertEqual(self.lib.trace_generation(), 0)
                 self.assertEqual(ctypes.c_uint.in_dll(self.lib, "window_deletes").value, 1)
                 with self.assertRaises(OSError):
                     os.fstat(pidfd)
@@ -145,8 +155,14 @@ class RuntimeProtocolTests(unittest.TestCase):
             self.assertEqual(self.lib.policy_generation(), 0)
             begin = accepted("BEGIN", phase_key, pre_model, "model")
             first_generation = int(begin.split()[1])
+            self.assertEqual(self.lib.map_calls(), b"EGW")
             self.assertEqual(self.lib.policy_generation(), first_generation)
-            self.assertTrue(self.lib.cold_policy_for(start_ticks(os.getpid()), 1))
+            sender = exchange.sender_pid
+            target = os.getpid()
+            target_ticks, sender_ticks = start_ticks(target), start_ticks(sender)
+            def cold(generation, candidate):
+                return self.lib.cold_epoch_for(generation, target, target_ticks, candidate, sender, sender_ticks)
+            self.assertTrue(cold(first_generation, 1))
 
             post_model = time.monotonic_ns()
             accepted("POLICY", model_key, post_model, "model_ok")
@@ -167,7 +183,8 @@ class RuntimeProtocolTests(unittest.TestCase):
             continuation = int(begin.split()[1])
             self.assertGreater(continuation, first_generation)
             self.assertEqual(self.lib.policy_generation(), continuation)
-            self.assertTrue(self.lib.cold_policy_for(start_ticks(os.getpid()), 2))
+            self.assertTrue(cold(continuation, 2))
+            self.assertTrue(cold(first_generation, 1))
 
             next_pre = time.monotonic_ns()
             accepted("POLICY", model_key, next_pre, "pre_model")
@@ -178,6 +195,51 @@ class RuntimeProtocolTests(unittest.TestCase):
             self.assertGreater(self.lib.policy_generation(), continuation)
             accepted("POLICY", model_key, time.monotonic_ns(), "stop")
             self.assertEqual(self.lib.policy_generation(), 0)
+            self.assertTrue(cold(first_generation, 1))
+            self.assertTrue(cold(continuation, 2))
+            self.assertEqual(ctypes.c_uint.in_dll(self.lib, "invalid_epoch_edits").value, 0)
+
+    def test_publication_faults_leave_only_unpublished_slots(self):
+        for failed_map, expected_calls, slot_count in (
+                (EPOCH_FD, b"E", 0), (GATE_FD, b"EG", 1), (WINDOW_FD, b"EGWg", 1)):
+            with self.subTest(failed_map=failed_map), self.policy_peer() as exchange:
+                stamp = time.monotonic_ns()
+                self.assertTrue(exchange("POLICY", KEY, stamp, "pre_model").startswith("OK"))
+                self.lib.fail_next(failed_map, -1)
+                self.assertTrue(exchange("BEGIN", KEY, stamp, "model").startswith("ERR"))
+                self.assertEqual(self.lib.map_calls(), expected_calls)
+                self.assertEqual(self.lib.policy_generation(), 0)
+                self.assertEqual(self.lib.trace_generation(), 0)
+                self.assertEqual(ctypes.c_uint.in_dll(self.lib, "epoch_count").value, slot_count)
+                orphan = self.lib.last_epoch()
+                self.assertTrue(exchange("BEGIN", KEY, stamp, "model").startswith("OK"))
+                self.assertGreater(self.lib.policy_generation(), orphan)
+                self.assertEqual(ctypes.c_uint.in_dll(self.lib, "epoch_count").value, slot_count + 1)
+                self.assertEqual(ctypes.c_uint.in_dll(self.lib, "invalid_epoch_edits").value, 0)
+
+    def test_failed_gate_rollback_is_cold_and_recoverable(self):
+        with self.policy_peer() as exchange:
+            stamp = time.monotonic_ns()
+            self.assertTrue(exchange("POLICY", KEY, stamp, "pre_model").startswith("OK"))
+            self.lib.fail_next(WINDOW_FD, GATE_FD)
+            self.assertTrue(exchange("BEGIN", KEY, stamp, "model").startswith("ERR"))
+            self.assertEqual(self.lib.map_calls(), b"EGWg")
+            self.assertEqual(self.lib.trace_generation(), 0)
+            orphan = self.lib.last_epoch()
+            self.assertGreater(orphan, 0)
+            self.assertEqual(self.lib.policy_generation(), orphan)
+            sender = exchange.sender_pid
+            self.assertTrue(self.lib.cold_epoch_for(orphan, os.getpid(), start_ticks(os.getpid()),
+                                                    1, sender, start_ticks(sender)))
+            self.assertTrue(exchange("BEGIN", KEY, stamp, "model").startswith("OK"))
+            replacement = self.lib.policy_generation()
+            self.assertGreater(replacement, orphan)
+            self.assertEqual(self.lib.trace_generation(), replacement)
+            self.assertEqual(self.lib.map_calls(), b"EGWggEGW")
+            self.assertTrue(exchange("POLICY", KEY, time.monotonic_ns(), "abandon").startswith("OK"))
+            self.assertEqual(self.lib.policy_generation(), 0)
+            self.assertEqual(self.lib.last_epoch(), replacement)
+            self.assertEqual(ctypes.c_uint.in_dll(self.lib, "invalid_epoch_edits").value, 0)
 
     def test_policy_rejects_replays_and_clears_unmatched_outcomes(self):
         with self.policy_peer() as exchange:
@@ -233,13 +295,13 @@ class RuntimeProtocolTests(unittest.TestCase):
             try:
                 self.assertTrue(select.select([receiver], [], [], 4)[0])
                 ticks = start_ticks(pid)
-                self.lib.runtime_receive(-1, receiver.fileno(), os.getuid())
+                self.lib.runtime_receive(WINDOW_FD, receiver.fileno(), os.getuid())
                 self.assertTrue(self.lib.opener_matches(2, pid, ticks))
 
                 # The same UID cannot open a window for a child it does not descend from.
                 self.lib.watch_for_test(pid, ticks)
                 sender.send(f"BEGIN {pid} {KEY} 1 tool".encode())
-                self.lib.runtime_receive(-1, receiver.fileno(), os.getuid())
+                self.lib.runtime_receive(WINDOW_FD, receiver.fileno(), os.getuid())
                 self.assertEqual(ctypes.c_uint.in_dll(self.lib, "updates").value, 0)
             finally:
                 receiver.send(b"x")

@@ -20,6 +20,7 @@
 /* Outside Linux's negative errno range returned by bpf_get_stackid(). */
 #define AGENT_WAKE_STACK_NONE (-4096)
 #define AGENT_POLICY_MAX_ADMISSIONS 16U
+#define AGENT_POLICY_MAX_EPOCHS 8192U
 #define AGENT_POLICY_TTL_NS 5000000000ULL
 #define AGENT_POLICY_EXPIRED (1U << 31)
 
@@ -84,9 +85,8 @@ enum policy_event_kind {
 	POLICY_ACTIVATE = 1, POLICY_ADMIT, POLICY_BUDGET, POLICY_EXPIRE, POLICY_EXIT,
 };
 
-/* One controller-published epoch per TGID. Only the kernel mutates the
- * activation and admission fields. An exhausted epoch stays spent until the
- * controller deletes or replaces the entire entry at a phase boundary.
+/* Created once for a unique window_id, retained until detach. Only activation
+ * and admissions can change. A separate TGID gate selects the eligible epoch.
  */
 struct preference_state {
 	__u64 start_ticks;
@@ -94,6 +94,9 @@ struct preference_state {
 	__u64 activation_ns;
 	__u32 candidate;
 	__u32 admissions; /* count, plus AGENT_POLICY_EXPIRED when observed late */
+	__u32 tgid;
+	__u32 opener_pid;
+	__u64 opener_start_ticks;
 };
 
 struct policy_event {
@@ -110,6 +113,13 @@ struct policy_event {
 #else
 #define POLICY_LOAD(value) __atomic_load_n(&(value), __ATOMIC_RELAXED)
 #endif
+
+static inline int policy_owner_matches(const struct preference_state *state, __u64 window_id,
+				       __u32 tgid, __u64 start_ticks)
+{
+	return window_id && start_ticks && state->window_id == window_id &&
+		state->tgid == tgid && state->start_ticks == start_ticks;
+}
 
 static inline int policy_epoch_matches(const struct preference_state *state, __u64 window_id,
 				       __u64 start_ticks, __u32 candidate)
@@ -203,7 +213,7 @@ struct runtime_trace {
 
 _Static_assert(sizeof(struct runtime_window) == 56, "runtime window ABI");
 _Static_assert(sizeof(struct runtime_trace) == 96, "runtime trace ABI");
-_Static_assert(sizeof(struct preference_state) == 32, "preference epoch ABI");
+_Static_assert(sizeof(struct preference_state) == 48, "preference epoch ABI");
 _Static_assert(sizeof(struct policy_event) == 72, "policy trace ABI");
 
 enum agent_stat {

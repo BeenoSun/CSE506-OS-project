@@ -28,7 +28,7 @@ static struct watched {
 	__u32 pid;
 	__u64 start_ticks, window_id;
 	char request_key[65];
-	int active;
+	int active, orphan_gate;
 	int pidfd;
 	__u32 pending, opening_phase, opening_pid;
 	__u64 opening_ticks, last_entry, sequence, generation;
@@ -129,27 +129,29 @@ static int parse_marker(char *data, const char **action, __u32 *target,
 	return 0;
 }
 
-static int clear_epoch(struct watched *record, int policy_fd)
+static int clear_epoch(struct watched *record, int gate_fd)
 {
-	if (record->generation && bpf_map_delete_elem(policy_fd, &record->pid) && errno != ENOENT)
+	if ((record->generation || record->orphan_gate) &&
+	    bpf_map_delete_elem(gate_fd, &record->pid) && errno != ENOENT)
 		return -1;
 	record->generation = 0;
+	record->orphan_gate = 0;
 	return 0;
 }
 
 /* A successful model outcome retains an already eligible epoch across END and
  * the subsequent gap. Every fresh pre-boundary cuts that epoch, even if the
  * hook denies a tool or opens no new observation window. */
-static const char *policy_boundary(struct watched *record, int policy_fd,
+static const char *policy_boundary(struct watched *record, int gate_fd,
 				   __u32 tag, const char *key, __u64 entry,
 				   __u32 sender, __u64 sender_ticks)
 {
-	if (policy_fd < 0) return "ERR policy disabled";
+	if (gate_fd < 0) return "ERR policy disabled";
 	if (entry <= record->last_entry) return "ERR stale boundary";
 	int mismatch = (tag == MODEL_OK || tag == TOOL_OK) &&
 		       (record->pending != (tag == MODEL_OK ? PRE_MODEL : PRE_TOOL) ||
 			strcmp(key, record->pending_key));
-	if ((tag != MODEL_OK || mismatch) && clear_epoch(record, policy_fd))
+	if ((tag != MODEL_OK || mismatch) && clear_epoch(record, gate_fd))
 		return "ERR policy map delete";
 	record->last_entry = entry;
 	record->opening_phase = 0;
@@ -168,27 +170,36 @@ static const char *policy_boundary(struct watched *record, int policy_fd,
 	return "OK";
 }
 
-/* A live opener and its later window marker must be the same hook invocation.
- * Publish the cold epoch first: only the matching observed window ID can arm it. */
-static int open_window(struct watched *record, int map_fd, int policy_fd,
+/* A callback can retain an epoch pointer across a concurrent hook. Each epoch
+ * occupies its own hash slot until detach, even if publication later fails.
+ * Only the TGID gate is revoked. Publish the observation window last so every
+ * eligible classified wake can resolve its own fully initialized epoch. */
+static int open_window(struct watched *record, int map_fd, int gate_fd, int epoch_fd,
 		       struct runtime_window *value, __u64 entry, const char *key)
 {
-	int eligible = policy_fd >= 0 && value->phase && record->opening_phase == value->phase &&
+	int eligible = gate_fd >= 0 && value->phase && record->opening_phase == value->phase &&
 		record->opening_pid == value->opener_pid && record->opening_ticks == value->opener_start_ticks &&
 		record->last_entry == entry;
 	if (eligible) {
 		struct preference_state epoch = {
+			.tgid = record->pid, .opener_pid = value->opener_pid,
+			.opener_start_ticks = value->opener_start_ticks,
 			.start_ticks = record->start_ticks, .window_id = value->window_id,
 			.candidate = value->phase == RUNTIME_PHASE_MODEL ?
 				WAKE_CANDIDATE_MODEL_TCP : WAKE_CANDIDATE_HOOK_CONTINUATION
 		};
-		if (bpf_map_update_elem(policy_fd, &record->pid, &epoch, BPF_NOEXIST)) return -1;
-		record->generation = value->window_id;
-		record->opening_phase = 0;
+		if (bpf_map_update_elem(epoch_fd, &value->window_id, &epoch, BPF_NOEXIST)) return -1;
+		if (bpf_map_update_elem(gate_fd, &record->pid, &value->window_id, BPF_NOEXIST)) return -1;
+		record->orphan_gate = 1;
 	}
 	if (bpf_map_update_elem(map_fd, &record->pid, value, BPF_ANY)) {
-		if (eligible) clear_epoch(record, policy_fd);
+		if (eligible) clear_epoch(record, gate_fd);
 		return -1;
+	}
+	if (eligible) {
+		record->generation = value->window_id;
+		record->orphan_gate = 0;
+		record->opening_phase = 0;
 	}
 	record->window_id = value->window_id;
 	record->active = 1;
@@ -196,16 +207,16 @@ static int open_window(struct watched *record, int map_fd, int policy_fd,
 	return 0;
 }
 
-void runtime_policy_reap(int map_fd, int policy_fd)
+void runtime_policy_reap(int map_fd, int gate_fd)
 {
-	if (policy_fd < 0) return;
+	if (gate_fd < 0) return;
 	for (unsigned i = 0; i < sizeof(watched)/sizeof(watched[0]); i++) {
 		struct watched *record = &watched[i];
 		if (!record->pid || record->pidfd < 0) continue;
 		struct pollfd pfd = { .fd = record->pidfd, .events = POLLIN };
 		if (poll(&pfd, 1, 0) != 1 || !(pfd.revents & (POLLIN | POLLHUP))) continue;
 		__u64 prior = record->generation, published = now_ns();
-		if (clear_epoch(record, policy_fd)) continue;
+		if (clear_epoch(record, gate_fd)) continue;
 		if (record->active && bpf_map_delete_elem(map_fd, &record->pid) && errno != ENOENT) continue;
 		printf("{\"type\":\"policy_exit\",\"target_pid\":%u,\"start_ticks\":%llu,"
 		       "\"prior_generation\":%llu,\"published_ns\":%llu,\"committed_ns\":%llu}\n",
@@ -215,7 +226,7 @@ void runtime_policy_reap(int map_fd, int policy_fd)
 	}
 }
 
-void runtime_receive_policy(int map_fd, int policy_fd, int fd, uid_t allowed_uid)
+void runtime_receive_policy(int map_fd, int gate_fd, int epoch_fd, int fd, uid_t allowed_uid)
 {
 	char data[160], control[CMSG_SPACE(sizeof(struct ucred))], reply[128];
 	struct sockaddr_un peer = {0};
@@ -240,6 +251,7 @@ void runtime_receive_policy(int map_fd, int policy_fd, int fd, uid_t allowed_uid
 	data[size] = 0;
 	if (memchr(data, 0, size)) goto answer;
 	if (parse_marker(data, &action, &target, key, &entry, &phase)) goto answer;
+	if ((gate_fd >= 0) != (epoch_fd >= 0)) { result = "ERR policy maps"; goto answer; }
 	if (identity(target, &ticks, &parent, &owner) || owner != allowed_uid) {
 		result = "ERR target identity"; goto answer;
 	}
@@ -251,11 +263,11 @@ void runtime_receive_policy(int map_fd, int policy_fd, int fd, uid_t allowed_uid
 			for (int i = 0; i < 16; i++)
 				if (!watched[i].pid) { record = &watched[i]; break; }
 		if (!record) { result = "ERR watch capacity"; goto answer; }
-		if (record->active || (policy_fd >= 0 && record->pid)) { result = "ERR existing watch"; goto answer; }
-		int pidfd = policy_fd >= 0 ? syscall(SYS_pidfd_open, target, 0) : -1;
-		if (policy_fd >= 0 && pidfd < 0) { result = "ERR watch pidfd"; goto answer; }
+		if (record->active || (gate_fd >= 0 && record->pid)) { result = "ERR existing watch"; goto answer; }
+		int pidfd = gate_fd >= 0 ? syscall(SYS_pidfd_open, target, 0) : -1;
+		if (gate_fd >= 0 && pidfd < 0) { result = "ERR watch pidfd"; goto answer; }
 		*record = (struct watched){ .pid = target, .start_ticks = ticks, .pidfd = pidfd,
-			.last_entry = policy_fd >= 0 ? now_ns() : 0 };
+			.last_entry = gate_fd >= 0 ? now_ns() : 0 };
 		result = "OK"; goto answer;
 	}
 	if (cred->uid != allowed_uid || !record || record->start_ticks != ticks ||
@@ -265,16 +277,21 @@ void runtime_receive_policy(int map_fd, int policy_fd, int fd, uid_t allowed_uid
 	}
 	published = now_ns();
 	if (entry > published) { result = "ERR marker timestamp"; goto answer; }
+	/* A failed rollback leaves a cold gate with no matching observation. Retry
+	 * its deletion before accepting another transaction for this lifetime. */
+	if (record->orphan_gate && clear_epoch(record, gate_fd)) {
+		result = "ERR policy map delete"; goto answer;
+	}
 	if (!strcmp(action, "POLICY")) {
 		prior_generation = record->generation;
-		result = policy_boundary(record, policy_fd, phase, key, entry, sender, sender_ticks);
+		result = policy_boundary(record, gate_fd, phase, key, entry, sender, sender_ticks);
 		if (!strcmp(result, "OK")) {
 			committed = now_ns();
 			window_id = record->sequence;
 		}
 		goto answer;
 	}
-	if (policy_fd >= 0 && entry < record->last_entry) {
+	if (gate_fd >= 0 && entry < record->last_entry) {
 		result = "ERR stale marker"; goto answer;
 	}
 	if (!strcmp(action, "BEGIN")) {
@@ -283,7 +300,7 @@ void runtime_receive_policy(int map_fd, int policy_fd, int fd, uid_t allowed_uid
 			.published_ns = published, .deadline_ns = published + 120000000000ULL,
 			.phase = phase, .opener_pid = phase ? sender : 0,
 			.opener_start_ticks = phase ? sender_ticks : 0 };
-		if (open_window(record, map_fd, policy_fd, &value, entry, key)) {
+		if (open_window(record, map_fd, gate_fd, epoch_fd, &value, entry, key)) {
 			result = "ERR map update"; goto answer;
 		}
 		if (record->generation == value.window_id) preference_epoch = value.window_id;
@@ -323,12 +340,12 @@ answer:
 	       key, entry, window_id, published, committed);
 	if (committed && phase)
 		printf(",\"phase\":%u,\"opener_pid\":%u,\"opener_start_ticks\":%llu", phase, sender, sender_ticks);
-	if (committed && policy_fd >= 0 && !strcmp(action, "BEGIN"))
+	if (committed && gate_fd >= 0 && !strcmp(action, "BEGIN"))
 		printf(",\"preference_epoch\":%llu", preference_epoch);
 	puts("}");
 }
 
 void runtime_receive(int map_fd, int fd, uid_t allowed_uid)
 {
-	runtime_receive_policy(map_fd, -1, fd, allowed_uid);
+	runtime_receive_policy(map_fd, -1, -1, fd, allowed_uid);
 }

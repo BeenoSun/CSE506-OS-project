@@ -18,18 +18,21 @@ TRIAL_MODES = ("off", "single", "process", "process", "single", "off")
 WORKLOADS = ("intervals", "ledger")
 
 
-def run_batch(output, uid, codex, cpu):
+def run_batch(output, uid, codex, cpu, blocks=2):
+    if blocks not in (1, 2):
+        raise ValueError("blocks must be 1 or 2")
+    trial_modes = TRIAL_MODES[:3 * blocks]
     loader = ROOT / "build/scx_agent"
     digest = hashlib.sha256(loader.read_bytes()).hexdigest()
     scripts = ROOT / "scripts"
     account = pwd.getpwuid(uid)
     output.mkdir(parents=True, exist_ok=False)
     report = {"ok": False, "cpu": cpu, "uid": uid, "workloads": list(WORKLOADS),
-              "trial_order": list(TRIAL_MODES), "loader_sha256": digest, "runs": []}
+              "trial_order": list(trial_modes), "loader_sha256": digest, "runs": []}
     manifest = output / "batch.json"
     write_json(manifest, report)
     try:
-        for index, mode in enumerate((*TRIAL_MODES, None), start=1):
+        for index, mode in enumerate((*trial_modes, None), start=1):
             if state()["state"] != "disabled":
                 raise RuntimeError("scheduler_active_before_trial")
             if hashlib.sha256(loader.read_bytes()).hexdigest() != digest:
@@ -87,6 +90,8 @@ def main():
     parser.add_argument("--uid", required=True, type=int)
     parser.add_argument("--codex", required=True, type=Path)
     parser.add_argument("--cpu", type=int, default=min(os.sched_getaffinity(0)))
+    parser.add_argument("--blocks", type=int, choices=(1, 2), default=2,
+                        help="run off/single/process once or repeat in reverse order (default: 2)")
     args = parser.parse_args()
     if os.geteuid() != 0 or args.uid <= 0:
         parser.error("root batch runner and non-root Codex UID required")
@@ -94,7 +99,7 @@ def main():
         parser.error("CPU outside allowed affinity")
     if not args.codex.is_file() or not (ROOT / "build/scx_agent").is_file():
         parser.error("missing Codex or built scheduler")
-    return 0 if run_batch(args.output.resolve(), args.uid, args.codex.resolve(), args.cpu) else 1
+    return 0 if run_batch(args.output.resolve(), args.uid, args.codex.resolve(), args.cpu, args.blocks) else 1
 
 
 if __name__ == "__main__":

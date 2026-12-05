@@ -93,16 +93,24 @@ struct {
 	__type(value, struct runtime_window);
 } runtime_windows SEC(".maps");
 
-/* Dynamically allocated hash nodes retire after an RCU grace period. An
- * in-flight CAS on a retired window cannot spend a replacement's budget.
+/* Read the gate's single aligned generation once. All mutations are on a
+ * separate, never-reused epoch, even when a boundary overlaps a callback.
  */
 struct {
 	__uint(type, BPF_MAP_TYPE_HASH);
 	__uint(map_flags, BPF_F_NO_PREALLOC);
 	__uint(max_entries, AGENT_MAX_SIGNALS);
 	__type(key, __u32);
-	__type(value, struct preference_state);
+	__type(value, __u64);
 } preference_states SEC(".maps");
+
+struct {
+	__uint(type, BPF_MAP_TYPE_HASH);
+	__uint(map_flags, BPF_F_NO_PREALLOC);
+	__uint(max_entries, AGENT_POLICY_MAX_EPOCHS);
+	__type(key, __u64);
+	__type(value, struct preference_state);
+} policy_epochs SEC(".maps");
 
 struct {
 	__uint(type, BPF_MAP_TYPE_RINGBUF);
@@ -181,12 +189,12 @@ static __always_inline void stat_inc(__u32 index)
 		__sync_fetch_and_add(count, 1);
 }
 
-static __always_inline bool process_lifetime_matches(struct task_struct *p, __u64 start_ticks)
+static __always_inline __u64 process_start_ticks(struct task_struct *p)
 {
 	__u64 hz = user_hz;
-	if (!start_ticks || !hz || hz > NSEC_PER_SEC)
-		return false;
-	return BPF_CORE_READ(p, group_leader, start_boottime) / (NSEC_PER_SEC / hz) == start_ticks;
+	if (!hz || hz > NSEC_PER_SEC)
+		return 0;
+	return BPF_CORE_READ(p, group_leader, start_boottime) / (NSEC_PER_SEC / hz);
 }
 
 static __always_inline bool runtime_identity_matches(struct task_struct *p,
@@ -197,7 +205,20 @@ static __always_inline bool runtime_identity_matches(struct task_struct *p,
 	    now >= window->deadline_ns || window->deadline_ns < window->published_ns ||
 	    window->deadline_ns - window->published_ns > AGENT_RUNTIME_WINDOW_NS)
 		return false;
-	return process_lifetime_matches(p, window->start_ticks);
+	return window->start_ticks && process_start_ticks(p) == window->start_ticks;
+}
+
+static __always_inline struct preference_state *current_policy_epoch(struct task_struct *p)
+{
+	__u32 tgid = p->tgid;
+	__u64 *gate = bpf_map_lookup_elem(&preference_states, &tgid);
+	if (!gate)
+		return NULL;
+	__u64 id = POLICY_LOAD(*gate);
+	struct preference_state *state = bpf_map_lookup_elem(&policy_epochs, &id);
+	if (!state || !policy_owner_matches(state, id, tgid, process_start_ticks(p)))
+		return NULL;
+	return state;
 }
 
 static __always_inline void emit_policy_event(struct task_struct *p, struct preference_state *state,
@@ -221,18 +242,19 @@ static __always_inline void emit_policy_event(struct task_struct *p, struct pref
 static __always_inline void activate_policy(struct task_struct *p, struct runtime_window *window,
 					    struct runtime_task_context *context)
 {
-	__u32 tgid = p->tgid;
-	struct preference_state *state = bpf_map_lookup_elem(&preference_states, &tgid);
+	struct preference_state *state = current_policy_epoch(p);
 	__u32 candidate = context->wake_candidate;
-	if (!state)
+	if (!state || (candidate == WAKE_CANDIDATE_HOOK_CONTINUATION &&
+	    (context->waker_tgid != state->opener_pid || !context->waker_start_ticks ||
+	     context->waker_start_ticks != state->opener_start_ticks)))
 		return;
 	__u64 now = bpf_ktime_get_ns();
 	if (real_policy == REAL_POLICY_SINGLE) {
-		if (!policy_epoch_matches(state, window->window_id, window->start_ticks, candidate))
+		if (!policy_epoch_matches(state, context->waking_window_id, window->start_ticks, candidate))
 			return;
 		context->single_activation_ns = now;
 	} else if (real_policy != REAL_POLICY_PROCESS ||
-		   !policy_activate_process(state, window->window_id, window->start_ticks, candidate, now)) {
+		   !policy_activate_process(state, context->waking_window_id, window->start_ticks, candidate, now)) {
 		return;
 	}
 	stat_inc(STAT_POLICY_ACTIVATIONS);
@@ -248,8 +270,8 @@ int BPF_PROG(policy_process_exit, struct task_struct *p, bool group_dead)
 	if (!group_dead || real_policy == REAL_POLICY_OFF)
 		return 0;
 	__u32 tgid = p->tgid;
-	struct preference_state *state = bpf_map_lookup_elem(&preference_states, &tgid);
-	if (state && process_lifetime_matches(p, state->start_ticks)) {
+	struct preference_state *state = current_policy_epoch(p);
+	if (state) {
 		stat_inc(STAT_POLICY_EXIT);
 		emit_policy_event(p, state, POLICY_EXIT, state->admissions & ~AGENT_POLICY_EXPIRED,
 				  state->activation_ns, bpf_ktime_get_ns(), 0, 0);
@@ -325,11 +347,15 @@ int BPF_PROG(runtime_waking, struct task_struct *p)
 {
 	__u32 tgid = p->tgid;
 	struct runtime_window *window = bpf_map_lookup_elem(&runtime_windows, &tgid);
+	struct runtime_window snapshot;
 	struct runtime_task_context *context;
 	__u64 now = bpf_ktime_get_ns(), waker;
 
-	if (!window || !runtime_identity_matches(p, window, now) ||
-	    (real_policy == REAL_POLICY_OFF && window->observed >= AGENT_RUNTIME_MAX_EVENTS))
+	if (!window)
+		return 0;
+	snapshot = *(const volatile struct runtime_window *)window;
+	if (!runtime_identity_matches(p, &snapshot, now) ||
+	    (real_policy == REAL_POLICY_OFF && snapshot.observed >= AGENT_RUNTIME_MAX_EVENTS))
 		return 0;
 	context = bpf_task_storage_get(&runtime_pending, p, 0,
 				       BPF_LOCAL_STORAGE_GET_F_CREATE);
@@ -338,7 +364,7 @@ int BPF_PROG(runtime_waking, struct task_struct *p)
 		return 0;
 	}
 	waker = bpf_get_current_pid_tgid();
-	context->waking_window_id = window->window_id;
+	context->waking_window_id = snapshot.window_id;
 	context->waking_ns = now;
 	context->waker_tgid = waker >> 32;
 	context->waker_tid = (__u32)waker;
@@ -352,9 +378,9 @@ int BPF_PROG(runtime_waking, struct task_struct *p)
 		context->waker_target_depth = waker_target_depth(leader, p->group_leader);
 		context->wake_stack_id = bpf_get_stackid(ctx, &wake_stacks, 0);
 		context->wake_candidate = classify_wakes ?
-			match_wake_candidate(window, context) : WAKE_CANDIDATE_NONE;
+			match_wake_candidate(&snapshot, context) : WAKE_CANDIDATE_NONE;
 		if (real_policy != REAL_POLICY_OFF && context->wake_candidate)
-			activate_policy(p, window, context);
+			activate_policy(p, &snapshot, context);
 		context->wake_stack_done_ns = bpf_ktime_get_ns();
 	}
 	return 0;
@@ -445,16 +471,12 @@ static __always_inline void observe_runtime_running(struct task_struct *p)
 static __always_inline bool admit_real_task(struct task_struct *p, __u64 flags)
 {
 	__u32 tgid = p->tgid, ordinal = 0;
-	struct preference_state *state = bpf_map_lookup_elem(&preference_states, &tgid);
+	struct preference_state *state = current_policy_epoch(p);
 	struct runtime_task_context *context;
 	__u64 activation, waking_ns = 0;
 	__u32 kind;
 
-	/* This lookup excludes unrelated processes and tool children before
-	 * any provenance or task-lifetime reads. Keep the same map pointer from
-	 * identity validation through the atomic claim.
-	 */
-	if (!state || !process_lifetime_matches(p, state->start_ticks))
+	if (!state)
 		return false;
 	context = bpf_task_storage_get(&runtime_pending, p, 0, 0);
 	if ((flags & SCX_ENQ_WAKEUP) && context && context->waking_window_id == state->window_id)

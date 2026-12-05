@@ -26,7 +26,7 @@ class PreferenceTrialsTests(unittest.TestCase):
         self.digest = hashlib.sha256(self.binary.read_bytes()).hexdigest()
         self.commands = []
 
-    def run_fixture(self, *, failed_trial=None, mismatched_trial=None):
+    def run_fixture(self, *, failed_trial=None, mismatched_trial=None, **batch_options):
         def child(command, **kwargs):
             self.commands.append(command)
             dest = Path(command[command.index("--output") + 1])
@@ -42,7 +42,7 @@ class PreferenceTrialsTests(unittest.TestCase):
         with patch.object(batch, "ROOT", self.root), \
              patch.object(batch, "state", return_value={"state": "disabled"}), \
              patch.object(batch.subprocess, "run", side_effect=child):
-            success = batch.run_batch(self.out, os.getuid(), self.root / "codex", 3)
+            success = batch.run_batch(self.out, os.getuid(), self.root / "codex", 3, **batch_options)
         return success, json.loads((self.out / "batch.json").read_text())
 
     def test_modes_share_fixtures_and_preserve_a_failed_workload(self):
@@ -76,6 +76,13 @@ class PreferenceTrialsTests(unittest.TestCase):
         self.assertEqual(report["loader_sha256"], self.digest)
         self.assertEqual(len(report["runs"]), 7)
         self.assertTrue(all(row["ok"] for row in report["runs"]))
+
+    def test_one_block_checks_each_policy_and_synthetic_fallback(self):
+        success, report = self.run_fixture(blocks=1)
+        self.assertTrue(success)
+        self.assertEqual(report["trial_order"], ["off", "single", "process"])
+        self.assertEqual([r["name"] for r in report["runs"]],
+                         ["trial-1-off", "trial-2-single", "trial-3-process", "synthetic"])
 
     def test_explicit_policy_enables_guard_in_each_configured_hook(self):
         args = (Path("/bin/codex"), self.root, self.out, self.root / "guard", "/tmp/sock", "prompt")

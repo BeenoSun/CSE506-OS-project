@@ -419,7 +419,7 @@ int main(int argc, char **argv)
 	signal(SIGINT, on_signal); signal(SIGTERM, on_signal);
 	int rc = 1, fd = -1, runtime_fd = -1, ncpu = libbpf_num_possible_cpus();
 	struct bpf_link *link = NULL, *waking_link = NULL, *exit_link = NULL;
-	int window_map_fd = -1, policy_map_fd = -1;
+	int window_map_fd = -1, policy_map_fd = -1, epoch_map_fd = -1;
 	struct policy_report counts = {0}, *report = policy_name ? &counts : NULL;
 	struct ring_buffer *ring = NULL, *runtime_ring = NULL;
 	struct path_report *paths = wake_paths ? calloc(1, sizeof(*paths)) : NULL;
@@ -440,6 +440,9 @@ int main(int argc, char **argv)
 	if (!classify_wakes && bpf_map__set_max_entries(skel->maps.wake_classes, 1)) {
 		fprintf(stderr, "configure inactive wake class map failed\n"); goto out;
 	}
+	if (!report && bpf_map__set_max_entries(skel->maps.policy_epochs, 1)) {
+		fprintf(stderr, "configure inactive policy epoch map failed\n"); goto out;
+	}
 	bpf_program__set_autoload(skel->progs.runtime_waking, runtime_path != NULL);
 	bpf_program__set_autoload(skel->progs.policy_process_exit, real_policy != REAL_POLICY_OFF);
 	if (scx_agent__load(skel)) { fprintf(stderr, "BPF load failed (root and host BPF access required)\n"); goto out; }
@@ -453,6 +456,7 @@ int main(int argc, char **argv)
 	if (!ring) { perror("trace ring buffer"); goto out; }
 	if (report) {
 		policy_map_fd = bpf_map__fd(skel->maps.preference_states);
+		epoch_map_fd = bpf_map__fd(skel->maps.policy_epochs);
 		if (ring_buffer__add(ring, bpf_map__fd(skel->maps.policy_events), on_policy_event, report)) {
 			fprintf(stderr, "attach policy event ring failed\n"); goto out;
 		}
@@ -501,7 +505,7 @@ int main(int argc, char **argv)
 		if (ret < 0 && errno != EINTR) { perror("poll"); rc = 1; break; }
 		if (ret > 0 && pfds[0].revents & POLLIN) controller_receive(bpf_map__fd(skel->maps.signals), fd);
 		if (ret > 0 && pfds[1].revents & POLLIN)
-			runtime_receive_policy(window_map_fd, policy_map_fd, runtime_fd, runtime_uid);
+			runtime_receive_policy(window_map_fd, policy_map_fd, epoch_map_fd, runtime_fd, runtime_uid);
 		if (report && now_ns() >= next_reap) {
 			runtime_policy_reap(window_map_fd, policy_map_fd);
 			next_reap = now_ns() + 50000000ULL;
