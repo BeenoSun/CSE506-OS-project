@@ -288,3 +288,47 @@ The target is ten distinct workloads (five of each type). Prioritize course-proj
 - Choose the specific remedies freely. Reuse existing pilot evidence and recordings where useful. Validate recording, measurement and replay on a small number of benchmark tasks before resuming the main screening pool. If feasibility is established, continue the original selection and validation plan within its agreed resource budget; otherwise report the remaining blocker.
 
 Keep the model, characterization rules, workload restrictions (apart from the unnecessary shell-only limitation), and screening targets unchanged.
+
+---
+
+## Follow-up 08 — End-to-End Performance Evaluation (2026-12-06)
+
+### Goal
+
+Using the ten frozen, replay-validated SWE-bench workloads from [Follow-up 07](BENCHMARK_WORKLOAD_RESULTS.md), determine whether the refined application-aware scheduler reduces individual agent completion time and overall workload makespan compared with Linux EEVDF. This round produces the main end-to-end performance figure. Keep the existing scheduler and workload pool fixed; do not tune the preference policy or select workloads based on observed speedups.
+
+### Contention characterization
+
+First conduct a small preliminary experiment under EEVDF to identify meaningfully different levels of CPU contention. The selected tool-intensive trajectories are relatively heavier than the other group, but their absolute tool CPU intensity is low and the groups' transition frequencies overlap. Do not assume that a few concurrent agents alone will generate substantial contention.
+
+Prefer contention arising from real concurrent agents and their tools. Vary concurrency and shared CPU allocation as practical; if natural contention is insufficient, introduce ordinary CPU-intensive background workers. Use CPU utilization, runnable pressure or queue length, and scheduling delay (or other suitable contention measurements) to justify the chosen settings. Choose settings independently of the performance of the refined scheduler. Freeze them before the comparative runs. Target two distinguishable contention levels initially, with a third if useful and affordable. The agent may choose the particular characterization method and settings.
+
+### Comparative experiments
+
+Evaluate all three workload compositions: tool-intensive only, transition-intensive only, and mixed. Use the frozen five trajectories of each category, preferably covering all ten across the experiment. Keep concurrency comparable across compositions where practical. Independent copies of the same recorded trajectory are acceptable in separate processes, workspaces and replay sessions. Ten concurrent agents (two copies of each of the five trajectories in a homogeneous composition, or all ten distinct trajectories in the mixed composition) are one possible configuration, not a requirement.
+
+Compare:
+
+- **B1 — EEVDF:** default Linux fair scheduler without our design-specific hooks, signal collection or preference instrumentation. Retain only the common workload/replay and measurement mechanisms needed for a fair comparison.
+- **B2 — Ours (off):** existing custom scheduler with readiness-based preference disabled.
+- **B3 — Ours (refined):** the Follow-up 03 transition-specific preference policy enabled.
+
+B2 and B3 must use comparable instrumentation and the same underlying scheduler apart from preference. Verify actual scheduling-class enrollment for experimental agents, tool processes and any background workers; the existing partial-switching sched_ext mode does not automatically manage ordinary fair-class tasks ([kernel documentation](https://docs.kernel.org/scheduler/sched-ext.html)). Keep workload instances, starting workspaces, replay tapes, CPU allocations, background load and launch procedure matched across B1/B2/B3. Keep replay services outside the measured workload CPU resources. Verify successful, comparable replay and scheduler cleanup. Balance or randomize policy order across repetitions and report failed/divergent runs, rather than silently omitting them.
+
+Start with three repetitions per composition, contention setting and policy (54 trials for two contention levels). Adjust the scale if feasibility or time constraints warrant it, and document the reason. Use offline replay only; no additional paid inference is planned. Preserve the accepted recording/replay checks and applicable security controls.
+
+### Metrics and main figure
+
+For every agent instance, record elapsed completion time from its launch to completion, including replayed remote waits and the scheduler's applicable overhead. Record workload makespan from the common workload start (first agent launch) until the last agent finishes. Do not divide makespan by agent count and interpret it as average completion latency. Retain raw per-agent and per-trial measurements, correctness/replay status and configuration metadata, including workload type in mixed runs.
+
+Normalize individual completion times against the corresponding agent instance's median B1 completion time across repetitions in the same workload composition and contention setting. Normalize each trial's makespan against the median B1 makespan in that setting. Keep the normalization references fixed within each setting; report them and the raw times. Report geometric means of normalized individual times as a useful summary, alongside the distribution.
+
+Produce one publication-ready main figure with three subfigures for the three workload compositions. Each subfigure compares the three schedulers at the selected contention levels on a common normalized-time axis (lower is better):
+
+- Tukey-style boxplots show the distribution of normalized individual agent completion times.
+- Adjacent diamond markers show median normalized makespan; show its min–max variation or individual repetition values without obscuring the boxplots.
+- Include an EEVDF reference line at 1.0 and a clear legend. Keep the same visual encoding and axis scale across subfigures. Choose the precise layout and styling freely to ensure readability.
+
+State sample counts and explain aggregation. Retain separate measurements for the two agent types in mixed runs for later interference analysis. Report contention characterization, actual execution settings, raw and normalized measurements, replay validation, limitations and reproduction commands in `docs/END_TO_END_RESULTS.md`. Save plotting code and figure output in reproducible locations, and update the progress and implementation documentation as needed.
+
+Focus on completing this end-to-end comparison. Detailed transition-level analysis and overhead/interference investigations can use these measurements where available and will be planned separately. The workload labels describe relative characteristics, not absolute CPU-heavy workloads or a demonstrated separation in transition frequency. Report negative or inconclusive results without selectively changing the experimental settings.
