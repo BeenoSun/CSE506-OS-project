@@ -203,6 +203,9 @@ PUBLIC_COMMANDS = {"intervals": "python3 -m unittest -v", "ledger": "python3 -m 
                    "ringbuffer": "make test"}
 
 REPLAY_CONTRACT_PROFILE = "replay-public-contract-v1"
+REPLAY_LEDGER_PROFILE = "replay-ledger-json-object-v2"
+REPLAY_FIXTURE_PROFILES = {"intervals": REPLAY_CONTRACT_PROFILE, "ledger": REPLAY_LEDGER_PROFILE}
+
 REPLAY_PUBLIC_TESTS = {
     "intervals": source('''
         import unittest
@@ -239,8 +242,20 @@ REPLAY_PUBLIC_TESTS = {
             def test_cli_sorts_accounts_and_retains_zero(self):
                 run = subprocess.run([sys.executable, "ledger.py"], input=CSV, text=True,
                                      capture_output=True, timeout=3, check=True)
-                pairs = json.loads(run.stdout, object_pairs_hook=list)
-                self.assertEqual(pairs, [("red,blue", 161), ("zinc", 0)])
+    '''),
+}
+
+
+_LEDGER_CLI_CHECKS = {
+    REPLAY_CONTRACT_PROFILE: source('''
+        pairs = json.loads(run.stdout, object_pairs_hook=list)
+        self.assertEqual(pairs, [("red,blue", 161), ("zinc", 0)])
+    '''),
+    REPLAY_LEDGER_PROFILE: source('''
+        totals = json.loads(run.stdout)
+        self.assertIsInstance(totals, dict, "ledger.py must print a JSON object mapping account names to cents")
+        self.assertEqual(list(totals.keys()), ["red,blue", "zinc"], "Print the object's keys in ascending order")
+        self.assertEqual(totals, {"red,blue": 161, "zinc": 0})
     '''),
 }
 
@@ -251,9 +266,13 @@ def fixture_files(name, profile=None):
         raise ValueError("unknown workload")
     if profile is None:
         return FILES[name].copy()
-    if profile != REPLAY_CONTRACT_PROFILE or name not in REPLAY_PUBLIC_TESTS:
+    if name == "ledger" and profile in _LEDGER_CLI_CHECKS:
+        test = REPLAY_PUBLIC_TESTS[name] + textwrap.indent(_LEDGER_CLI_CHECKS[profile], "        ")
+    elif name == "intervals" and profile == REPLAY_CONTRACT_PROFILE:
+        test = REPLAY_PUBLIC_TESTS[name]
+    else:
         raise ValueError("unknown fixture profile for workload")
-    return {**FILES[name], "test_replay_contract.py": REPLAY_PUBLIC_TESTS[name]}
+    return {**FILES[name], "test_replay_contract.py": test}
 
 
 # These independent acceptance programs are written only into a separate

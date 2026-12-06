@@ -5,7 +5,7 @@ from pathlib import Path
 
 from replay_tape import frame_bytes, load_tape
 from restricted_hook import TOOL_NAMES, digest
-from restricted_workloads import IMPLEMENTATIONS, PUBLIC_COMMANDS, REPLAY_CONTRACT_PROFILE, fixture_files
+from restricted_workloads import IMPLEMENTATIONS, PUBLIC_COMMANDS, fixture_files
 from verify_real_demo import integer, only, read_jsonl, require
 from verify_restricted_demo import SHA256, verify_acceptance
 
@@ -98,7 +98,6 @@ def local_agent(trial_dir, agent_id):
     profiles = run.get('fixture_profiles', {})
     require(isinstance(profiles, dict) and profiles.get(name) == profile,
             'declared run profile differs from initial fixture profile')
-    require(profile in (None, REPLAY_CONTRACT_PROFILE), 'unknown initial fixture profile')
     files = fixture_files(name, profile)
     expected = {path: hashlib.sha256(source.encode()).hexdigest() for path, source in files.items()}
     require(fixture['source_sha256'] == fixture.get('observed_initial_sha256') == expected and

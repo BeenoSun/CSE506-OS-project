@@ -27,7 +27,7 @@ from types import SimpleNamespace
 from urllib.parse import urlsplit
 
 from restricted_config import config_arguments, restrictions_manifest
-from restricted_workloads import REPLAY_CONTRACT_PROFILE, WORKLOAD_NAMES, prepare
+from restricted_workloads import REPLAY_FIXTURE_PROFILES, WORKLOAD_NAMES, prepare
 from run_real_demo import (ROOT, emit, finish_background, process_ids, run_task,
                            state, stop_group, user_environment, write_json)
 from restricted_processes import cleanup_sampled, snapshot_tree
@@ -207,7 +207,7 @@ def launch_agent(index, name, args, account, env, directory, runtime_socket, dea
     project = project or directory / f"project-{index + 1}"
     project.mkdir(mode=0o700)
     local_qwen = args.endpoint_model in LOCAL_QWEN_MODELS and args.model_endpoints and not args.record_model
-    profile = REPLAY_CONTRACT_PROFILE if local_qwen and name in ("intervals", "ledger") else None
+    profile = REPLAY_FIXTURE_PROFILES.get(name) if local_qwen else None
     fixture = prepare(name, project, profile=profile)
     if args.model_endpoints:
         observed = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in project.iterdir()}
@@ -241,6 +241,9 @@ def launch_agent(index, name, args, account, env, directory, runtime_socket, dea
             "Keep the supplied tests intact. If a test fails, correct the code and rerun the whole suite. "
             "Finish when the tests pass."
         )
+        if name == "ledger":
+            prompt += (" The CLI must print a JSON object whose keys are in ascending order. "
+                       "A JSON array of key/value pairs fails the public contract.")
     fixture["prompt_sha256"] = hashlib.sha256(prompt.encode()).hexdigest()
     write_json(evidence / "fixture.json", fixture)
     own_tree(project, account)
@@ -366,8 +369,8 @@ def main():
         metadata.update(model_transport="local-responses-http", record_model=args.record_model,
                         model=args.endpoint_model or REPLAY_MODEL, model_server_ports=[urlsplit(e).port for e in args.model_endpoints])
         if args.endpoint_model in LOCAL_QWEN_MODELS and not args.record_model:
-            metadata["fixture_profiles"] = {name: REPLAY_CONTRACT_PROFILE for name in args.workloads
-                                            if name in ("intervals", "ledger")}
+            metadata["fixture_profiles"] = {name: REPLAY_FIXTURE_PROFILES[name] for name in args.workloads
+                                            if name in REPLAY_FIXTURE_PROFILES}
             metadata["model_instructions_sha256"] = hashlib.sha256(LOCAL_MODEL_INSTRUCTIONS.read_bytes()).hexdigest()
     if args.real_policy is not None:
         metadata.update(policy_info)

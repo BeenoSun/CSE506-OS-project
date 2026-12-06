@@ -50,6 +50,34 @@ class ReplayFixtureProfileTests(unittest.TestCase):
                 self.assertEqual(repaired.returncode, 0, repaired.stderr)
                 self.assertRegex(repaired.stderr, r"Ran [1-9][0-9]* tests? in")
 
+    def test_ledger_v2_distinguishes_json_type_order_and_totals(self):
+        profile = workloads.REPLAY_LEDGER_PROFILE
+        self.assertEqual(workloads.REPLAY_FIXTURE_PROFILES["ledger"], profile)
+        self.assertEqual(workloads.REPLAY_FIXTURE_PROFILES["intervals"], workloads.REPLAY_CONTRACT_PROFILE)
+        with self.assertRaises(ValueError):
+            workloads.fixture_files("intervals", profile)
+        previous = workloads.fixture_files("ledger", workloads.REPLAY_CONTRACT_PROFILE)
+        old_sha = hashlib.sha256(previous["test_replay_contract.py"].encode()).hexdigest()
+        self.assertEqual(old_sha, "f24f16f073e8c7978441fcb9cb38574fdc90a94fa676255f82bd37bf9874f051")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            workloads.prepare("ledger", root, profile)
+            command = [sys.executable, "-B", "-m", "unittest",
+                       "test_replay_contract.PublicContract.test_cli_sorts_accounts_and_retains_zero"]
+            for output, error in (('[["red,blue",161],["zinc",0]]', "must print a JSON object"),
+                                  ('{"zinc":0,"red,blue":161}', "ascending order"),
+                                  ('{"red,blue":162,"zinc":0}', "162"),
+                                  ('{"red,blue":161,"zinc":0}', None)):
+                with self.subTest(output=output):
+                    (root / "ledger.py").write_text("def summarize(text): pass\n"
+                        + f"if __name__ == '__main__': print({output!r})\n")
+                    run = subprocess.run(command, cwd=root, capture_output=True, text=True, timeout=10)
+                    if error:
+                        self.assertNotEqual(run.returncode, 0)
+                        self.assertIn(error, run.stderr)
+                    else:
+                        self.assertEqual(run.returncode, 0, run.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
