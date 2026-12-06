@@ -278,3 +278,13 @@ Write concise findings to `docs/BENCHMARK_WORKLOAD_RESULTS.md`, including the ch
 Aim for four hours of elapsed time and $60 of API usage, with approximately three parallel screening runs and a 20-minute per-task timeout as initial settings. These are planning guidelines rather than strict experimental cutoffs. Reasonable overruns, including total API spending of $80–90 for this round, are acceptable if needed to obtain a sufficiently diverse and validated pool. Monitor consumption and avoid unnecessary runs; seek approval before materially exceeding the agreed budget.
 
 The target is ten distinct workloads (five of each type). Prioritize course-project completion and report a smaller validated pool if necessary. This is workload preparation, not the final EEVDF comparison. Leave specific concurrent workload mixes, CPU allocations, repetition counts and presentation of comparative results to the final evaluation plan.
+
+### Update — Native tool support and practical replay matching (2026-12-06)
+
+[Feasibility results](BENCHMARK_WORKLOAD_RESULTS.md) establish GPT-6.2 Sol API access and an independently correct Matplotlib repair, but no replay-validated benchmark workload. The blockers are incomplete accounting of native patch operations and a recording/replay environment-context mismatch. Continue with the same required model and reasoning configuration.
+
+- Support ordinary native Codex tool execution, including direct and intercepted `apply_patch` actions, rather than force shell-only editing for the sake of CPU accounting. Approximate tool CPU accounting is acceptable if measured consistently across candidates and sufficiently informative for workload classification. Briefly document measurement coverage and limitations; preserve the definitions of C and F as far as practical.
+- Apply the practical replay fidelity requirements from Follow-up 06 to request matching. Tolerate verified irrelevant environment differences and other nonessential variation, while preserving comparable model decisions, tool execution, and benchmark acceptance. Retain all applicable safety, verification, approval and tool-permission controls.
+- Choose the specific remedies freely. Reuse existing pilot evidence and recordings where useful. Validate recording, measurement and replay on a small number of benchmark tasks before resuming the main screening pool. If feasibility is established, continue the original selection and validation plan within its agreed resource budget; otherwise report the remaining blocker.
+
+Keep the model, characterization rules, workload restrictions (apart from the unnecessary shell-only limitation), and screening targets unchanged.
