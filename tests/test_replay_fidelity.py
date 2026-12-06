@@ -4,6 +4,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -190,6 +191,56 @@ class ReplayFidelityTests(unittest.TestCase):
                 rows[1][field] = "a" * 64
                 with self.assertRaises(EvidenceError):
                     verify_stream(tape, rows, mode)
+
+    def test_private_http_route_requires_private_v2_opt_in_and_matching_journal(self):
+        from replay_http_treatment import treatment_digest
+        treatment = {"enabled_header_present": True, "faster_model": "fixture-fast-model"}
+        for mode in ("record", "replay"):
+            with self.subTest(mode=mode):
+                tape, rows = capture(mode, [1000])
+                tape["exchanges"][0]["http_safety_treatment"] = treatment
+                rows[1]["http_safety_treatment_sha256"] = treatment_digest(treatment)
+                tape.update(version=2, visibility="private_provider_controls")
+                report = verify_stream(tape, rows, mode, private_controls=True)
+                self.assertEqual(report["requests"][0]["http_safety_treatment_sha256"], treatment_digest(treatment))
+                self.assertNotIn(treatment["faster_model"], json.dumps(report))
+                with self.assertRaises(EvidenceError):
+                    verify_stream(tape, rows, mode)
+                for version, label in ((1, None), (2, "private_archive_only"), (2, None)):
+                    wrong_version = {**tape, "version": version, "visibility": label}
+                    with self.assertRaises(EvidenceError):
+                        verify_stream(wrong_version, rows, mode, private_controls=True)
+                rows[1]["http_safety_treatment_sha256"] = digest(b"other")
+                with self.assertRaises(EvidenceError):
+                    verify_stream(tape, rows, mode, private_controls=True)
+
+    def test_stream_report_reads_treatment_only_tape_from_owner_directory(self):
+        from replay_fidelity import stream_report
+        from replay_http_treatment import treatment_digest
+        from replay_tape import TapeError, make_exchange, request_signature, write_tape
+
+        treatment = {"enabled_header_present": True, "faster_model": "fixture-fast-model"}
+        signature = request_signature({"input": "fixed fixture"})
+        terminal = b'data: {"type":"response.completed","response":{"id":"resp_test"}}\n\n'
+        frames = [(100, terminal), (400, b"data: [DONE]\n\n")]
+        exchange = make_exchange(signature, frames, headers_ns=70, http_safety_treatment=treatment,
+                                 private_controls=True)
+        _, rows = capture("replay", [1000])
+        for frame, (_, payload) in zip(rows[1]["frames"], frames, strict=True):
+            frame["sha256"] = digest(payload)
+        rows[1]["request_sha256"] = digest(json.dumps(signature, sort_keys=True, separators=(",", ":")).encode())
+        rows[1]["http_safety_treatment_sha256"] = treatment_digest(treatment)
+        with tempfile.TemporaryDirectory() as root:
+            path, journal = Path(root) / "tape.json", Path(root) / "journal.jsonl"
+            write_tape(path, "intervals", [exchange], private_controls=True)
+            journal.write_text("".join(json.dumps(row) + "\n" for row in rows))
+            with self.assertRaises(TapeError):
+                stream_report(path, journal)
+            result = stream_report(path, journal, private_controls=True)
+            self.assertEqual(result["requests"][0]["http_safety_treatment_sha256"], treatment_digest(treatment))
+            path.chmod(0o644)
+            with self.assertRaises(TapeError):
+                stream_report(path, journal, private_controls=True)
 
     def test_clock_comparison_detects_two_distinct_valid_http_treatments(self):
         from replay_http_treatment import treatment_digest

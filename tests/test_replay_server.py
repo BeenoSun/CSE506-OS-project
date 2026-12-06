@@ -204,7 +204,7 @@ class ReplayServerTests(unittest.TestCase):
         wire_event = b"data: " + json.dumps(private_response).encode() + b"\n\n"
 
         @contextmanager
-        def upstream(body, headers, media):
+        def upstream(body, headers, media, *, private_controls):
             media.update(upstream_media_family="missing", post_attempted=True)
             seen.append((json.loads(body), headers.get("X-Fixture")))
             yield iter([public_event, wire_event])
@@ -245,7 +245,7 @@ class ReplayServerTests(unittest.TestCase):
         wire = [b"data: " + json.dumps(event).encode() + b"\n\n" for event in events]
 
         @contextmanager
-        def upstream(body, headers, media):
+        def upstream(body, headers, media, *, private_controls):
             media.update(upstream_media_family="octet_stream", post_attempted=True)
             yield iter(wire)
 
@@ -270,7 +270,7 @@ class ReplayServerTests(unittest.TestCase):
 
     def test_final_tape_error_keeps_safe_summary_after_successful_exchange(self):
         @contextmanager
-        def upstream(body, headers, media):
+        def upstream(body, headers, media, *, private_controls):
             media.update(upstream_media_family="event_stream", post_attempted=True)
             yield iter(self.contents[0])
         with patch.object(replay_server, "write_tape", side_effect=replay_server.TapeError("tape exceeds size limit")):
@@ -286,16 +286,17 @@ class ReplayServerTests(unittest.TestCase):
         metadata = b'data: {"type":"response.metadata","metadata":{"openai_chatgpt_moderation_metadata":{"presentation":"inline"}}}\n\n'
         frames = [self.contents[0][0], metadata, self.contents[0][1]]
         @contextmanager
-        def upstream(body, headers, media):
+        def upstream(body, headers, media, *, private_controls):
+            self.assertTrue(private_controls)
             media.update(upstream_media_family="event_stream", post_attempted=True,
-                         http_safety_treatment={"enabled_header_present": True, "faster_model": "gpt-6.2-sol"})
+                         http_safety_treatment={"enabled_header_present": True, "faster_model": "fixture-fast-model"})
             yield iter(frames)
 
         captured = {}
         path, journal, status, live_bytes, ok = self.record_turn(
             self.directory, upstream, private_controls=True, captured_headers=captured)
         self.assertEqual(captured["x-codex-safety-buffering-enabled"], "true")
-        self.assertEqual(captured["x-codex-safety-buffering-faster-model"], "gpt-6.2-sol")
+        self.assertEqual(captured["x-codex-safety-buffering-faster-model"], "fixture-fast-model")
         self.assertTrue(ok)
         self.assertEqual(status, 200)
         self.assertEqual(live_bytes, b"".join(frames))
@@ -312,6 +313,30 @@ class ReplayServerTests(unittest.TestCase):
         self.assertIs(self.journal_rows()[0]["private_controls"], True)
         self.assertEqual(journal[0]["http_safety_treatment_sha256"],
                          self.journal_rows()[1]["http_safety_treatment_sha256"])
+        self.assertNotIn("fixture-fast-model", json.dumps(journal + self.journal_rows()))
+
+    def test_explicitly_empty_faster_model_survives_public_record_and_replay(self):
+        @contextmanager
+        def upstream(body, headers, media, *, private_controls):
+            self.assertFalse(private_controls)
+            media.update(http_safety_treatment={"enabled_header_present": False, "faster_model": ""})
+            yield iter(self.contents[0])
+
+        captured = {}
+        path, journal, _, live_bytes, ok = self.record_turn(
+            self.directory, upstream, captured_headers=captured)
+        self.assertTrue(ok)
+        self.assertNotIn("x-codex-safety-buffering-enabled", captured)
+        self.assertEqual(captured["x-codex-safety-buffering-faster-model"], "")
+        self.assertEqual(load_tape(path)["version"], 1)
+        self.launch(existing_tape=path)
+        response = self.post(self.requests[0])
+        self.assertIsNone(response.getheader("x-codex-safety-buffering-enabled"))
+        self.assertEqual(response.getheader("x-codex-safety-buffering-faster-model"), "")
+        self.assertEqual(response.read(), live_bytes)
+        self.assertEqual(self.stop(), 0)
+        self.assertEqual(journal[0]["http_safety_treatment_sha256"],
+                         self.journal_rows()[1]["http_safety_treatment_sha256"])
 
     def test_projected_private_envelope_binds_exact_moderation_value(self):
         from replay_private_controls import moderation_frame_digest
@@ -319,7 +344,7 @@ class ReplayServerTests(unittest.TestCase):
                 "presentation": "inline"}}, "headers": {"x-unrelated": "fixture-routing-marker"}}
         wire = b"data: " + json.dumps(note).encode() + b"\n\n"
         @contextmanager
-        def upstream(body, headers, media):
+        def upstream(body, headers, media, *, private_controls):
             media.update(upstream_media_family="event_stream", post_attempted=True)
             yield iter([self.contents[0][0], wire, self.contents[0][1]])
 
@@ -344,12 +369,17 @@ class ReplayServerTests(unittest.TestCase):
                                   local_upstream="http://127.0.0.1:8000/v1/responses"), None)
 
     def test_recording_errors_keep_only_reviewed_diagnostics(self):
+        treatment_error = "upstream_unsupported_http_safety_treatment"
         for error, expected_reason in ((UpstreamError("upstream_http_403", status=403), "upstream_http_403"),
                                        (UpstreamError("upstream_unrecognized_sse", 200, "octet_stream"), "upstream_unrecognized_sse"),
+                                       (UpstreamError(treatment_error, 200, "event_stream",
+                                                      treatment_issue="unsafe_or_unrepresentable"), treatment_error),
+                                       (UpstreamError(treatment_error, 200, "event_stream",
+                                                      treatment_issue="private_marker"), treatment_error),
                                        (UpstreamError("upstream_unreviewed_private_marker", 9999, "private_marker"), None),
                                        (ValueError("sensitive request payload"), None)):
             with self.subTest(error=type(error).__name__), tempfile.TemporaryDirectory() as temporary:
-                def upstream(body, headers, media):
+                def upstream(body, headers, media, *, private_controls):
                     raise error
 
                 path, rows, status, data, ok = self.record_turn(Path(temporary), upstream)
@@ -358,6 +388,9 @@ class ReplayServerTests(unittest.TestCase):
                 self.assertEqual(status, 502)
                 self.assertEqual(rows[0]["reason"], "stream_error")
                 self.assertEqual(rows[0].get("upstream_reason"), expected_reason)
+                expected_issue = "unsafe_or_unrepresentable" if (
+                    getattr(error, "treatment_issue", None) == "unsafe_or_unrepresentable") else None
+                self.assertEqual(rows[0].get("treatment_issue"), expected_issue)
                 if expected_reason == "upstream_unrecognized_sse":
                     self.assertEqual(rows[0]["upstream_media_family"], "octet_stream")
                     self.assertEqual(rows[0]["upstream_status"], 200)

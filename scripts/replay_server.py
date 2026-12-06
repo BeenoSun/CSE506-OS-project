@@ -15,7 +15,7 @@ import time
 
 from replay_record import (MEDIA_FAMILIES, UpstreamError, has_auth_headers, local_schema_evidence, upstream_local_response,
                            upstream_response, validate_local_upstream)
-from replay_http_treatment import ENABLED, FASTER_MODEL, treatment_digest, validate_treatment
+from replay_http_treatment import ENABLED, FASTER_MODEL, TREATMENT_ISSUES, treatment_digest, validate_treatment
 from replay_tool_diagnostics import completed_tools, previous_results
 from replay_tape import (HOSTED_SIGNATURE, MAX_STREAM_BYTES, TapeError, frame_bytes, load_tape, make_exchange, request_signature,
                          signature_differences, write_tape)
@@ -181,7 +181,8 @@ class Handler(BaseHTTPRequestHandler):
         self.close_connection = True
 
     def start_stream(self, treatment=None):
-        if treatment is not None and not validate_treatment(treatment):
+        if treatment is not None and not validate_treatment(treatment,
+                                                            private_controls=self.server.session.private_controls):
             raise ValueError("unsupported HTTP safety treatment")
         self.send_response(200)
         if treatment:
@@ -297,6 +298,9 @@ class Handler(BaseHTTPRequestHandler):
                 if exc.media_family in MEDIA_FAMILIES:
                     details["upstream_media_family"] = exc.media_family
                 reason = str(exc)
+                if (reason == "upstream_unsupported_http_safety_treatment" and
+                        isinstance(exc.treatment_issue, str) and exc.treatment_issue in TREATMENT_ISSUES):
+                    details["treatment_issue"] = exc.treatment_issue
                 if (reason in SAFE_UPSTREAM_ERRORS or re.fullmatch(r'upstream_http_[1-5][0-9]{2}', reason)
                     or reason.removeprefix('upstream_transport_') in SAFE_TRANSPORT_ERRORS and
                         reason.startswith('upstream_transport_')):
@@ -328,7 +332,10 @@ class Handler(BaseHTTPRequestHandler):
         local = self.server.session.local_upstream
         if local is None:
             self.hosted_frames = frames
-        provider = upstream_local_response(body, self.headers, local) if local is not None else upstream_response(body, self.headers, self.media_observation)
+            provider = upstream_response(body, self.headers, self.media_observation,
+                                         private_controls=self.server.session.private_controls)
+        else:
+            provider = upstream_local_response(body, self.headers, local)
         with provider as events:
             target_headers = time.monotonic_ns() - start
             self.http_safety_treatment = self.media_observation.get("http_safety_treatment")

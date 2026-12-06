@@ -111,10 +111,10 @@ def journal_exchanges(tape, rows, mode, workspace):
 def stream_report(tape_path, journal_path, *, mode="replay", workload_cpu=None, workspace=None, private_controls=False):
     """Return payload-free metrics for one verified recording, scripted baseline or replay journal."""
     return verify_stream(load_tape(tape_path, private_controls=private_controls), read_jsonl(journal_path),
-                         mode, workload_cpu, workspace)
+                         mode, workload_cpu, workspace, private_controls=private_controls)
 
 
-def verify_stream(tape, rows, mode, workload_cpu=None, workspace=None):
+def verify_stream(tape, rows, mode, workload_cpu=None, workspace=None, *, private_controls=False):
     require(mode in ("record", "scripted", "replay") and rows, "missing or invalid stream capture")
     startup = rows[0]
     require(startup.get("type") == "server_start" and startup.get("mode") == mode,
@@ -143,6 +143,8 @@ def verify_stream(tape, rows, mode, workload_cpu=None, workspace=None):
         from run_restricted_demo import replay_project_path
         workspace = replay_project_path(startup["uid"], tape["workload"])
     indexed, outcomes, profiles = journal_exchanges(tape, rows, mode, workspace)
+    private_treatment = (private_controls is True and tape.get("version") == 2 and
+                         tape.get("visibility") == "private_provider_controls")
     requests = []
     errors = {k: [] for k in ("frame", "gap", "first", "last", "header")}
     for index, (exchange, row) in enumerate(zip(exchanges, indexed, strict=True)):
@@ -154,7 +156,7 @@ def verify_stream(tape, rows, mode, workload_cpu=None, workspace=None):
         treatment = {}
         if "http_safety_treatment" in exchange:
             value = exchange["http_safety_treatment"]
-            require(validate_treatment(value), "invalid recorded HTTP safety treatment")
+            require(validate_treatment(value, private_controls=private_treatment), "invalid recorded HTTP safety treatment")
             stamp = treatment_digest(value)
             require(row.get("http_safety_treatment_sha256") == stamp,
                     "HTTP safety treatment differs from the corresponding recorded exchange")

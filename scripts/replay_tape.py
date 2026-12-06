@@ -9,7 +9,7 @@ import shlex
 import tempfile
 
 from restricted_workloads import WORKLOAD_NAMES
-from replay_http_treatment import validate_treatment
+from replay_http_treatment import private_treatment, validate_treatment
 from replay_private_controls import (MODERATION, is_archivable_control_event, is_private_control_event,
                                      private_tape_location)
 
@@ -522,9 +522,16 @@ def _validate_stream(data, *, private_controls=False, archive=False):
 
 def _validate_exchange(exchange, *, private_controls=False, archive=False):
     required = {'request', 'headers_ns', 'frames', 'response_sha256'}
-    if (not isinstance(exchange, dict) or set(exchange) not in (required, required | {'http_safety_treatment'}) or
-            'http_safety_treatment' in exchange and not validate_treatment(exchange['http_safety_treatment'])):
+    if not isinstance(exchange, dict) or set(exchange) not in (required, required | {'http_safety_treatment'}):
         raise TapeError('invalid exchange')
+    treatment_level = 0
+    if 'http_safety_treatment' in exchange:
+        treatment = exchange['http_safety_treatment']
+        if not validate_treatment(treatment, private_controls=private_controls):
+            raise TapeError('invalid exchange')
+        # The response may contain only public SSE events while the native
+        # HTTP routing label still makes this entire tape owner-only.
+        treatment_level = int(private_treatment(treatment))
     _validate_signature(exchange['request'])
     if not _valid_offset(exchange['headers_ns']) or not isinstance(exchange['frames'], list):
         raise TapeError('invalid response timing')
@@ -539,7 +546,7 @@ def _validate_exchange(exchange, *, private_controls=False, archive=False):
         stream.extend(frame)
     if hashlib.sha256(stream).hexdigest() != exchange['response_sha256']:
         raise TapeError('response content digest mismatch')
-    return _validate_stream(stream, private_controls=private_controls, archive=archive)
+    return max(treatment_level, _validate_stream(stream, private_controls=private_controls, archive=archive))
 
 
 def make_exchange(signature, frames, headers_ns=0, *, private_controls=False, http_safety_treatment=None):

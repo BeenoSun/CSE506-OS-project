@@ -10,7 +10,7 @@ import json
 import re
 from contextlib import contextmanager
 
-from replay_http_treatment import read_treatment
+from replay_http_treatment import UnsupportedTreatment, read_treatment
 
 
 _UPSTREAM_HOST = "chatgpt.com"
@@ -43,10 +43,11 @@ def has_auth_headers(headers):
 class UpstreamError(RuntimeError):
     """A recording failure safe to persist as a short diagnostic."""
 
-    def __init__(self, reason, status=None, media_family=None):
+    def __init__(self, reason, status=None, media_family=None, *, treatment_issue=None):
         super().__init__(reason)
         self.status = status
         self.media_family = media_family
+        self.treatment_issue = treatment_issue
 
 
 def _upstream_headers(headers):
@@ -253,12 +254,12 @@ def upstream_local_response(request_bytes, headers, local_url):
     return _response_stream(connection, "/v1/responses", request_bytes, _SSE_HEADERS)
 
 
-def upstream_response(request_bytes, headers, media_observation=None):
+def upstream_response(request_bytes, headers, media_observation=None, *, private_controls=False):
     """Send this request to the fixed, authenticated Codex HTTPS endpoint."""
     outbound = _upstream_headers(headers)
     connection = http.client.HTTPSConnection(_UPSTREAM_HOST, timeout=45)
     return _response_stream(connection, _UPSTREAM_PATH, request_bytes, outbound, hosted=True,
-                            media_observation=media_observation)
+                            media_observation=media_observation, private_controls=private_controls)
 
 
 def _media_family(response):
@@ -270,7 +271,8 @@ def _media_family(response):
 
 
 @contextmanager
-def _response_stream(connection, path, request_bytes, outbound, *, hosted=False, media_observation=None):
+def _response_stream(connection, path, request_bytes, outbound, *, hosted=False, media_observation=None,
+                     private_controls=False):
     try:
         try:
             if hosted and media_observation is not None:
@@ -293,12 +295,14 @@ def _response_stream(connection, path, request_bytes, outbound, *, hosted=False,
             media_observation["upstream_media_family"] = family
         if hosted:
             try:
-                treatment = read_treatment(response)
-            except ValueError:
-                raise UpstreamError("upstream_unsupported_http_safety_treatment", response.status, family) from None
+                treatment = read_treatment(response, private_controls=private_controls)
+            except UnsupportedTreatment as error:
+                raise UpstreamError("upstream_unsupported_http_safety_treatment", response.status, family,
+                                    treatment_issue=error.issue) from None
             if treatment is not None:
                 if media_observation is None:
-                    raise UpstreamError("upstream_unsupported_http_safety_treatment", response.status, family)
+                    raise UpstreamError("upstream_unsupported_http_safety_treatment", response.status, family,
+                                        treatment_issue="treatment_capture_unavailable")
                 media_observation["http_safety_treatment"] = treatment
         try:
             # Leave the body lazy: headers and each frame get distinct request-relative timestamps.
