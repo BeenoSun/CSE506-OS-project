@@ -181,6 +181,8 @@ class ReplayTrialTests(unittest.TestCase):
                 if public_api:
                     self.assertEqual(set(launch_server.call_args.kwargs["env"]), {"HOME", "PATH", "LANG"})
                     self.assertEqual(set(launch_client.call_args.kwargs["env"]), {"PATH", "LANG"})
+                    journal = directory / "streams" / name / "intervals.jsonl"
+                    self.assertEqual(journal.stat().st_mode & 0o777, 0o600)
                 self.assertEqual("--max-requests" in client_cmd, bounded)
                 self.assertEqual("--max-requests" in server_cmd, bounded)
                 if bounded:

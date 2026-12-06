@@ -14,6 +14,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import replay_server
+from replay_tape import validate_public_api_event
 
 
 MODEL = "gpt-5.4-mini"
@@ -198,6 +199,106 @@ class PublicReplayServerTests(unittest.TestCase):
         self.assertEqual((budget["known_cost_nanousd"], budget["unsettled_attempts"]), (0, 1))
         self.assertEqual(budget["upper_cost_nanousd"], 318432000)
         self.assertEqual(budget["ledger_upper_cost_nanousd"], budget["upper_cost_nanousd"])
+
+    def schema_error(self):
+        unknown = {"private-fixture-property": {"private-object-key": "private fixture contents"}}
+        envelope = {"id": "resp_fixture", "status": "in_progress", "output": [], **unknown}
+        with self.assertRaises(replay_server.TapeError) as raised:
+            validate_public_api_event({"type": "response.created", "response": envelope})
+        self.assertIsInstance(raised.exception.api_schema_shape, dict)
+        return raised.exception
+
+    def test_shape_diagnostic_is_confined_to_the_private_public_api_failure_journal(self):
+        self.journal.chmod(0o600)
+        error = self.schema_error()
+        session = self.open_session()
+        with patch.object(replay_server, "upstream_api_response", side_effect=error):
+            handler = self.post(session)
+        self.assertFalse(session.finish())
+        divergence, = [row for row in self.journal_rows() if row["type"] == "divergence"]
+        shape = divergence["api_schema_shape"]
+        self.assertEqual(shape, error.api_schema_shape)
+        self.assertEqual(shape["event"], "response.created")
+        self.assertEqual(shape["layer"], "response")
+        for value in ("private-fixture-property", "private-object-key", "private fixture contents", "resp_fixture"):
+            self.assertNotIn(value, self.journal.read_text())
+        self.assertNotIn("api_schema_shape", self.ledger.read_text())
+        self.assertNotIn(b"api_schema_shape", handler.wfile.getvalue())
+        self.assertNotIn("api_schema_shape", self.journal_rows()[-1])
+        self.assertFalse((self.root / "tape.json").exists())
+
+    def test_unreviewed_shapes_or_unrelated_error_reasons_are_never_retained(self):
+        self.journal.chmod(0o600)
+        valid = self.schema_error()
+        poison = "private-unreviewed-marker"
+        cases = ((str(valid), {**valid.api_schema_shape, "extra": poison}),
+                 (str(valid), {**valid.api_schema_shape, "event": poison}),
+                 (str(valid), {**valid.api_schema_shape, "other_field_count": 1000000}),
+                 (str(valid), {"fields": [poison] * 200}),
+                 ("private-unreviewed-error", valid.api_schema_shape))
+        for reason, shape in cases:
+            with self.subTest(reason_is_reviewed=reason == str(valid)):
+                error = replay_server.TapeError(reason)
+                error.api_schema_shape = shape
+                session = self.open_session()
+                with patch.object(replay_server, "upstream_api_response", side_effect=error):
+                    self.post(session)
+                self.assertFalse(session.finish())
+                self.assertNotIn("api_schema_shape", self.journal.read_text())
+                self.assertNotIn(poison, self.journal.read_text())
+                self.assertNotIn("private-unreviewed-error", self.journal.read_text())
+
+    def test_permissive_or_redirected_journal_cannot_receive_schema_shape(self):
+        error = self.schema_error()
+        for insecure in ("journal-mode", "parent-mode", "hardlink", "replaced", "symlink"):
+            with self.subTest(insecure=insecure):
+                self.root.chmod(0o755 if insecure == "parent-mode" else 0o700)
+                self.journal.chmod(0o644 if insecure == "journal-mode" else 0o600)
+                actual = self.journal
+                if insecure == "hardlink":
+                    os.link(self.journal, self.root / "alias")
+                elif insecure in ("symlink", "replaced"):
+                    actual = self.root / "same-open-file"
+                    self.journal.rename(actual)
+                    if insecure == "symlink":
+                        self.journal.symlink_to(actual)
+                    else:
+                        self.journal.touch(mode=0o600)
+                session = self.open_session()
+                with patch.object(replay_server, "upstream_api_response", side_effect=error):
+                    self.post(session)
+                self.assertFalse(session.finish())
+                self.assertNotIn("api_schema_shape", actual.read_text())
+                if insecure == "hardlink":
+                    (self.root / "alias").unlink()
+                elif actual != self.journal:
+                    self.journal.unlink()
+                    actual.rename(self.journal)
+
+    def test_legacy_local_and_offline_transports_cannot_publish_public_schema_shape(self):
+        self.journal.chmod(0o600)
+        error = self.schema_error()
+        def other_args(**changes):
+            return self.args(public_api=False, api_model=None, api_key_fd=None, api_budget_ledger_fd=None,
+                             **changes)
+        for provider, opts in (("upstream_response", {"private_controls": True}),
+                               ("upstream_local_response", {"private_controls": False,
+                                "local_upstream": "http://127.0.0.1:31738/v1/responses"})):
+            with self.subTest(provider=provider):
+                session = replay_server.Session(other_args(**opts), self.log)
+                with patch.object(replay_server, provider, side_effect=error):
+                    self.post(session)
+                self.assertFalse(session.finish())
+        actual = self.open_session()
+        with patch.object(replay_server, "upstream_api_response", self.fake_api([])):
+            self.post(actual)
+        self.assertTrue(actual.finish())
+        offline = replay_server.Session(other_args(mode="replay", private_controls=True), self.log)
+        with patch.object(replay_server.Handler, "replay", side_effect=error):
+            self.post(offline)
+        self.assertFalse(offline.finish())
+        self.assertNotIn("api_schema_shape", self.journal.read_text())
+        self.assertNotIn("api_schema_shape", (self.root / "tape.json").read_text())
 
     def test_wrong_requested_model_is_rejected_without_upstream_or_reservation(self):
         session = self.open_session()

@@ -52,12 +52,19 @@ SAFE_TRANSPORT_ERRORS = {
 }
 
 
+_API_SCHEMA_REASONS = frozenset((
+    "unsupported public API lifecycle event fields", "unsupported public API response fields",
+    "invalid public API response object", "invalid public API response field",
+    "unsupported public API response control",
+))
+
+
 # Enumerate local exception messages and protocol event names. Unknown strings can
 # contain model text or account data and must never become public diagnostic keys.
-_TAPE_REASONS = frozenset((
+_TAPE_REASONS = _API_SCHEMA_REASONS | frozenset((
     "public API response refused", "invalid public API event", "unsupported public API content part",
     "unsupported public API output item", "unsupported public API response envelope",
-    "unsupported public API response control", "unsupported public API event",
+    "unsupported public API event",
     "unsupported opaque reasoning field", "unsupported raw reasoning content",
     "unsupported encrypted function arguments", "invalid SSE event", "unsupported streamed private response field",
     "unsupported provider guardian metadata", "unsupported provider verification metadata",
@@ -209,6 +216,27 @@ class Session:
                                       separators=(',', ':'), allow_nan=False) + '\n')
         self.journal.flush()
 
+    def private_schema_diagnostic(self, exc):
+        if (not self.public_api or not self.private_controls or self.mode != 'record'
+                or not isinstance(exc, TapeError) or str(exc) not in _API_SCHEMA_REASONS):
+            return {}
+        from replay_private_controls import private_tape_location
+        from replay_tape import safe_api_schema_shape
+        shape = getattr(exc, 'api_schema_shape', None)
+        if not safe_api_schema_shape(shape):
+            return {}
+        # Check the actual open inode, its mode and its private parent. Direct
+        # test/integration callers may supply streams other than the CLI's file.
+        try:
+            path = Path(self.journal.name)
+            info = os.fstat(self.journal.fileno())
+            if (info.st_uid != os.geteuid() or not private_tape_location(path, reading=True)
+                    or not os.path.samestat(info, path.lstat())):
+                return {}
+        except (OSError, TypeError, ValueError, AttributeError):
+            return {}
+        return {'api_schema_shape': shape}
+
     def reject(self, reason, **fields):
         self.errors += 1
         self.log('divergence', index=self.count, reason=reason, **fields)
@@ -227,7 +255,8 @@ class Session:
             try:
                 write_tape(self.path, self.workload, self.exchanges, private_controls=self.private_controls)
             except TapeError as exc:
-                self.reject('final_tape_invalid', tape_error_category=tape_error_category(exc), **hosted)
+                self.reject('final_tape_invalid', tape_error_category=tape_error_category(exc),
+                            **self.private_schema_diagnostic(exc), **hosted)
                 ok = False
         self.log('summary', ok=ok, requests=self.count, expected=expected,
                  errors=self.errors, **hosted, **process_info())
@@ -422,6 +451,7 @@ class Handler(BaseHTTPRequestHandler):
                     details["upstream_media_family"] = media
                 if isinstance(exc, TapeError):
                     details.update(hosted_tape_diagnostic(exc, self.hosted_frames, private_controls=session.private_controls))
+                    details.update(session.private_schema_diagnostic(exc))
             session.reject('stream_error', **details)
             if not self.streaming:
                 try:

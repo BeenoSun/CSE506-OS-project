@@ -151,7 +151,81 @@ API_RESPONSE_FIELDS = set("""
     max_tool_calls previous_response_id prompt prompt_cache_key prompt_cache_retention reasoning
     safety_identifier service_tier status store text tool_usage top_logprobs truncation usage user
     access_programs input_transformations moderation image prompt_cache_diagnostics prompt_cache_options
+    frequency_penalty presence_penalty billing reasoning_effort input content_filters
 """.split())
+# Public SDK types omit a few fields present in OpenAI's own HTTP examples
+# and Cookbook response dumps. Bound their actual wire shapes below.
+API_EVENT_FIELDS = {'type', 'sequence_number', 'response', 'obfuscation'}
+API_DIAGNOSTIC_FIELDS = (API_RESPONSE_FIELDS | API_EVENT_FIELDS | KNOWN_FIELDS |
+                         {'response_id', 'content_filter_results', 'prompt_filter_results', 'safety_buffering',
+                          'guardian', 'guardian_assessment', 'refusal', 'finish_reason', 'seed', 'system_fingerprint'})
+API_TECHNICAL_WORDS = frozenset("""
+    api audio billing cache cached caching calls completion compression configuration context count data default
+    detail details duration effort encoding event events field filter filters format frequency generation headers
+    image index input latency limit limits log logprobs max metadata metric metrics milliseconds mode model ms
+    options output parallel part penalty phase presence processing prompt rate reasoning request response result
+    results retention sampling schema seconds sequence service status stream streaming summary text tier time
+    timing token tokens tool tools total usage version window
+""".split())
+API_JSON_KINDS = {type(None): 'null', bool: 'boolean', int: 'number', float: 'number', str: 'string',
+                  list: 'array', dict: 'object'}
+# A null count/duration has no measurement to interpret. Keep these narrowly
+# named optional metrics verbatim. An unknown populated field still needs review.
+API_NULL_METRIC = re.compile(r'(?:cache|input|model|output|request|response|service)_'
+                             r'(?:duration_ms|latency_ms|token_count|tokens)\Z')
+
+
+def _diagnostic_name(name):
+    if not isinstance(name, str):
+        return False
+    if name in API_DIAGNOSTIC_FIELDS:
+        return True
+    words = name.split('_')
+    return len(name) <= 40 and 2 <= len(words) <= 4 and all(w in API_TECHNICAL_WORDS for w in words)
+
+
+def safe_api_schema_shape(value):
+    """Check the bounded, values-free owner diagnostic before writing private evidence."""
+    if not isinstance(value, dict) or set(value) != {'event', 'layer', 'fields', 'value_kinds',
+                                                    'other_kinds', 'other_field_count'}:
+        return False
+    fields, kinds, other = value['fields'], value['value_kinds'], value['other_kinds']
+    labels = tuple(API_JSON_KINDS.values())
+    return (isinstance(value['event'], str) and value['event'] in API_LIFECYCLE
+            and value['layer'] in ('event', 'response') and isinstance(fields, list) and len(fields) <= 8
+            and all(_diagnostic_name(f) for f in fields) and sorted(set(fields)) == fields
+            and isinstance(kinds, list) and len(kinds) == len(fields) and all(k in labels for k in kinds)
+            and isinstance(other, dict) and all(k in labels and type(n) is int and 1 <= n <= 255
+                                                for k, n in other.items())
+            and type(value['other_field_count']) is int and value['other_field_count'] == min(255, sum(other.values())))
+
+
+def _schema_error(reason, event, layer, obj, keys):
+    exc = TapeError(reason)
+    fields = sorted(k for k in keys if _diagnostic_name(k))[:8]
+    other = {}
+    for k in keys:
+        if k not in fields:
+            kind = API_JSON_KINDS[type(obj[k])]
+            other[kind] = min(255, other.get(kind, 0) + 1)
+    exc.api_schema_shape = {'event': event, 'layer': layer, 'fields': fields,
+                            'value_kinds': [API_JSON_KINDS[type(obj[k])] for k in fields],
+                            'other_field_count': min(255, sum(other.values())), 'other_kinds': other}
+    return exc
+
+
+def _valid_legacy_response_field(name, value):
+    if value is None:
+        return True
+    if name in ('frequency_penalty', 'presence_penalty'):
+        return type(value) in (int, float) and -2 <= value <= 2
+    if name == 'billing':
+        return value == {'payer': 'developer'}
+    if name == 'reasoning_effort':
+        return value in ('none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max')
+    if name == 'input':
+        return value == []  # Never copy a prompt-bearing echo to an API tape.
+    return False
 API_ITEM_FIELDS = {
     'message': {'content', 'role', 'phase'},
     'reasoning': {'content', 'summary', 'encrypted_content'},
@@ -203,17 +277,36 @@ def validate_public_api_event(event):
     common = {'type', 'sequence_number'}
     if kind in API_LIFECYCLE:
         response = event.get('response')
-        if set(event) - (common | {'response'}) or not isinstance(response, dict) or set(response) - API_RESPONSE_FIELDS:
-            raise TapeError('unsupported public API response envelope')
+        unexpected = set(event) - API_EVENT_FIELDS
+        if unexpected:
+            raise _schema_error('unsupported public API lifecycle event fields', kind, 'event', event, unexpected)
+        if 'obfuscation' in event and (not isinstance(event['obfuscation'], str) or
+                not re.fullmatch(r'[A-Za-z0-9+/=]{0,256}', event['obfuscation'])):
+            raise _schema_error('invalid public API response field', kind, 'event', event, {'obfuscation'})
+        if not isinstance(response, dict):
+            raise _schema_error('invalid public API response object', kind, 'event', event, {'response'} & event.keys())
+        unexpected = {k for k in response.keys() - API_RESPONSE_FIELDS
+                      if response[k] is not None or not API_NULL_METRIC.fullmatch(k)}
+        if unexpected:
+            raise _schema_error('unsupported public API response fields', kind, 'response', response, unexpected)
         # The SDK declares status optional. The named lifecycle event and its
         # response ID identify completion; a supplied contradictory status vetoes it.
         if (not isinstance(response.get('id'), str) or not response['id']
                 or response.get('status') not in (None, API_LIFECYCLE[kind]) or response.get('error') is not None
                 or response.get('incomplete_details') is not None):
             raise TapeError('unsuccessful model response')
-        if any(response.get(key) not in (None, {}, []) for key in
-               ('moderation', 'access_programs', 'input_transformations', 'metadata')):
-            raise TapeError('unsupported public API response control')
+        controls = {k for k in ('moderation', 'input_transformations', 'metadata')
+                    if response.get(k) not in (None, {}, [])}
+        if response.get('access_programs') not in (None, {}, [], {'cyber': 'standard'}):
+            controls.add('access_programs')
+        if response.get('content_filters') is not None:
+            controls.add('content_filters')
+        if controls:
+            raise _schema_error('unsupported public API response control', kind, 'response', response, controls)
+        malformed = {k for k in ('billing', 'frequency_penalty', 'presence_penalty', 'input', 'reasoning_effort')
+                     if not _valid_legacy_response_field(k, response.get(k))}
+        if malformed:
+            raise _schema_error('invalid public API response field', kind, 'response', response, malformed)
         output = response.get('output', [])
         if not isinstance(output, list):
             raise TapeError('unsupported public API output item')

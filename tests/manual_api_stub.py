@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import replay_record
 import replay_server
+from restricted_hook import command_guard
 
 MODEL = "gpt-5.4-mini"
 SYNTHETIC_KEY = "sk-proj-" + "LOCALCONTROLWITHOUTAUTHORITY" * 2
@@ -45,10 +46,15 @@ from intervals import merge_intervals
 class Nested(unittest.TestCase):
     def test_nested(self):
         self.assertEqual(merge_intervals([(1, 8), (3, 5)]), [(1, 8)])"""
-    run_tests = "python3 -m unittest -v >/dev/null 2>&1"
-    return (f"set -e\npython3 - <<'PYCONTROL'\n{probe}\nPYCONTROL\n{run_tests}",
+    # Give the timing normalizer a distinct shell segment after the heredocs.
+    run_tests = "true; python3 -m unittest -v"
+    script = (f"set -e\npython3 - <<'PYCONTROL'\n{probe}\nPYCONTROL\n{run_tests}",
             f"set -e\ntest -f probe-ok\ncat >intervals.py <<'PYCONTROL'\n{REPAIR.read_text().rstrip()}\nPYCONTROL\n"
             f"cat >test_regression.py <<'PYCONTROL'\n{regression}\nPYCONTROL\n{run_tests}")
+    for command in script:
+        if command_guard({"tool_input": {"command": command}}, "Bash"):
+            raise ValueError("fixture command denied by the production hook")
+    return script
 
 
 def find_exec(tools, namespace=None):
@@ -112,14 +118,18 @@ def response(index, command, tool):
 
 
 class ScriptedPeer:
-    def __init__(self, canary, receipt):
+    def __init__(self, canary, receipt, *, recording):
+        self.recording = recording
+        self.unexpected_connection = False
+        self.stream = None
         self.commands = commands(canary)
         self.receipt = receipt
         self.posts = []
 
     def connect(self, host, port=443, **kwargs):
-        if host != "api.openai.com" or port != 443:
-            raise ValueError("unexpected destination")
+        if not self.recording or host != "api.openai.com" or port != 443:
+            self.unexpected_connection = True
+            raise ValueError("unexpected destination or dial during replay")
         return self
 
     def request(self, method, path, body, headers):
@@ -146,12 +156,15 @@ class ScriptedPeer:
         return self.stream
 
     def close(self):
-        self.stream.close()
+        if self.stream is not None:
+            self.stream.close()
 
 
 if __name__ == "__main__":
     canary, receipt, *args = sys.argv[1:]
     sys.addaudithook(block_outbound)
-    peer = ScriptedPeer(Path(canary), Path(receipt))
-    with patch.object(replay_record.http.client, "HTTPSConnection", peer.connect), patch.object(socket, "getfqdn", loopback_name):
-        sys.exit(replay_server.main(args))
+    peer = ScriptedPeer(Path(canary), Path(receipt), recording=args[args.index("--mode") + 1] == "record")
+    with patch.object(replay_record.http.client, "HTTPSConnection", peer.connect), \
+         patch.object(socket, "getfqdn", loopback_name):
+        status = replay_server.main(args)
+    sys.exit(status or int(peer.unexpected_connection))

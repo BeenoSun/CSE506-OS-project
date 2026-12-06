@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 import pwd
 import shutil
+import shlex
 import signal
 import subprocess
 import sys
@@ -24,7 +25,9 @@ TESTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TESTS.parent / "scripts"))
 from replay_api_budget import DEFAULT_MODEL, MAX_REQUESTS
 from replay_fidelity import compare_stream_clocks, stream_report
+from replay_local_checks import _hook_sequence
 from replay_tape import load_tape
+from restricted_hook import EVENTS
 from restricted_config import (config_arguments, hosted_tool_settings, public_client_environment,
                                restrict_client_tcp_port)
 from restricted_workloads import prepare, validate
@@ -96,11 +99,17 @@ def relay(root, mode, project, environment):
     require(process.returncode == 0, mode + "_relay_exit")
 
 
-def native(codex, project, endpoint, prompt, environment):
+def native(codex, project, endpoint, prompt, environment, state_path, hook_log):
     command = [str(codex), "--no-daemon", "-a", "never", "exec", "--ignore-user-config", "--ephemeral",
-               "--skip-git-repo-check", "--json", "--enable", "hooks", "-C", str(project),
+               "--skip-git-repo-check", "--json", "--dangerously-bypass-hook-trust", "--enable", "hooks",
+               "-C", str(project),
                *config_arguments(hosted_settings=hosted_tool_settings(codex, project)),
-               *provider_arguments(endpoint, False, model=DEFAULT_MODEL), prompt]
+               *provider_arguments(endpoint, False, model=DEFAULT_MODEL)]
+    for event in sorted(EVENTS):
+        hook = shlex.join([sys.executable, "-B", str(TESTS / "manual_api_hook.py"), event, str(state_path), str(hook_log)])
+        command.extend(["-c", f"hooks.{event}=[{{hooks=[{{type=\"command\",command={json.dumps(hook)},timeout=5}}]}}]"])
+    command.append(prompt)
+    started = time.monotonic_ns()
     # Same pre-exec TCP restriction as codex_exec_child, without sched_ext registration.
     process = subprocess.Popen(command, cwd=project, env=environment, start_new_session=True,
                                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
@@ -118,6 +127,20 @@ def native(codex, project, endpoint, prompt, environment):
             if row.get("type") == "item.completed" and item.get("type") == "command_execution":
                 completed.append(item.get("exit_code"))
     require(completed == [1, 0], "unexpected_native_shell_exits")
+    records = read_jsonl(hook_log)
+    events, tools, _, _ = _hook_sequence(records, started, time.monotonic_ns())
+    expected = (["PreModelRequest", "PostModelRequest", "PreToolUse", "PostToolUse"] * 2 +
+                ["PreModelRequest", "PostModelRequest", "Stop"])
+    require(events == expected and all(r["guard"]["decision"] == ("allow" if r["event"] == "PreToolUse" else "observe")
+                                       for r in records), "unexpected_native_hook_guard")
+    require(all((r.get("nearest_codex_ancestor") or {}).get("pid") == process.pid for r in records),
+            "unexpected_native_hook_process")
+    guard_state = json.loads(state_path.read_bytes())
+    require(guard_state.get("manual_failed") is False and guard_state["model_starts"] == 3 and
+            guard_state["tool_starts"] == 2 and guard_state["max_models"] == guard_state["max_tools"] == 1,
+            "unverified_native_guard_state")
+    require(len(tools) == len(completed) and all(tool["name"] == "Bash" for tool in tools),
+            "unmatched_native_guarded_command")
     return completed
 
 
@@ -130,7 +153,10 @@ def phase(root, mode, codex):
     fixture = prepare("intervals", project)
     require(workspace_source_hashes(project) == fixture["source_sha256"], "initial_fixture_mismatch")
     with relay(root, mode, project, environment) as endpoint:
-        exits = native(codex, project, endpoint, fixture["prompt"] + RESTRICTIONS, environment)
+        guard_state, hook_log = root / "guard-state.json", root / "guarded-hooks.jsonl"
+        exits = native(codex, project, endpoint, fixture["prompt"] + RESTRICTIONS, environment, guard_state, hook_log)
+        hook_log.rename(root / (mode + "-hooks.jsonl"))
+        guard_state.unlink()
     require((project / "probe-ok").is_file(), "native_fixture_isolation_probe")
     acceptance = validate("intervals", project)
     require(acceptance["ok"], "held_out_acceptance_failed")
@@ -163,7 +189,8 @@ def run(codex, root):
     return {"ok": True, "kind": "synthetic_native_control", "external_api_requests": 0,
             "mock_posts": 3, "replay_mock_posts": 0, "billed_usd": 0,
             "native_shell_exit_codes_per_run": outcomes[0][0],
-            "held_out_checks_per_run": outcomes[0][1], "same_final_source_hashes": True,
+            "native_guarded_pre_tool_hooks_per_run": 2, "native_guarded_post_tool_hooks_per_run": 2,
+            "native_guard_violations": 0, "held_out_checks_per_run": outcomes[0][1], "same_final_source_hashes": True,
             "stream_frames_per_run": streams[0]["frame_count"], "synthetic_total_tokens": usage["total_tokens"],
             "synthetic_cost_nanousd": usage["recorded_cost_nanousd"]}
 

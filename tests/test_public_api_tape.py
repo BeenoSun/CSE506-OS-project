@@ -8,7 +8,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from replay_tape import (TapeError, frame_bytes, load_tape, make_exchange, project_frame, request_signature,
-                         validate_public_api_event, write_tape)
+                         safe_api_schema_shape, validate_public_api_event, write_tape)
 
 
 def frame(event):
@@ -36,6 +36,40 @@ def item_event(item, *, done=True):
 
 
 class PublicApiTapeTests(unittest.TestCase):
+    def test_inert_null_metric_and_lifecycle_padding_roundtrip_losslessly(self):
+        event = {**complete(), 'obfuscation': 'abcXYZ123'}
+        event['response']['response_latency_ms'] = None
+        raw = frame(event)
+        exchange = make_exchange(request_signature({'input': 'Fixture.'}, public_api=True), [(31, raw)])
+        self.assertEqual(list(frame_bytes(exchange)), [(31, raw)])
+        event['response']['response_latency_ms'] = 2
+        with self.assertRaisesRegex(TapeError, 'unsupported public API response fields'):
+            validate_public_api_event(event)
+
+    def test_schema_rejections_report_only_bounded_field_names_and_json_kinds(self):
+        for layer, extension, reason in (
+            ('event', {'model': 'private-fixture'}, 'unsupported public API lifecycle event fields'),
+            ('response', {'cache_duration_metrics': 1, 'owner@example.invalid': ['private-fixture']},
+             'unsupported public API response fields'),
+            ('response', {'content_filters': {'unknown': 'private-fixture'}},
+             'unsupported public API response control'),
+            ('response', {'billing': {'payer': 'private-fixture'}}, 'invalid public API response field'),
+        ):
+            event = complete()
+            (event if layer == 'event' else event['response']).update(extension)
+            with self.subTest(reason=reason), self.assertRaisesRegex(TapeError, reason) as caught:
+                validate_public_api_event(event)
+            shape = caught.exception.api_schema_shape
+            self.assertTrue(safe_api_schema_shape(shape))
+            self.assertEqual((shape['event'], shape['layer']), ('response.completed', layer))
+            self.assertNotIn('private-fixture', json.dumps(shape))
+            self.assertNotIn('owner@', json.dumps(shape))
+            self.assertFalse(safe_api_schema_shape({**shape, 'fields': ['secret_project_name']}))
+            if 'cache_duration_metrics' in extension:
+                self.assertEqual(shape['fields'], ['cache_duration_metrics'])
+                self.assertEqual(shape['value_kinds'], ['number'])
+                self.assertEqual((shape['other_field_count'], shape['other_kinds']), (1, {'array': 1}))
+
     def test_client_text_and_tool_arguments_survive_with_original_offsets(self):
         args = '{"cmd":"python3 -m unittest -v"}'
         source = "*** Begin Patch\n*** End Patch"

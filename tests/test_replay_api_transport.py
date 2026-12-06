@@ -1,10 +1,11 @@
 """Public Responses transport and accounting at an in-memory HTTP boundary."""
+import http.client
 import io
 import json
 import sys
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from replay_record import UpstreamError, upstream_api_response
@@ -162,6 +163,77 @@ class PublicApiTransportTests(unittest.TestCase):
                     self.assertEqual(str(caught.exception), "upstream_invalid_event")
                 self.assertNotIn(PRIVATE, str(caught.exception))
                 self.assertNotIn("api_response_receipt", observed)
+
+    def test_lifecycle_schema_diagnostic_preserves_frames_and_never_exposes_body(self):
+        first = frame("response.created", response={"id": "resp_fixture", "status": "in_progress"})
+        delta = frame("response.output_text.delta", delta="public fixture delta")
+        unknown = "alice@fixture.invalid"
+        hidden = PRIVATE + "-nested-value"
+        marker = "sk-fixture-private/key"
+        for kind, layer in (("response.in_progress", "event"), ("response.completed", "response")):
+            with self.subTest(kind=kind):
+                response = {"id": "resp_fixture", "model": MODEL}
+                fields = {unknown: hidden, marker: {"token": hidden}}
+                extra = {}
+                if layer == "response":
+                    response.update(status="completed", usage=USAGE, safety_buffering={"opaque": hidden}, **fields)
+                    reviewed, value_kinds = ["safety_buffering"], ["object"]
+                else:
+                    response["status"] = "in_progress"
+                    extra.update(model=hidden, **fields)
+                    reviewed, value_kinds = ["model"], ["string"]
+                rejected = frame(kind, response=response, **extra)
+                body = first + delta + rejected + b"private-unread-trailer"
+                headers = f"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {len(body)}\r\n\r\n"
+                wire = io.BytesIO(headers.encode("ascii") + body)
+                sock = Mock()
+                sock.makefile.return_value = wire
+                upstream = http.client.HTTPResponse(sock)
+                upstream.begin()
+                self.addCleanup(upstream.close)
+                conn = self.connection(upstream).return_value
+                seen = {}
+                with (patch("builtins.open", side_effect=AssertionError("unexpected file access")),
+                      patch("io.open", side_effect=AssertionError("unexpected file access")),
+                      self.assertRaises(TapeError) as caught):
+                    with upstream_api_response(REQUEST, {}, KEY, seen) as frames:
+                        self.assertEqual(next(frames), first)
+                        self.assertEqual(next(frames), delta)
+                        next(frames)
+                shape = caught.exception.api_schema_shape
+                self.assertEqual(shape["event"], kind)
+                self.assertEqual(shape["layer"], layer)
+                self.assertEqual(shape["fields"], reviewed)
+                self.assertEqual(shape["value_kinds"], value_kinds)
+                self.assertLessEqual(len(shape["fields"]), 8)
+                self.assertEqual(shape["other_kinds"], {"string": 1, "object": 1})
+                self.assertEqual(shape["other_field_count"], 2)
+                self.assertEqual(wire.tell(), len(headers.encode("ascii") + first + delta + rejected))
+                retained = repr(caught.exception) + repr(vars(caught.exception)) + json.dumps([shape, seen])
+                for value in (unknown, marker, hidden, "private-unread-trailer", KEY):
+                    self.assertNotIn(value, retained)
+                if kind == "response.completed":
+                    self.assertEqual(seen["api_response_receipt"], {"model": MODEL, "usage": USAGE})
+                else:
+                    self.assertNotIn("api_response_receipt", seen)
+                self.assertEqual(conn.request.call_count, 1)
+                conn.close.assert_called_once()
+
+    def test_schema_shape_caps_named_fields_even_when_many_public_fields_appear_at_the_wrong_level(self):
+        fields = ("id", "model", "status", "output", "tools", "reasoning", "text", "store",
+                  "truncation", "temperature", "top_p", "usage")
+        bad = frame("response.created", response={"id": "resp_fixture", "status": "in_progress"},
+                    **dict.fromkeys(fields, PRIVATE))
+        connect = self.connection(Response(bad))
+        with self.assertRaises(TapeError) as caught:
+            with upstream_api_response(REQUEST, {}, KEY, {}) as stream:
+                next(stream)
+        shape = caught.exception.api_schema_shape
+        self.assertLessEqual(len(shape["fields"]), 8)
+        self.assertEqual(len(shape["fields"]), len(shape["value_kinds"]))
+        self.assertTrue(set(shape["fields"]).issubset(fields))
+        self.assertNotIn(PRIVATE, json.dumps(shape))
+        self.assertEqual(connect.return_value.request.call_count, 1)
 
     def test_http_errors_report_only_reviewed_categories_and_parameter_names(self):
         cases = [(400, "unknown_parameter", "client_metadata", "unsupported_parameter", "client_metadata"),

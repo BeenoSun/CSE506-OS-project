@@ -183,7 +183,7 @@ def run_trial(name, mode, workloads, output, account, codex, cpu, server_cpu, sc
     for workload, private, process, identity in servers:
         identity["returncode"] = process.returncode
         journal = journals / (workload + ".jsonl")
-        copy_artifact(private / "journal.jsonl", journal, account.pw_uid)
+        copy_artifact(private / "journal.jsonl", journal, account.pw_uid, private=public_api)
         os.chown(journal, account.pw_uid, account.pw_gid)
     for directory in (journals, journals.parent):
         os.chown(directory, account.pw_uid, account.pw_gid)
