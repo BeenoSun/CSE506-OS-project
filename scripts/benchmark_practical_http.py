@@ -149,6 +149,14 @@ def serve_practical(handler):
                 return
             exchange = session.exchanges[session.count]
             residual = {}
+            initial_head = getattr(session, "initial_git_head", None)
+            if initial_head is not None and session.count == 0 and signature != exchange["request"]:
+                from benchmark_e2e_git_metadata import PROOF, initial_git_match
+                witness = initial_git_match(request, signature, components, exchange, session.workspace, initial_head,
+                                            diagnostic=residual)
+                if witness is not None:
+                    diagnostics[PROOF] = witness
+                    signature = exchange["request"]
             if signature != exchange["request"] or components != exchange["request_components"]:
                 projected = None
                 historical = getattr(session, "listing_witnesses", None)
@@ -174,6 +182,20 @@ def serve_practical(handler):
                 elif projected is not None:
                     residual["residual_fields"] = (signature_differences(projected[0], exchange["request"])
                                                    + component_differences(projected[1], exchange["request_components"]))
+                if initial_head is not None and session.workload == "pytest-dev__pytest-5692" and (
+                        signature != exchange["request"] or components != exchange["request_components"]):
+                    from benchmark_e2e_patch_result import TAPE, patch_display_diagnostic, patch_display_request
+                    if session.tape_sha256 == TAPE:
+                        matched = patch_display_request(request, session.workspace, exchange, session.workload,
+                                                        session.tape_sha256, retained)
+                        if matched is not None:
+                            diagnostics["patch_observed_sha256"] = hashlib.sha256(encode_request(signature)).hexdigest()
+                            diagnostics["patch_observed_signature"] = signature
+                            diagnostics["patch_observed_components"] = components
+                            signature, components, diagnostics["patch_display_order"] = matched
+                        else:
+                            residual["patch_display_diagnostic"] = patch_display_diagnostic(
+                                request, session.workspace, exchange, retained)
             if signature != exchange["request"] or components != exchange["request_components"]:
                 fields = signature_differences(signature, exchange["request"])
                 fields.extend(component_differences(components, exchange["request_components"]))

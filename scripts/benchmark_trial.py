@@ -22,7 +22,8 @@ EVENTS = {"PreModelRequest", "PostModelRequest", "PreToolUse", "PostToolUse", "S
 GRADE_STATUSES = {"accepted", "unresolved", "empty_patch", "grader_error"}
 NATIVE_FAILURES = {"timeout", "native_exit", "invalid_native_workflow", "invalid_tool_cpu_accounting",
                    "foreground_measurement_invalid", "foreground_no_tool_progress",
-                   "native_no_tool_progress", "native_observation_failed"}
+                   "native_no_tool_progress", "native_observation_failed", "native_cli_failed",
+                   "native_model_request_failed"}
 CONFIG = {"model": "gpt-6.2-sol", "effort": "medium", "mode": "standard"}
 WORKFLOW_COUNTS = ("denied_shell_attempts", "opened_shells", "completed_shell_hooks", "phase_overlaps",
                    "shell_cli_completions", "file_change_cli_completions", "unfinished_at_stop")
@@ -104,6 +105,13 @@ def client_summary(result):
     for key in ("pid", "uid", "cpu", "policy", "started_ns", "finished_ns", "model_requests", "tool_calls"):
         if nonnegative(result.get(key)):
             summary[key] = result[key]
+    if "affinity" in result:
+        cpus = result["affinity"]
+        if (not isinstance(cpus, list) or not cpus or not all(nonnegative(c) for c in cpus)
+                or cpus != sorted(set(cpus)) or summary.get("cpu") != cpus[0]
+                or summary.get("policy") not in (0, 7)):
+            raise ValueError("invalid_evaluation_placement")
+        summary["affinity"] = cpus
     if type(result.get("returncode")) is int:
         summary["returncode"] = result["returncode"]
     if summary["ok"] or "codex_sha256" in result:
@@ -131,6 +139,13 @@ def client_summary(result):
             raise ValueError("invalid_runtime_image")
         summary["runtime_image"] = image
     if not summary["ok"]:
+        if "observation_diagnostic" in result:
+            from benchmark_native_session import OBSERVATION_CAUSES, OBSERVATION_SITES
+            diagnostic = result["observation_diagnostic"]
+            if (not isinstance(diagnostic, dict) or diagnostic.get("cause") not in OBSERVATION_CAUSES
+                    or diagnostic.get("site") not in OBSERVATION_SITES):
+                raise ValueError("invalid_native_observation_diagnostic")
+            summary["observation_diagnostic"] = {key: diagnostic[key] for key in ("site", "cause")}
         reason = result.get("error")
         summary["reason"] = reason if isinstance(reason, str) and reason in NATIVE_FAILURES else "native_failed"
         if "workflow_counts" in result:
@@ -172,7 +187,7 @@ def client_summary(result):
 
 
 def measure(args):
-    from benchmark_client import benchmark_prompt, run_client
+    from benchmark_client import EvaluationPlacement, benchmark_prompt, run_client
 
     options = {"profile": args.profile} if args.profile != "legacy" else {}
     layout = getattr(args, "native_home_layout", None)
@@ -180,6 +195,19 @@ def measure(args):
         if args.profile != NATIVE_PROFILE or layout != STABLE_NATIVE_HOME_LAYOUT:
             raise ValueError("unexpected_native_home_layout")
         options["native_home_layout"] = layout
+    evaluation_fd = getattr(args, "evaluation_fd", None)
+    policy = getattr(args, "evaluation_policy", None)
+    cpus = getattr(args, "evaluation_cpus", None)
+    runtime_socket = getattr(args, "evaluation_socket", None)
+    evaluation = None
+    if any(value is not None for value in (evaluation_fd, policy, cpus, runtime_socket)):
+        if (args.profile != NATIVE_PROFILE or layout != STABLE_NATIVE_HOME_LAYOUT or args.start_gate_fd is not None
+                or not isinstance(cpus, str) or not re.fullmatch(r"[0-9]+(?:,[0-9]+)*", cpus)):
+            raise ValueError("unexpected_evaluation_configuration")
+        evaluation = EvaluationPlacement(evaluation_fd, policy, tuple(map(int, cpus.split(","))), runtime_socket)
+        if evaluation.cpus[0] != args.cpu:
+            raise ValueError("evaluation_cpu_mismatch")
+        options["evaluation"] = evaluation
     prompt = benchmark_prompt(args.prompt_file.read_text(encoding="utf-8"))
     if args.start_gate_fd is not None:
         wait_for_start(args.start_gate_fd)
@@ -190,6 +218,9 @@ def measure(args):
         raise ValueError("requested_workflow_profile_differs")
     if summary.get("native_home_layout") != layout:
         raise ValueError("requested_native_home_layout_differs")
+    if evaluation is not None and (summary.get("affinity") != list(evaluation.cpus) or
+                                   summary.get("policy") != evaluation.scheduling_class):
+        raise ValueError("requested_evaluation_placement_differs")
     return summary, 0 if summary["ok"] else 1
 
 
@@ -285,6 +316,10 @@ def parser():
     sub.add_argument("--cpu", type=int, required=True)
     sub.add_argument("--timeout", type=int, default=1200)
     sub.add_argument("--start-gate-fd", type=int)
+    sub.add_argument("--evaluation-fd", type=int)
+    sub.add_argument("--evaluation-policy", choices=("B1", "B2", "B3"))
+    sub.add_argument("--evaluation-cpus")
+    sub.add_argument("--evaluation-socket")
     sub.add_argument("--profile", choices=("legacy", FOREGROUND_PROFILE, NATIVE_PROFILE), default="legacy")
     sub.add_argument("--native-home-layout", choices=(STABLE_NATIVE_HOME_LAYOUT,))
     return root

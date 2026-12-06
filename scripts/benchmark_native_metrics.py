@@ -82,14 +82,14 @@ def _read_rows(path):
         return [json.loads(line) for line in stream]
 
 
-def summarize_native(run_dir, start_ns, end_ns):
+def summarize_native(run_dir, start_ns, end_ns, *, evaluation_cpus=None):
     directory = Path(run_dir)
     try:
         hooks = _read_rows(directory / "hooks.jsonl")
         items = _read_rows(directory / "native-tools.jsonl")
     except (OSError, ValueError, UnicodeError) as exc:
         raise ValueError("native measurement stream unavailable") from exc
-    return summarize_rows(hooks, items, start_ns, end_ns)
+    return summarize_rows(hooks, items, start_ns, end_ns, evaluation_cpus=evaluation_cpus)
 
 
 def _validate_samples(rows, start_ns, end_ns):
@@ -124,7 +124,7 @@ def _sample_time(row):
     return row["native_cpu"].get("sample_ns", _stamp(row))
 
 
-def _window_cpu(opening, closing, hooks, quantum):
+def _window_cpu(opening, closing, hooks, quantum, cpu_count=1):
     # Asynchronous stdout cannot be a definitive end for a missing hook. The
     # synchronous start of the next model or next verified action closes the
     # last action without including time spent waiting on the model.
@@ -134,10 +134,11 @@ def _window_cpu(opening, closing, hooks, quantum):
     raw = closing["native_cpu"]["cpu_ns"] - opening["native_cpu"]["cpu_ns"]
     # Kernel cutime and cstime are rounded down independently to user-HZ
     # ticks. Handing a process from a live high-resolution clock to its parent
-    # can perturb a short delta. Discard materially decreasing/impossible CPU.
+    # can perturb a short delta. A tree running on N allowed CPUs can use at
+    # most N times the elapsed wall time; quantization tolerance stays fixed.
     tolerance = 2 * quantum
-    if raw < -tolerance or raw > (end - begin) + tolerance:
-        raise ValueError("native CPU change incompatible with one pinned CPU")
+    if raw < -tolerance or raw > cpu_count * (end - begin) + tolerance:
+        raise ValueError("native CPU change incompatible with the verified CPU capacity")
     overhead = sum(r["native_cpu"].get("observer_cpu_ns", 0) for r in hooks
                    if begin < _sample_time(r) <= end)
     estimate = raw - overhead
@@ -146,12 +147,21 @@ def _window_cpu(opening, closing, hooks, quantum):
     return max(0, estimate), overhead, int(estimate < 0)
 
 
-def summarize_rows(hooks, items, start_ns, end_ns):
+def summarize_rows(hooks, items, start_ns, end_ns, *, evaluation_cpus=None):
     """Validate CPU coverage for every real local Codex item and compute C/F."""
     from benchmark_native_actions import execution_spans
 
     if type(start_ns) is not int or type(end_ns) is not int or not 0 < start_ns < end_ns:
         raise ValueError("invalid native lifetime")
+    cpu_count = 1
+    if evaluation_cpus is not None:
+        if (not isinstance(evaluation_cpus, tuple) or not evaluation_cpus
+                or any(type(cpu) is not int or cpu < 0 for cpu in evaluation_cpus)
+                or evaluation_cpus != tuple(sorted(set(evaluation_cpus)))
+                or not hooks or any(h.get("affinity") != list(evaluation_cpus)
+                                    or not all(type(v) is int for v in h["affinity"]) for h in hooks)):
+            raise ValueError("native hook affinity differs from the configured evaluation CPU set")
+        cpu_count = len(evaluation_cpus)
     quantum = _validate_samples([*hooks, *items], start_ns, end_ns)
     spans = execution_spans(items, hooks, start_ns, end_ns)
     if not spans:
@@ -176,7 +186,7 @@ def summarize_rows(hooks, items, start_ns, end_ns):
         returns += end_of_batch["event"] == "PreModelRequest"
         for index, span in enumerate(batch):
             service, observer, rounded = _window_cpu(boundaries[index], boundaries[index + 1],
-                                                     hooks, quantum)
+                                                     hooks, quantum, cpu_count)
             kind = span["start"]["kind"]
             cpu[kind] += service
             counts[kind] += 1

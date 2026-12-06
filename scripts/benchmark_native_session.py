@@ -23,6 +23,14 @@ RESTRICTIONS = (
     "in the checkout."
 )
 MAX_LINE = 32 * 1024 * 1024
+OBSERVATION_SITES = frozenset({
+    "cli_read", "cli_decode", "cli_event", "cli_action", "cli_sample", "cli_write",
+    "hook_input", "hook_guard", "hook_policy", "hook_sample", "hook_write",
+})
+OBSERVATION_CAUSES = frozenset({
+    "error_event", "turn_failed", "invalid_json", "permission_denied",
+    "process_gone", "os_error", "invalid_evidence", "runtime_error",
+})
 
 
 def read_rows(path):
@@ -38,6 +46,31 @@ def stop_marker(directory, category):
             out.write(category)
     except FileExistsError:
         pass
+
+
+def observation_failure(directory, site, cause, category="native_observation_failed"):
+    """Keep the first fixed diagnostic, never provider text, command output or an exception string."""
+    if site not in OBSERVATION_SITES or cause not in OBSERVATION_CAUSES:
+        raise ValueError("invalid observation diagnostic")
+    try:
+        with (directory / "native-observation.json").open("x", encoding="ascii") as stream:
+            json.dump({"site": site, "cause": cause}, stream)
+    except FileExistsError:
+        pass
+    finally:
+        stop_marker(directory, category)
+
+
+def observation_cause(exc):
+    if isinstance(exc, json.JSONDecodeError):
+        return "invalid_json"
+    if isinstance(exc, PermissionError):
+        return "permission_denied"
+    if isinstance(exc, (FileNotFoundError, ProcessLookupError)):
+        return "process_gone"
+    if isinstance(exc, OSError):
+        return "os_error"
+    return "runtime_error" if isinstance(exc, RuntimeError) else "invalid_evidence"
 
 
 def tool_guard(record, payload, state, directory):
@@ -82,8 +115,10 @@ def native_hook(expected, directory):
     entry = time.monotonic_ns()
     fd = None
     failed = True
+    site = "hook_input"
     try:
         row, payload = hooks.collect(sys.stdin.buffer.read(hooks.probe.MAX_INPUT + 1), entry)
+        site = "hook_guard"
         fd, state = hooks.locked_state(directory / "guard-state.json")
         event = row["event"]
         if event in ("PreToolUse", "PostToolUse"):
@@ -96,11 +131,17 @@ def native_hook(expected, directory):
                 state["native_intent"] = None
         if event != expected:
             guard["violations"].append("hook_event_mismatch")
+        if "evaluation_runtime_socket" in state:
+            from benchmark_e2e_policy import publish_hook
+            site = "hook_policy"
+            publish_hook(row, state, state["evaluation_runtime_socket"])
         failed = bool(state.get("failed") or guard["violations"] or guard["decision"] == "deny")
         state["failed"] = failed
+        site = "hook_sample"
         row["policy"] = os.sched_getscheduler(0)
         row["affinity"] = sorted(os.sched_getaffinity(0))
         row["native_cpu"] = sample_tree(row["nearest_codex_ancestor"]["pid"])
+        site = "hook_write"
         data = json.dumps(state, sort_keys=True).encode()
         os.lseek(fd, 0, os.SEEK_SET)
         if os.write(fd, data) != len(data):
@@ -113,9 +154,9 @@ def native_hook(expected, directory):
         elif event == "PreModelRequest" and state["model_starts"] >= 6:
             if not (directory / "native-tools.jsonl").exists():
                 stop_marker(directory, "native_no_tool_progress")
-    except (OSError, KeyError, TypeError, ValueError, RuntimeError):
+    except (OSError, KeyError, TypeError, ValueError, RuntimeError) as exc:
         failed = True
-        stop_marker(directory, "native_observation_failed")
+        observation_failure(directory, site, observation_cause(exc))
     finally:
         if fd is not None:
             os.close(fd)
@@ -131,32 +172,54 @@ def native_hook(expected, directory):
 def observe_output(stream, directory, workspace, pid, totals):
     from benchmark_native_actions import action_row
 
+    site = "cli_read"
     try:
         while line := stream.readline(MAX_LINE + 1):
             received = time.monotonic_ns()
+            site = "cli_decode"
             if len(line) > MAX_LINE or not line.endswith(b"\n"):
                 raise ValueError("incomplete or oversized native CLI row")
             parsed = json.loads(line)
-            if parsed.get("type") in totals:
-                totals[parsed["type"]] += 1
+            if not isinstance(parsed, dict):
+                raise ValueError("invalid native CLI envelope")
+            event = parsed.get("type")
+            if event in totals:
+                totals[event] += 1
+            if event in ("error", "turn.failed"):
+                # A refused replay is a real native failure, even when the CLI
+                # emits a valid error event before its final turn.failed event.
+                cause = "error_event" if event == "error" else "turn_failed"
+                observation_failure(directory, "cli_event", cause, "native_cli_failed")
+                return
+            site = "cli_action"
             action = action_row(parsed, workspace, received)
             if action is not None:
+                site = "cli_sample"
                 action["native_cpu"] = sample_tree(pid)
+                site = "cli_write"
                 hooks.probe.append_record(directory / "native-tools.jsonl", action)
-    except (OSError, ValueError, TypeError, KeyError, RuntimeError):
-        stop_marker(directory, "native_observation_failed")
+            site = "cli_read"
+    except (OSError, ValueError, TypeError, KeyError, RuntimeError) as exc:
+        observation_failure(directory, site, observation_cause(exc))
 
 
-def execute(*, command, workspace, prompt, run_dir, env, restrict, timeout, environment):
+def execute(*, command, workspace, prompt, run_dir, env, restrict, timeout, environment, evaluation_fd=None):
     from benchmark_native_actions import validate_actions
 
     totals = {"turn.completed": 0, "turn.failed": 0}
     with tempfile.TemporaryFile(dir=run_dir) as input_stream:
         input_stream.write(prompt.encode())
         input_stream.seek(0)
-        started = time.monotonic_ns()
-        proc = subprocess.Popen(command, stdin=input_stream, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                cwd=workspace, env=env, close_fds=True, start_new_session=True, preexec_fn=restrict)
+        if evaluation_fd is None:
+            started = time.monotonic_ns()
+            proc = subprocess.Popen(command, stdin=input_stream, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                    cwd=workspace, env=env, close_fds=True, start_new_session=True, preexec_fn=restrict)
+        else:
+            # The root coordinator gates and watches the already unprivileged
+            # Codex child. This separate workload-UID process reads its real output.
+            from benchmark_e2e_launch import remote_launch
+            proc = remote_launch(evaluation_fd, command, env, input_stream)
+            started = proc.started_ns
         reader = threading.Thread(target=observe_output, args=(proc.stdout, run_dir, workspace, proc.pid, totals))
         reader.start()
         timeout_hit = False
@@ -177,6 +240,11 @@ def execute(*, command, workspace, prompt, run_dir, env, restrict, timeout, envi
             stop_group(proc)
             reader.join(timeout=5)
             proc.stdout.close()
+            if evaluation_fd is not None:
+                finished = proc.finished_ns
+                if not (type(started) is int and type(finished) is int and
+                        0 < started < finished <= time.monotonic_ns()):
+                    raise ValueError("invalid native child lifetime")
     rows = read_rows(run_dir / "hooks.jsonl")
     items = read_rows(run_dir / "native-tools.jsonl")
     result = dict(environment, ok=False, started_ns=started, finished_ns=finished, timed_out=timeout_hit,
@@ -186,22 +254,32 @@ def execute(*, command, workspace, prompt, run_dir, env, restrict, timeout, envi
                   events=[row["event"] for row in rows], actions=[])
     if marker.exists():
         reason = marker.read_text()
-        return dict(result, error=reason if reason in ("native_observation_failed", "native_no_tool_progress")
-                    else "invalid_native_workflow")
+        info = run_dir / "native-observation.json"
+        if info.is_file():
+            diagnostic = json.loads(info.read_bytes())
+            if (diagnostic.get("site") in OBSERVATION_SITES and diagnostic.get("cause") in OBSERVATION_CAUSES):
+                result["observation_diagnostic"] = {key: diagnostic[key] for key in ("site", "cause")}
+        if reason == "native_cli_failed" and any(
+                row.get("event") == "PostModelRequest" and row.get("status") == "failed" for row in rows):
+            reason = "native_model_request_failed"
+        allowed = ("native_cli_failed", "native_model_request_failed", "native_observation_failed", "native_no_tool_progress")
+        return dict(result, error=reason if reason in allowed else "invalid_native_workflow")
     if timeout_hit or proc.returncode or reader.is_alive():
         return dict(result, error="timeout" if timeout_hit else "native_exit")
     if totals != {"turn.completed": 1, "turn.failed": 0}:
         return dict(result, error="invalid_native_workflow")
     try:
+        affinity = environment.get("affinity", [environment["cpu"]])
         if not all(row.get("uid") == row.get("euid") == os.getuid() and
                    (row.get("nearest_codex_ancestor") or {}).get("pid") == proc.pid and
-                   row.get("affinity") == [environment["cpu"]] and row.get("policy") == os.SCHED_OTHER for row in rows):
+                   row.get("affinity") == affinity and row.get("policy") == environment["policy"] for row in rows):
             raise ValueError("invalid native hook identity")
         actions = validate_actions(items, rows, started, finished)
     except (ValueError, KeyError, OSError, TypeError):
         return dict(result, error="invalid_native_workflow")
     try:
-        metrics = summarize_native(run_dir, started, finished)
+        metrics = summarize_native(run_dir, started, finished,
+                                   evaluation_cpus=tuple(affinity) if evaluation_fd is not None else None)
     except (ValueError, KeyError, OSError, TypeError, RuntimeError):
         return dict(result, error="invalid_tool_cpu_accounting")
     return dict(result, ok=True, actions=actions, metrics=metrics)

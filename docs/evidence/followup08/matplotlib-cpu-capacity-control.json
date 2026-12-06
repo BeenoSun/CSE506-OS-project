@@ -1,0 +1,32 @@
+{
+  "scope": "Offline reconstruction from retained calibration hook, native action and monotonic lifetime evidence",
+  "instance_id": "matplotlib__matplotlib-23987",
+  "session": "e2e-cal-natural-two-a1",
+  "reported_reason": "native_workflow_failed",
+  "policy": 0,
+  "affinity": [
+    2,
+    4
+  ],
+  "hook_records": 55,
+  "checked_windows_exceeding_one_cpu": [
+    {
+      "wall_ns": 1049469841,
+      "raw_process_tree_cpu_ns": 1079981428,
+      "rounding_allowance_ns": 20000000
+    }
+  ],
+  "recomputed": {
+    "wall_ns": 86134739332,
+    "tool_cpu_ns": 4815385996,
+    "shell_actions": 12,
+    "patch_actions": 1,
+    "llm_to_tool": 13,
+    "tool_to_llm": 13,
+    "C": 0.05590527159360696,
+    "F": 18.111159470595194
+  },
+  "prior_grade": "accepted",
+  "patch_sha256": "e5942e3e2d9268048389716d48f645794c3cb3ec5b8e6d4fd6ecf5c15b112c9c",
+  "new_trials": 0
+}

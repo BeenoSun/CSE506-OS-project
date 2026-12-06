@@ -1,0 +1,1978 @@
+{
+  "schema": 1,
+  "host": {
+    "physical_core_representatives": [
+      0,
+      2,
+      4,
+      6,
+      8,
+      10
+    ],
+    "workload_cpus": [
+      2,
+      4
+    ],
+    "service_cpus": [
+      0,
+      6,
+      8,
+      10
+    ],
+    "kernel": "7.0.0-43-generic",
+    "machine": "x86_64"
+  },
+  "design": {
+    "compositions": {
+      "tool_only": [
+        "matplotlib__matplotlib-23987",
+        "pytest-dev__pytest-5495",
+        "astropy__astropy-6938",
+        "astropy__astropy-14995",
+        "sympy__sympy-18189"
+      ],
+      "transition_only": [
+        "scikit-learn__scikit-learn-13779",
+        "pytest-dev__pytest-5692",
+        "sphinx-doc__sphinx-8713",
+        "pytest-dev__pytest-9359",
+        "scikit-learn__scikit-learn-15535"
+      ],
+      "mixed": [
+        "matplotlib__matplotlib-23987",
+        "pytest-dev__pytest-5692",
+        "astropy__astropy-6938",
+        "pytest-dev__pytest-9359",
+        "sympy__sympy-18189"
+      ]
+    },
+    "pool": {
+      "tool_intensive": [
+        {
+          "instance_id": "matplotlib__matplotlib-23987",
+          "recording_sha256": "f0db3efb1982a5d70cd50ef9db1615c47615d958a9d60f778e148a234a77b25a"
+        },
+        {
+          "instance_id": "pytest-dev__pytest-5495",
+          "recording_sha256": "5cf380d6261e34106a5997d530d46bcf54062183d250dc82a1aab7a2b057542f"
+        },
+        {
+          "instance_id": "astropy__astropy-6938",
+          "recording_sha256": "a2117d9eac211ef19c6d9e3774abfc547c151e605609a15fa30086d142edf1d8"
+        },
+        {
+          "instance_id": "astropy__astropy-14995",
+          "recording_sha256": "7cba9467e26f053f5f0462d37b3ff3c9b806aaa827b694cbb7d52472966d6554"
+        },
+        {
+          "instance_id": "sympy__sympy-18189",
+          "recording_sha256": "122d6729804af9499849697743d73d4c76739f6a2d61dfc0e46494599b25540b"
+        }
+      ],
+      "transition_intensive": [
+        {
+          "instance_id": "scikit-learn__scikit-learn-13779",
+          "recording_sha256": "38caafe118314e52a67109e8add73bbe3f96c0a266d74df1e9ce93fc06f8e619"
+        },
+        {
+          "instance_id": "pytest-dev__pytest-5692",
+          "recording_sha256": "3e2afcff33de7c86e1ea4aa0cd16e3417e4c7b83a2bba4f014f712ecbd9bcd6c"
+        },
+        {
+          "instance_id": "sphinx-doc__sphinx-8713",
+          "recording_sha256": "1ea5105e39537d3328d70bc6bb024c925c2ab43f580773a86728eb5a8ce64e31"
+        },
+        {
+          "instance_id": "pytest-dev__pytest-9359",
+          "recording_sha256": "1405d083be17adc586d39733164ead5b6c05e181a2da6bfde53f0ba03e2499cd"
+        },
+        {
+          "instance_id": "scikit-learn__scikit-learn-15535",
+          "recording_sha256": "729cc98ba55b5ec2ae3ad80fe3d01b84ec795094ca5761630cd23a1fff40dd50"
+        }
+      ]
+    },
+    "settings": [
+      {
+        "name": "natural_two",
+        "workload_cpus": [
+          2,
+          4
+        ],
+        "workers": 0
+      },
+      {
+        "name": "natural_one",
+        "workload_cpus": [
+          2
+        ],
+        "workers": 0
+      },
+      {
+        "name": "one_worker",
+        "workload_cpus": [
+          2
+        ],
+        "workers": 1
+      },
+      {
+        "name": "two_workers",
+        "workload_cpus": [
+          2
+        ],
+        "workers": 2
+      }
+    ],
+    "order": [
+      {
+        "order": 1,
+        "trial_id": "r1-tool_only-low-B1",
+        "composition": "tool_only",
+        "contention": "low",
+        "policy": "B1",
+        "repetition": 1
+      },
+      {
+        "order": 2,
+        "trial_id": "r1-tool_only-low-B2",
+        "composition": "tool_only",
+        "contention": "low",
+        "policy": "B2",
+        "repetition": 1
+      },
+      {
+        "order": 3,
+        "trial_id": "r1-tool_only-low-B3",
+        "composition": "tool_only",
+        "contention": "low",
+        "policy": "B3",
+        "repetition": 1
+      },
+      {
+        "order": 4,
+        "trial_id": "r1-transition_only-high-B3",
+        "composition": "transition_only",
+        "contention": "high",
+        "policy": "B3",
+        "repetition": 1
+      },
+      {
+        "order": 5,
+        "trial_id": "r1-transition_only-high-B2",
+        "composition": "transition_only",
+        "contention": "high",
+        "policy": "B2",
+        "repetition": 1
+      },
+      {
+        "order": 6,
+        "trial_id": "r1-transition_only-high-B1",
+        "composition": "transition_only",
+        "contention": "high",
+        "policy": "B1",
+        "repetition": 1
+      },
+      {
+        "order": 7,
+        "trial_id": "r1-mixed-low-B2",
+        "composition": "mixed",
+        "contention": "low",
+        "policy": "B2",
+        "repetition": 1
+      },
+      {
+        "order": 8,
+        "trial_id": "r1-mixed-low-B3",
+        "composition": "mixed",
+        "contention": "low",
+        "policy": "B3",
+        "repetition": 1
+      },
+      {
+        "order": 9,
+        "trial_id": "r1-mixed-low-B1",
+        "composition": "mixed",
+        "contention": "low",
+        "policy": "B1",
+        "repetition": 1
+      },
+      {
+        "order": 10,
+        "trial_id": "r1-tool_only-high-B2",
+        "composition": "tool_only",
+        "contention": "high",
+        "policy": "B2",
+        "repetition": 1
+      },
+      {
+        "order": 11,
+        "trial_id": "r1-tool_only-high-B1",
+        "composition": "tool_only",
+        "contention": "high",
+        "policy": "B1",
+        "repetition": 1
+      },
+      {
+        "order": 12,
+        "trial_id": "r1-tool_only-high-B3",
+        "composition": "tool_only",
+        "contention": "high",
+        "policy": "B3",
+        "repetition": 1
+      },
+      {
+        "order": 13,
+        "trial_id": "r1-transition_only-low-B3",
+        "composition": "transition_only",
+        "contention": "low",
+        "policy": "B3",
+        "repetition": 1
+      },
+      {
+        "order": 14,
+        "trial_id": "r1-transition_only-low-B1",
+        "composition": "transition_only",
+        "contention": "low",
+        "policy": "B1",
+        "repetition": 1
+      },
+      {
+        "order": 15,
+        "trial_id": "r1-transition_only-low-B2",
+        "composition": "transition_only",
+        "contention": "low",
+        "policy": "B2",
+        "repetition": 1
+      },
+      {
+        "order": 16,
+        "trial_id": "r1-mixed-high-B1",
+        "composition": "mixed",
+        "contention": "high",
+        "policy": "B1",
+        "repetition": 1
+      },
+      {
+        "order": 17,
+        "trial_id": "r1-mixed-high-B3",
+        "composition": "mixed",
+        "contention": "high",
+        "policy": "B3",
+        "repetition": 1
+      },
+      {
+        "order": 18,
+        "trial_id": "r1-mixed-high-B2",
+        "composition": "mixed",
+        "contention": "high",
+        "policy": "B2",
+        "repetition": 1
+      },
+      {
+        "order": 19,
+        "trial_id": "r2-mixed-low-B3",
+        "composition": "mixed",
+        "contention": "low",
+        "policy": "B3",
+        "repetition": 2
+      },
+      {
+        "order": 20,
+        "trial_id": "r2-mixed-low-B1",
+        "composition": "mixed",
+        "contention": "low",
+        "policy": "B1",
+        "repetition": 2
+      },
+      {
+        "order": 21,
+        "trial_id": "r2-mixed-low-B2",
+        "composition": "mixed",
+        "contention": "low",
+        "policy": "B2",
+        "repetition": 2
+      },
+      {
+        "order": 22,
+        "trial_id": "r2-tool_only-high-B1",
+        "composition": "tool_only",
+        "contention": "high",
+        "policy": "B1",
+        "repetition": 2
+      },
+      {
+        "order": 23,
+        "trial_id": "r2-tool_only-high-B3",
+        "composition": "tool_only",
+        "contention": "high",
+        "policy": "B3",
+        "repetition": 2
+      },
+      {
+        "order": 24,
+        "trial_id": "r2-tool_only-high-B2",
+        "composition": "tool_only",
+        "contention": "high",
+        "policy": "B2",
+        "repetition": 2
+      },
+      {
+        "order": 25,
+        "trial_id": "r2-transition_only-low-B1",
+        "composition": "transition_only",
+        "contention": "low",
+        "policy": "B1",
+        "repetition": 2
+      },
+      {
+        "order": 26,
+        "trial_id": "r2-transition_only-low-B2",
+        "composition": "transition_only",
+        "contention": "low",
+        "policy": "B2",
+        "repetition": 2
+      },
+      {
+        "order": 27,
+        "trial_id": "r2-transition_only-low-B3",
+        "composition": "transition_only",
+        "contention": "low",
+        "policy": "B3",
+        "repetition": 2
+      },
+      {
+        "order": 28,
+        "trial_id": "r2-mixed-high-B3",
+        "composition": "mixed",
+        "contention": "high",
+        "policy": "B3",
+        "repetition": 2
+      },
+      {
+        "order": 29,
+        "trial_id": "r2-mixed-high-B2",
+        "composition": "mixed",
+        "contention": "high",
+        "policy": "B2",
+        "repetition": 2
+      },
+      {
+        "order": 30,
+        "trial_id": "r2-mixed-high-B1",
+        "composition": "mixed",
+        "contention": "high",
+        "policy": "B1",
+        "repetition": 2
+      },
+      {
+        "order": 31,
+        "trial_id": "r2-tool_only-low-B2",
+        "composition": "tool_only",
+        "contention": "low",
+        "policy": "B2",
+        "repetition": 2
+      },
+      {
+        "order": 32,
+        "trial_id": "r2-tool_only-low-B3",
+        "composition": "tool_only",
+        "contention": "low",
+        "policy": "B3",
+        "repetition": 2
+      },
+      {
+        "order": 33,
+        "trial_id": "r2-tool_only-low-B1",
+        "composition": "tool_only",
+        "contention": "low",
+        "policy": "B1",
+        "repetition": 2
+      },
+      {
+        "order": 34,
+        "trial_id": "r2-transition_only-high-B2",
+        "composition": "transition_only",
+        "contention": "high",
+        "policy": "B2",
+        "repetition": 2
+      },
+      {
+        "order": 35,
+        "trial_id": "r2-transition_only-high-B1",
+        "composition": "transition_only",
+        "contention": "high",
+        "policy": "B1",
+        "repetition": 2
+      },
+      {
+        "order": 36,
+        "trial_id": "r2-transition_only-high-B3",
+        "composition": "transition_only",
+        "contention": "high",
+        "policy": "B3",
+        "repetition": 2
+      },
+      {
+        "order": 37,
+        "trial_id": "r3-transition_only-low-B2",
+        "composition": "transition_only",
+        "contention": "low",
+        "policy": "B2",
+        "repetition": 3
+      },
+      {
+        "order": 38,
+        "trial_id": "r3-transition_only-low-B3",
+        "composition": "transition_only",
+        "contention": "low",
+        "policy": "B3",
+        "repetition": 3
+      },
+      {
+        "order": 39,
+        "trial_id": "r3-transition_only-low-B1",
+        "composition": "transition_only",
+        "contention": "low",
+        "policy": "B1",
+        "repetition": 3
+      },
+      {
+        "order": 40,
+        "trial_id": "r3-mixed-high-B2",
+        "composition": "mixed",
+        "contention": "high",
+        "policy": "B2",
+        "repetition": 3
+      },
+      {
+        "order": 41,
+        "trial_id": "r3-mixed-high-B1",
+        "composition": "mixed",
+        "contention": "high",
+        "policy": "B1",
+        "repetition": 3
+      },
+      {
+        "order": 42,
+        "trial_id": "r3-mixed-high-B3",
+        "composition": "mixed",
+        "contention": "high",
+        "policy": "B3",
+        "repetition": 3
+      },
+      {
+        "order": 43,
+        "trial_id": "r3-tool_only-low-B3",
+        "composition": "tool_only",
+        "contention": "low",
+        "policy": "B3",
+        "repetition": 3
+      },
+      {
+        "order": 44,
+        "trial_id": "r3-tool_only-low-B1",
+        "composition": "tool_only",
+        "contention": "low",
+        "policy": "B1",
+        "repetition": 3
+      },
+      {
+        "order": 45,
+        "trial_id": "r3-tool_only-low-B2",
+        "composition": "tool_only",
+        "contention": "low",
+        "policy": "B2",
+        "repetition": 3
+      },
+      {
+        "order": 46,
+        "trial_id": "r3-transition_only-high-B1",
+        "composition": "transition_only",
+        "contention": "high",
+        "policy": "B1",
+        "repetition": 3
+      },
+      {
+        "order": 47,
+        "trial_id": "r3-transition_only-high-B3",
+        "composition": "transition_only",
+        "contention": "high",
+        "policy": "B3",
+        "repetition": 3
+      },
+      {
+        "order": 48,
+        "trial_id": "r3-transition_only-high-B2",
+        "composition": "transition_only",
+        "contention": "high",
+        "policy": "B2",
+        "repetition": 3
+      },
+      {
+        "order": 49,
+        "trial_id": "r3-mixed-low-B1",
+        "composition": "mixed",
+        "contention": "low",
+        "policy": "B1",
+        "repetition": 3
+      },
+      {
+        "order": 50,
+        "trial_id": "r3-mixed-low-B2",
+        "composition": "mixed",
+        "contention": "low",
+        "policy": "B2",
+        "repetition": 3
+      },
+      {
+        "order": 51,
+        "trial_id": "r3-mixed-low-B3",
+        "composition": "mixed",
+        "contention": "low",
+        "policy": "B3",
+        "repetition": 3
+      },
+      {
+        "order": 52,
+        "trial_id": "r3-tool_only-high-B3",
+        "composition": "tool_only",
+        "contention": "high",
+        "policy": "B3",
+        "repetition": 3
+      },
+      {
+        "order": 53,
+        "trial_id": "r3-tool_only-high-B2",
+        "composition": "tool_only",
+        "contention": "high",
+        "policy": "B2",
+        "repetition": 3
+      },
+      {
+        "order": 54,
+        "trial_id": "r3-tool_only-high-B1",
+        "composition": "tool_only",
+        "contention": "high",
+        "policy": "B1",
+        "repetition": 3
+      }
+    ],
+    "snapshot_sha256": "46a37ab6561f3a66b81216cc7858dc3b32dcd71df1c4150cbefa41c62eaae7bf",
+    "scheduler_revision": "9d2bd66b0773977395d56948ef1464b68d4b0d29",
+    "codex_sha256": "b452ca20f838a8855a88a41050ee4a694033fff4ea3ecdad5633e6e0e8d13f2b"
+  },
+  "state": "characterization_failed",
+  "active": null,
+  "characterization": [],
+  "freeze": null,
+  "trials": [],
+  "prior_attempts": [
+    {
+      "ok": false,
+      "agents": [
+        {
+          "instance_id": "matplotlib__matplotlib-23987",
+          "ok": false,
+          "replay_ok": false,
+          "grade_ok": true,
+          "relay": {
+            "journal_status": "complete",
+            "exchange_count": 14,
+            "divergence_count": 0,
+            "categories": {},
+            "outbound_post_attempts": 0
+          },
+          "started_ns": 114004745398935,
+          "finished_ns": 114090880138267,
+          "pid": 633291,
+          "model_requests": 14,
+          "tool_calls": 13,
+          "returncode": 0,
+          "policy": 0,
+          "affinity": [
+            2,
+            4
+          ],
+          "grade": "accepted",
+          "patch_sha256": "e5942e3e2d9268048389716d48f645794c3cb3ec5b8e6d4fd6ecf5c15b112c9c",
+          "grade_method": "exact_patch_prior_official_grades",
+          "prior_official_run_ids": {
+            "record": "pilot-7fa6cc8feaf14599995cf3dc96bd60bc",
+            "replay": "pilot-135f6b63e3614bc2ab7fae704c12555e"
+          },
+          "grading_tests_rerun": false,
+          "reason": "native_workflow_failed"
+        },
+        {
+          "instance_id": "pytest-dev__pytest-5692",
+          "ok": false,
+          "replay_ok": false,
+          "grade_ok": true,
+          "relay": {
+            "journal_status": "complete",
+            "exchange_count": 7,
+            "divergence_count": 1,
+            "categories": {
+              "signature_mismatch_fields": {
+                "input[21]": 1,
+                "tool_results": 1
+              },
+              "reason": {
+                "request_signature_mismatch": 1
+              }
+            },
+            "outbound_post_attempts": 0
+          },
+          "started_ns": 114004745397232,
+          "finished_ns": 114032570447224,
+          "pid": 633294,
+          "model_requests": 8,
+          "tool_calls": 7,
+          "returncode": 1,
+          "policy": 0,
+          "affinity": [
+            2,
+            4
+          ],
+          "grade": "accepted",
+          "patch_sha256": "956c08b3fb39f8859888bc381daf1130f35e34c054de7afddb63d0ee3a389827",
+          "grade_method": "exact_patch_prior_official_grades",
+          "prior_official_run_ids": {
+            "record": "pilot-c9664214fc8643a49d6af252c55abf30",
+            "replay": "pilot-f5c1fa7277ff4d2dbeddccf978ec31a0"
+          },
+          "grading_tests_rerun": false,
+          "reason": "offline_relay_failed"
+        },
+        {
+          "instance_id": "astropy__astropy-6938",
+          "ok": true,
+          "replay_ok": true,
+          "grade_ok": true,
+          "relay": {
+            "journal_status": "complete",
+            "exchange_count": 10,
+            "divergence_count": 0,
+            "categories": {},
+            "outbound_post_attempts": 0
+          },
+          "started_ns": 114004749082683,
+          "finished_ns": 114045784760825,
+          "pid": 633297,
+          "model_requests": 10,
+          "tool_calls": 9,
+          "returncode": 0,
+          "policy": 0,
+          "affinity": [
+            2,
+            4
+          ],
+          "grade": "accepted",
+          "patch_sha256": "9871b8c464ce3698cc7be72a6ae69ce87bb4d12b23e816f60e92538d4a119fbe",
+          "grade_method": "exact_patch_prior_official_grades",
+          "prior_official_run_ids": {
+            "record": "pilot-0ba1705a53b04427b1d59dbe3b3c908f",
+            "replay": "pilot-7f5de27e51a740bcb1d06a1a57dc406a"
+          },
+          "grading_tests_rerun": false,
+          "recording_sha256": "a2117d9eac211ef19c6d9e3774abfc547c151e605609a15fa30086d142edf1d8",
+          "replay_outbound_requests": 0,
+          "frames": 1966,
+          "matching_patch": true
+        },
+        {
+          "instance_id": "pytest-dev__pytest-9359",
+          "ok": false,
+          "replay_ok": false,
+          "grade_ok": false,
+          "relay": {
+            "journal_status": "complete",
+            "exchange_count": 0,
+            "divergence_count": 1,
+            "categories": {
+              "signature_mismatch_fields": {
+                "client_metadata": 1
+              },
+              "reason": {
+                "request_signature_mismatch": 1
+              }
+            },
+            "outbound_post_attempts": 0
+          },
+          "started_ns": 114004749290044,
+          "finished_ns": 114006747769267,
+          "pid": 633302,
+          "model_requests": 1,
+          "tool_calls": 0,
+          "returncode": 1,
+          "policy": 0,
+          "affinity": [
+            2,
+            4
+          ],
+          "grade": "not_verified",
+          "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "grade_method": "exact_patch_prior_official_grades",
+          "prior_official_run_ids": {
+            "record": "pilot-2fd84b0c453645a6aa40abab99dae630",
+            "replay": "pilot-1152613df8ef450ab7d044efe9de1262"
+          },
+          "grading_tests_rerun": false,
+          "reason": "offline_relay_failed"
+        },
+        {
+          "instance_id": "sympy__sympy-18189",
+          "ok": true,
+          "replay_ok": true,
+          "grade_ok": true,
+          "relay": {
+            "journal_status": "complete",
+            "exchange_count": 15,
+            "divergence_count": 0,
+            "categories": {},
+            "outbound_post_attempts": 0
+          },
+          "started_ns": 114004749443474,
+          "finished_ns": 114057030756983,
+          "pid": 633305,
+          "model_requests": 15,
+          "tool_calls": 14,
+          "returncode": 0,
+          "policy": 0,
+          "affinity": [
+            2,
+            4
+          ],
+          "grade": "accepted",
+          "patch_sha256": "8b98b0f7d3b47cfd4cd9cf07d08e4fa9b75b068a06f350f5c6cc15e3140a713e",
+          "grade_method": "exact_patch_prior_official_grades",
+          "prior_official_run_ids": {
+            "record": "pilot-cbead8a35dfb4e24888bff81b7c5dadf",
+            "replay": "pilot-46881eaba5f342f79b4720b679437a2d"
+          },
+          "grading_tests_rerun": false,
+          "recording_sha256": "122d6729804af9499849697743d73d4c76739f6a2d61dfc0e46494599b25540b",
+          "replay_outbound_requests": 0,
+          "frames": 2054,
+          "matching_patch": true
+        }
+      ],
+      "pressure": {
+        "start_ns": 114004744939848,
+        "end_ns": 114090880735906,
+        "elapsed_ns": 86135796058,
+        "method": "workload_cpu_proc_stat_and_schedstat",
+        "workload_cpus": [
+          2,
+          4
+        ],
+        "busy_ticks": 2944,
+        "total_ticks": 17128,
+        "busy_fraction": 0.17188229799159271,
+        "schedstat_version": 17,
+        "counters_available": true,
+        "host_wait_counter_advanced": true,
+        "sample_count": 859,
+        "waiting_ns": 21496828139,
+        "timeslices": 127614,
+        "mean_waiting_per_cpu": 0.12478452120257294,
+        "mean_runqueue_delay_ns": 168451.95777109094,
+        "sampled_excess_runnable_per_cpu": 0.10820462830196595,
+        "sampled_runnable_per_cpu": 0.25735623790893436,
+        "runnable_sample_coverage": 0.998846001156905,
+        "runnable_fallback_available": true,
+        "per_cpu": {
+          "2": {
+            "total_ticks": 8573,
+            "busy_ticks": 889,
+            "busy_fraction": 0.10369765542983786,
+            "runtime_ns": 8978526573,
+            "waiting_ns": 10780776631,
+            "timeslices": 77750
+          },
+          "4": {
+            "total_ticks": 8555,
+            "busy_ticks": 2055,
+            "busy_fraction": 0.2402104032729398,
+            "runtime_ns": 20873190580,
+            "waiting_ns": 10716051508,
+            "timeslices": 49864
+          }
+        }
+      },
+      "cleanup": {
+        "matplotlib__matplotlib-23987": true,
+        "pytest-dev__pytest-5692": true,
+        "astropy__astropy-6938": true,
+        "pytest-dev__pytest-9359": true,
+        "sympy__sympy-18189": true
+      },
+      "policy_evidence": {
+        "policy": "B1",
+        "design_hooks_enabled": false,
+        "source_commit": null,
+        "before": {
+          "state": "disabled",
+          "enable_seq": "66",
+          "switch_all": "0",
+          "root/ops": null
+        },
+        "active": {
+          "state": "disabled",
+          "enable_seq": "66",
+          "switch_all": "0",
+          "root/ops": null
+        },
+        "after": {
+          "state": "disabled",
+          "enable_seq": "66",
+          "switch_all": "0",
+          "root/ops": null
+        },
+        "cleanup_ok": true
+      },
+      "observer": {
+        "policy": "B1",
+        "monitor_cpu": 0,
+        "sample_period_ms": 100.0,
+        "sampler_thread_cpu_ns": 4898456236,
+        "monitor_enrollment": {
+          "policy": 0,
+          "ext_enabled": 0,
+          "affinity": [
+            0
+          ],
+          "ok": true
+        },
+        "observer_errors": [],
+        "pressure": {
+          "start_ns": 114004744939848,
+          "end_ns": 114090880735906,
+          "elapsed_ns": 86135796058,
+          "method": "workload_cpu_proc_stat_and_schedstat",
+          "workload_cpus": [
+            2,
+            4
+          ],
+          "busy_ticks": 2944,
+          "total_ticks": 17128,
+          "busy_fraction": 0.17188229799159271,
+          "schedstat_version": 17,
+          "counters_available": true,
+          "host_wait_counter_advanced": true,
+          "sample_count": 859,
+          "waiting_ns": 21496828139,
+          "timeslices": 127614,
+          "mean_waiting_per_cpu": 0.12478452120257294,
+          "mean_runqueue_delay_ns": 168451.95777109094,
+          "sampled_excess_runnable_per_cpu": 0.10820462830196595,
+          "sampled_runnable_per_cpu": 0.25735623790893436,
+          "runnable_sample_coverage": 0.998846001156905,
+          "runnable_fallback_available": true,
+          "per_cpu": {
+            "2": {
+              "total_ticks": 8573,
+              "busy_ticks": 889,
+              "busy_fraction": 0.10369765542983786,
+              "runtime_ns": 8978526573,
+              "waiting_ns": 10780776631,
+              "timeslices": 77750
+            },
+            "4": {
+              "total_ticks": 8555,
+              "busy_ticks": 2055,
+              "busy_fraction": 0.2402104032729398,
+              "runtime_ns": 20873190580,
+              "waiting_ns": 10716051508,
+              "timeslices": 49864
+            }
+          }
+        },
+        "scheduler": {
+          "before": {
+            "state": "disabled",
+            "enable_seq": "66",
+            "switch_all": "0",
+            "ops": null
+          },
+          "after": {
+            "state": "disabled",
+            "enable_seq": "66",
+            "switch_all": "0",
+            "ops": null
+          },
+          "ok": true
+        },
+        "enrollment": {
+          "groups": [
+            {
+              "kind": "agent",
+              "label": "0",
+              "pid": 633291,
+              "start_ticks": 19084711,
+              "expected_cpus": [
+                2,
+                4
+              ],
+              "roles": {
+                "agent": {
+                  "observed_threads": 34,
+                  "observed_processes": 1,
+                  "checks": 1909,
+                  "invalid_checks": 0,
+                  "policy_counts": {
+                    "0": 1909
+                  },
+                  "examples": [
+                    {
+                      "pid": 633291,
+                      "tid": 633291,
+                      "start_ticks": 19084711,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        2,
+                        4
+                      ],
+                      "ok": true
+                    },
+                    {
+                      "pid": 633291,
+                      "tid": 633317,
+                      "start_ticks": 19084936,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        2,
+                        4
+                      ],
+                      "ok": true
+                    }
+                  ],
+                  "mismatches": []
+                },
+                "tool": {
+                  "observed_threads": 43,
+                  "observed_processes": 23,
+                  "checks": 43,
+                  "invalid_checks": 0,
+                  "policy_counts": {
+                    "0": 43
+                  },
+                  "examples": [
+                    {
+                      "pid": 633401,
+                      "tid": 633401,
+                      "start_ticks": 19084945,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        2,
+                        4
+                      ],
+                      "ok": true
+                    },
+                    {
+                      "pid": 633403,
+                      "tid": 633403,
+                      "start_ticks": 19084945,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        2,
+                        4
+                      ],
+                      "ok": true
+                    }
+                  ],
+                  "mismatches": []
+                },
+                "helper": {
+                  "observed_threads": 103,
+                  "observed_processes": 102,
+                  "checks": 103,
+                  "invalid_checks": 0,
+                  "policy_counts": {
+                    "0": 103
+                  },
+                  "examples": [
+                    {
+                      "pid": 633435,
+                      "tid": 633435,
+                      "start_ticks": 19084949,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        2,
+                        4
+                      ],
+                      "ok": true
+                    },
+                    {
+                      "pid": 633450,
+                      "tid": 633450,
+                      "start_ticks": 19084954,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        2,
+                        4
+                      ],
+                      "ok": true
+                    }
+                  ],
+                  "mismatches": []
+                }
+              }
+            },
+            {
+              "kind": "service",
+              "label": "relay-0",
+              "pid": 633289,
+              "start_ticks": 19084664,
+              "expected_cpus": [
+                6
+              ],
+              "roles": {
+                "service": {
+                  "observed_threads": 1,
+                  "observed_processes": 1,
+                  "checks": 86,
+                  "invalid_checks": 0,
+                  "policy_counts": {
+                    "0": 86
+                  },
+                  "examples": [
+                    {
+                      "pid": 633289,
+                      "tid": 633289,
+                      "start_ticks": 19084664,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        6
+                      ],
+                      "ok": true
+                    },
+                    {
+                      "pid": 633289,
+                      "tid": 633289,
+                      "start_ticks": 19084664,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        6
+                      ],
+                      "ok": true
+                    }
+                  ],
+                  "mismatches": []
+                }
+              }
+            },
+            {
+              "kind": "service",
+              "label": "measurement-0",
+              "pid": 633290,
+              "start_ticks": 19084686,
+              "expected_cpus": [
+                6
+              ],
+              "roles": {
+                "service": {
+                  "observed_threads": 2,
+                  "observed_processes": 1,
+                  "checks": 172,
+                  "invalid_checks": 0,
+                  "policy_counts": {
+                    "0": 172
+                  },
+                  "examples": [
+                    {
+                      "pid": 633290,
+                      "tid": 633290,
+                      "start_ticks": 19084686,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        6
+                      ],
+                      "ok": true
+                    },
+                    {
+                      "pid": 633290,
+                      "tid": 633307,
+                      "start_ticks": 19084935,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        6
+                      ],
+                      "ok": true
+                    }
+                  ],
+                  "mismatches": []
+                }
+              }
+            },
+            {
+              "kind": "agent",
+              "label": "1",
+              "pid": 633294,
+              "start_ticks": 19084765,
+              "expected_cpus": [
+                2,
+                4
+              ],
+              "roles": {
+                "agent": {
+                  "observed_threads": 27,
+                  "observed_processes": 1,
+                  "checks": 720,
+                  "invalid_checks": 0,
+                  "policy_counts": {
+                    "0": 720
+                  },
+                  "examples": [
+                    {
+                      "pid": 633294,
+                      "tid": 633294,
+                      "start_ticks": 19084765,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        2,
+                        4
+                      ],
+                      "ok": true
+                    },
+                    {
+                      "pid": 633294,
+                      "tid": 633323,
+                      "start_ticks": 19084937,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        2,
+                        4
+                      ],
+                      "ok": true
+                    }
+                  ],
+                  "mismatches": []
+                },
+                "tool": {
+                  "observed_threads": 7,
+                  "observed_processes": 7,
+                  "checks": 7,
+                  "invalid_checks": 0,
+                  "policy_counts": {
+                    "0": 7
+                  },
+                  "examples": [
+                    {
+                      "pid": 633521,
+                      "tid": 633521,
+                      "start_ticks": 19084964,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        2,
+                        4
+                      ],
+                      "ok": true
+                    },
+                    {
+                      "pid": 633567,
+                      "tid": 633567,
+                      "start_ticks": 19084971,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        2,
+                        4
+                      ],
+                      "ok": true
+                    }
+                  ],
+                  "mismatches": []
+                },
+                "helper": {
+                  "observed_threads": 104,
+                  "observed_processes": 102,
+                  "checks": 104,
+                  "invalid_checks": 0,
+                  "policy_counts": {
+                    "0": 104
+                  },
+                  "examples": [
+                    {
+                      "pid": 633608,
+                      "tid": 633608,
+                      "start_ticks": 19084975,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        2,
+                        4
+                      ],
+                      "ok": true
+                    },
+                    {
+                      "pid": 633701,
+                      "tid": 633701,
+                      "start_ticks": 19084985,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        2,
+                        4
+                      ],
+                      "ok": true
+                    }
+                  ],
+                  "mismatches": []
+                }
+              }
+            },
+            {
+              "kind": "service",
+              "label": "relay-1",
+              "pid": 633292,
+              "start_ticks": 19084715,
+              "expected_cpus": [
+                8
+              ],
+              "roles": {
+                "service": {
+                  "observed_threads": 1,
+                  "observed_processes": 1,
+                  "checks": 86,
+                  "invalid_checks": 0,
+                  "policy_counts": {
+                    "0": 86
+                  },
+                  "examples": [
+                    {
+                      "pid": 633292,
+                      "tid": 633292,
+                      "start_ticks": 19084715,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        8
+                      ],
+                      "ok": true
+                    },
+                    {
+                      "pid": 633292,
+                      "tid": 633292,
+                      "start_ticks": 19084715,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        8
+                      ],
+                      "ok": true
+                    }
+                  ],
+                  "mismatches": []
+                }
+              }
+            },
+            {
+              "kind": "service",
+              "label": "measurement-1",
+              "pid": 633293,
+              "start_ticks": 19084734,
+              "expected_cpus": [
+                8
+              ],
+              "roles": {
+                "service": {
+                  "observed_threads": 2,
+                  "observed_processes": 1,
+                  "checks": 56,
+                  "invalid_checks": 0,
+                  "policy_counts": {
+                    "0": 56
+                  },
+                  "examples": [
+                    {
+                      "pid": 633293,
+                      "tid": 633293,
+                      "start_ticks": 19084734,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        8
+                      ],
+                      "ok": true
+                    },
+                    {
+                      "pid": 633293,
+                      "tid": 633308,
+                      "start_ticks": 19084935,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        8
+                      ],
+                      "ok": true
+                    }
+                  ],
+                  "mismatches": []
+                }
+              }
+            },
+            {
+              "kind": "agent",
+              "label": "2",
+              "pid": 633297,
+              "start_ticks": 19084818,
+              "expected_cpus": [
+                2,
+                4
+              ],
+              "roles": {
+                "agent": {
+                  "observed_threads": 27,
+                  "observed_processes": 1,
+                  "checks": 950,
+                  "invalid_checks": 0,
+                  "policy_counts": {
+                    "0": 950
+                  },
+                  "examples": [
+                    {
+                      "pid": 633297,
+                      "tid": 633297,
+                      "start_ticks": 19084818,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        2,
+                        4
+                      ],
+                      "ok": true
+                    },
+                    {
+                      "pid": 633297,
+                      "tid": 633334,
+                      "start_ticks": 19084938,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        2,
+                        4
+                      ],
+                      "ok": true
+                    }
+                  ],
+                  "mismatches": []
+                },
+                "tool": {
+                  "observed_threads": 24,
+                  "observed_processes": 17,
+                  "checks": 24,
+                  "invalid_checks": 0,
+                  "policy_counts": {
+                    "0": 24
+                  },
+                  "examples": [
+                    {
+                      "pid": 633552,
+                      "tid": 633552,
+                      "start_ticks": 19084969,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        2,
+                        4
+                      ],
+                      "ok": true
+                    },
+                    {
+                      "pid": 633615,
+                      "tid": 633615,
+                      "start_ticks": 19084975,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        2,
+                        4
+                      ],
+                      "ok": true
+                    }
+                  ],
+                  "mismatches": []
+                },
+                "helper": {
+                  "observed_threads": 104,
+                  "observed_processes": 104,
+                  "checks": 104,
+                  "invalid_checks": 0,
+                  "policy_counts": {
+                    "0": 104
+                  },
+                  "examples": [
+                    {
+                      "pid": 633617,
+                      "tid": 633617,
+                      "start_ticks": 19084975,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        2,
+                        4
+                      ],
+                      "ok": true
+                    },
+                    {
+                      "pid": 633696,
+                      "tid": 633696,
+                      "start_ticks": 19084983,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        2,
+                        4
+                      ],
+                      "ok": true
+                    }
+                  ],
+                  "mismatches": []
+                }
+              }
+            },
+            {
+              "kind": "service",
+              "label": "relay-2",
+              "pid": 633295,
+              "start_ticks": 19084769,
+              "expected_cpus": [
+                10
+              ],
+              "roles": {
+                "service": {
+                  "observed_threads": 1,
+                  "observed_processes": 1,
+                  "checks": 86,
+                  "invalid_checks": 0,
+                  "policy_counts": {
+                    "0": 86
+                  },
+                  "examples": [
+                    {
+                      "pid": 633295,
+                      "tid": 633295,
+                      "start_ticks": 19084769,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        10
+                      ],
+                      "ok": true
+                    },
+                    {
+                      "pid": 633295,
+                      "tid": 633295,
+                      "start_ticks": 19084769,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        10
+                      ],
+                      "ok": true
+                    }
+                  ],
+                  "mismatches": []
+                }
+              }
+            },
+            {
+              "kind": "service",
+              "label": "measurement-2",
+              "pid": 633296,
+              "start_ticks": 19084788,
+              "expected_cpus": [
+                10
+              ],
+              "roles": {
+                "service": {
+                  "observed_threads": 2,
+                  "observed_processes": 1,
+                  "checks": 82,
+                  "invalid_checks": 0,
+                  "policy_counts": {
+                    "0": 82
+                  },
+                  "examples": [
+                    {
+                      "pid": 633296,
+                      "tid": 633296,
+                      "start_ticks": 19084788,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        10
+                      ],
+                      "ok": true
+                    },
+                    {
+                      "pid": 633296,
+                      "tid": 633309,
+                      "start_ticks": 19084935,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        10
+                      ],
+                      "ok": true
+                    }
+                  ],
+                  "mismatches": []
+                }
+              }
+            },
+            {
+              "kind": "agent",
+              "label": "3",
+              "pid": 633302,
+              "start_ticks": 19084873,
+              "expected_cpus": [
+                2,
+                4
+              ],
+              "roles": {
+                "agent": {
+                  "observed_threads": 24,
+                  "observed_processes": 1,
+                  "checks": 48,
+                  "invalid_checks": 0,
+                  "policy_counts": {
+                    "0": 48
+                  },
+                  "examples": [
+                    {
+                      "pid": 633302,
+                      "tid": 633302,
+                      "start_ticks": 19084873,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        2,
+                        4
+                      ],
+                      "ok": true
+                    },
+                    {
+                      "pid": 633302,
+                      "tid": 633326,
+                      "start_ticks": 19084937,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        2,
+                        4
+                      ],
+                      "ok": true
+                    }
+                  ],
+                  "mismatches": []
+                },
+                "tool": {
+                  "observed_threads": 4,
+                  "observed_processes": 4,
+                  "checks": 4,
+                  "invalid_checks": 0,
+                  "policy_counts": {
+                    "0": 4
+                  },
+                  "examples": [
+                    {
+                      "pid": 633619,
+                      "tid": 633619,
+                      "start_ticks": 19084975,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        2,
+                        4
+                      ],
+                      "ok": true
+                    },
+                    {
+                      "pid": 633621,
+                      "tid": 633621,
+                      "start_ticks": 19084976,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        2,
+                        4
+                      ],
+                      "ok": true
+                    }
+                  ],
+                  "mismatches": []
+                },
+                "helper": {
+                  "observed_threads": 73,
+                  "observed_processes": 70,
+                  "checks": 73,
+                  "invalid_checks": 0,
+                  "policy_counts": {
+                    "0": 73
+                  },
+                  "examples": [
+                    {
+                      "pid": 633624,
+                      "tid": 633624,
+                      "start_ticks": 19084976,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        2,
+                        4
+                      ],
+                      "ok": true
+                    },
+                    {
+                      "pid": 633694,
+                      "tid": 633694,
+                      "start_ticks": 19084983,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        2,
+                        4
+                      ],
+                      "ok": true
+                    }
+                  ],
+                  "mismatches": []
+                }
+              }
+            },
+            {
+              "kind": "service",
+              "label": "relay-3",
+              "pid": 633298,
+              "start_ticks": 19084823,
+              "expected_cpus": [
+                6
+              ],
+              "roles": {
+                "service": {
+                  "observed_threads": 1,
+                  "observed_processes": 1,
+                  "checks": 86,
+                  "invalid_checks": 0,
+                  "policy_counts": {
+                    "0": 86
+                  },
+                  "examples": [
+                    {
+                      "pid": 633298,
+                      "tid": 633298,
+                      "start_ticks": 19084823,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        6
+                      ],
+                      "ok": true
+                    },
+                    {
+                      "pid": 633298,
+                      "tid": 633298,
+                      "start_ticks": 19084823,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        6
+                      ],
+                      "ok": true
+                    }
+                  ],
+                  "mismatches": []
+                }
+              }
+            },
+            {
+              "kind": "service",
+              "label": "measurement-3",
+              "pid": 633301,
+              "start_ticks": 19084841,
+              "expected_cpus": [
+                6
+              ],
+              "roles": {
+                "service": {
+                  "observed_threads": 2,
+                  "observed_processes": 1,
+                  "checks": 4,
+                  "invalid_checks": 0,
+                  "policy_counts": {
+                    "0": 4
+                  },
+                  "examples": [
+                    {
+                      "pid": 633301,
+                      "tid": 633301,
+                      "start_ticks": 19084841,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        6
+                      ],
+                      "ok": true
+                    },
+                    {
+                      "pid": 633301,
+                      "tid": 633311,
+                      "start_ticks": 19084935,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        6
+                      ],
+                      "ok": true
+                    }
+                  ],
+                  "mismatches": []
+                }
+              }
+            },
+            {
+              "kind": "agent",
+              "label": "4",
+              "pid": 633305,
+              "start_ticks": 19084930,
+              "expected_cpus": [
+                2,
+                4
+              ],
+              "roles": {
+                "agent": {
+                  "observed_threads": 33,
+                  "observed_processes": 1,
+                  "checks": 1185,
+                  "invalid_checks": 0,
+                  "policy_counts": {
+                    "0": 1185
+                  },
+                  "examples": [
+                    {
+                      "pid": 633305,
+                      "tid": 633305,
+                      "start_ticks": 19084930,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        2,
+                        4
+                      ],
+                      "ok": true
+                    },
+                    {
+                      "pid": 633305,
+                      "tid": 633320,
+                      "start_ticks": 19084937,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        2,
+                        4
+                      ],
+                      "ok": true
+                    }
+                  ],
+                  "mismatches": []
+                },
+                "tool": {
+                  "observed_threads": 14,
+                  "observed_processes": 14,
+                  "checks": 14,
+                  "invalid_checks": 0,
+                  "policy_counts": {
+                    "0": 14
+                  },
+                  "examples": [
+                    {
+                      "pid": 633563,
+                      "tid": 633563,
+                      "start_ticks": 19084970,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        2,
+                        4
+                      ],
+                      "ok": true
+                    },
+                    {
+                      "pid": 633627,
+                      "tid": 633627,
+                      "start_ticks": 19084976,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        2,
+                        4
+                      ],
+                      "ok": true
+                    }
+                  ],
+                  "mismatches": []
+                },
+                "helper": {
+                  "observed_threads": 118,
+                  "observed_processes": 118,
+                  "checks": 118,
+                  "invalid_checks": 0,
+                  "policy_counts": {
+                    "0": 118
+                  },
+                  "examples": [
+                    {
+                      "pid": 633629,
+                      "tid": 633629,
+                      "start_ticks": 19084976,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        2,
+                        4
+                      ],
+                      "ok": true
+                    },
+                    {
+                      "pid": 633767,
+                      "tid": 633767,
+                      "start_ticks": 19084995,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        2,
+                        4
+                      ],
+                      "ok": true
+                    }
+                  ],
+                  "mismatches": []
+                }
+              }
+            },
+            {
+              "kind": "service",
+              "label": "relay-4",
+              "pid": 633303,
+              "start_ticks": 19084877,
+              "expected_cpus": [
+                8
+              ],
+              "roles": {
+                "service": {
+                  "observed_threads": 1,
+                  "observed_processes": 1,
+                  "checks": 86,
+                  "invalid_checks": 0,
+                  "policy_counts": {
+                    "0": 86
+                  },
+                  "examples": [
+                    {
+                      "pid": 633303,
+                      "tid": 633303,
+                      "start_ticks": 19084877,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        8
+                      ],
+                      "ok": true
+                    },
+                    {
+                      "pid": 633303,
+                      "tid": 633303,
+                      "start_ticks": 19084877,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        8
+                      ],
+                      "ok": true
+                    }
+                  ],
+                  "mismatches": []
+                }
+              }
+            },
+            {
+              "kind": "service",
+              "label": "measurement-4",
+              "pid": 633304,
+              "start_ticks": 19084899,
+              "expected_cpus": [
+                8
+              ],
+              "roles": {
+                "service": {
+                  "observed_threads": 2,
+                  "observed_processes": 1,
+                  "checks": 106,
+                  "invalid_checks": 0,
+                  "policy_counts": {
+                    "0": 106
+                  },
+                  "examples": [
+                    {
+                      "pid": 633304,
+                      "tid": 633304,
+                      "start_ticks": 19084899,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        8
+                      ],
+                      "ok": true
+                    },
+                    {
+                      "pid": 633304,
+                      "tid": 633312,
+                      "start_ticks": 19084935,
+                      "policy": 0,
+                      "ext_enabled": 0,
+                      "affinity": [
+                        8
+                      ],
+                      "ok": true
+                    }
+                  ],
+                  "mismatches": []
+                }
+              }
+            }
+          ],
+          "external_tool_observed": true,
+          "coverage": "Sampled live thread lifetimes; short-lived children may be missed.",
+          "ok": true
+        },
+        "ok": true
+      },
+      "background": [],
+      "trial_id": "cal-natural_two",
+      "policy": "B1",
+      "composition": "mixed",
+      "attempt": 1,
+      "setting": "natural_two",
+      "workload_cpus": [
+        2,
+        4
+      ],
+      "workers": 0
+    }
+  ]
+}

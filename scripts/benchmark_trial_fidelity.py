@@ -16,13 +16,15 @@ FLUSH_P95_NS = 10_000_000
 BOUNDARY_FLOOR_NS = 100_000_000
 
 
-def verify_grade(instance, grade):
+def verify_grade(instance, grade, *, evaluation=None):
     inventory, candidate = candidate_row(instance)
     image, grader = grading_pins(inventory, candidate)
     expected = {"instance_id": instance, "status": "accepted", "base_commit": candidate["base_commit"],
                 "dataset_revision": inventory["revision"], "grader_commit": grader["commit"],
                 "image_manifest": image["platform_manifest_digest"]}
     require(all(grade.get(k) == v for k, v in expected.items()), "grade differs from benchmark pins")
+    require("grade_method" not in grade or evaluation is not None,
+            "original native verification requires a fresh official grade")
     require(integer(grade.get("patch_bytes"), 1) and SHA256.fullmatch(grade["patch_sha256"])
             and re.fullmatch(r"pilot-[0-9a-f]{32}", grade["official_run_id"]), "missing official grade identity")
     for group in ("FAIL_TO_PASS", "PASS_TO_PASS"):
@@ -32,16 +34,39 @@ def verify_grade(instance, grade):
                 "independent benchmark tests did not pass")
 
 
-def verify_client(client, hooks, exchanges):
+def client_placement(client, evaluation):
+    """Only the trusted evaluator, never a client receipt, supplies a changed placement."""
+    if evaluation is None:
+        return 0, [client["cpu"]]
+    require(isinstance(evaluation, dict) and set(evaluation) == {"policy", "cpus", "service_cpu"},
+            "invalid trusted evaluation placement")
+    policy, cpus, service = (evaluation[k] for k in ("policy", "cpus", "service_cpu"))
+    require(integer(policy) and policy in (0, 7) and type(cpus) is tuple and cpus
+            and all(integer(cpu) for cpu in cpus) and tuple(sorted(set(cpus))) == cpus
+            and integer(service) and service not in cpus, "invalid trusted evaluation CPU set or policy")
+    affinity = list(cpus)
+    require(integer(client.get("cpu")) and client["cpu"] == cpus[0]
+            and observed_placement(client, policy, affinity), "evaluated client placement differs")
+    return policy, affinity
+
+
+def observed_placement(row, policy, affinity):
+    observed = row.get("affinity")
+    return (integer(row.get("policy")) and row["policy"] == policy and isinstance(observed, list)
+            and all(integer(v) for v in observed) and observed == affinity)
+
+
+def verify_client(client, hooks, exchanges, *, evaluation=None):
     uid, pid, cpu = (client[k] for k in ("uid", "pid", "cpu"))
+    policy, affinity = client_placement(client, evaluation)
     require(client.get("ok") is True and client["returncode"] == 0 and client["timed_out"] is False
-            and integer(uid, 1) and integer(pid, 1) and integer(cpu) and client["policy"] == 0
+            and integer(uid, 1) and integer(pid, 1) and integer(cpu) and client["policy"] == policy
             and (client["model"], client["effort"], client["mode"]) == (MODEL, "medium", "standard")
             and SHA256.fullmatch(client["codex_sha256"]), "invalid native execution identity or status")
     rows = read_jsonl(hooks)
     require(all(row.get("uid") == row.get("euid") == uid
                 and (row.get("nearest_codex_ancestor") or {}).get("pid") == pid
-                and row.get("affinity") == [cpu] and row.get("policy") == 0 for row in rows),
+                and observed_placement(row, policy, affinity) for row in rows),
             "hook identity differs from native execution")
     events, tools, models, _ = _hook_sequence(rows, client["started_ns"], client["finished_ns"])
     require(client["events"] == events and client["model_requests"] == len(models)
@@ -72,11 +97,11 @@ def verify_usage(exchanges, rows):
     return dict(totals, response_models=sorted(models))
 
 
-def stage(instance, exchanges, mode, journal, client, hooks, grade):
-    verify_grade(instance, grade)
-    verify_client(client, hooks, exchanges)
+def stage(instance, exchanges, mode, journal, client, hooks, grade, *, evaluation=None):
+    verify_grade(instance, grade, evaluation=evaluation)
+    verify_client(client, hooks, exchanges, evaluation=evaluation)
     verify_profile(instance, client)
-    return verify_relay(instance, exchanges, mode, journal, client)
+    return verify_relay(instance, exchanges, mode, journal, client, evaluation=evaluation)
 
 
 def verify_profile(instance, client):
@@ -87,10 +112,19 @@ def verify_profile(instance, client):
         require(client["workflow_profile"] == "foreground-shell-v2", "unknown benchmark workflow profile")
 
 
-def verify_relay(instance, exchanges, mode, journal, client):
+def verify_relay(instance, exchanges, mode, journal, client, *, evaluation=None):
     """Verify tape and transport independently of local tool accounting completeness."""
     rows = read_jsonl(journal)
     start, end = rows[0], rows[-1]
+    evidence = {"initial_git_enrichment", "patch_display_order", "patch_observed_signature",
+                "patch_observed_components", "patch_observed_sha256"}
+    require(evaluation is not None or all(evidence.isdisjoint(row) for row in rows),
+            "evaluation-only observations in historical trial")
+    if evaluation is not None:
+        affinity = [evaluation["service_cpu"]]
+        require(mode == "replay" and all(row.get("cpu_affinity") == affinity
+                and all(integer(cpu) for cpu in row["cpu_affinity"]) for row in rows),
+                "evaluated relay CPU differs")
     expected_source = "tape" if mode == "replay" else "openai_responses_api"
     require(start.get("source") == expected_source and start.get("instance") == instance
             and start.get("model") == MODEL and start.get("effort") == "medium"
@@ -123,13 +157,15 @@ def verify_record(instance, tape_path, *, record_journal, record_client, record_
 
 
 def verify_pair(instance, tape_path, *, record_journal, replay_journal, record_client, replay_client,
-                record_hooks, replay_hooks, record_grade, replay_grade):
+                record_hooks, replay_hooks, record_grade, replay_grade, evaluation=None):
     exchanges, recording_sha256 = read_tape_with_digest(tape_path, instance)
     recorded, usage = stage(instance, exchanges, "record", record_journal, record_client, record_hooks, record_grade)
-    replayed, _ = stage(instance, exchanges, "replay", replay_journal, replay_client, replay_hooks, replay_grade)
-    require(all(record_client[k] == replay_client[k] for k in ("codex_sha256", "uid", "cpu", "command_sha256",
+    replayed, _ = stage(instance, exchanges, "replay", replay_journal, replay_client, replay_hooks, replay_grade,
+                        evaluation=evaluation)
+    require(all(record_client[k] == replay_client[k] for k in ("codex_sha256", "uid", "command_sha256",
                                                                "events")), "native binary, CPU or decisions changed")
-    verify_pair_context(record_client, replay_client, recorded, replayed, record_grade, replay_grade)
+    placement = verify_pair_context(record_client, replay_client, recorded, replayed, record_grade, replay_grade,
+                                    evaluation=evaluation, tape_sha256=recording_sha256)
     outcomes = list(zip(record_client["outcomes"], replay_client["outcomes"], strict=True))
     require(all(a["exit_code"] == b["exit_code"] for a, b in outcomes), "actual command exit codes changed")
     return {"ok": True, "instance_id": instance, "recording_sha256": recording_sha256,
@@ -137,19 +173,37 @@ def verify_pair(instance, tape_path, *, record_journal, replay_journal, record_c
             "matching_tool_calls": len(outcomes), "matching_exit_codes": len(outcomes),
             "matching_raw_output_digests": sum(a["output_sha256"] == b["output_sha256"] for a, b in outcomes),
             "matching_patch": True, "independent_grades": 2, "replay_outbound_requests": 0, "usage": usage,
-            **verify_stream_pair(recorded, replayed)}
+            **placement, **verify_stream_pair(recorded, replayed)}
 
 
-def verify_pair_context(record_client, replay_client, recorded, replayed, record_grade, replay_grade):
+def verify_pair_context(record_client, replay_client, recorded, replayed, record_grade, replay_grade,
+                        *, evaluation=None, tape_sha256=None):
     require(all(record_client.get(k) == replay_client.get(k) for k in ("runtime_image", "workflow_profile")),
             "native dependency environment or workflow profile changed")
     require((record_client["pid"], record_client["started_ns"]) != (replay_client["pid"], replay_client["started_ns"])
             and (recorded["server_pid"], recorded["server_start_ticks"]) !=
-                (replayed["server_pid"], replayed["server_start_ticks"])
-            and recorded["cpu_affinity"] == replayed["cpu_affinity"], "distinct equivalent sessions required")
+                (replayed["server_pid"], replayed["server_start_ticks"]), "distinct equivalent sessions required")
     require(record_grade["official_run_id"] != replay_grade["official_run_id"]
             and all(record_grade[k] == replay_grade[k] for k in ("patch_sha256", "patch_bytes", "tests")),
             "independent replay grade or final patch differs")
+    if evaluation is None:
+        require(record_client["cpu"] == replay_client["cpu"] and recorded["cpu_affinity"] == replayed["cpu_affinity"],
+                "native or relay CPU differs")
+        return {}
+    # verify_stream already checked this relay's affinity at startup, on every exchange, and at shutdown.
+    require(replayed["cpu_affinity"] == [evaluation["service_cpu"]], "evaluated relay CPU differs")
+    evidence = dict(evaluated_policy=evaluation["policy"], evaluated_workload_cpus=list(evaluation["cpus"]),
+                    evaluated_service_cpu=evaluation["service_cpu"])
+    if "grade_method" in replay_grade:
+        from benchmark_e2e_grade import METHOD
+        ids = {"record": record_grade["official_run_id"], "replay": replay_grade["official_run_id"]}
+        require(replay_grade["grade_method"] == METHOD and replay_grade.get("grading_tests_rerun") is False
+                and replay_grade.get("prior_official_run_ids") == ids
+                and isinstance(tape_sha256, str) and SHA256.fullmatch(tape_sha256)
+                and replay_grade.get("recording_sha256") == tape_sha256,
+                "cached correctness evidence differs from the frozen recording or official grades")
+        evidence.update(grade_method=METHOD, prior_official_run_ids=ids, grading_tests_rerun=False)
+    return evidence
 
 
 def verify_stream_pair(recorded, replayed):

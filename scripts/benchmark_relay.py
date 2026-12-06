@@ -6,6 +6,7 @@ from http.server import HTTPServer
 import json
 import os
 from pathlib import Path
+import re
 import secrets
 import signal
 import time
@@ -83,6 +84,8 @@ class BenchmarkSession(Session):
         # The isolated recorder has no need to traverse the client's checkout.
         self.workspace = str(args.workspace)
         self.workload = args.instance
+        self.initial_git_head = getattr(args, "initial_git_head", None)
+        self.tape_sha256 = None
         self.journal = journal
         self.count = self.errors = self.hosted_post_attempts = 0
         self.exchanges = []
@@ -106,6 +109,7 @@ class BenchmarkSession(Session):
             self.api_budget = RelayBudget(args.api_budget_ledger_fd, args.phase)
         else:
             self.exchanges, tape_hash = read_tape_with_digest(self.path, self.workload, workflow_profile=self.workflow_profile)
+            self.tape_sha256 = tape_hash
             fd = getattr(args, "listing_proof_fd", None)
             if fd is not None:
                 from benchmark_listing_match import load_listing_proof
@@ -225,6 +229,7 @@ def main(argv=None):
     parser.add_argument("--record-journal-fd", type=int)
     parser.add_argument("--phase", choices=("feasibility", "screening"), default="feasibility")
     parser.add_argument("--workflow-profile", choices=("legacy", PRACTICAL_PROFILE), default="legacy")
+    parser.add_argument("--initial-git-head", help="EEVDF/evaluation supervisor's verified clean initial checkout")
     parser.add_argument("--retain-tool-results", action="store_true",
                         help="retain bounded local tool-result evidence in this recording directory")
     args = parser.parse_args(argv)
@@ -242,6 +247,9 @@ def main(argv=None):
         parser.error("tool-result retention requires a fresh native recording")
     if not INSTANCE.fullmatch(args.instance):
         parser.error("invalid SWE-bench instance ID")
+    if args.initial_git_head is not None and (args.mode != "replay" or args.workflow_profile != PRACTICAL_PROFILE
+            or not re.fullmatch("[0-9a-f]{40}", args.initial_git_head)):
+        parser.error("initial checkout metadata requires offline native evaluation")
     if not args.workspace.is_absolute():
         parser.error("provide the absolute workspace path used by native Codex")
     if not 1 <= args.max_requests <= MAX_EXCHANGES:

@@ -6,9 +6,11 @@ import json
 import os
 from pathlib import Path
 from contextlib import nullcontext
+from dataclasses import dataclass
 import pwd
 import re
 import shlex
+import socket
 import stat
 import subprocess
 import sys
@@ -46,6 +48,40 @@ FOREGROUND_PROMPT = (
 )
 # The native exec handler intercepts bare patch text and a patch heredoc, optionally after cd.
 PATCH_COMMAND = re.compile(r"^\s*(?:cd\s+[^\n;&|]+?\s*&&\s*)?(?:apply_patch|applypatch)(?=[\s<]|$)")
+
+
+@dataclass(frozen=True)
+class EvaluationPlacement:
+    """An offline trial's native launch channel, workload CPUs and selected scheduler."""
+
+    fd: int
+    policy: str
+    cpus: tuple[int, ...]
+    runtime_socket: str | None = None
+
+    def __post_init__(self):
+        if (self.policy not in ("B1", "B2", "B3") or type(self.fd) is not int or self.fd < 3
+                or not isinstance(self.cpus, tuple) or not self.cpus
+                or any(type(cpu) is not int or cpu < 0 for cpu in self.cpus)
+                or tuple(sorted(set(self.cpus))) != self.cpus):
+            raise ValueError("invalid evaluation placement")
+        if (self.policy == "B1") != (self.runtime_socket is None):
+            raise ValueError("runtime socket required only for custom schedulers")
+        if self.runtime_socket is not None:
+            path = Path(self.runtime_socket)
+            if not path.is_absolute() or path != path.resolve(strict=True) or not path.is_socket():
+                raise ValueError("invalid evaluation runtime socket")
+        if not stat.S_ISSOCK(os.fstat(self.fd).st_mode):
+            raise ValueError("invalid evaluation launch channel")
+        with socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET, 0, fileno=os.dup(self.fd)) as channel:
+            if (channel.getsockopt(socket.SOL_SOCKET, socket.SO_DOMAIN) != socket.AF_UNIX or
+                    channel.getsockopt(socket.SOL_SOCKET, socket.SO_TYPE) != socket.SOCK_SEQPACKET):
+                raise ValueError("invalid evaluation launch channel")
+            channel.getpeername()
+
+    @property
+    def scheduling_class(self):
+        return os.SCHED_OTHER if self.policy == "B1" else 7
 
 
 def mark_ineligible(directory, reason):
@@ -231,7 +267,8 @@ def workflow_counts(rows, output):
     return counts
 
 
-def run_client(*, workspace, prompt, endpoint, codex, cpu, run_dir, timeout=1200, runtime=None, instance=None, profile="legacy", native_home_layout=None):
+def run_client(*, workspace, prompt, endpoint, codex, cpu, run_dir, timeout=1200, runtime=None, instance=None,
+               profile="legacy", native_home_layout=None, evaluation=None):
     """Launch a single restored trial. An external controller owns the relay and independent grading."""
     from benchmark_metrics import summarize
     from replay_local_checks import _hook_sequence
@@ -252,12 +289,22 @@ def run_client(*, workspace, prompt, endpoint, codex, cpu, run_dir, timeout=1200
         from benchmark_native_session import RESTRICTIONS as native_restrictions
         # The stable prompt builder serves old recordings. Replace its shell-only suffix for this profile.
         prompt = prompt.removesuffix(RESTRICTIONS).rstrip() + "\n\n" + native_restrictions
-    if os.geteuid() == 0 or os.getuid() != os.geteuid() or cpu not in os.sched_getaffinity(0):
+    if evaluation is not None and (not isinstance(evaluation, EvaluationPlacement) or
+            profile != NATIVE_PROFILE or native_home_layout != STABLE_NATIVE_HOME_LAYOUT or
+            cpu != evaluation.cpus[0]):
+        raise ValueError("evaluation requires frozen native workflow and matching representative CPU")
+    if (os.geteuid() == 0 or os.getuid() != os.geteuid() or
+            (evaluation is None and cpu not in os.sched_getaffinity(0))):
         raise ValueError("expected an unprivileged Linux user and an available CPU")
     if type(timeout) is not int or not 1 <= timeout <= 3600:
         raise ValueError("invalid native timeout")
     ext_state = Path("/sys/kernel/sched_ext/state")
-    if ext_state.exists() and ext_state.read_text().strip() != "disabled":
+    if evaluation is not None:
+        from benchmark_e2e_observe import scheduler_matches, scheduler_state
+        actual = scheduler_state()
+        if not scheduler_matches(actual, actual, evaluation.policy):
+            raise ValueError("unexpected evaluation scheduler")
+    elif ext_state.exists() and ext_state.read_text().strip() != "disabled":
         raise ValueError("EEVDF measurement requires sched_ext disabled")
     endpoint = model_endpoint(endpoint)
     port = urlsplit(endpoint).port
@@ -295,6 +342,16 @@ def run_client(*, workspace, prompt, endpoint, codex, cpu, run_dir, timeout=1200
         executable_digest = hashlib.file_digest(binary, "sha256").hexdigest()
     environment = {"codex_sha256": executable_digest, "model": MODEL, "effort": "medium", "mode": "standard", "uid": os.getuid(),
                    "cpu": cpu, "policy": os.SCHED_OTHER}
+    if evaluation is not None:
+        environment.update(affinity=list(evaluation.cpus), policy=evaluation.scheduling_class)
+        if evaluation.runtime_socket is not None:
+            # The trusted hooks already read this private guard state. Its contents
+            # are outside the model's filesystem grants and native command line.
+            state = hooks.initial_state()
+            state["evaluation_runtime_socket"] = evaluation.runtime_socket
+            with (run_dir / "guard-state.json").open("x", encoding="utf-8") as guard:
+                os.fchmod(guard.fileno(), 0o600)
+                json.dump(state, guard)
     if profile == FOREGROUND_PROFILE:
         environment["workflow_profile"] = profile
     if runtime_image is not None:
@@ -307,8 +364,9 @@ def run_client(*, workspace, prompt, endpoint, codex, cpu, run_dir, timeout=1200
             environment["native_home_layout"] = native_home_layout
         with (stable_native_home(workspace) if native_home_layout else nullcontext(home / ".codex")) as codex_home:
             env["CODEX_HOME"] = str(codex_home)
+            launch = {"evaluation_fd": evaluation.fd} if evaluation is not None else {}
             return execute(command=command, workspace=workspace, prompt=prompt, run_dir=run_dir, env=env,
-                           restrict=restrict, timeout=timeout, environment=environment)
+                           restrict=restrict, timeout=timeout, environment=environment, **launch)
     with tempfile.TemporaryFile(dir=run_dir) as output:
         started = time.monotonic_ns()
         process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=output, stderr=subprocess.DEVNULL,

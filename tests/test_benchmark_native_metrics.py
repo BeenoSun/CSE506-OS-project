@@ -64,6 +64,27 @@ def patch_trace(with_opening=False):
 
 
 class NativePhaseMetricsTests(unittest.TestCase):
+    def test_capacity_tracks_verified_evaluation_mask_only(self):
+        hooks, items = patch_trace()
+        # The measured local window is 140 ms with a 10 ms sampling tick.
+        # 180 ms of service requires more than one core; 301 ms exceeds two.
+        for row in hooks:
+            row["affinity"] = [2, 4]
+        items[1]["native_cpu"]["cpu_ns"] = 190 * MS
+        for row, total in zip(hooks[2:], (240, 300, 310)):
+            row["native_cpu"]["cpu_ns"] = total * MS
+        checked = metrics.summarize_rows(hooks, items, START, END, evaluation_cpus=(2, 4))
+        self.assertEqual(checked["tool_cpu_ns"], 180 * MS)
+        with self.assertRaisesRegex(ValueError, "CPU capacity"):
+            metrics.summarize_rows(hooks, items, START, END)
+        hooks[0]["affinity"] = [2]
+        with self.assertRaisesRegex(ValueError, "hook affinity"):
+            metrics.summarize_rows(hooks, items, START, END, evaluation_cpus=(2, 4))
+        hooks[0]["affinity"] = [2, 4]
+        hooks[2]["native_cpu"]["cpu_ns"] = 361 * MS
+        with self.assertRaisesRegex(ValueError, "CPU capacity"):
+            metrics.summarize_rows(hooks, items, START, END, evaluation_cpus=(2, 4))
+
     def test_patch_with_and_without_shell_opening(self):
         for opened in (False, True):
             with self.subTest(intercepted_shell=opened):

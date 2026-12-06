@@ -107,6 +107,29 @@ class BenchmarkDiagnosticsTests(unittest.TestCase):
         self.assertEqual(result["outbound_post_attempts"], 0)
         self.assertNotIn(MARKER, json.dumps(result))
 
+    def test_e2e_breakdown_exposes_only_reviewed_values(self):
+        exchange = {"type": "exchange", "mode": "replay", "initial_git_enrichment": {MARKER: MARKER},
+                    "patch_display_order": {MARKER: MARKER}}
+        error = {"type": "divergence", "mode": "replay", "reason": "request_signature_mismatch",
+                 "initial_git_check": "git_projection_matched_unreviewed_shape", "initial_git_unknown_key_count": 1,
+                 "initial_git_unreviewed_known_fields": ["turn_trigger", MARKER],
+                 "patch_display_diagnostic": {"input_index": 21, "item_kind": "custom_tool_call_output",
+                                            "wrapper_kind": MARKER, "verified_success_paths": 123,
+                                            "matching_display_orders": True, "retained_order_equal": False,
+                                            "retained_nonpath_bytes_equal": MARKER, MARKER: MARKER}}
+        self.write({**START, "mode": "replay", "source": "tape"}, exchange, error,
+                   {**summary(1, 1, 0), "mode": "replay"})
+        result = relay_diagnostics(self.path)
+        self.assertEqual(result["journal_status"], "complete")
+        self.assertEqual(result["patch_display_diagnostic"], {"input_index": 21, "item_kind": "custom_tool_call_output",
+                                                              "retained_order_equal": False})
+        self.assertEqual(result["initial_git_unreviewed_known_fields"], ["turn_trigger"])
+        for field in ("initial_git_diagnostic_count", "patch_display_diagnostic_count",
+                      "initial_git_unknown_key_count", "relay_initial_git_matched_exchanges",
+                      "relay_patch_display_matched_exchanges"):
+            self.assertEqual(result[field], 1)
+        self.assertNotIn(MARKER, json.dumps(result))
+
     def test_signature_differences_bound_unique_output_and_ignore_other_divergence_reasons(self):
         fields = [f"input[{i}]" for i in range(MAX_SIGNATURE_LABELS + 1)] + ["input[0]"]
         error = {"type": "divergence", "mode": "replay", "reason": "request_signature_mismatch", "fields": fields}

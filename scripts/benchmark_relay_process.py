@@ -88,13 +88,16 @@ def _ready(directory, process, uid, cpu):
 @contextmanager
 def running_relay(mode, candidate, workspace, private, tape, relay_uid, cpu, max_requests,
                   phase, ledger_path, *, scripts_dir=None, workflow_profile=None, retain_tool_results=False,
-                  listing_proof=None, compare_retained_directories=False):
+                  listing_proof=None, compare_retained_directories=False, initial_git_head=None):
     """Yield a live loopback endpoint. After exit the handle contains its final status.
 
     The supervisor supplies only descriptor numbers in recorder argv, closes its
     copies before starting Codex, and never opens the key or ledger for replay.
     """
     workspace, private, tape = map(Path, (workspace, private, tape))
+    if initial_git_head is not None and (mode != "replay" or workflow_profile != NATIVE_PROFILE
+            or not isinstance(initial_git_head, str) or not re.fullmatch("[0-9a-f]{40}", initial_git_head)):
+        raise RelayProcessError("invalid_evaluation_initial_checkout")
     if compare_retained_directories and (mode != "replay" or workflow_profile != NATIVE_PROFILE):
         raise RelayProcessError("invalid_replay_directory_evidence")
     if listing_proof is not None and (mode != "replay" or workflow_profile != NATIVE_PROFILE
@@ -131,6 +134,8 @@ def running_relay(mode, candidate, workspace, private, tape, relay_uid, cpu, max
                "--max-requests", str(max_requests), "--phase", phase]
     if workflow_profile is not None:
         command.extend(("--workflow-profile", workflow_profile))
+    if initial_git_head is not None:
+        command.extend(("--initial-git-head", initial_git_head))
     if retain_tool_results:
         command.append("--retain-tool-results")
     with ExitStack() as scope:

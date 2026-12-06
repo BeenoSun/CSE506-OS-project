@@ -1,0 +1,781 @@
+{
+  "compositions": [
+    "tool_only",
+    "transition_only",
+    "mixed"
+  ],
+  "contention_levels": [
+    "low",
+    "high"
+  ],
+  "policies": [
+    "B1",
+    "B2",
+    "B3"
+  ],
+  "trials": [
+    {
+      "order": 1,
+      "trial_id": "r1-tool_only-low-B1",
+      "composition": "tool_only",
+      "contention": "low",
+      "policy": "B1",
+      "repetition": 1,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 2,
+      "trial_id": "r1-tool_only-low-B2",
+      "composition": "tool_only",
+      "contention": "low",
+      "policy": "B2",
+      "repetition": 1,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 3,
+      "trial_id": "r1-tool_only-low-B3",
+      "composition": "tool_only",
+      "contention": "low",
+      "policy": "B3",
+      "repetition": 1,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 4,
+      "trial_id": "r1-transition_only-high-B3",
+      "composition": "transition_only",
+      "contention": "high",
+      "policy": "B3",
+      "repetition": 1,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 5,
+      "trial_id": "r1-transition_only-high-B2",
+      "composition": "transition_only",
+      "contention": "high",
+      "policy": "B2",
+      "repetition": 1,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 6,
+      "trial_id": "r1-transition_only-high-B1",
+      "composition": "transition_only",
+      "contention": "high",
+      "policy": "B1",
+      "repetition": 1,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 7,
+      "trial_id": "r1-mixed-low-B2",
+      "composition": "mixed",
+      "contention": "low",
+      "policy": "B2",
+      "repetition": 1,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 8,
+      "trial_id": "r1-mixed-low-B3",
+      "composition": "mixed",
+      "contention": "low",
+      "policy": "B3",
+      "repetition": 1,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 9,
+      "trial_id": "r1-mixed-low-B1",
+      "composition": "mixed",
+      "contention": "low",
+      "policy": "B1",
+      "repetition": 1,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 10,
+      "trial_id": "r1-tool_only-high-B2",
+      "composition": "tool_only",
+      "contention": "high",
+      "policy": "B2",
+      "repetition": 1,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 11,
+      "trial_id": "r1-tool_only-high-B1",
+      "composition": "tool_only",
+      "contention": "high",
+      "policy": "B1",
+      "repetition": 1,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 12,
+      "trial_id": "r1-tool_only-high-B3",
+      "composition": "tool_only",
+      "contention": "high",
+      "policy": "B3",
+      "repetition": 1,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 13,
+      "trial_id": "r1-transition_only-low-B3",
+      "composition": "transition_only",
+      "contention": "low",
+      "policy": "B3",
+      "repetition": 1,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 14,
+      "trial_id": "r1-transition_only-low-B1",
+      "composition": "transition_only",
+      "contention": "low",
+      "policy": "B1",
+      "repetition": 1,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 15,
+      "trial_id": "r1-transition_only-low-B2",
+      "composition": "transition_only",
+      "contention": "low",
+      "policy": "B2",
+      "repetition": 1,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 16,
+      "trial_id": "r1-mixed-high-B1",
+      "composition": "mixed",
+      "contention": "high",
+      "policy": "B1",
+      "repetition": 1,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 17,
+      "trial_id": "r1-mixed-high-B3",
+      "composition": "mixed",
+      "contention": "high",
+      "policy": "B3",
+      "repetition": 1,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 18,
+      "trial_id": "r1-mixed-high-B2",
+      "composition": "mixed",
+      "contention": "high",
+      "policy": "B2",
+      "repetition": 1,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 19,
+      "trial_id": "r2-mixed-low-B3",
+      "composition": "mixed",
+      "contention": "low",
+      "policy": "B3",
+      "repetition": 2,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 20,
+      "trial_id": "r2-mixed-low-B1",
+      "composition": "mixed",
+      "contention": "low",
+      "policy": "B1",
+      "repetition": 2,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 21,
+      "trial_id": "r2-mixed-low-B2",
+      "composition": "mixed",
+      "contention": "low",
+      "policy": "B2",
+      "repetition": 2,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 22,
+      "trial_id": "r2-tool_only-high-B1",
+      "composition": "tool_only",
+      "contention": "high",
+      "policy": "B1",
+      "repetition": 2,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 23,
+      "trial_id": "r2-tool_only-high-B3",
+      "composition": "tool_only",
+      "contention": "high",
+      "policy": "B3",
+      "repetition": 2,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 24,
+      "trial_id": "r2-tool_only-high-B2",
+      "composition": "tool_only",
+      "contention": "high",
+      "policy": "B2",
+      "repetition": 2,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 25,
+      "trial_id": "r2-transition_only-low-B1",
+      "composition": "transition_only",
+      "contention": "low",
+      "policy": "B1",
+      "repetition": 2,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 26,
+      "trial_id": "r2-transition_only-low-B2",
+      "composition": "transition_only",
+      "contention": "low",
+      "policy": "B2",
+      "repetition": 2,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 27,
+      "trial_id": "r2-transition_only-low-B3",
+      "composition": "transition_only",
+      "contention": "low",
+      "policy": "B3",
+      "repetition": 2,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 28,
+      "trial_id": "r2-mixed-high-B3",
+      "composition": "mixed",
+      "contention": "high",
+      "policy": "B3",
+      "repetition": 2,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 29,
+      "trial_id": "r2-mixed-high-B2",
+      "composition": "mixed",
+      "contention": "high",
+      "policy": "B2",
+      "repetition": 2,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 30,
+      "trial_id": "r2-mixed-high-B1",
+      "composition": "mixed",
+      "contention": "high",
+      "policy": "B1",
+      "repetition": 2,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 31,
+      "trial_id": "r2-tool_only-low-B2",
+      "composition": "tool_only",
+      "contention": "low",
+      "policy": "B2",
+      "repetition": 2,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 32,
+      "trial_id": "r2-tool_only-low-B3",
+      "composition": "tool_only",
+      "contention": "low",
+      "policy": "B3",
+      "repetition": 2,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 33,
+      "trial_id": "r2-tool_only-low-B1",
+      "composition": "tool_only",
+      "contention": "low",
+      "policy": "B1",
+      "repetition": 2,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 34,
+      "trial_id": "r2-transition_only-high-B2",
+      "composition": "transition_only",
+      "contention": "high",
+      "policy": "B2",
+      "repetition": 2,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 35,
+      "trial_id": "r2-transition_only-high-B1",
+      "composition": "transition_only",
+      "contention": "high",
+      "policy": "B1",
+      "repetition": 2,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 36,
+      "trial_id": "r2-transition_only-high-B3",
+      "composition": "transition_only",
+      "contention": "high",
+      "policy": "B3",
+      "repetition": 2,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 37,
+      "trial_id": "r3-transition_only-low-B2",
+      "composition": "transition_only",
+      "contention": "low",
+      "policy": "B2",
+      "repetition": 3,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 38,
+      "trial_id": "r3-transition_only-low-B3",
+      "composition": "transition_only",
+      "contention": "low",
+      "policy": "B3",
+      "repetition": 3,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 39,
+      "trial_id": "r3-transition_only-low-B1",
+      "composition": "transition_only",
+      "contention": "low",
+      "policy": "B1",
+      "repetition": 3,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 40,
+      "trial_id": "r3-mixed-high-B2",
+      "composition": "mixed",
+      "contention": "high",
+      "policy": "B2",
+      "repetition": 3,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 41,
+      "trial_id": "r3-mixed-high-B1",
+      "composition": "mixed",
+      "contention": "high",
+      "policy": "B1",
+      "repetition": 3,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 42,
+      "trial_id": "r3-mixed-high-B3",
+      "composition": "mixed",
+      "contention": "high",
+      "policy": "B3",
+      "repetition": 3,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 43,
+      "trial_id": "r3-tool_only-low-B3",
+      "composition": "tool_only",
+      "contention": "low",
+      "policy": "B3",
+      "repetition": 3,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 44,
+      "trial_id": "r3-tool_only-low-B1",
+      "composition": "tool_only",
+      "contention": "low",
+      "policy": "B1",
+      "repetition": 3,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 45,
+      "trial_id": "r3-tool_only-low-B2",
+      "composition": "tool_only",
+      "contention": "low",
+      "policy": "B2",
+      "repetition": 3,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 46,
+      "trial_id": "r3-transition_only-high-B1",
+      "composition": "transition_only",
+      "contention": "high",
+      "policy": "B1",
+      "repetition": 3,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 47,
+      "trial_id": "r3-transition_only-high-B3",
+      "composition": "transition_only",
+      "contention": "high",
+      "policy": "B3",
+      "repetition": 3,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 48,
+      "trial_id": "r3-transition_only-high-B2",
+      "composition": "transition_only",
+      "contention": "high",
+      "policy": "B2",
+      "repetition": 3,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 49,
+      "trial_id": "r3-mixed-low-B1",
+      "composition": "mixed",
+      "contention": "low",
+      "policy": "B1",
+      "repetition": 3,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 50,
+      "trial_id": "r3-mixed-low-B2",
+      "composition": "mixed",
+      "contention": "low",
+      "policy": "B2",
+      "repetition": 3,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 51,
+      "trial_id": "r3-mixed-low-B3",
+      "composition": "mixed",
+      "contention": "low",
+      "policy": "B3",
+      "repetition": 3,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 52,
+      "trial_id": "r3-tool_only-high-B3",
+      "composition": "tool_only",
+      "contention": "high",
+      "policy": "B3",
+      "repetition": 3,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 53,
+      "trial_id": "r3-tool_only-high-B2",
+      "composition": "tool_only",
+      "contention": "high",
+      "policy": "B2",
+      "repetition": 3,
+      "status": "not_run",
+      "agents": []
+    },
+    {
+      "order": 54,
+      "trial_id": "r3-tool_only-high-B1",
+      "composition": "tool_only",
+      "contention": "high",
+      "policy": "B1",
+      "repetition": 3,
+      "status": "not_run",
+      "agents": []
+    }
+  ],
+  "individuals": [],
+  "makespans": [],
+  "summary": [
+    {
+      "composition": "tool_only",
+      "contention": "low",
+      "policy": "B1",
+      "trials_passed": 0,
+      "trials_failed": 0,
+      "trials_missing": 3,
+      "normalized_individual_n": 0,
+      "normalized_individual_geomean": null,
+      "normalized_makespan_n": 0,
+      "normalized_median_makespan": null
+    },
+    {
+      "composition": "tool_only",
+      "contention": "low",
+      "policy": "B2",
+      "trials_passed": 0,
+      "trials_failed": 0,
+      "trials_missing": 3,
+      "normalized_individual_n": 0,
+      "normalized_individual_geomean": null,
+      "normalized_makespan_n": 0,
+      "normalized_median_makespan": null
+    },
+    {
+      "composition": "tool_only",
+      "contention": "low",
+      "policy": "B3",
+      "trials_passed": 0,
+      "trials_failed": 0,
+      "trials_missing": 3,
+      "normalized_individual_n": 0,
+      "normalized_individual_geomean": null,
+      "normalized_makespan_n": 0,
+      "normalized_median_makespan": null
+    },
+    {
+      "composition": "tool_only",
+      "contention": "high",
+      "policy": "B1",
+      "trials_passed": 0,
+      "trials_failed": 0,
+      "trials_missing": 3,
+      "normalized_individual_n": 0,
+      "normalized_individual_geomean": null,
+      "normalized_makespan_n": 0,
+      "normalized_median_makespan": null
+    },
+    {
+      "composition": "tool_only",
+      "contention": "high",
+      "policy": "B2",
+      "trials_passed": 0,
+      "trials_failed": 0,
+      "trials_missing": 3,
+      "normalized_individual_n": 0,
+      "normalized_individual_geomean": null,
+      "normalized_makespan_n": 0,
+      "normalized_median_makespan": null
+    },
+    {
+      "composition": "tool_only",
+      "contention": "high",
+      "policy": "B3",
+      "trials_passed": 0,
+      "trials_failed": 0,
+      "trials_missing": 3,
+      "normalized_individual_n": 0,
+      "normalized_individual_geomean": null,
+      "normalized_makespan_n": 0,
+      "normalized_median_makespan": null
+    },
+    {
+      "composition": "transition_only",
+      "contention": "low",
+      "policy": "B1",
+      "trials_passed": 0,
+      "trials_failed": 0,
+      "trials_missing": 3,
+      "normalized_individual_n": 0,
+      "normalized_individual_geomean": null,
+      "normalized_makespan_n": 0,
+      "normalized_median_makespan": null
+    },
+    {
+      "composition": "transition_only",
+      "contention": "low",
+      "policy": "B2",
+      "trials_passed": 0,
+      "trials_failed": 0,
+      "trials_missing": 3,
+      "normalized_individual_n": 0,
+      "normalized_individual_geomean": null,
+      "normalized_makespan_n": 0,
+      "normalized_median_makespan": null
+    },
+    {
+      "composition": "transition_only",
+      "contention": "low",
+      "policy": "B3",
+      "trials_passed": 0,
+      "trials_failed": 0,
+      "trials_missing": 3,
+      "normalized_individual_n": 0,
+      "normalized_individual_geomean": null,
+      "normalized_makespan_n": 0,
+      "normalized_median_makespan": null
+    },
+    {
+      "composition": "transition_only",
+      "contention": "high",
+      "policy": "B1",
+      "trials_passed": 0,
+      "trials_failed": 0,
+      "trials_missing": 3,
+      "normalized_individual_n": 0,
+      "normalized_individual_geomean": null,
+      "normalized_makespan_n": 0,
+      "normalized_median_makespan": null
+    },
+    {
+      "composition": "transition_only",
+      "contention": "high",
+      "policy": "B2",
+      "trials_passed": 0,
+      "trials_failed": 0,
+      "trials_missing": 3,
+      "normalized_individual_n": 0,
+      "normalized_individual_geomean": null,
+      "normalized_makespan_n": 0,
+      "normalized_median_makespan": null
+    },
+    {
+      "composition": "transition_only",
+      "contention": "high",
+      "policy": "B3",
+      "trials_passed": 0,
+      "trials_failed": 0,
+      "trials_missing": 3,
+      "normalized_individual_n": 0,
+      "normalized_individual_geomean": null,
+      "normalized_makespan_n": 0,
+      "normalized_median_makespan": null
+    },
+    {
+      "composition": "mixed",
+      "contention": "low",
+      "policy": "B1",
+      "trials_passed": 0,
+      "trials_failed": 0,
+      "trials_missing": 3,
+      "normalized_individual_n": 0,
+      "normalized_individual_geomean": null,
+      "normalized_makespan_n": 0,
+      "normalized_median_makespan": null
+    },
+    {
+      "composition": "mixed",
+      "contention": "low",
+      "policy": "B2",
+      "trials_passed": 0,
+      "trials_failed": 0,
+      "trials_missing": 3,
+      "normalized_individual_n": 0,
+      "normalized_individual_geomean": null,
+      "normalized_makespan_n": 0,
+      "normalized_median_makespan": null
+    },
+    {
+      "composition": "mixed",
+      "contention": "low",
+      "policy": "B3",
+      "trials_passed": 0,
+      "trials_failed": 0,
+      "trials_missing": 3,
+      "normalized_individual_n": 0,
+      "normalized_individual_geomean": null,
+      "normalized_makespan_n": 0,
+      "normalized_median_makespan": null
+    },
+    {
+      "composition": "mixed",
+      "contention": "high",
+      "policy": "B1",
+      "trials_passed": 0,
+      "trials_failed": 0,
+      "trials_missing": 3,
+      "normalized_individual_n": 0,
+      "normalized_individual_geomean": null,
+      "normalized_makespan_n": 0,
+      "normalized_median_makespan": null
+    },
+    {
+      "composition": "mixed",
+      "contention": "high",
+      "policy": "B2",
+      "trials_passed": 0,
+      "trials_failed": 0,
+      "trials_missing": 3,
+      "normalized_individual_n": 0,
+      "normalized_individual_geomean": null,
+      "normalized_makespan_n": 0,
+      "normalized_median_makespan": null
+    },
+    {
+      "composition": "mixed",
+      "contention": "high",
+      "policy": "B3",
+      "trials_passed": 0,
+      "trials_failed": 0,
+      "trials_missing": 3,
+      "normalized_individual_n": 0,
+      "normalized_individual_geomean": null,
+      "normalized_makespan_n": 0,
+      "normalized_median_makespan": null
+    }
+  ],
+  "b1_individual_references": [],
+  "b1_makespan_references": [],
+  "source_snapshot_sha256": "ea07bfc210a629061cfdb9a832de46b1f419db7724a48fa1417d02b9066bd25b"
+}

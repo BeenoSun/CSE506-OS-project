@@ -8,8 +8,8 @@ import stat
 
 from benchmark_protocol import NATIVE_PROFILE, STABLE_NATIVE_HOME_LAYOUT
 from benchmark_tape import read_tape_with_digest
-from benchmark_trial_fidelity import (SHA256, verify_grade, verify_pair_context, verify_relay,
-                                      verify_stream_pair)
+from benchmark_trial_fidelity import (SHA256, client_placement, observed_placement, verify_grade,
+                                      verify_pair_context, verify_relay, verify_stream_pair)
 from replay_tape import frame_bytes
 from restricted_hook import digest
 from verify_real_demo import integer, read_jsonl, require
@@ -141,12 +141,13 @@ def bind_native_actions(groups, observed, hooks, errors, workspace=None):
     return counts, sequence
 
 
-def _native_evidence(exchanges, hooks_path, client):
+def _native_evidence(exchanges, hooks_path, client, *, evaluation=None):
     from benchmark_native_metrics import summarize_rows
     from benchmark_native_actions import execution_spans, validate_actions
     from benchmark_native_catalog import CATALOG_SHA256
+    policy, affinity = client_placement(client, evaluation)
     require(client.get("ok") is True and client["returncode"] == 0 and client["timed_out"] is False
-            and client["policy"] == 0 and integer(client["uid"], 1) and integer(client["pid"], 2)
+            and client["policy"] == policy and integer(client["uid"], 1) and integer(client["pid"], 2)
             and integer(client["cpu"]) and client.get("workflow_profile") == NATIVE_PROFILE
             and SHA256.fullmatch(client["codex_sha256"])
             and (client["model"], client["effort"], client["mode"]) == ("gpt-6.2-sol", "medium", "standard"),
@@ -169,14 +170,15 @@ def _native_evidence(exchanges, hooks_path, client):
                 and ancestor.get("pid") == client["pid"] and ancestor.get("exe") == "codex"
                 and integer(ancestor.get("start_ticks"), 1)
                 and ancestor["start_ticks"] == row["native_cpu"]["root_start_ticks"]
-                and row.get("policy") == 0 and row.get("affinity") == [client["cpu"]],
+                and observed_placement(row, policy, affinity),
                 "untrusted native hook identity or CPU")
     require(client["events"] == [row["event"] for row in hooks], "reported event sequence differs from native hooks")
     items = read_jsonl(Path(hooks_path).parent / "native-tools.jsonl")
     samples = [row["native_cpu"] for row in hooks + items]
     require(all(sample["root_pid"] == client["pid"] for sample in samples),
             "tool CPU samples belong to another client")
-    metrics = summarize_rows(hooks, items, client["started_ns"], client["finished_ns"])
+    metrics = summarize_rows(hooks, items, client["started_ns"], client["finished_ns"],
+                             evaluation_cpus=evaluation["cpus"] if evaluation is not None else None)
     checked = ("tool_cpu_ns", "wall_ns", "llm_to_tool", "tool_to_llm", "tool_calls", "shell_actions",
                "patch_actions", "measured_actions", "shell_cpu_ns", "patch_cpu_ns", "cpu_resolution_ns",
                "method", "accounting", "C", "F")
@@ -219,18 +221,18 @@ def executed_tool_groups(exchanges, record_hooks, record_client):
     return result
 
 
-def _stage(instance, exchanges, mode, journal, client, hooks, grade):
-    verify_grade(instance, grade)
+def _stage(instance, exchanges, mode, journal, client, hooks, grade, *, evaluation=None):
+    verify_grade(instance, grade, evaluation=evaluation)
     if "runtime_image" in client:
         from benchmark_python import pin
         require(client["runtime_image"] == pin(instance), "unexpected instance runtime image")
-    counts, sequence = _native_evidence(exchanges, hooks, client)
+    counts, sequence = _native_evidence(exchanges, hooks, client, evaluation=evaluation)
     rows = read_jsonl(journal)
     require(rows[0].get("workflow_profile") == NATIVE_PROFILE, "wrong relay matching profile")
     for row, exchange in zip(rows[1:-1], exchanges, strict=True):
         require(row.get("request_components") == exchange["request_components"],
                 "native request comparison components differ from tape")
-    stream, usage = verify_relay(instance, exchanges, mode, journal, client)
+    stream, usage = verify_relay(instance, exchanges, mode, journal, client, evaluation=evaluation)
     return counts, sequence, stream, usage
 
 
@@ -244,18 +246,33 @@ def verify_record(instance, tape_path, *, record_journal, record_client, record_
 
 
 def verify_pair(instance, tape_path, *, record_journal, replay_journal, record_client, replay_client,
-                record_hooks, replay_hooks, record_grade, replay_grade):
+                record_hooks, replay_hooks, record_grade, replay_grade, evaluation=None):
     from benchmark_directory_fidelity import directory_or_historical_receipt
+    from benchmark_e2e_git_metadata import verified_git_exchanges
     exchanges, stamp = read_tape_with_digest(tape_path, instance, workflow_profile=NATIVE_PROFILE)
     counts, original, recorded, usage = _stage(instance, exchanges, "record", record_journal, record_client,
                                                record_hooks, record_grade)
     again, repeated, replayed, _ = _stage(instance, exchanges, "replay", replay_journal, replay_client,
-                                          replay_hooks, replay_grade)
-    require(counts == again and all(record_client[k] == replay_client[k] for k in ("uid", "cpu", "codex_sha256")),
+                                          replay_hooks, replay_grade, evaluation=evaluation)
+    require(counts == again and all(record_client[k] == replay_client[k] for k in ("uid", "codex_sha256")),
             "native binary, CPU, action counts or model settings differ")
     require(record_client.get("native_home_layout") == replay_client.get("native_home_layout"),
             "native home layout changed between recording and replay")
-    verify_pair_context(record_client, replay_client, recorded, replayed, record_grade, replay_grade)
+    placement = verify_pair_context(record_client, replay_client, recorded, replayed, record_grade, replay_grade,
+                                    evaluation=evaluation, tape_sha256=stamp)
+    workspace = Path(record_hooks).parent.parent / "workspace"
+    evaluation_checks = {}
+    if evaluation is not None:
+        from benchmark_e2e_patch_result import verify_patch_display
+        from benchmark_tool_result_evidence import FILENAME, recorded_tool_results
+        journal = read_jsonl(replay_journal)
+        evaluation_checks["verified_initial_git_enrichments"] = verified_git_exchanges(
+            exchanges, journal, workspace, record_grade.get("base_commit"), evaluation)
+        retained = None
+        if any("patch_display_order" in row for row in journal) and Path(tape_path).with_name(FILENAME).is_file():
+            retained = recorded_tool_results(tape_path, instance, workspace)
+        evaluation_checks.update(verify_patch_display(instance, stamp, exchanges, journal, original, repeated,
+                                                      workspace, evaluation, retained=retained))
     same_outputs = 0
     for old, new in zip(original, repeated, strict=True):
         require(all(old[k] == new[k] for k in ("call_id_sha256", "actual_kind", "model_index", "status")),
@@ -276,6 +293,7 @@ def verify_pair(instance, tape_path, *, record_journal, replay_journal, record_c
             "matching_intercepted_patch_actions": counts["intercepted_patch_actions"],
             "matching_nonexecuted_decisions": counts["nonexecuted_decisions"],
             "matching_raw_output_digests": same_outputs, "matching_patch": True, "independent_grades": 2,
-            "replay_outbound_requests": 0, "usage": usage, **verify_stream_pair(recorded, replayed),
+            "replay_outbound_requests": 0, "usage": usage, **placement, **evaluation_checks,
+            **verify_stream_pair(recorded, replayed),
             **directory_or_historical_receipt(instance, tape_path, stamp, exchanges, replay_journal, original, repeated,
                                               Path(record_hooks).parent.parent / "workspace")}

@@ -63,6 +63,41 @@ def _count_signature_fields(report, fields, category="signature_mismatch_fields"
         report["signature_mismatch_omitted_count"] = report.get("signature_mismatch_omitted_count", 0) + omitted
 
 
+def _e2e_divergence(report, row):
+    """Copy only known field names, exact finite labels and bounded counts."""
+    from benchmark_e2e_git_metadata import BOOLS, ENUMS, TURN_CONTEXT_FIELDS
+
+    reason = row.get("initial_git_check")
+    if isinstance(reason, str) and reason in {"workspace_differs_from_clean_pin", "git_projection_did_not_match",
+                                               "git_projection_matched_unreviewed_shape"}:
+        report["initial_git_check"] = reason
+        report["initial_git_diagnostic_count"] = report.get("initial_git_diagnostic_count", 0) + 1
+        count = row.get("initial_git_unknown_key_count")
+        if type(count) is int and 0 <= count <= 64:
+            report["initial_git_unknown_key_count"] = count
+        fields = row.get("initial_git_unreviewed_known_fields")
+        if isinstance(fields, list):
+            known = set(ENUMS) | TURN_CONTEXT_FIELDS | BOOLS | {"window_number", "tool_namespaces_info"}
+            report["initial_git_unreviewed_known_fields"] = sorted({v for v in fields if isinstance(v, str)} & known)
+    raw = row.get("patch_display_diagnostic")
+    if not isinstance(raw, dict) or type(raw.get("input_index")) is not int or raw["input_index"] != 21:
+        return
+    safe = {"input_index": 21}
+    for field, choices in (("item_kind", {"custom_tool_call_output", "function_call_output", "custom_tool_call",
+                                         "function_call", "message", "other"}),
+                           ("wrapper_kind", {"json", "timed_text", "unrecognized"})):
+        if isinstance(raw.get(field), str) and raw[field] in choices:
+            safe[field] = raw[field]
+    for field in ("direct_patch_call", "historical_result_equal", "retained_order_equal", "retained_nonpath_bytes_equal"):
+        if type(raw.get(field)) is bool:
+            safe[field] = raw[field]
+    for field, allowed in (("verified_success_paths", (0, 3)), ("matching_display_orders", range(7))):
+        if type(raw.get(field)) is int and raw[field] in allowed:
+            safe[field] = raw[field]
+    report["patch_display_diagnostic"] = safe
+    report["patch_display_diagnostic_count"] = report.get("patch_display_diagnostic_count", 0) + 1
+
+
 def relay_diagnostics(journal_path):
     """Only a consistent final summary can establish the outbound request count."""
     categories = defaultdict(Counter)
@@ -100,10 +135,18 @@ def relay_diagnostics(journal_path):
                     raise ValueError
                 elif row.get("type") == "exchange":
                     report["exchange_count"] += 1
+                    if mode == "replay":
+                        # These are relay observations; the native verifier separately validates both wire hashes.
+                        for proof, tally in (("initial_git_enrichment", "relay_initial_git_matched_exchanges"),
+                                             ("patch_display_order", "relay_patch_display_matched_exchanges")):
+                            if isinstance(row.get(proof), dict):
+                                report[tally] = report.get(tally, 0) + 1
                 elif row.get("type") == "divergence":
                     report["divergence_count"] += 1
                     if mode == "replay" and row.get("reason") == "request_signature_mismatch":
                         _count_signature_fields(report, row.get("fields"))
+                        if "initial_git_check" in row or "patch_display_diagnostic" in row:
+                            _e2e_divergence(report, row)
                         if "residual_fields" in row:
                             _count_signature_fields(report, row["residual_fields"], "residual_signature_mismatch_fields")
                     if "outbound_post_attempts" in row:
