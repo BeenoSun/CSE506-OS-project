@@ -200,11 +200,13 @@ class PublicReplayServerTests(unittest.TestCase):
         self.assertEqual(budget["upper_cost_nanousd"], 318432000)
         self.assertEqual(budget["ledger_upper_cost_nanousd"], budget["upper_cost_nanousd"])
 
-    def schema_error(self):
-        unknown = {"private-fixture-property": {"private-object-key": "private fixture contents"}}
-        envelope = {"id": "resp_fixture", "status": "in_progress", "output": [], **unknown}
+    def schema_error(self, invalid_event=None):
+        if invalid_event is None:
+            unknown = {"private-fixture-property": {"private-object-key": "private fixture contents"}}
+            envelope = {"id": "resp_fixture", "status": "in_progress", "output": [], **unknown}
+            invalid_event = {"type": "response.created", "response": envelope}
         with self.assertRaises(replay_server.TapeError) as raised:
-            validate_public_api_event({"type": "response.created", "response": envelope})
+            validate_public_api_event(invalid_event)
         self.assertIsInstance(raised.exception.api_schema_shape, dict)
         return raised.exception
 
@@ -227,26 +229,98 @@ class PublicReplayServerTests(unittest.TestCase):
         self.assertNotIn("api_schema_shape", self.journal_rows()[-1])
         self.assertFalse((self.root / "tape.json").exists())
 
+    def test_private_journal_classifies_invalid_tool_arguments_and_unknown_events(self):
+        self.journal.chmod(0o600)
+        tool = {"type": "function_call", "name": "private-fixture-tool-name",
+                "call_id": "private-fixture-call-id", "arguments": {"private-argument-key": "private argument text"}}
+        unknown = {"type": "unknown-provider-fixture-event", "private-event-key": "private event value"}
+        for rejected, expected in (
+                ({"type": "response.output_item.done", "output_index": 0, "item": tool},
+                 ("response.output_item.done", "item", "field_value", "function_call", "unspecified")),
+                (unknown, ("unknown", "event", "event_kind", "unspecified", "unspecified"))):
+            with self.subTest(check=expected[2]):
+                error = self.schema_error(rejected)
+                session = self.open_session()
+                with patch.object(replay_server, "upstream_api_response", side_effect=error):
+                    handler = self.post(session)
+                self.assertFalse(session.finish())
+                failure = [row for row in self.journal_rows() if row["type"] == "divergence"][-1]
+                shape = failure["api_schema_shape"]
+                self.assertEqual(tuple(shape[k] for k in ("event", "layer", "check", "item_type", "part_type")), expected)
+                self.assertEqual(shape, error.api_schema_shape)
+                if expected[2] == "field_value":
+                    self.assertEqual(shape["fields"], ["arguments"])
+                    self.assertEqual(shape["value_kinds"], ["object"])
+                self.assertNotIn(b"api_schema_shape", handler.wfile.getvalue())
+        retained = self.journal.read_text()
+        for private in ("private-fixture-tool-name", "private-fixture-call-id", "private-argument-key",
+                        "private argument text", "unknown-provider-fixture-event", "private-event-key",
+                        "private event value"):
+            self.assertNotIn(private, retained)
+        self.assertNotIn("api_schema_shape", self.ledger.read_text())
+        self.assertFalse((self.root / "tape.json").exists())
+
+    def test_another_reviewed_reason_and_a_tape_error_subclass_cannot_borrow_a_valid_shape(self):
+        self.journal.chmod(0o600)
+        wrong_item = {"type": "function_call", "arguments": {"private key": "private value"}}
+        original = self.schema_error({"type": "response.output_item.done", "output_index": 0, "item": wrong_item})
+        class OtherTapeError(replay_server.TapeError):
+            pass
+        for alternate in (replay_server.TapeError("unsupported public API response fields"),
+                          OtherTapeError(str(original))):
+            with self.subTest(error_type=type(alternate).__name__):
+                alternate.api_schema_shape = original.api_schema_shape
+                session = self.open_session()
+                with patch.object(replay_server, "upstream_api_response", side_effect=alternate):
+                    self.post(session)
+                self.assertFalse(session.finish())
+                if type(alternate) is OtherTapeError:
+                    failure = [row for row in self.journal_rows() if row["type"] == "divergence"][-1]
+                    self.assertEqual(failure["error_type"], "other_error")
+        self.assertNotIn("OtherTapeError", self.journal.read_text())
+        self.assertNotIn("api_schema_shape", self.journal.read_text())
+
     def test_unreviewed_shapes_or_unrelated_error_reasons_are_never_retained(self):
         self.journal.chmod(0o600)
         valid = self.schema_error()
         poison = "private-unreviewed-marker"
         cases = ((str(valid), {**valid.api_schema_shape, "extra": poison}),
                  (str(valid), {**valid.api_schema_shape, "event": poison}),
+                 (str(valid), {**valid.api_schema_shape, "check": poison}),
+                 (str(valid), {**valid.api_schema_shape, "check": "event_kind"}),
+                 (str(valid), {**valid.api_schema_shape, "item_type": "function_call"}),
+                 (str(valid), {**valid.api_schema_shape, "item_type": poison}),
+                 (str(valid), {**valid.api_schema_shape, "part_type": poison}),
+                 (str(valid), {**valid.api_schema_shape, "fields": [poison], "value_kinds": ["string"]}),
+                 (str(valid), {**valid.api_schema_shape, "fields": ["arguments"], "value_kinds": [poison]}),
                  (str(valid), {**valid.api_schema_shape, "other_field_count": 1000000}),
                  (str(valid), {"fields": [poison] * 200}),
                  ("private-unreviewed-error", valid.api_schema_shape))
-        for reason, shape in cases:
-            with self.subTest(reason_is_reviewed=reason == str(valid)):
+        for index, (reason, shape) in enumerate(cases):
+            with self.subTest(case=index):
                 error = replay_server.TapeError(reason)
                 error.api_schema_shape = shape
                 session = self.open_session()
-                with patch.object(replay_server, "upstream_api_response", side_effect=error):
+                with patch.object(replay_server, "upstream_api_response", side_effect=error) as provider:
                     self.post(session)
+                provider.assert_called_once()
                 self.assertFalse(session.finish())
-                self.assertNotIn("api_schema_shape", self.journal.read_text())
+                failure = [row for row in self.journal_rows() if row["type"] == "divergence"][-1]
+                self.assertNotIn("api_schema_shape", failure)
                 self.assertNotIn(poison, self.journal.read_text())
                 self.assertNotIn("private-unreviewed-error", self.journal.read_text())
+
+    def test_malformed_nested_shape_values_fail_closed_without_losing_diagnostic(self):
+        self.journal.chmod(0o600)
+        error = self.schema_error()
+        error.api_schema_shape.update(fields=["model"], value_kinds=[{"private-key": ["private nested value"]}])
+        session = self.open_session()
+        with patch.object(replay_server, "upstream_api_response", side_effect=error):
+            self.post(session)
+        self.assertFalse(session.finish())
+        failure, = [row for row in self.journal_rows() if row["type"] == "divergence"]
+        self.assertNotIn("api_schema_shape", failure)
+        self.assertNotIn("private nested value", self.journal.read_text())
 
     def test_permissive_or_redirected_journal_cannot_receive_schema_shape(self):
         error = self.schema_error()

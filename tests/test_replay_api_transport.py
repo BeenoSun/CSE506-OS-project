@@ -9,7 +9,7 @@ from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from replay_record import UpstreamError, upstream_api_response
-from replay_tape import TapeError
+from replay_tape import TapeError, safe_api_schema_shape
 
 
 MODEL = "gpt-5.4-mini"
@@ -234,6 +234,65 @@ class PublicApiTransportTests(unittest.TestCase):
         self.assertTrue(set(shape["fields"]).issubset(fields))
         self.assertNotIn(PRIVATE, json.dumps(shape))
         self.assertEqual(connect.return_value.request.call_count, 1)
+
+    def test_third_response_item_frame_and_nested_terminal_report_only_safe_schema(self):
+        response_id = "resp_fixture_private_identifier"
+        item_id = "item_fixture_private_identifier"
+        tool_id = "call_fixture_private_identifier"
+        tool_name = "fixture_unreviewed_tool_name"
+        arguments = '{"fixture_arguments":"private tool arguments"}'
+        unknown = "private@fixture.invalid/unreviewed_descriptor"
+        private_text = "private nested fixture content"
+        first = frame("response.created", response={"id": response_id, "status": "in_progress"})
+        second = frame("response.in_progress", response={"id": response_id, "status": "in_progress"})
+        tool = {"type": "function_call", "id": item_id, "call_id": tool_id, "name": tool_name,
+                "arguments": arguments, "status": "in_progress"}
+        part = {"type": "output_text", "text": private_text}
+        message = {"id": item_id, "type": "message", "role": "assistant", "content": [{**part, unknown: private_text}]}
+        cases = [
+            ("response.output_item.added", {"item": {**tool, "caller": {"type": unknown}}},
+             "item", "field_value", "function_call", "unspecified"),
+            ("response.output_item.added", {"item": {**tool, unknown: private_text}},
+             "item", "unexpected_fields", "function_call", "unspecified"),
+            ("response.output_item.added", {"item": {**tool, "type": unknown}},
+             "item", "item_kind", "unknown", "unspecified"),
+            ("response.content_part.added", {"part": {**part, "type": unknown}},
+             "part", "part_kind", "unspecified", "unknown"),
+            ("response.completed", {"response": {"id": response_id, "status": "completed", "output": [message],
+                                                  "usage": USAGE, "model": MODEL}},
+             "part", "unexpected_fields", "message", "output_text"),
+        ]
+        for kind, payload, layer, check, item_kind, part_kind in cases:
+            with self.subTest(kind=kind, check=check):
+                third = frame(kind, **payload)
+                trailer = b"private unread trailer"
+                source = Response(first + second + third + trailer)
+                connection = self.connection(source).return_value
+                seen = {}
+                with self.assertRaises(TapeError) as caught:
+                    with upstream_api_response(REQUEST, {}, KEY, seen) as stream:
+                        self.assertEqual(next(stream), first)
+                        self.assertEqual(next(stream), second)
+                        next(stream)
+                shape = caught.exception.api_schema_shape
+                self.assertTrue(safe_api_schema_shape(shape, reason=str(caught.exception)))
+                self.assertEqual((shape["event"], shape["layer"], shape["check"], shape["item_type"], shape["part_type"]),
+                                 (kind, layer, check, item_kind, part_kind))
+                self.assertLessEqual(len(shape["fields"]), 8)
+                if check == "field_value":
+                    self.assertEqual(shape["fields"], ["caller"])
+                    self.assertEqual(shape["value_kinds"], ["object"])
+                retained = repr(caught.exception) + json.dumps([vars(caught.exception), seen])
+                for value in (response_id, item_id, tool_id, tool_name, "private tool arguments",
+                              unknown, private_text, trailer.decode(), KEY):
+                    self.assertNotIn(value, retained)
+                self.assertEqual(source.tell(), len(first + second + third))
+                if kind == "response.completed":
+                    self.assertEqual(seen["api_response_receipt"], {"model": MODEL, "usage": USAGE})
+                else:
+                    self.assertNotIn("api_response_receipt", seen)
+                connection.request.assert_called_once()
+                connection.close.assert_called_once()
 
     def test_http_errors_report_only_reviewed_categories_and_parameter_names(self):
         cases = [(400, "unknown_parameter", "client_metadata", "unsupported_parameter", "client_metadata"),

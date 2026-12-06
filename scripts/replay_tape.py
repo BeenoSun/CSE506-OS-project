@@ -156,7 +156,45 @@ API_RESPONSE_FIELDS = set("""
 # Public SDK types omit a few fields present in OpenAI's own HTTP examples
 # and Cookbook response dumps. Bound their actual wire shapes below.
 API_EVENT_FIELDS = {'type', 'sequence_number', 'response', 'obfuscation'}
+API_ITEM_FIELDS = {
+    'message': {'content', 'role', 'phase', 'channel', 'recipient', 'encrypted_content'},
+    'reasoning': {'content', 'summary', 'encrypted_content'},
+    'function_call': {'call_id', 'name', 'arguments', 'namespace', 'caller', 'async',
+                      'encrypted_content', 'encrypted_function_args'},
+    'custom_tool_call': {'call_id', 'name', 'input', 'namespace', 'caller', 'async', 'encrypted_content'},
+}
+API_TERMINALS = {'error', 'response.failed', 'response.incomplete', 'response.canceled', 'response.cancelled'}
+API_REFUSALS = {'response.refusal.delta', 'response.refusal.done'}
+API_DIAGNOSTIC_EVENTS = set(API_LIFECYCLE) | API_TERMINALS | API_REFUSALS | {
+    f'response.{family}.{verb}' for family in API_STREAM_FIELDS for verb in ('added', 'delta', 'done')}
+API_ITEM_KINDS = set(API_ITEM_FIELDS) | set("""
+    agent_message additional_tools configuration_update compaction local_shell_call shell_call tool_search_call
+    web_search_call computer_call image_generation_call code_interpreter_call file_search_call mcp_approval_request
+    mcp_call mcp_list_tools apply_patch_call function_call_output custom_tool_call_output
+""".split())
+API_PART_KINDS = {'output_text', 'summary_text', 'reasoning_text', 'text', 'refusal', 'input_text'}
+API_SHAPE_CHECKS = {
+    'invalid public API event': {'event': {'object_type', 'field_value'}},
+    'unsupported public API event': {'event': {'event_kind', 'unexpected_fields', 'field_value'}},
+    'unsupported public API lifecycle event fields': {'event': {'unexpected_fields'}},
+    'unsupported public API response fields': {'response': {'unexpected_fields'}},
+    'invalid public API response object': {'event': {'object_type'}},
+    'invalid public API response field': {'event': {'field_value'}, 'response': {'field_value'}},
+    'unsupported public API response control': {'response': {'control'}},
+    'unsuccessful model response': {'event': {'terminal'}, 'response': {'field_value'}},
+    'public API response refused': {'event': {'refusal'}, 'part': {'refusal'}},
+    'unsupported public API output item': {'response': {'field_value'},
+        'item': {'item_kind', 'unexpected_fields', 'field_value', 'object_type'}},
+    'unsupported public API content part': {'item': {'field_value'},
+        'part': {'part_kind', 'unexpected_fields', 'field_value', 'object_type'}},
+    'unsupported raw reasoning content': {'part': {'private_reasoning'}, 'event': {'private_reasoning'}},
+    'unsupported encrypted function arguments': {'item': {'field_value'}},
+    'unsupported public API response envelope': {'response': {'field_value'}},
+}
 API_DIAGNOSTIC_FIELDS = (API_RESPONSE_FIELDS | API_EVENT_FIELDS | KNOWN_FIELDS |
+                         set.union(*API_ITEM_FIELDS.values(), *API_STREAM_FIELDS.values()) |
+                         {ITEM_METADATA, 'item_id', 'output_index', 'call_id', 'content_token_count',
+                          'turn_id', 'create_time', 'author', 'annotations', 'type', 'source', 'signature'} |
                          {'response_id', 'content_filter_results', 'prompt_filter_results', 'safety_buffering',
                           'guardian', 'guardian_assessment', 'refusal', 'finish_reason', 'seed', 'system_fingerprint'})
 API_TECHNICAL_WORDS = frozenset("""
@@ -165,7 +203,8 @@ API_TECHNICAL_WORDS = frozenset("""
     image index input latency limit limits log logprobs max metadata metric metrics milliseconds mode model ms
     options output parallel part penalty phase presence processing prompt rate reasoning request response result
     results retention sampling schema seconds sequence service status stream streaming summary text tier time
-    timing token tokens tool tools total usage version window
+    timing token tokens tool tools total usage version window action argument arguments item message annotation
+    encrypted content signature author recipient channel internal passthrough provenance
 """.split())
 API_JSON_KINDS = {type(None): 'null', bool: 'boolean', int: 'number', float: 'number', str: 'string',
                   list: 'array', dict: 'object'}
@@ -184,15 +223,27 @@ def _diagnostic_name(name):
     return len(name) <= 40 and 2 <= len(words) <= 4 and all(w in API_TECHNICAL_WORDS for w in words)
 
 
-def safe_api_schema_shape(value):
+def safe_api_schema_shape(value, *, reason=None):
     """Check the bounded, values-free owner diagnostic before writing private evidence."""
-    if not isinstance(value, dict) or set(value) != {'event', 'layer', 'fields', 'value_kinds',
+    if not isinstance(value, dict) or set(value) != {'event', 'layer', 'check', 'item_type', 'part_type', 'fields', 'value_kinds',
                                                     'other_kinds', 'other_field_count'}:
         return False
     fields, kinds, other = value['fields'], value['value_kinds'], value['other_kinds']
     labels = tuple(API_JSON_KINDS.values())
-    return (isinstance(value['event'], str) and value['event'] in API_LIFECYCLE
-            and value['layer'] in ('event', 'response') and isinstance(fields, list) and len(fields) <= 8
+    if not all(isinstance(value[k], str) for k in ('event', 'check', 'layer', 'item_type', 'part_type')):
+        return False
+    if value['layer'] != 'part' and value['part_type'] != 'unspecified':
+        return False
+    if value['layer'] in ('event', 'response') and value['item_type'] != 'unspecified':
+        return False
+    if value['layer'] == 'response' and value['event'] not in API_LIFECYCLE:
+        return False
+    routes = API_SHAPE_CHECKS.values() if reason is None else (API_SHAPE_CHECKS.get(reason, {}),)
+    return (any(value['check'] in route.get(value['layer'], ()) for route in routes)
+            and value['event'] in API_DIAGNOSTIC_EVENTS | {'unknown'}
+            and value['item_type'] in API_ITEM_KINDS | {'unspecified', 'unknown'}
+            and value['part_type'] in API_PART_KINDS | {'unspecified', 'unknown'}
+            and isinstance(fields, list) and len(fields) <= 8
             and all(_diagnostic_name(f) for f in fields) and sorted(set(fields)) == fields
             and isinstance(kinds, list) and len(kinds) == len(fields) and all(k in labels for k in kinds)
             and isinstance(other, dict) and all(k in labels and type(n) is int and 1 <= n <= 255
@@ -200,15 +251,27 @@ def safe_api_schema_shape(value):
             and type(value['other_field_count']) is int and value['other_field_count'] == min(255, sum(other.values())))
 
 
-def _schema_error(reason, event, layer, obj, keys):
+def _safe_kind(kind, known):
+    if kind is None:
+        return 'unspecified'
+    return kind if isinstance(kind, str) and kind in known else 'unknown'
+
+
+def _schema_error(reason, event, layer, obj, keys, *, check=None, item=None, part=None):
     exc = TapeError(reason)
+    keys = keys & obj.keys() if isinstance(obj, dict) else set()
     fields = sorted(k for k in keys if _diagnostic_name(k))[:8]
     other = {}
     for k in keys:
         if k not in fields:
             kind = API_JSON_KINDS[type(obj[k])]
             other[kind] = min(255, other.get(kind, 0) + 1)
-    exc.api_schema_shape = {'event': event, 'layer': layer, 'fields': fields,
+    if check is None:
+        # Only use the default when the route has one unambiguous check.
+        check, = API_SHAPE_CHECKS[reason][layer]
+    exc.api_schema_shape = {'event': event if isinstance(event, str) and event in API_DIAGNOSTIC_EVENTS else 'unknown',
+                            'layer': layer, 'fields': fields, 'check': check,
+                            'item_type': _safe_kind(item, API_ITEM_KINDS), 'part_type': _safe_kind(part, API_PART_KINDS),
                             'value_kinds': [API_JSON_KINDS[type(obj[k])] for k in fields],
                             'other_field_count': min(255, sum(other.values())), 'other_kinds': other}
     return exc
@@ -226,54 +289,100 @@ def _valid_legacy_response_field(name, value):
     if name == 'input':
         return value == []  # Never copy a prompt-bearing echo to an API tape.
     return False
-API_ITEM_FIELDS = {
-    'message': {'content', 'role', 'phase'},
-    'reasoning': {'content', 'summary', 'encrypted_content'},
-    'function_call': {'call_id', 'name', 'arguments', 'namespace', 'caller', 'async'},
-    'custom_tool_call': {'call_id', 'name', 'input', 'namespace', 'caller', 'async'},
-}
 
 
-def _api_part(part, expected):
-    if isinstance(part, dict) and part.get('type') == 'refusal':
-        raise TapeError('public API response refused')
-    if not isinstance(part, dict) or part.get('type') != expected or not isinstance(part.get('text'), str):
-        raise TapeError('unsupported public API content part')
+def _api_part(part, expected, event, item_kind=None):
+    kind = part.get('type') if isinstance(part, dict) else None
+    def error(reason, check, keys):
+        return _schema_error(reason, event, 'part', part, keys, check=check, item=item_kind, part=kind)
+    if kind == 'refusal':
+        raise error('public API response refused', 'refusal', {'type'})
+    if not isinstance(part, dict):
+        raise error('unsupported public API content part', 'object_type', set())
+    if kind != expected:
+        raise error('unsupported public API content part', 'part_kind', {'type'})
     allowed = {'type', 'text', 'annotations', 'logprobs'} if expected == 'output_text' else {'type', 'text'}
-    if set(part) - allowed or part.get('annotations') or part.get('logprobs'):
-        raise TapeError('unsupported public API content part')
-    if expected == 'reasoning_text' and part['text']:
-        raise TapeError('unsupported raw reasoning content')
+    if extra := part.keys() - allowed:
+        raise error('unsupported public API content part', 'unexpected_fields', extra)
+    malformed = {k for k in ('annotations', 'logprobs') if part.get(k) not in (None, [])}
+    if not isinstance(part.get('text'), str):
+        malformed.add('text')
+    if malformed:
+        raise error('unsupported public API content part', 'field_value', malformed)
+    if expected in ('reasoning_text', 'text') and part['text']:
+        raise error('unsupported raw reasoning content', 'private_reasoning', {'text'})
 
 
-def _api_item(item):
+def _api_item(item, event):
     kind = item.get('type') if isinstance(item, dict) else None
+    def error(reason, check, keys):
+        return _schema_error(reason, event, 'item', item, keys, check=check, item=kind)
+    if not isinstance(item, dict):
+        raise error('unsupported public API output item', 'object_type', set())
     if not isinstance(kind, str) or kind not in API_ITEM_FIELDS:
-        raise TapeError('unsupported public API output item')
-    if (set(item) - (API_ITEM_FIELDS[kind] | {'type', 'id', 'status'})
-            or item.get('status') not in (None, 'completed', 'in_progress')
-            or item.get('caller') not in (None, {'type': 'direct'})
-            or item.get('async') not in (None, False)):
-        raise TapeError('unsupported public API output item')
+        # Native agent_message represents inter-agent delivery, outside this single-agent pilot.
+        raise error('unsupported public API output item', 'item_kind', {'type'})
+    if extra := item.keys() - (API_ITEM_FIELDS[kind] | {'type', 'id', 'status', 'metadata', ITEM_METADATA}):
+        raise error('unsupported public API output item', 'unexpected_fields', extra)
+    malformed = {k for k in ('name', 'arguments', 'input', 'call_id', 'encrypted_content', 'namespace')
+                 if item.get(k) is not None and not isinstance(item[k], str)}
+    for k, allowed in (('status', (None, 'completed', 'in_progress')), ('caller', (None, {'type': 'direct'})),
+                       ('channel', (None, 'final', 'commentary')), ('recipient', (None, 'all')),
+                       ('phase', (None, 'commentary', 'partial_answer', 'final_answer')),
+                       ('role', (None, 'assistant'))):
+        if item.get(k) not in allowed:
+            malformed.add(k)
+    if item.get('async') is not None and item['async'] is not False:
+        malformed.add('async')
+    if item.get('metadata') not in (None, {}):
+        malformed.add('metadata')
+    metadata = item.get(ITEM_METADATA)
+    if metadata is not None:
+        if (not isinstance(metadata, dict) or metadata.keys() - {'turn_id', 'content_token_count', 'create_time'}
+                or metadata.get('turn_id') is not None and not isinstance(metadata['turn_id'], str)
+                or metadata.get('content_token_count') is not None and
+                   (type(metadata['content_token_count']) is not int or metadata['content_token_count'] < 0)
+                or metadata.get('create_time') is not None and type(metadata['create_time']) not in (int, float)):
+            malformed.add(ITEM_METADATA)
+    if malformed:
+        raise error('unsupported public API output item', 'field_value', malformed)
+    companions = item.get('encrypted_function_args')
+    if companions is not None and (not isinstance(companions, list) or
+            any(not isinstance(v, str) or not v for v in companions)):
+        raise error('unsupported encrypted function arguments', 'field_value', {'encrypted_function_args'})
+    if companions:
+        if not isinstance(item.get('call_id'), str) or not item['call_id']:
+            raise error('unsupported encrypted function arguments', 'field_value', {'call_id'})
+        if not isinstance(item.get('arguments'), str) or (event != 'response.output_item.added' and
+                                                          not _json_object_string(item['arguments'])):
+            raise error('unsupported encrypted function arguments', 'field_value', {'arguments'})
     for field, expected in (('content', 'output_text' if kind == 'message' else 'reasoning_text'),
                             ('summary', 'summary_text')):
         parts = item.get(field)
         if parts is not None:
             if not isinstance(parts, list):
-                raise TapeError('unsupported public API content part')
+                raise error('unsupported public API content part', 'field_value', {field})
             for part in parts:
-                _api_part(part, expected)
+                legacy_text = (expected == 'reasoning_text' and isinstance(part, dict) and part.get('type') == 'text')
+                _api_part(part, 'text' if legacy_text else expected, event, kind)
+
+
+def _json_object_string(value):
+    try:
+        return isinstance(json.loads(value), dict)
+    except (TypeError, ValueError, RecursionError):
+        return False
 
 
 def validate_public_api_event(event):
     """Reject unsupported controls before delivery, projection, or acceptance as a successful trace."""
     kind = event.get('type') if isinstance(event, dict) else None
     if not isinstance(kind, str):
-        raise TapeError('invalid public API event')
+        raise _schema_error('invalid public API event', kind, 'event', event, {'type'}, check='object_type')
     if kind.startswith('response.refusal.'):
-        raise TapeError('public API response refused')
-    if kind in ('error', 'response.failed', 'response.incomplete', 'response.canceled', 'response.cancelled'):
-        raise TapeError('unsuccessful model response')
+        raise _schema_error('public API response refused', kind, 'event', event, {'type'})
+    if kind in API_TERMINALS:
+        raise _schema_error('unsuccessful model response', kind, 'event', event, {'type'})
     common = {'type', 'sequence_number'}
     if kind in API_LIFECYCLE:
         response = event.get('response')
@@ -291,10 +400,13 @@ def validate_public_api_event(event):
             raise _schema_error('unsupported public API response fields', kind, 'response', response, unexpected)
         # The SDK declares status optional. The named lifecycle event and its
         # response ID identify completion; a supplied contradictory status vetoes it.
-        if (not isinstance(response.get('id'), str) or not response['id']
-                or response.get('status') not in (None, API_LIFECYCLE[kind]) or response.get('error') is not None
-                or response.get('incomplete_details') is not None):
-            raise TapeError('unsuccessful model response')
+        invalid_status = {k for k in ('error', 'incomplete_details') if response.get(k) is not None}
+        if not isinstance(response.get('id'), str) or not response['id']:
+            invalid_status.add('id')
+        if response.get('status') not in (None, API_LIFECYCLE[kind]):
+            invalid_status.add('status')
+        if invalid_status:
+            raise _schema_error('unsuccessful model response', kind, 'response', response, invalid_status)
         controls = {k for k in ('moderation', 'input_transformations', 'metadata')
                     if response.get(k) not in (None, {}, [])}
         if response.get('access_programs') not in (None, {}, [], {'cyber': 'standard'}):
@@ -309,24 +421,32 @@ def validate_public_api_event(event):
             raise _schema_error('invalid public API response field', kind, 'response', response, malformed)
         output = response.get('output', [])
         if not isinstance(output, list):
-            raise TapeError('unsupported public API output item')
+            raise _schema_error('unsupported public API output item', kind, 'response', response, {'output'})
         for item in output:
-            _api_item(item)
+            _api_item(item, kind)
         return
     segments = kind.split('.')
     if len(segments) != 3 or segments[0] != 'response' or segments[1] not in API_STREAM_FIELDS:
-        raise TapeError('unsupported public API event')
+        raise _schema_error('unsupported public API event', kind, 'event', event, {'type'}, check='event_kind')
     _, family, verb = segments
     first_verb = 'added' if family in ('output_item', 'content_part', 'reasoning_summary_part') else 'delta'
     fields = common | {'item_id', 'output_index', 'obfuscation'} | API_STREAM_FIELDS[family]
-    if verb not in (first_verb, 'done') or set(event) - fields or event.get('logprobs'):
-        raise TapeError('unsupported public API event')
+    if verb not in (first_verb, 'done'):
+        raise _schema_error('unsupported public API event', kind, 'event', event, {'type'}, check='event_kind')
+    if extra := event.keys() - fields:
+        raise _schema_error('unsupported public API event', kind, 'event', event, extra, check='unexpected_fields')
+    if event.get('logprobs') not in (None, []):
+        raise _schema_error('unsupported public API event', kind, 'event', event, {'logprobs'}, check='field_value')
     if family == 'output_item':
-        _api_item(event.get('item'))
+        _api_item(event.get('item'), kind)
     elif family in ('content_part', 'reasoning_summary_part'):
-        _api_part(event.get('part'), 'summary_text' if family == 'reasoning_summary_part' else 'output_text')
+        part = event.get('part')
+        expected = 'summary_text' if family == 'reasoning_summary_part' else 'output_text'
+        if family == 'content_part' and isinstance(part, dict) and part.get('type') == 'reasoning_text':
+            expected = 'reasoning_text'
+        _api_part(part, expected, kind)
     elif family == 'reasoning_text' and (event.get('text') or event.get('delta')):
-        raise TapeError('unsupported raw reasoning content')
+        raise _schema_error('unsupported raw reasoning content', kind, 'event', event, {'text', 'delta'})
 
 
 def _client_metadata(metadata):
@@ -355,10 +475,11 @@ def _reasoning_marker(value):
     return REASONING_MARKER + hashlib.sha256(value.encode()).hexdigest()
 
 
-def _public_objects(value, *, strip_item_metadata=True):
+def _public_objects(value, *, strip_item_metadata=True, partial_arguments=False):
     """Copy only transformed JSON branches. A completed event can repeat its earlier items."""
     if isinstance(value, list):
-        return [_public_objects(child, strip_item_metadata=strip_item_metadata) for child in value]
+        return [_public_objects(child, strip_item_metadata=strip_item_metadata, partial_arguments=partial_arguments)
+                for child in value]
     if not isinstance(value, dict):
         return value
     if value.get('type') == 'reasoning_text' and value.get('text') not in ('', None):
@@ -379,17 +500,13 @@ def _public_objects(value, *, strip_item_metadata=True):
                     or any(not isinstance(v, str) or not v for v in child)
                     or not isinstance(value.get('arguments'), str)):
                 raise TapeError('unsupported encrypted function arguments')
-            try:
-                arguments = json.loads(value['arguments'])
-            except ValueError:
-                raise TapeError('unsupported encrypted function arguments') from None
-            if not isinstance(arguments, dict):
+            if not partial_arguments and not _json_object_string(value['arguments']):
                 raise TapeError('unsupported encrypted function arguments')
             result[key] = [_reasoning_marker(v) for v in child]
         elif strip_item_metadata and key == ITEM_METADATA and child:
             result[key] = {}
         else:
-            result[key] = _public_objects(child, strip_item_metadata=strip_item_metadata)
+            result[key] = _public_objects(child, strip_item_metadata=strip_item_metadata, partial_arguments=partial_arguments)
     return result
 
 
@@ -432,7 +549,7 @@ def _public_control(event):
     return {'guardian': {key: guardian[key] for key in ('item_id', 'requires_review')}}
 
 
-def _public_event(event):
+def _public_event(event, *, public_api=False):
     if not isinstance(event, dict):
         raise TapeError('invalid SSE event')
     kind = event.get('type', '')
@@ -442,7 +559,7 @@ def _public_event(event):
                 'content_index', 'sequence_number'} or event.get('text') or event.get('delta'))):
         raise TapeError('unsupported streamed private response field')
     control = _public_control(event)
-    output = _public_objects(event)
+    output = _public_objects(event, partial_arguments=public_api and kind == 'response.output_item.added')
     if 'headers' in output:
         output['headers'] = public_model_headers(output['headers'])
     if kind in ('response.metadata', 'response.headers'):
@@ -524,7 +641,7 @@ def project_frame(frame, *, private_controls=False, public_api=False):
             public = _project_private_event(event)
         else:
             try:
-                public = _public_event(event)
+                public = _public_event(event, public_api=public_api)
             except TapeError as exc:
                 if private_controls and str(exc) == 'unsupported provider moderation metadata':
                     # Bind the reason to this received event, not another frame
@@ -663,6 +780,7 @@ def _validate_stream(data, *, private_controls=False, archive=False, public_api=
     private_level = 0  # 0 = public, 1 = private executable, 2 = private audit only
     presentation_response_ids = set()
     api_response_id = None
+    pending_api_arguments = set()
     started = completed = done = False
     guardian_bindings = set()
     action_items = set()
@@ -688,12 +806,30 @@ def _validate_stream(data, *, private_controls=False, archive=False, public_api=
         if public_api:
             validate_public_api_event(event)
             if any(line[6:].strip() != event['type'] for line in lines if line.startswith('event:')):
-                raise TapeError('invalid public API event')
+                raise _schema_error('invalid public API event', event['type'], 'event', event, {'type'}, check='field_value')
             if event['type'] in API_LIFECYCLE:
                 response_id = event['response']['id']
                 if api_response_id is not None and response_id != api_response_id:
-                    raise TapeError('unsupported public API response envelope')
+                    raise _schema_error('unsupported public API response envelope', event['type'], 'response',
+                                        event['response'], {'id'})
                 api_response_id = response_id
+            # An encrypted companion can precede its complete plaintext arguments.
+            # Require the same call's complete, locally executable JSON before accepting the exchange.
+            event_kind = event['type']
+            items = event['response'].get('output', []) if event_kind == 'response.completed' else [event.get('item')]
+            for item in items:
+                if not isinstance(item, dict) or item.get('type') != 'function_call':
+                    continue
+                call_id = item.get('call_id')
+                if (event_kind == 'response.output_item.added' and item.get('encrypted_function_args')
+                        and not _json_object_string(item.get('arguments'))):
+                    pending_api_arguments.add(call_id)
+                elif event_kind in ('response.output_item.done', 'response.completed') and call_id in pending_api_arguments:
+                    if _json_object_string(item.get('arguments')):
+                        pending_api_arguments.discard(call_id)
+            if event_kind == 'response.completed' and pending_api_arguments:
+                raise _schema_error('unsupported encrypted function arguments', event_kind, 'item',
+                                    {}, set(), check='field_value', item='function_call')
         if private_controls and is_archivable_control_event(event):
             if any(line and not line.startswith('data:') and line not in ('event: response.metadata', 'event:response.metadata')
                    for line in lines):
@@ -706,7 +842,7 @@ def _validate_stream(data, *, private_controls=False, archive=False, public_api=
             private_level = max(private_level, 1 if replayable else 2)
             if event.get('response_id'):
                 presentation_response_ids.add(event['response_id'])
-        elif _public_event(event) != event:
+        elif _public_event(event, public_api=public_api) != event:
             raise TapeError('unprojected private response field in tape')
         kind = event.get('type')
         if kind == 'response.metadata' and isinstance(event.get('metadata'), dict) and event['metadata'].get('guardian'):

@@ -68,6 +68,16 @@ class PublicEnvelopeTests(unittest.TestCase):
             with self.subTest(fields=fields), self.assertRaises(TapeError):
                 validate_public_api_event(lifecycle("response.created", **fields))
 
+    def test_legacy_completion_echo_keeps_input_private(self):
+        for fields in ({"input": [], "reasoning_effort": "low"},
+                       {"input": None, "reasoning_effort": None}):
+            with self.subTest(fields=fields):
+                validate_public_api_event(lifecycle("response.completed", **fields))
+        for fields in ({"input": [{"role": "user", "content": "private fixture"}]},
+                       {"reasoning_effort": {"private": "fixture"}}):
+            with self.subTest(fields=fields), self.assertRaises(TapeError):
+                validate_public_api_event(lifecycle("response.completed", **fields))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -218,12 +218,12 @@ class Session:
 
     def private_schema_diagnostic(self, exc):
         if (not self.public_api or not self.private_controls or self.mode != 'record'
-                or not isinstance(exc, TapeError) or str(exc) not in _API_SCHEMA_REASONS):
+                or type(exc) is not TapeError):
             return {}
         from replay_private_controls import private_tape_location
         from replay_tape import safe_api_schema_shape
         shape = getattr(exc, 'api_schema_shape', None)
-        if not safe_api_schema_shape(shape):
+        if not safe_api_schema_shape(shape, reason=str(exc)):
             return {}
         # Check the actual open inode, its mode and its private parent. Direct
         # test/integration callers may supply streams other than the CLI's file.
@@ -423,6 +423,10 @@ class Handler(BaseHTTPRequestHandler):
             if self.api_observed_usage is not None:
                 details['api_observed_usage'] = self.api_observed_usage
             if session.public_api:
+                if type(exc) not in (TapeError, BudgetError, UpstreamError, ValueError, TypeError,
+                                     OSError, TimeoutError, BrokenPipeError, ConnectionResetError,
+                                     json.JSONDecodeError, UnicodeDecodeError):
+                    details['error_type'] = 'other_error'
                 for field, choices in (('api_error_class', API_ERROR_CLASSES),
                                        ('api_error_parameter', API_ERROR_PARAMETERS)):
                     value = self.media_observation.get(field)
