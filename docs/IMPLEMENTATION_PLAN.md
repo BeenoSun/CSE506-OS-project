@@ -121,3 +121,37 @@ Compare three configurations in a small set of comparable experiments:
 Keep workload configuration and instrumentation comparable across modes. Record actual preference admissions, re-admissions, TIDs, activation/termination events, transition latency proxies, end-to-end task completion time, and competing-worker progress. Distinguish kernel-event detection accuracy from semantic scheduling relevance; use practical phase-level proxies where exact ground truth is unavailable. Check whether overhead and interference outweigh any benefit, and report negative or inconclusive results honestly. These are preliminary design-validation experiments; the full EEVDF comparison will be planned separately.
 
 Write concise results and the recommended policy to `docs/PROCESS_PREFERENCE_RESULTS.md`. Update `docs/IMPLEMENTATION_DETAILS.md` and `docs/PROGRESS.md` for the implemented changes and reproducible evidence. Prioritize a working design within the course-project time budget rather than research-grade completeness.
+
+---
+
+## Follow-up 03 — Transition-Specific Preference Refinement (2026-12-05)
+
+### Motivation
+
+[Follow-up 02](PROCESS_PREFERENCE_RESULTS.md) demonstrated reduced first-wake queue latency and repeated preferred admissions across multiple threads, but not consistent transition or end-to-end speedup. All 38 exploratory process-level activations exhausted their 16-admission allowance. In particular, the allowance can be spent early in a streamed model response, leaving later response processing without preference.
+
+Retain both existing readiness classifiers and the synchronous kernel-side signal delivery. We accept imperfect identification of critical computation. The goal is net acceleration with modest overhead and limited interference, not exact thread-level semantic classification.
+
+### Scheduling refinements
+
+**LLM → Tool.** Accelerate successive bursts of local processing of streamed model output through tool initiation. Each recognized `RESPONSE_READY` indicates potential newly available response-processing work, not necessarily a complete response or tool call.
+
+- On every `RESPONSE_READY`, reset the registered agent's shared remaining admission budget to K; do not accumulate unused credits. Every preferred admission consumes one credit, including repeated admissions of the same TID.
+- Budget exhaustion suspends preference until another valid signal arrives. Refresh the safety deadline from the most recent signal rather than the first signal.
+- Clear eligibility at PreToolUse, a new PreModelRequest, Stop, failure, exit or abandonment. A successful PostModelRequest alone does not clear remaining preference.
+
+**Tool → LLM.** On `REQUEST_READY`, activate process-level preference without a fixed admission cap. Allow repeated preferred admissions until PreModelRequest or another terminating boundary (including PreToolUse, Stop, failure, exit or abandonment), subject to a safety expiry. The post-tool continuation is typically shorter and the signal more selective; unlike streaming, it cannot rely on successive signals to restore exhausted credits.
+
+For both transitions, preference applies only to threads of the registered coordinator TGID and to future enqueues, including re-enqueues. Retain the two FIFO DSQs, alternating per-CPU dispatch with fallback, and 2 ms requested slices. Do not migrate already queued tasks or introduce queue-length-dependent dispatch. Preserve lifetime and epoch isolation, atomic accounting, and safe cleanup.
+
+Choose reasonable initial K and expiry values (four admissions is an illustrative starting point, not a fixed requirement). Investigate whether the refinements cover later computation without excessive preferred service. Alternative lightweight refinements are welcome if they better satisfy the objective; avoid extensive tuning.
+
+### Validation and queue-length measurements
+
+Reuse the restricted concurrent workloads and the existing comparison harness. Run a small, controlled comparison of the refined policy against preference-off and the previous process-level policy; reuse the single-credit mode as a reference where useful. Keep instrumentation and CPU contention comparable.
+
+- Verify refresh, exhaustion, reactivation, phase termination and expiry behavior. Report preferred admissions, including repeated and sibling-thread admissions, separately for the two transitions.
+- Sample actual preferred and normal DSQ lengths at a consistent point before dispatch (e.g., using `scx_bpf_dsq_nr_queued()` if supported on the installed kernel). Report median, p95 and maximum for both queues over the sampled dispatch opportunities and separately when both queues are nonempty, with sample counts. Use lightweight counters/histograms or bounded sampling; distinguish dispatch-sampled occupancy from time-weighted occupancy and total admissions. Compare the previous and refined policies.
+- Report queue waiting time (including all classified TCP wakes, not just the first), transition latency proxies, task completion time, competing-worker progress and instrumentation cost using the existing evidence where possible. Note whether later response-processing opportunities are still missed and whether increased preference congests the preferred queue.
+
+Write concise results to `docs/PREFERENCE_REFINEMENT_RESULTS.md` and update `docs/IMPLEMENTATION_DETAILS.md` and `docs/PROGRESS.md` with the implemented policy and reproducible evidence. Preserve earlier results and working modes. This round is a focused design validation, not the final EEVDF evaluation. Prioritize course-project completion and report inconclusive or negative findings rather than repeatedly tuning for a positive result.
