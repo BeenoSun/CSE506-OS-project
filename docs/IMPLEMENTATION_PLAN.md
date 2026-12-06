@@ -155,3 +155,30 @@ Reuse the restricted concurrent workloads and the existing comparison harness. R
 - Report queue waiting time (including all classified TCP wakes, not just the first), transition latency proxies, task completion time, competing-worker progress and instrumentation cost using the existing evidence where possible. Note whether later response-processing opportunities are still missed and whether increased preference congests the preferred queue.
 
 Write concise results to `docs/PREFERENCE_REFINEMENT_RESULTS.md` and update `docs/IMPLEMENTATION_DETAILS.md` and `docs/PROGRESS.md` with the implemented policy and reproducible evidence. Preserve earlier results and working modes. This round is a focused design validation, not the final EEVDF evaluation. Prioritize course-project completion and report inconclusive or negative findings rather than repeatedly tuning for a positive result.
+
+---
+
+## Follow-up 04 — Application-Level Record and Replay (2026-12-05)
+
+### Goal
+
+Build and validate a reproducible evaluation environment for the real Codex-adapted scheduler. Live LLM inference introduces variation in response timing, model decisions and tool calls, making scheduler comparisons difficult.
+
+Adopt the application-level record-and-replay methodology of [Mahimahi (USENIX ATC 2015)](https://www.usenix.org/conference/atc15/technical-session/presentation/netravali) and [Vroom (SIGCOMM 2017)](https://doi.org/10.1145/3098822.3098851): control external interactions while preserving actual client execution. Adapt this principle to streamed LLM responses rather than replaying OS-level thread activity.
+
+### Requirements
+
+1. **Recording:** Record actual model interactions from successful Codex coding tasks, preserving response contents, request association and relative streaming timing. Use disposable workloads and exclude credentials and unrelated private data from retained artifacts.
+2. **Replay:** Run real Codex against the recorded model responses, reproducing their streaming timing relative to each corresponding request. Earlier submission of a subsequent request should allow its response to arrive earlier. Keep replay infrastructure from materially interfering with the measured CPU resources.
+3. **Workload consistency:** Restore the initial workspace for each run, preserve model decisions, and execute local tools normally. Verify that request and tool-call sequences remain comparable to the recording and that the coding task passes independent acceptance. Detect unexpected divergence rather than silently supplying mismatched responses.
+4. **Replay fidelity and scheduler compatibility:** Check response timing, local execution characteristics and repeatability against the recorded live workload. Verify that both existing readiness signals are generated through actual kernel events during replay. If a narrowly scoped adaptation is needed, explain and validate it. Do not substitute artificial readiness signals for the real collection mechanism.
+
+### Implementation and deliverables
+
+Choose whichever recording, replay and validation methods best meet these goals with modest engineering effort. Existing Codex tracing facilities, configurable model endpoints and mock-server infrastructure may be useful starting points, but no specific implementation is required.
+
+Start with a single existing coding task to establish feasibility, then demonstrate concurrent replay of independent agents. Preserve the Follow-up 03 scheduler policy and existing live workload infrastructure.
+
+Write concise findings, validation evidence, limitations and reproduction instructions to `docs/REPLAY_RESULTS.md`. Update `docs/IMPLEMENTATION_DETAILS.md` and `docs/PROGRESS.md` as appropriate.
+
+This round focuses on a working, validated replay infrastructure. Final workload selection, scheduler baselines, metrics and experiment scale will be decided separately. Prioritize practical fidelity and course-project completion over exact packet-level reproduction.
