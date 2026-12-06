@@ -366,6 +366,7 @@ class ReplayServerTests(unittest.TestCase):
         self.assertEqual((start["mode"], start["private_controls"]), ("record", True))
         with self.assertRaisesRegex(ValueError, "cannot be combined"):
             replay_server.Session(SimpleNamespace(mode="record", private_controls=True,
+                                  tape=self.directory / "unused-tape.json",
                                   local_upstream="http://127.0.0.1:8000/v1/responses"), None)
 
     def test_recording_errors_keep_only_reviewed_diagnostics(self):
