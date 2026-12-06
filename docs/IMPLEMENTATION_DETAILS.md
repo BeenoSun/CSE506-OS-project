@@ -94,6 +94,16 @@ after review.
 [Private schema and file checks](../scripts/replay_private_controls.py) ·
 [Private verifier](../scripts/verify_hosted_replay.py)
 
+The additional December 6 capture delivered the first model response before
+the exporter encountered an unsupported moderation event. The captured build
+logged the error family and counts of delivered event types. It discarded
+the underlying event, so an offline replay cannot reconstruct it. On the
+revised private recorder, a rejection includes a fixed reason code from the
+event that triggered it. This identifies a structural or confidentiality
+check without retaining new field names or values. The recording, retention
+and replay eligibility checks still apply. [Update receipt](evidence/followup05-update.json) ·
+[Recorder diagnostics](../scripts/replay_server.py)
+
 The independent verifier checks acquisition source and recorder hashes,
 requested-model digests, any returned model identifier, matched tool
 invocations, fixture acceptance, event timing, both scheduler signal types

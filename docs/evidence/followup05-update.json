@@ -10,7 +10,6 @@
   "upstream_media_family": "missing",
   "http_treatment_parsing_completed": true,
   "http_treatment_header_presence": "undetermined",
-  "rejected_exchange_index": 0,
   "recorder_error_family": "unsupported_provider_moderation_metadata",
   "frames_delivered_to_codex": 58,
   "delivered_event_family_counts": {

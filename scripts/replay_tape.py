@@ -11,7 +11,7 @@ import tempfile
 from restricted_workloads import WORKLOAD_NAMES
 from replay_http_treatment import private_treatment, validate_treatment
 from replay_private_controls import (MODERATION, is_archivable_control_event, is_private_control_event,
-                                     private_tape_location)
+                                     private_archive_rejection, private_tape_location)
 
 
 VERSION = 1
@@ -314,7 +314,8 @@ def project_frame(frame, *, private_controls=False):
             event = json.loads(payload, object_pairs_hook=_private_pairs if private_controls else None)
         except ValueError:
             continue  # Includes [DONE] and frames that split the JSON payload.
-        if private_controls and is_archivable_control_event(event):
+        reason = private_archive_rejection(event) if private_controls else None
+        if private_controls and reason is None:
             # Preserve this native event exactly. Never pass extra SSE fields or comments
             # that might contain an account identifier along with the presentation hint.
             for line in fields[::2]:
@@ -322,7 +323,14 @@ def project_frame(frame, *, private_controls=False):
                     raise TapeError('invalid private control frame')
             public = _project_private_event(event)
         else:
-            public = _public_event(event)
+            try:
+                public = _public_event(event)
+            except TapeError as exc:
+                if private_controls and str(exc) == 'unsupported provider moderation metadata':
+                    # Bind the reason to this received event, not another frame
+                    # with the same SSE event name in the delivered stream.
+                    exc.private_moderation_rejection = reason
+                raise
         if public == event:
             continue
         fields[positions[0]] = 'data: ' + json.dumps(public, ensure_ascii=False, separators=(',', ':'))

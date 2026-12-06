@@ -13,22 +13,40 @@ from replay_private_screen import private_moderation_payload_ok, private_moderat
 MODERATION = 'openai_chatgpt_moderation_metadata'
 
 
-def is_archivable_control_event(event):
-    """Identify the native metadata envelope, without interpreting a private control as authorization."""
+ARCHIVE_REJECTION_CODES = frozenset((
+    'event_shape', 'extra_envelope_fields', 'metadata_shape', 'extra_metadata_fields',
+    'moderation_value_kind', 'payload_not_storable', 'invalid_event_identity',
+))
+
+
+def private_archive_rejection(event):
+    """First failed storage predicate. The finite codes carry no provider data."""
     if not isinstance(event, dict) or event.get('type') != 'response.metadata':
-        return False
+        return 'event_shape'
     if set(event) - {'type', 'metadata', 'sequence_number', 'response_id', 'headers', 'obfuscation'}:
-        return False
+        return 'extra_envelope_fields'
     meta = event.get('metadata')
-    if not isinstance(meta, dict) or set(meta) - {MODERATION, 'guardian'}:
-        return False
-    if not private_moderation_payload_storable(meta.get(MODERATION)):
-        return False
+    if not isinstance(meta, dict):
+        return 'metadata_shape'
+    if set(meta) - {MODERATION, 'guardian'}:
+        return 'extra_metadata_fields'
+    value = meta.get(MODERATION)
+    if not isinstance(value, dict):
+        return 'moderation_value_kind'
+    if not private_moderation_payload_storable(value):
+        return 'payload_not_storable'
     if 'response_id' in event and (not isinstance(event['response_id'], str)
             or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_:-]{0,159}', event['response_id'])):
-        return False
+        return 'invalid_event_identity'
     seq = event.get('sequence_number', 0)
-    return type(seq) is int and 0 <= seq < 2**63
+    if type(seq) is not int or not 0 <= seq < 2**63:
+        return 'invalid_event_identity'
+    return None
+
+
+def is_archivable_control_event(event):
+    """Identify the native metadata envelope without interpreting it as authorization."""
+    return private_archive_rejection(event) is None
 
 
 def is_private_control_event(event):

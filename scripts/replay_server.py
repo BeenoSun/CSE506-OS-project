@@ -73,7 +73,7 @@ def tape_error_category(exc):
     return message.lower().replace(".", "_").replace(" ", "_") if message in _TAPE_REASONS else "other_tape_error"
 
 
-def hosted_tape_diagnostic(exc, frames):
+def hosted_tape_diagnostic(exc, frames, *, private_controls=False):
     """Count already delivered events only on rejection; publish no raw event data or digests."""
     names = Counter()
     for _, data in frames:
@@ -88,8 +88,15 @@ def hosted_tape_diagnostic(exc, frames):
             except (ValueError, RecursionError):
                 name = "invalid_event"
         names[name] += 1
-    return {"tape_error_category": tape_error_category(exc), "delivered_frame_count": len(frames),
-            "delivered_events": dict(names)}
+    category = tape_error_category(exc)
+    result = {"tape_error_category": category, "delivered_frame_count": len(frames),
+              "delivered_events": dict(names)}
+    if private_controls and category == "unsupported_provider_moderation_metadata":
+        from replay_private_controls import ARCHIVE_REJECTION_CODES
+        reason = getattr(exc, "private_moderation_rejection", None)
+        if isinstance(reason, str) and reason in ARCHIVE_REJECTION_CODES:
+            result["private_moderation_rejection"] = reason
+    return result
 
 
 def process_info():
@@ -312,7 +319,7 @@ class Handler(BaseHTTPRequestHandler):
                 if media in MEDIA_FAMILIES:
                     details["upstream_media_family"] = media
                 if isinstance(exc, TapeError):
-                    details.update(hosted_tape_diagnostic(exc, self.hosted_frames))
+                    details.update(hosted_tape_diagnostic(exc, self.hosted_frames, private_controls=session.private_controls))
             session.reject('stream_error', **details)
             if not self.streaming:
                 try:

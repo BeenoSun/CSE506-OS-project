@@ -9,7 +9,8 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import replay_record
 from replay_server import hosted_tape_diagnostic
-from replay_tape import TapeError
+from replay_private_controls import MODERATION, is_archivable_control_event, private_archive_rejection
+from replay_tape import TapeError, project_frame
 
 
 CREATED = (b"event: response.created\r\n"
@@ -40,6 +41,41 @@ class HostedStreamMediaTests(unittest.TestCase):
             unknown = hosted_tape_diagnostic(TapeError(reason + " private exception value"), frames)
             self.assertEqual(unknown["tape_error_category"], "other_tape_error")
             self.assertNotIn("private exception value", json.dumps(unknown))
+
+    def test_mixed_private_metadata_rejection_reports_no_sibling_name_or_value(self):
+        # Native Responses permits mixed metadata. This project continues rejecting
+        # an unknown sibling instead of presuming its replay semantics.
+        secret = "fixture-never-in-diagnostic"
+        event = {
+            "type": "response.metadata",
+            "metadata": {MODERATION: {"presentation": "inline"}, secret: {"placeholder": secret}},
+        }
+        frame = b'data: ' + json.dumps(event).encode() + b'\n\n'
+        with self.assertRaisesRegex(TapeError, '^unsupported provider moderation metadata$') as raised:
+            project_frame(frame, private_controls=True)
+        diagnostic = hosted_tape_diagnostic(raised.exception, [(1, CREATED), (2, frame)], private_controls=True)
+        self.assertEqual(diagnostic['private_moderation_rejection'], 'extra_metadata_fields')
+        self.assertEqual(diagnostic['tape_error_category'], 'unsupported_provider_moderation_metadata')
+        self.assertNotIn(secret, json.dumps(diagnostic))
+        self.assertNotIn('private_moderation_rejection', hosted_tape_diagnostic(raised.exception, [(2, frame)]))
+        self.assertNotIn('private_moderation_rejection', hosted_tape_diagnostic(
+            TapeError('unsupported provider moderation metadata'), [(2, frame)], private_controls=True))
+
+    def test_private_archive_failure_codes_follow_existing_guards(self):
+        base = {"type":"response.metadata", "metadata":{MODERATION:{"presentation":"inline"}}}
+        self.assertTrue(is_archivable_control_event(base))
+        self.assertIsNone(private_archive_rejection(base))
+        for event, code in [
+                ({**base,"type":"fixture-unrecognized"}, "event_shape"),
+                ({**base,"carrier-fixture":"private"}, "extra_envelope_fields"),
+                ({**base,"metadata":[]}, "metadata_shape"),
+                ({**base,"metadata":{MODERATION:["fixture"]}}, "moderation_value_kind"),
+                ({**base,"metadata":{MODERATION:{"input":"fixture"}}}, "payload_not_storable"),
+                ({**base,"response_id":"invalid identity value"}, "invalid_event_identity"),
+                ({**base,"sequence_number":False}, "invalid_event_identity")]:
+            with self.subTest(code=code):
+                self.assertFalse(is_archivable_control_event(event))
+                self.assertEqual(private_archive_rejection(event), code)
 
     def test_generic_media_probe_is_lazy_and_keeps_complete_frame_boundaries(self):
         preamble = (b": keepalive\r\n\r\n" + b"event: codex.rate_limits\n"

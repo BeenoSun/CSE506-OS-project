@@ -1,0 +1,5 @@
+Linux host test suite after the additional capture
+Command: taskset -c 5,7 make test
+Ran 447 tests in 5.276s
+
+OK
