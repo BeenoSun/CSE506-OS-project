@@ -1,6 +1,6 @@
 # Follow-up 07 — Benchmark workload selection
 
-**Infrastructure checkpoint, December 6, 2026.** The required model completed a streamed request with standard reasoning and medium effort for $0.000070. On Linux, `make test` passed all 688 tests in 6.616 seconds. Two real native Codex clients completed a synthetic tool workflow, and the official Astropy grader distinguished a working repair from an unrelated change. All 30 benchmark candidates still await recording. The coordinator is awaiting Linux administrator authentication for its first native hosted pilot. [API receipt](evidence/followup07-api-preflight.json) · [Native control](evidence/followup07-native-control.json) · [Grader controls](evidence/followup07-grader-control.json)
+**Infrastructure checkpoint, December 6, 2026.** The required model completed a streamed request with standard reasoning and medium effort for $0.000070. On Linux, `make test` passed all 689 tests in 6.837 seconds. Two real native Codex clients completed a synthetic tool workflow, and the official Astropy grader distinguished a working repair from an unrelated change. All 30 benchmark candidates still await recording. The coordinator is awaiting Linux administrator authentication for its first native hosted pilot. [API receipt](evidence/followup07-api-preflight.json) · [Native control](evidence/followup07-native-control.json) · [Grader controls](evidence/followup07-grader-control.json)
 
 ## Feasibility and cost
 
@@ -67,6 +67,8 @@ Rank accepted trajectories by descending C for the five tool-intensive slots. Fo
 At this checkpoint there are zero native benchmark recording attempts, independently accepted trajectories, validated replays or selected workloads. All five slots in each category remain open. The C and F distributions and concurrent classifier counts require benchmark execution. The direct inference probe accounts for the round's entire measured cost of $0.000070.
 
 <!-- END measured benchmark results -->
+
+As a separate environment check, the native shell sandbox ran one public Astropy test with Python 3.6.13 and one public pytest test with Python 3.9.20. Both used read-only dependencies from the pinned instance images. The characterization coordinator uses the same host Python profile for all candidates. [Working Python controls](evidence/followup07-working-python.json)
 
 ## Reproduction
 

@@ -81,12 +81,14 @@ def guard_hook(expected, directory):
     return int(failed)
 
 
-def command_for(codex, workspace, run_dir, endpoint):
+def command_for(codex, workspace, run_dir, endpoint, *, runtime=None, runtime_overrides=()):
     from restricted_config import config_arguments
     from run_restricted_demo import provider_arguments
 
     grants = {":minimal": "read", str(codex): "read", str(workspace): "write", str(METER): "read",
               str(SHELL_ENV): "read", str(run_dir / "tool-usage"): "write"}
+    if runtime is not None:
+        grants[str(runtime)] = "read"
     table = ", ".join(f"{json.dumps(path)}={json.dumps(access)}" for path, access in grants.items())
     settings = ('default_permissions="fixture"', "permissions.fixture.filesystem={ " + table + " }",
                 "permissions.fixture.network.enabled=false")
@@ -98,6 +100,8 @@ def command_for(codex, workspace, run_dir, endpoint):
                "-c", f'shell_environment_policy.set.BASH_ENV={json.dumps(str(SHELL_ENV))}',
                "-c", f'shell_environment_policy.set.CSE506_BENCHMARK_USAGE={json.dumps(str(run_dir / "tool-usage"))}',
                *provider_arguments(endpoint, False, model=MODEL), "-c", 'model_reasoning_effort="medium"']
+    for setting in runtime_overrides:
+        command.extend(["-c", setting])
     for event in sorted(hooks.EVENTS):
         handler = shlex.join([sys.executable, "-IB", str(SCRIPTS / "benchmark_client.py"),
                               "--hook", event, str(run_dir)])
@@ -145,7 +149,7 @@ def read_outcomes(stream):
     return outcomes
 
 
-def run_client(*, workspace, prompt, endpoint, codex, cpu, run_dir, timeout=1200):
+def run_client(*, workspace, prompt, endpoint, codex, cpu, run_dir, timeout=1200, runtime=None, instance=None):
     """Launch a single restored trial. An external controller owns the relay and independent grading."""
     from benchmark_metrics import summarize
     from replay_local_checks import _hook_sequence
@@ -165,13 +169,23 @@ def run_client(*, workspace, prompt, endpoint, codex, cpu, run_dir, timeout=1200
     endpoint = model_endpoint(endpoint)
     port = urlsplit(endpoint).port
     codex = Path(codex).resolve(strict=True)
+    if (runtime is None) != (instance is None):
+        raise ValueError("runtime and instance must be supplied together")
+    runtime_overrides, runtime_image = (), None
+    if runtime is not None:
+        from benchmark_python import runtime_settings
+
+        runtime = Path(runtime)
+        if any(runtime.is_relative_to(path) or path.is_relative_to(runtime) for path in (workspace, run_dir)):
+            raise ValueError("runtime must be separate from workspace and run directory")
+        runtime_overrides, runtime_image = runtime_settings(runtime, workspace, instance)
     env = public_client_environment(pwd.getpwuid(os.getuid()))
     home = run_dir / "home"
     home.mkdir(mode=0o700)
     (home / ".codex").mkdir(mode=0o700)
     (run_dir / "tool-usage").mkdir(mode=0o700)
     env.update(HOME=str(home), CODEX_HOME=str(home / ".codex"))
-    command = command_for(codex, workspace, run_dir, endpoint)
+    command = command_for(codex, workspace, run_dir, endpoint, runtime=runtime, runtime_overrides=runtime_overrides)
 
     def restrict():
         os.sched_setaffinity(0, {cpu})
@@ -182,6 +196,8 @@ def run_client(*, workspace, prompt, endpoint, codex, cpu, run_dir, timeout=1200
         executable_digest = hashlib.file_digest(binary, "sha256").hexdigest()
     environment = {"codex_sha256": executable_digest, "model": MODEL, "effort": "medium", "mode": "standard", "uid": os.getuid(),
                    "cpu": cpu, "policy": os.SCHED_OTHER}
+    if runtime_image is not None:
+        environment["runtime_image"] = runtime_image
     with tempfile.TemporaryFile(dir=run_dir) as output:
         started = time.monotonic_ns()
         process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=output, stderr=subprocess.DEVNULL,
@@ -233,13 +249,16 @@ def main():
     for flag in ("workspace", "prompt-file", "codex", "run-dir"):
         parser.add_argument("--" + flag, required=True, type=Path)
     parser.add_argument("--endpoint", required=True)
+    parser.add_argument("--runtime", type=Path, help="optional read-only instance Python runtime")
+    parser.add_argument("--instance", help="SWE-bench ID for the runtime")
     parser.add_argument("--cpu", required=True, type=int)
     parser.add_argument("--timeout", default=1200, type=int)
     args = parser.parse_args()
     os.umask(0o077)
     try:
         result = run_client(workspace=args.workspace, prompt=benchmark_prompt(args.prompt_file.read_text()),
-                            endpoint=args.endpoint, codex=args.codex, cpu=args.cpu, run_dir=args.run_dir, timeout=args.timeout)
+                            endpoint=args.endpoint, codex=args.codex, cpu=args.cpu, run_dir=args.run_dir,
+                            timeout=args.timeout, runtime=args.runtime, instance=args.instance)
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         result = {"ok": False, "error": type(exc).__name__}
     print(json.dumps(result, sort_keys=True))

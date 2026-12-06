@@ -33,6 +33,20 @@ class BenchmarkClientTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "configuration"):
                 client.check_workspace(workspace, run_dir)
 
+    def test_runtime_read_only_and_opt_in(self):
+        workspace, run_dir, runtime = (Path("/tmp/control") / p for p in ("project", "run", "runtime"))
+        args = (Path("/opt/codex"), workspace, run_dir, "http://127.0.0.1:9999/x/v1")
+        setting = f'shell_environment_policy.set.PATH="{runtime}/commands:/usr/bin"'
+        stock = client.command_for(*args)
+        pinned = client.command_for(*args, runtime=runtime, runtime_overrides=[setting])
+        stock_grants = next(s for s in stock if s.startswith("permissions.fixture.filesystem="))
+        pinned_grants = next(s for s in pinned if s.startswith("permissions.fixture.filesystem="))
+        self.assertNotIn(str(runtime), stock_grants)
+        self.assertNotIn(setting, stock)
+        self.assertEqual(pinned_grants, stock_grants.removesuffix(" }") + f', "{runtime}"="read" }}')
+        self.assertIn(setting, pinned)
+        self.assertIn("permissions.fixture.network.enabled=false", pinned)
+
     def test_reused_private_evidence_disallowed(self):
         with tempfile.TemporaryDirectory() as name:
             directory = Path(name)
