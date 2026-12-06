@@ -20,6 +20,8 @@ import threading
 SCRIPTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPTS))
 from benchmark_relay_process import running_relay
+from benchmark_protocol import (CURRENT_PROFILE, LEGACY_PROFILE, candidates_in_order, previous_profile_attempts,
+                                protocol_layout, report_scopes)
 
 EVIDENCE = SCRIPTS.parent / "docs/evidence"
 SPOOL = Path("/var/lib/cse506-followup07")
@@ -130,27 +132,37 @@ class Paths:
 
 class PhaseRunner:
     def __init__(self, args, account, root):
-        self.args, self.account, self.root = args, account, root
+        self.args, self.account, self.spool = args, account, root
+        self.profile = getattr(args, "profile", LEGACY_PROFILE)
+        layout = protocol_layout(root, self.profile)
+        for path in layout.directories:
+            directory(path, 0, 0, 0o711)
+        self.root = layout.root
         self.relay = pwd.getpwnam("nobody")
         if self.relay.pw_uid == account.pw_uid or account.pw_uid == 0:
             raise TrialError("separate_nonroot_accounts_required")
-        self.scripts = stage_relay(root)
+        self.scripts = stage_relay(self.root)
         self.ledger = directory(root / "budget", 0, 0, 0o700) / "usage.jsonl"
-        self.jobs = directory(root / "tasks", 0, 0, 0o711)
-        self.reports = directory(root / "reports", 0, 0, 0o711)
+        self.jobs, self.reports = layout.jobs, layout.reports
         self.publish_lock = threading.Lock()
 
     def publish(self):
         """Give the workstation user a screened atomic snapshot without exposing private evidence."""
         with self.publish_lock:
-            report = status_report(self.root, self.args.inventory)
-            for key, filename in (("selection", "selection.json"), ("concurrent", "concurrent-verification.json")):
+            report = protocol_report(self.spool, self.args.inventory, self.profile)
+            for key, filename in (("selection", "selection.json"), ("concurrent", "concurrent-verification.json"),
+                                  ("remediation_evidence", "remediation-evidence.json")):
                 if (self.root / filename).is_file():
                     report[key] = read(self.root / filename)
             snapshot = self.reports / "status.json"
             write(snapshot, report)
             os.chown(snapshot, self.account.pw_uid, self.account.pw_gid)
             snapshot.chmod(0o400)
+            if self.root != self.spool:
+                common = self.spool / "reports/status.json"
+                write(common, report)
+                os.chown(common, self.account.pw_uid, self.account.pw_gid)
+                common.chmod(0o400)
 
     def prepare(self, instance):
         task = directory(self.jobs / instance, 0, 0, 0o711)
@@ -226,6 +238,8 @@ class PhaseRunner:
                     "--timeout", self.args.timeout]
             if start_gate_fd is not None:
                 argv += ["--start-gate-fd", start_gate_fd]
+            if self.profile == CURRENT_PROFILE:
+                argv += ["--profile", CURRENT_PROFILE]
             result = self.worker(paths, argv, on_supervisor=on_supervisor, start_gate_fd=start_gate_fd)
         write(paths.task / (name + "-client.json"), result)
         client_dir.rename(paths.work / (name + "-client"))
@@ -289,6 +303,7 @@ def recorded_usage(task):
     totals = {key: 0 for key in ("input_tokens", "output_tokens", "lower_cost_nanousd", "upper_cost_nanousd")}
     settled = 0
     attempts = None
+    completed = False
     models = set()
     with journal.open() as stream:
         for line in stream:
@@ -305,7 +320,10 @@ def recorded_usage(task):
                     models.add(usage["model"])
             if row.get("type") == "summary":
                 attempts = row.get("outbound_post_attempts")
-    return {"settled_receipts": settled, "outbound_post_attempts": attempts, "response_models": sorted(models), **totals}
+                completed = (row.get("ok") is True and row.get("mode") == "record" and row.get("errors") == 0
+                             and row.get("requests") == row.get("expected") == settled)
+    return {"settled_receipts": settled, "outbound_post_attempts": attempts, "response_models": sorted(models),
+            "complete_recording": bool(attempts and completed), **totals}
 
 
 def collect_record(paths, status):
@@ -324,7 +342,80 @@ def check_response_models(rows):
         raise TrialError("provider_model_revision_changed")
 
 
-def status_report(root, inventory):
+def local_guard_evidence(paths, status):
+    from benchmark_diagnostics import relay_diagnostics
+    from benchmark_tape import read_tape
+    if (status.get("stage"), status.get("screening"), status.get("reason")) != (
+            "stopped", "failed", "native_invalid_native_workflow"):
+        return False
+    diag = relay_diagnostics(paths.task / "record-relay/journal.jsonl")
+    usage = recorded_usage(paths.task)
+    count = usage.get("settled_receipts", 0)
+    if (not count or usage.get("complete_recording") is not True
+            or diag.get("journal_status") != "complete" or diag.get("divergence_count") != 0
+            or diag.get("exchange_count") != count or diag.get("outbound_post_attempts") != count
+            or usage.get("outbound_post_attempts") != count or len(usage.get("response_models", [])) != 1
+            or len(read_tape(paths.tape, paths.instance)) != count):
+        return False
+    client = read(paths.task / "record-client.json")
+    if (type(client.get("uid")) is not int or client["uid"] < 1 or
+            type(client.get("pid")) is not int or client["pid"] < 2
+            or client.get("reason") != "invalid_native_workflow" or client.get("returncode") != 0
+            or client.get("timed_out") is not False or client.get("model_requests") != count):
+        return False
+    hooks = [json.loads(line) for line in (paths.work / "record-client/hooks.jsonl").read_text().splitlines()]
+    if (not hooks or hooks[-1].get("event") != "Stop" or any(
+            h.get("uid") != client.get("uid") or h.get("euid") != client.get("uid") or
+            (h.get("nearest_codex_ancestor") or {}).get("pid") != client.get("pid") for h in hooks)):
+        return False
+    model_hooks = [h for h in hooks if h["event"] in {"PreModelRequest", "PostModelRequest"}]
+    if len(model_hooks) != 2 * count:
+        return False
+    for opening, closing in zip(model_hooks[::2], model_hooks[1::2]):
+        key = opening.get("request_key")
+        if (opening["event"] != "PreModelRequest" or closing["event"] != "PostModelRequest"
+                or not isinstance(key, str) or not key or key != closing.get("request_key")
+                or closing.get("status") != "completed" or closing.get("error_present") is not False):
+            return False
+    attempted = [h for h in hooks if h["event"] == "PreToolUse"]
+    if (not attempted and not any(h["event"] == "PostToolUse" for h in hooks)
+            and not any(h.get("guard", {}).get("violations") for h in hooks)):
+        return {"opened_tool_hooks": 0, "denied_tool_hooks": 0, "unclosed_allowed_tools": 0, "closed_tool_hooks": 0}
+    denied = sum(h["guard"].get("decision") == "deny" for h in attempted)
+    closed_tools = {h.get("tool_key") for h in hooks if h["event"] == "PostToolUse"}
+    unclosed = sum(h["guard"].get("decision") == "allow" and h.get("tool_key") not in closed_tools
+                   for h in attempted)
+    if not denied and not (unclosed and "stop_with_active_work" in hooks[-1]["guard"].get("violations", [])):
+        return False
+    return {"opened_tool_hooks": len(attempted), "denied_tool_hooks": denied,
+            "unclosed_allowed_tools": unclosed, "closed_tool_hooks": len(closed_tools)}
+
+
+def classify_local_rejection(runner, paths, status):
+    """Grade a paid session with confirmed local guard rejection before excluding its trajectory."""
+    try:
+        evidence = local_guard_evidence(paths, status)
+    except (ValueError, OSError, TypeError, KeyError):
+        return False
+    if not evidence:
+        return False
+    grade = runner.grade(paths, "record")
+    no_tools = evidence["opened_tool_hooks"] == 0
+    status.update(stage="done", screening="rejected", replay="pending",
+                  reason="no_observed_tools" if no_tools else "local_tool_guard_rejected",
+                  metrics_status="no_observed_tool_execution" if no_tools else "incomplete_tool_lifecycle",
+                  independent_grade=grade["status"],
+                  local_workflow=evidence)
+    if "tests" in grade:
+        status["independent_tests"] = grade["tests"]
+    if paths.instance == "astropy__astropy-7746":
+        from inspect_benchmark_pilot_tool import inspect_pilot
+        status["first_pilot_tool_diagnostic"] = inspect_pilot(paths.tape)
+    progress(runner, status)
+    return True
+
+
+def status_report(root, inventory, *, ledger=None):
     from benchmark_budget import BenchmarkBudget
     jobs = root / "tasks"
     rows = []
@@ -333,18 +424,58 @@ def status_report(root, inventory):
         task = jobs / instance
         path = task / "status.json"
         row = read(path) if path.exists() else {"instance_id": instance, "screening": "pending", "replay": "pending"}
+        client_path = task / "record-client.json"
+        if row["screening"] == "failed" and client_path.is_file():
+            from benchmark_trial import NATIVE_FAILURES, WORKFLOW_COUNTS
+            client = read(client_path)
+            if client.get("ok") is False and client.get("reason") in NATIVE_FAILURES:
+                row["native_failure"] = client["reason"]
+                counts = client.get("workflow_counts", {})
+                if isinstance(counts, dict):
+                    row["native_workflow_counts"] = {key: counts[key] for key in WORKFLOW_COUNTS
+                                                      if type(counts.get(key)) is int and counts[key] >= 0}
+        if (instance == "astropy__astropy-7746" and row.get("reason") == "local_tool_guard_rejected"
+                and "first_pilot_tool_diagnostic" not in row):
+            from inspect_benchmark_pilot_tool import inspect_pilot
+            row["first_pilot_tool_diagnostic"] = inspect_pilot(task / "record-relay/tape.json")
         for mode in ("record", "replay"):
             receipt = task / (mode + "-verification.json")
             if receipt.exists():
                 row[mode + "_verification"] = read(receipt)
+        diagnostic = task / "diagnostic-compatibility.json"
+        if diagnostic.is_file():
+            trial = read(diagnostic)
+            journals = list(task.glob("diagnostic-*-relay/journal.jsonl"))
+            if len(journals) == 1:
+                from benchmark_diagnostics import relay_diagnostics
+                trial["replay_transport"] = relay_diagnostics(journals[0])
+            row["excluded_replay_diagnostic"] = trial
         if row["replay"] == "passed":
             row["private_recording"] = "tasks/" + instance + "/record-relay/tape.json"
+        elif row["screening"] == "rejected" and (task / "record-relay/tape.json").is_file():
+            row["diagnostic_recording"] = "tasks/" + instance + "/record-relay/tape.json"
         prior = [read(old) for old in sorted(task.glob("prior-*/status.json"))]
         if prior:
             row["previous_attempts"] = prior
         rows.append(row)
-    ledger = root / "budget/usage.jsonl"
+    ledger = ledger or root / "budget/usage.jsonl"
     return {"candidates": rows, "budget": BenchmarkBudget(ledger).summary() if ledger.exists() else None}
+
+
+def protocol_report(spool, inventory, profile):
+    layout = protocol_layout(spool, profile)
+    result = status_report(layout.root, inventory, ledger=layout.ledger)
+    result.update(report_scopes(profile))
+    if profile == CURRENT_PROFILE:
+        legacy = status_report(spool, inventory, ledger=layout.ledger)
+        result["previous_profile_attempts"] = previous_profile_attempts(legacy["candidates"])
+        for row in legacy["candidates"]:
+            if "excluded_replay_diagnostic" in row:
+                result["excluded_replay_diagnostic"] = row["excluded_replay_diagnostic"]
+        evidence = layout.root / "remediation-evidence.json"
+        if evidence.is_file():
+            result["remediation_evidence"] = read(evidence)
+    return result
 
 
 def archive_retry(paths, status):
@@ -412,6 +543,10 @@ def process_candidate(runner, row, lane, args):
             progress(runner, status)
             result = runner.session(paths, "record", lane, args.phase)
             collect_record(paths, status)
+            if getattr(args, "profile", LEGACY_PROFILE) == CURRENT_PROFILE:
+                status["workflow_profile"] = CURRENT_PROFILE
+                if result.get("workflow_profile") != CURRENT_PROFILE:
+                    raise TrialError("native_workflow_profile_mismatch")
             check_response_models([status, *(read(p) for p in runner.jobs.glob("*/status.json"))])
             if not result["ok"]:
                 raise TrialError("native_" + result.get("reason", "unverified"))
@@ -474,6 +609,8 @@ def process_candidate(runner, row, lane, args):
         # Emergency/invalid-staging details stay in a root-only file.
         write(paths.task / "diagnostic.json", {"exception": type(error).__name__, "message": str(error)[:512]})
         progress(runner, status)
+        if not args.record_only and status.get("reason") == "native_invalid_native_workflow":
+            return classify_local_rejection(runner, paths, status)
         return False
     return True
 
@@ -484,7 +621,8 @@ def run(args):
     root = directory(SPOOL, 0, 0, 0o711)
     inventory = read(EVIDENCE / "followup07-candidates.json")["candidates"]
     if args.phase == "status":
-        print(json.dumps(status_report(root, inventory), sort_keys=True))
+        profile = CURRENT_PROFILE if protocol_layout(root, CURRENT_PROFILE).jobs.is_dir() else LEGACY_PROFILE
+        print(json.dumps(protocol_report(root, inventory, profile), sort_keys=True))
         return 0
     with (root / "batch.lock").open("a") as lock:
         wait = getattr(args, "wait_for_batch", False)
@@ -501,6 +639,11 @@ def run(args):
         args.commits = {row["instance_id"]: row["base_commit"] for row in inventory}
         runner = PhaseRunner(args, pwd.getpwuid(args.uid), root)
         runner.publish()
+        if args.phase == "diagnose-replay":
+            print(json.dumps(diagnostic_replay(runner), sort_keys=True), flush=True)
+            return 0
+        if args.phase == "remediate":
+            return remediate(runner, inventory, args)
         if args.phase == "round":
             return complete_round(runner, inventory, args)
         return phase_locked(args, inventory, runner)
@@ -511,6 +654,10 @@ def phase_locked(args, inventory, runner):
     lanes = cpu_lanes()
     status = {path.parent.name: read(path) for path in runner.jobs.glob("*/status.json")}
     check_response_models(status.values())
+    if not args.retry and not args.record_only and args.phase in {"feasibility", "screening"}:
+        for instance, item in status.items():
+            if item.get("reason") == "native_invalid_native_workflow" and item.get("stage") == "stopped":
+                classify_local_rejection(runner, runner.prepare(instance), item)
     manifest = [status.get(row["instance_id"], {"instance_id": row["instance_id"], "screening": "pending",
                                                  "replay": "pending"}) for row in inventory]
     if args.retry:
@@ -587,6 +734,105 @@ def phase_locked(args, inventory, runner):
     return 0
 
 
+def diagnostic_replay(runner, *, instance="matplotlib__matplotlib-23987"):
+    """Repeat one excluded but officially resolved trajectory without calling the provider."""
+    from benchmark_diagnostics import relay_diagnostics
+    from benchmark_rejected_fidelity import verify_rejected_pair
+    paths = runner.prepare(instance)
+    outcome = read(paths.task / "status.json")
+    if (instance != "matplotlib__matplotlib-23987" or outcome.get("phase") != "feasibility"
+            or outcome.get("screening") != "rejected" or outcome.get("reason") != "local_tool_guard_rejected"
+            or outcome.get("independent_grade") != "accepted" or outcome.get("replay") != "pending"):
+        raise TrialError("no_matching_excluded_recording")
+    receipt_path = paths.task / "diagnostic-compatibility.json"
+    if receipt_path.exists():
+        return read(receipt_path)
+    trial = "diagnostic-" + str(time.time_ns())
+    original = paths.work / (trial + "-original")
+    paths.workspace.rename(original)
+    receipt = {"instance_id": instance, "eligible_for_ranking": False,
+               "original_workflow_valid": False, "data_fidelity": False}
+    try:
+        runner.restore(paths)
+        try:
+            runner.session(paths, "replay", (outcome["client_cpu"], outcome["relay_cpu"]), "feasibility", trial_name=trial)
+        except TrialError as error:
+            receipt["replay_issue"] = str(error)
+        journal = paths.task / (trial + "-relay/journal.jsonl")
+        receipt["replay_transport"] = relay_diagnostics(journal)
+        grade = runner.grade(paths, trial)
+        receipt["independent_replay_grade"] = grade["status"]
+        receipt["independent_replay_tests"] = grade.get("tests", {})
+        if "replay_issue" not in receipt:
+            kwargs = {}
+            for stage, label in (("record", "record"), ("replay", trial)):
+                kwargs.update({stage + "_journal": paths.task / (label + "-relay/journal.jsonl"),
+                               stage + "_client": read(paths.task / (label + "-client.json")),
+                               stage + "_hooks": paths.work / (label + "-client/hooks.jsonl"),
+                               stage + "_grade": read(paths.work / (label + "-grade/result.json"))})
+            try:
+                verified = verify_rejected_pair(instance, paths.tape, **kwargs)
+                receipt["verification"] = verified
+                receipt["data_fidelity"] = verified.get("ok") is True
+            except (OSError, KeyError, ValueError, TypeError):
+                receipt["replay_issue"] = "diagnostic_fidelity_mismatch"
+        write(receipt_path, receipt)
+    finally:
+        if paths.workspace.exists():
+            paths.workspace.rename(paths.work / (trial + "-workspace"))
+        original.rename(paths.workspace)
+    runner.publish()
+    return receipt
+
+
+def remediate(legacy, inventory, args):
+    """Rehearse the excluded recording offline, then test one prospectively fixed client profile."""
+    from benchmark_remediation_evidence import remediation_evidence
+    if getattr(args, "retry", None) or getattr(args, "prepare_state", None) or getattr(args, "record_only", False):
+        raise TrialError("remediation_requires_fixed_prospective_inventory")
+    for row in inventory[:3]:
+        paths = legacy.prepare(row["instance_id"])
+        path = paths.task / "status.json"
+        previous = read(path) if path.exists() else {}
+        if previous.get("stage") == "stopped":
+            classify_local_rejection(legacy, paths, previous)
+        if (previous.get("stage") != "done" or previous.get("screening") != "rejected"
+                or previous.get("reason") not in {"local_tool_guard_rejected", "no_observed_tools", "unresolved", "empty_patch"}
+                or previous.get("replay") != "pending"):
+            raise TrialError("original_feasibility_requires_review")
+    diagnostic = diagnostic_replay(legacy)
+    outbound = diagnostic.get("replay_transport", {}).get("outbound_post_attempts")
+    if (diagnostic.get("instance_id") != "matplotlib__matplotlib-23987" or
+            diagnostic.get("eligible_for_ranking") is not False or type(outbound) is not int or outbound != 0):
+        raise TrialError("diagnostic_offline_receipt_missing")
+    applicability = remediation_evidence(legacy.root)
+    write(legacy.root / "remediation-evidence.json", applicability)
+    legacy.publish()
+    if applicability.get("applicable") is not True:
+        print(json.dumps(applicability, sort_keys=True), flush=True)
+        raise TrialError("corrected_profile_applicability_unproven")
+    control = read(EVIDENCE / "followup07-foreground-control.json")
+    if control.get("ok") is not True or control.get("workflow_profile") != CURRENT_PROFILE:
+        raise TrialError("corrected_profile_native_control_missing")
+    revised = argparse.Namespace(**vars(args))
+    revised.profile = CURRENT_PROFILE
+    revised.phase = "feasibility"
+    revised.count = 1
+    runner = PhaseRunner(revised, legacy.account, legacy.spool)
+    write(runner.root / "remediation-evidence.json", applicability)
+    runner.publish()
+    order = candidates_in_order(inventory, CURRENT_PROFILE)
+    first = runner.prepare(order[0]["instance_id"]).task / "status.json"
+    if not first.is_file() or read(first)["stage"] != "done":
+        if phase_locked(revised, order, runner):
+            raise TrialError("corrected_profile_first_pilot_failed")
+    result = read(first)
+    if ((result.get("instance_id"), result.get("stage"), result.get("screening"), result.get("replay"),
+         result.get("workflow_profile")) != (order[0]["instance_id"], "done", "accepted", "passed", CURRENT_PROFILE)):
+        raise TrialError("corrected_profile_first_pilot_unvalidated")
+    return complete_round(runner, order, revised)
+
+
 def complete_round(runner, inventory, args):
     from select_benchmark_trajectories import rank_candidates
     if args.retry or args.prepare_state:
@@ -622,7 +868,8 @@ def complete_round(runner, inventory, args):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--phase", choices=("round", "feasibility", "screening", "validate", "concurrent", "status"), required=True)
+    parser.add_argument("--phase", choices=("round", "remediate", "diagnose-replay", "feasibility", "screening",
+                                           "validate", "concurrent", "status"), required=True)
     parser.add_argument("--retry", metavar="INSTANCE", help="preserve and retry this repaired failed local session")
     parser.add_argument("--count", type=int, default=1)
     parser.add_argument("--workers", type=int, default=3)
@@ -642,7 +889,7 @@ def main(argv=None):
         parser.error("requires privileged handoff and bounded run parameters")
     if args.record_only and (args.phase != "feasibility" or args.count != 1):
         parser.error("record-only is available for one feasibility case")
-    if args.wait_for_batch and args.phase != "round":
+    if args.wait_for_batch and args.phase not in {"round", "remediate", "diagnose-replay"}:
         parser.error("only a full round can wait for the previous pilot")
     if (args.phase != "status" and not args.record_only and
             (not args.grader_python or not args.harness_source)):

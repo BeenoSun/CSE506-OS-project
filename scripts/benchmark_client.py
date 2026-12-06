@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import pwd
+import re
 import shlex
 import stat
 import subprocess
@@ -32,13 +33,34 @@ RESTRICTIONS = (
 )
 
 
+FOREGROUND_PROFILE = "foreground-shell-v2"
+FOREGROUND_PROMPT = (
+    "For this measured run, use a single synchronous exec_command with login=false and "
+    "yield_time_ms=30000 for each shell action. Use ordinary Python file operations or sed for "
+    "edits. The in-process apply_patch operation cannot be measured by this experiment. Do "
+    "not invoke apply_patch or applypatch, either directly or through a shell. Keep commands "
+    "in the foreground and choose focused local tests. Respect all native approval decisions "
+    "and sandbox restrictions."
+)
+# The native exec handler intercepts bare patch text and a patch heredoc, optionally after cd.
+PATCH_COMMAND = re.compile(r"^\s*(?:cd\s+[^\n;&|]+?\s*&&\s*)?(?:apply_patch|applypatch)(?=[\s<]|$)")
+
+
+def mark_ineligible(directory, reason):
+    try:
+        with (directory / "measurement-error").open("x", encoding="ascii") as stream:
+            stream.write(reason)
+    except FileExistsError:
+        pass
+
+
 def benchmark_prompt(problem_statement):
     if not isinstance(problem_statement, str) or not problem_statement.strip() or len(problem_statement.encode()) > 120000:
         raise ValueError("expected a bounded public problem statement")
     return f"Resolve the following benchmark issue.\n\n{problem_statement.strip()}\n\n{RESTRICTIONS}"
 
 
-def guard_hook(expected, directory):
+def guard_hook(expected, directory, profile="legacy"):
     from benchmark_metrics import finish_tool, prepare_tool
 
     fd = None
@@ -47,16 +69,31 @@ def guard_hook(expected, directory):
     try:
         record, payload = hooks.collect(sys.stdin.buffer.read(hooks.probe.MAX_INPUT + 1), entry)
         fd, state = hooks.locked_state(directory / "guard-state.json")
-        guard = hooks.advance(record, payload, state)
+        foreground = profile == FOREGROUND_PROFILE
+        tool_input = payload.get("tool_input")
+        cmd = tool_input.get("command") if isinstance(tool_input, dict) else None
+        excluded = (foreground and expected == "PreToolUse" and record.get("tool_name") == "Bash" and
+                    isinstance(cmd, str) and (PATCH_COMMAND.match(cmd) or cmd.lstrip().startswith("*** Begin Patch")))
+        # Run all ordinary native guard checks before imposing the extra research restriction.
+        # A denied edit never opens the real accounting slot.
+        guard = hooks.advance(record, payload, state.copy() if excluded else state)
+        if excluded and guard["decision"] == "allow":
+            guard.update(decision="deny", reason="unmeasured_native_patch")
         if record["event"] != expected:
             guard["violations"].append("unexpected_event")
         if expected in ("PreToolUse", "PostToolUse") and record.get("tool_name") != "Bash":
             guard["violations"].append("non_shell_tool")
         failed = bool(state.get("failed") or guard["violations"] or guard["phase_overlap"] or guard["decision"] == "deny")
-        if expected == "PreToolUse" and not failed:
-            prepare_tool(directory / "tool-usage", record["tool_key"], payload["tool_input"]["command"])
-        if expected == "PostToolUse" and not failed:
-            finish_tool(directory / "tool-usage", record["tool_key"])
+        try:
+            if expected == "PreToolUse" and not failed:
+                prepare_tool(directory / "tool-usage", record["tool_key"], payload["tool_input"]["command"])
+            if expected == "PostToolUse" and not failed:
+                finish_tool(directory / "tool-usage", record["tool_key"])
+        except (ValueError, OSError):
+            if not foreground:
+                raise
+            guard["violations"].append("tool_cpu_receipt_failure")
+            failed = True
         state["failed"] = failed
         data = json.dumps(state, sort_keys=True).encode()
         os.lseek(fd, 0, os.SEEK_SET)
@@ -67,8 +104,16 @@ def guard_hook(expected, directory):
         record["affinity"] = sorted(os.sched_getaffinity(0))
         record["write_ns"] = time.monotonic_ns()
         hooks.probe.append_record(directory / "hooks.jsonl", record)
+        if foreground and failed:
+            mark_ineligible(directory, "foreground_measurement_invalid")
+        elif (foreground and expected == "PreModelRequest" and state["model_starts"] >= 6
+              and state["tool_starts"] == 0):
+            # The preceding five exchanges had a full opportunity to submit a measurable tool.
+            mark_ineligible(directory, "foreground_no_tool_progress")
     except (OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError):
         failed = True
+        if profile == FOREGROUND_PROFILE:
+            mark_ineligible(directory, "foreground_measurement_invalid")
     finally:
         if fd is not None:
             os.close(fd)
@@ -81,7 +126,7 @@ def guard_hook(expected, directory):
     return int(failed)
 
 
-def command_for(codex, workspace, run_dir, endpoint, *, runtime=None, runtime_overrides=()):
+def command_for(codex, workspace, run_dir, endpoint, *, runtime=None, runtime_overrides=(), profile="legacy"):
     from restricted_config import config_arguments
     from run_restricted_demo import provider_arguments
 
@@ -104,7 +149,7 @@ def command_for(codex, workspace, run_dir, endpoint, *, runtime=None, runtime_ov
         command.extend(["-c", setting])
     for event in sorted(hooks.EVENTS):
         handler = shlex.join([sys.executable, "-IB", str(SCRIPTS / "benchmark_client.py"),
-                              "--hook", event, str(run_dir)])
+                              "--hook", event, str(run_dir), *([profile] if profile == FOREGROUND_PROFILE else [])])
         command += ["-c", f"hooks.{event}=[{{hooks=[{{type=\"command\",command={json.dumps(handler)},timeout=5}}]}}]"]
     # stdin avoids exposing benchmark prompts in the process table.
     return [*command, "-"]
@@ -149,7 +194,35 @@ def read_outcomes(stream):
     return outcomes
 
 
-def run_client(*, workspace, prompt, endpoint, codex, cpu, run_dir, timeout=1200, runtime=None, instance=None):
+def workflow_counts(rows, output):
+    """Describe a failed native lifecycle without retaining commands or provider output."""
+    starts = [row for row in rows if row.get("event") == "PreToolUse"]
+    counts = {
+        "denied_shell_attempts": sum(row.get("tool_name") == "Bash" and
+                                     row["guard"]["decision"] == "deny" for row in starts),
+        "opened_shells": sum(row.get("tool_name") == "Bash" and
+                             row["guard"]["decision"] == "allow" for row in starts),
+        "completed_shell_hooks": sum(row.get("event") == "PostToolUse" and
+                                     row.get("tool_name") == "Bash" for row in rows),
+        "phase_overlaps": sum(row["guard"].get("phase_overlap") is True for row in rows),
+        "unfinished_at_stop": sum(row.get("event") == "Stop" and "stop_with_active_work" in
+                                  row["guard"]["violations"] for row in rows),
+        "shell_cli_completions": 0, "file_change_cli_completions": 0,
+    }
+    output.seek(0)
+    for line in output:
+        try:
+            row = json.loads(line)
+        except (UnicodeError, ValueError):
+            continue
+        if isinstance(row, dict) and row.get("type") == "item.completed" and isinstance(row.get("item"), dict):
+            kind = row["item"].get("type")
+            counts["shell_cli_completions"] += kind == "command_execution"
+            counts["file_change_cli_completions"] += kind == "file_change"
+    return counts
+
+
+def run_client(*, workspace, prompt, endpoint, codex, cpu, run_dir, timeout=1200, runtime=None, instance=None, profile="legacy"):
     """Launch a single restored trial. An external controller owns the relay and independent grading."""
     from benchmark_metrics import summarize
     from replay_local_checks import _hook_sequence
@@ -159,6 +232,10 @@ def run_client(*, workspace, prompt, endpoint, codex, cpu, run_dir, timeout=1200
 
     workspace, run_dir = Path(workspace).absolute(), Path(run_dir).absolute()
     check_workspace(workspace, run_dir)
+    if profile not in ("legacy", FOREGROUND_PROFILE):
+        raise ValueError("unknown native workflow profile")
+    if profile == FOREGROUND_PROFILE:
+        prompt += "\n\n" + FOREGROUND_PROMPT
     if os.geteuid() == 0 or os.getuid() != os.geteuid() or cpu not in os.sched_getaffinity(0):
         raise ValueError("expected an unprivileged Linux user and an available CPU")
     if type(timeout) is not int or not 1 <= timeout <= 3600:
@@ -185,7 +262,7 @@ def run_client(*, workspace, prompt, endpoint, codex, cpu, run_dir, timeout=1200
     (home / ".codex").mkdir(mode=0o700)
     (run_dir / "tool-usage").mkdir(mode=0o700)
     env.update(HOME=str(home), CODEX_HOME=str(home / ".codex"))
-    command = command_for(codex, workspace, run_dir, endpoint, runtime=runtime, runtime_overrides=runtime_overrides)
+    command = command_for(codex, workspace, run_dir, endpoint, runtime=runtime, runtime_overrides=runtime_overrides, profile=profile)
 
     def restrict():
         os.sched_setaffinity(0, {cpu})
@@ -196,15 +273,39 @@ def run_client(*, workspace, prompt, endpoint, codex, cpu, run_dir, timeout=1200
         executable_digest = hashlib.file_digest(binary, "sha256").hexdigest()
     environment = {"codex_sha256": executable_digest, "model": MODEL, "effort": "medium", "mode": "standard", "uid": os.getuid(),
                    "cpu": cpu, "policy": os.SCHED_OTHER}
+    if profile == FOREGROUND_PROFILE:
+        environment["workflow_profile"] = profile
     if runtime_image is not None:
         environment["runtime_image"] = runtime_image
     with tempfile.TemporaryFile(dir=run_dir) as output:
         started = time.monotonic_ns()
         process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=output, stderr=subprocess.DEVNULL,
                                    cwd=workspace, env=env, close_fds=True, start_new_session=True, preexec_fn=restrict)
-        expired = False
+        expired, local_failure = False, None
         try:
-            process.communicate(prompt.encode(), timeout=timeout)
+            if profile == "legacy":
+                process.communicate(prompt.encode(), timeout=timeout)
+            else:
+                # Only the trusted native hook can write outside the workload/receipt mounts.
+                # A network request could already be in flight at this polling boundary.
+                failure = run_dir / "measurement-error"
+                data = prompt.encode()
+                deadline = time.monotonic() + timeout
+                while True:
+                    if failure.exists():
+                        reason = failure.read_text()
+                        local_failure = (reason if reason == "foreground_no_tool_progress"
+                                         else "foreground_measurement_invalid")
+                        break
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        expired = True
+                        break
+                    try:
+                        process.communicate(data, timeout=min(remaining, 0.1))
+                        break
+                    except subprocess.TimeoutExpired:
+                        data = None
             finished = time.monotonic_ns()
         except subprocess.TimeoutExpired:
             expired = True
@@ -218,6 +319,8 @@ def run_client(*, workspace, prompt, endpoint, codex, cpu, run_dir, timeout=1200
         rows = [json.loads(line) for line in journal.read_text().splitlines()] if journal.exists() else []
         result["model_requests"] = sum(row["event"] == "PreModelRequest" for row in rows)
         result["tool_calls"] = sum(row["event"] == "PostToolUse" for row in rows)
+        if local_failure:
+            return dict(result, error=local_failure, workflow_counts=workflow_counts(rows, output))
         if expired or process.returncode != 0:
             result["error"] = "timeout" if expired else "native_exit"
             return result
@@ -233,7 +336,7 @@ def run_client(*, workspace, prompt, endpoint, codex, cpu, run_dir, timeout=1200
             if len(tools) != len(outcomes):
                 raise ValueError("missing command")
         except (ValueError, TypeError, KeyError, OSError):
-            return dict(result, error="invalid_native_workflow")
+            return dict(result, error="invalid_native_workflow", workflow_counts=workflow_counts(rows, output))
         try:
             metrics = summarize(run_dir, started, finished)
         except (ValueError, TypeError, KeyError, OSError):
@@ -243,14 +346,16 @@ def run_client(*, workspace, prompt, endpoint, codex, cpu, run_dir, timeout=1200
 
 
 def main():
-    if len(sys.argv) == 4 and sys.argv[1] == "--hook" and sys.argv[2] in hooks.EVENTS:
-        return guard_hook(sys.argv[2], Path(sys.argv[3]))
+    if (len(sys.argv) in (4, 5) and sys.argv[1] == "--hook" and sys.argv[2] in hooks.EVENTS
+            and (len(sys.argv) == 4 or sys.argv[4] == FOREGROUND_PROFILE)):
+        return guard_hook(sys.argv[2], Path(sys.argv[3]), *sys.argv[4:])
     parser = argparse.ArgumentParser(description=__doc__)
     for flag in ("workspace", "prompt-file", "codex", "run-dir"):
         parser.add_argument("--" + flag, required=True, type=Path)
     parser.add_argument("--endpoint", required=True)
     parser.add_argument("--runtime", type=Path, help="optional read-only instance Python runtime")
     parser.add_argument("--instance", help="SWE-bench ID for the runtime")
+    parser.add_argument("--profile", choices=("legacy", FOREGROUND_PROFILE), default="legacy")
     parser.add_argument("--cpu", required=True, type=int)
     parser.add_argument("--timeout", default=1200, type=int)
     args = parser.parse_args()
@@ -258,7 +363,7 @@ def main():
     try:
         result = run_client(workspace=args.workspace, prompt=benchmark_prompt(args.prompt_file.read_text()),
                             endpoint=args.endpoint, codex=args.codex, cpu=args.cpu, run_dir=args.run_dir,
-                            timeout=args.timeout, runtime=args.runtime, instance=args.instance)
+                            timeout=args.timeout, runtime=args.runtime, instance=args.instance, profile=args.profile)
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         result = {"ok": False, "error": type(exc).__name__}
     print(json.dumps(result, sort_keys=True))

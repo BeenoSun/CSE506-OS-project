@@ -1,0 +1,395 @@
+{
+  "budget": {
+    "capability_probe_attempts": 1,
+    "capability_probe_cost_nanousd": 70000,
+    "feasibility_limit_nanousd": 12000000000,
+    "lower_cost_nanousd": 256585500,
+    "model": "gpt-6.2-sol",
+    "output_token_limit": 16384,
+    "reasoning_effort": "medium",
+    "reasoning_mode": "standard",
+    "request_byte_limit": 245760,
+    "reserved_attempts": 72,
+    "screening_limit_nanousd": 60000000000,
+    "settled_attempts": 71,
+    "total_provider_attempts": 73,
+    "unsettled_attempts": 1,
+    "upper_cost_nanousd": 9722345500
+  },
+  "candidates": [
+    {
+      "instance_id": "astropy__astropy-7746",
+      "replay": "pending",
+      "screening": "pending"
+    },
+    {
+      "client_cpu": 0,
+      "execution_elapsed_ns": 26887084178,
+      "instance_id": "matplotlib__matplotlib-23987",
+      "model_requests": 7,
+      "native_failure": "foreground_measurement_invalid",
+      "native_workflow_counts": {
+        "completed_shell_hooks": 5,
+        "denied_shell_attempts": 1,
+        "file_change_cli_completions": 0,
+        "opened_shells": 5,
+        "phase_overlaps": 0,
+        "shell_cli_completions": 5,
+        "unfinished_at_stop": 0
+      },
+      "phase": "feasibility",
+      "reason": "recording_relay_failed",
+      "recorded_usage": {
+        "complete_recording": false,
+        "input_tokens": 54222,
+        "lower_cost_nanousd": 50398000,
+        "outbound_post_attempts": 7,
+        "output_tokens": 1384,
+        "response_models": [
+          "gpt-6.2-sol"
+        ],
+        "settled_receipts": 6,
+        "upper_cost_nanousd": 50398000
+      },
+      "relay_cpu": 2,
+      "relay_diagnostics": {
+        "categories": {
+          "error_type": {
+            "BrokenPipeError": 1
+          },
+          "reason": {
+            "stream_error": 1
+          },
+          "upstream_media_family": {
+            "event_stream": 1
+          }
+        },
+        "divergence_count": 1,
+        "exchange_count": 6,
+        "journal_status": "complete",
+        "outbound_post_attempts": 7
+      },
+      "replay": "pending",
+      "screening": "failed",
+      "stage": "stopped",
+      "tool_calls": 5
+    },
+    {
+      "instance_id": "pytest-dev__pytest-5221",
+      "replay": "pending",
+      "screening": "pending"
+    },
+    {
+      "instance_id": "scikit-learn__scikit-learn-14983",
+      "replay": "pending",
+      "screening": "pending"
+    },
+    {
+      "instance_id": "sphinx-doc__sphinx-7738",
+      "replay": "pending",
+      "screening": "pending"
+    },
+    {
+      "instance_id": "sympy__sympy-17655",
+      "replay": "pending",
+      "screening": "pending"
+    },
+    {
+      "instance_id": "astropy__astropy-6938",
+      "replay": "pending",
+      "screening": "pending"
+    },
+    {
+      "instance_id": "matplotlib__matplotlib-24970",
+      "replay": "pending",
+      "screening": "pending"
+    },
+    {
+      "instance_id": "pytest-dev__pytest-7220",
+      "replay": "pending",
+      "screening": "pending"
+    },
+    {
+      "instance_id": "scikit-learn__scikit-learn-13241",
+      "replay": "pending",
+      "screening": "pending"
+    },
+    {
+      "instance_id": "sphinx-doc__sphinx-8713",
+      "replay": "pending",
+      "screening": "pending"
+    },
+    {
+      "instance_id": "sympy__sympy-18189",
+      "replay": "pending",
+      "screening": "pending"
+    },
+    {
+      "instance_id": "astropy__astropy-12907",
+      "replay": "pending",
+      "screening": "pending"
+    },
+    {
+      "instance_id": "matplotlib__matplotlib-18869",
+      "replay": "pending",
+      "screening": "pending"
+    },
+    {
+      "instance_id": "pytest-dev__pytest-11148",
+      "replay": "pending",
+      "screening": "pending"
+    },
+    {
+      "instance_id": "scikit-learn__scikit-learn-13779",
+      "replay": "pending",
+      "screening": "pending"
+    },
+    {
+      "instance_id": "sphinx-doc__sphinx-8273",
+      "replay": "pending",
+      "screening": "pending"
+    },
+    {
+      "instance_id": "sympy__sympy-11870",
+      "replay": "pending",
+      "screening": "pending"
+    },
+    {
+      "instance_id": "astropy__astropy-14365",
+      "replay": "pending",
+      "screening": "pending"
+    },
+    {
+      "instance_id": "matplotlib__matplotlib-25433",
+      "replay": "pending",
+      "screening": "pending"
+    },
+    {
+      "instance_id": "pytest-dev__pytest-9359",
+      "replay": "pending",
+      "screening": "pending"
+    },
+    {
+      "instance_id": "scikit-learn__scikit-learn-15535",
+      "replay": "pending",
+      "screening": "pending"
+    },
+    {
+      "instance_id": "sphinx-doc__sphinx-8282",
+      "replay": "pending",
+      "screening": "pending"
+    },
+    {
+      "instance_id": "sympy__sympy-16106",
+      "replay": "pending",
+      "screening": "pending"
+    },
+    {
+      "instance_id": "astropy__astropy-14995",
+      "replay": "pending",
+      "screening": "pending"
+    },
+    {
+      "instance_id": "matplotlib__matplotlib-22835",
+      "replay": "pending",
+      "screening": "pending"
+    },
+    {
+      "instance_id": "pytest-dev__pytest-5692",
+      "replay": "pending",
+      "screening": "pending"
+    },
+    {
+      "instance_id": "scikit-learn__scikit-learn-10297",
+      "replay": "pending",
+      "screening": "pending"
+    },
+    {
+      "instance_id": "sphinx-doc__sphinx-11445",
+      "replay": "pending",
+      "screening": "pending"
+    },
+    {
+      "instance_id": "sympy__sympy-21627",
+      "replay": "pending",
+      "screening": "pending"
+    }
+  ],
+  "characterization_scope": "current_protocol_only",
+  "excluded_replay_diagnostic": {
+    "data_fidelity": false,
+    "eligible_for_ranking": false,
+    "independent_replay_grade": "empty_patch",
+    "independent_replay_tests": {},
+    "instance_id": "matplotlib__matplotlib-23987",
+    "original_workflow_valid": false,
+    "replay_issue": "replay_relay_failed",
+    "replay_transport": {
+      "categories": {
+        "reason": {
+          "request_signature_mismatch": 1
+        },
+        "signature_mismatch_fields": {
+          "input[2]": 1
+        }
+      },
+      "divergence_count": 1,
+      "exchange_count": 0,
+      "journal_status": "complete",
+      "outbound_post_attempts": 0
+    }
+  },
+  "previous_profile_attempts": [
+    {
+      "attempt": 1,
+      "diagnostic_recording": "tasks/astropy__astropy-7746/record-relay/tape.json",
+      "execution_elapsed_ns": 51850226951,
+      "independent_grade": "unresolved",
+      "independent_tests": {
+        "FAIL_TO_PASS": {
+          "expected": 1,
+          "failed": 1,
+          "passed": 0
+        },
+        "PASS_TO_PASS": {
+          "expected": 56,
+          "failed": 0,
+          "passed": 56
+        }
+      },
+      "instance_id": "astropy__astropy-7746",
+      "model_requests": 13,
+      "phase": "feasibility",
+      "protocol_profile": "foreground-shell-v1",
+      "reason": "local_tool_guard_rejected",
+      "recorded_usage": {
+        "input_tokens": 157203,
+        "lower_cost_nanousd": 73195600,
+        "outbound_post_attempts": 13,
+        "output_tokens": 2041,
+        "response_models": [
+          "gpt-6.2-sol"
+        ],
+        "settled_receipts": 13,
+        "upper_cost_nanousd": 73195600
+      },
+      "replay": "pending",
+      "screening": "rejected",
+      "stage": "done",
+      "tool_calls": 6
+    },
+    {
+      "attempt": 1,
+      "diagnostic_recording": "tasks/matplotlib__matplotlib-23987/record-relay/tape.json",
+      "execution_elapsed_ns": 52073390692,
+      "independent_grade": "accepted",
+      "independent_tests": {
+        "FAIL_TO_PASS": {
+          "expected": 1,
+          "failed": 0,
+          "passed": 1
+        },
+        "PASS_TO_PASS": {
+          "expected": 43,
+          "failed": 0,
+          "passed": 43
+        }
+      },
+      "instance_id": "matplotlib__matplotlib-23987",
+      "model_requests": 17,
+      "phase": "feasibility",
+      "protocol_profile": "foreground-shell-v1",
+      "reason": "local_tool_guard_rejected",
+      "recorded_usage": {
+        "input_tokens": 193361,
+        "lower_cost_nanousd": 73483000,
+        "outbound_post_attempts": 17,
+        "output_tokens": 2015,
+        "response_models": [
+          "gpt-6.2-sol"
+        ],
+        "settled_receipts": 17,
+        "upper_cost_nanousd": 73483000
+      },
+      "replay": "pending",
+      "screening": "rejected",
+      "stage": "done",
+      "tool_calls": 5
+    },
+    {
+      "attempt": 1,
+      "diagnostic_recording": "tasks/pytest-dev__pytest-5221/record-relay/tape.json",
+      "execution_elapsed_ns": 68846247254,
+      "independent_grade": "empty_patch",
+      "instance_id": "pytest-dev__pytest-5221",
+      "model_requests": 35,
+      "phase": "feasibility",
+      "protocol_profile": "foreground-shell-v1",
+      "reason": "no_observed_tools",
+      "recorded_usage": {
+        "input_tokens": 238946,
+        "lower_cost_nanousd": 59438900,
+        "outbound_post_attempts": 35,
+        "output_tokens": 1560,
+        "response_models": [
+          "gpt-6.2-sol"
+        ],
+        "settled_receipts": 35,
+        "upper_cost_nanousd": 59438900
+      },
+      "replay": "pending",
+      "screening": "rejected",
+      "stage": "done",
+      "tool_calls": 0
+    }
+  ],
+  "protocol_profile": "foreground-shell-v2",
+  "remediation_evidence": {
+    "applicable": true,
+    "pilots": {
+      "astropy__astropy-7746": {
+        "applicable": true,
+        "cause": "permitted_shell_patch_missing_completion",
+        "tool": {
+          "approval": "default",
+          "arguments": {
+            "cmd": "string"
+          },
+          "command_shape": "patch_helper_at_start",
+          "cwd": "default",
+          "family": "exec_command",
+          "namespace": "absent",
+          "shell": "default",
+          "tty": "default",
+          "unknown_arguments": false,
+          "yield_time": "default"
+        }
+      },
+      "matplotlib__matplotlib-23987": {
+        "applicable": true,
+        "cause": "permitted_shell_patch_missing_completion",
+        "tool": {
+          "approval": "default",
+          "arguments": {
+            "cmd": "string"
+          },
+          "command_shape": "patch_helper_at_start",
+          "cwd": "default",
+          "family": "exec_command",
+          "namespace": "absent",
+          "shell": "default",
+          "tty": "default",
+          "unknown_arguments": false,
+          "yield_time": "default"
+        }
+      },
+      "pytest-dev__pytest-5221": {
+        "applicable": false,
+        "cause": "no_native_tool_hook",
+        "explicit_login": 0,
+        "model_decisions": 34
+      }
+    }
+  },
+  "resource_usage_scope": "all_followup07_protocols_including_direct_probe"
+}

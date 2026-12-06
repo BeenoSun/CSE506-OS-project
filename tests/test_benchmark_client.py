@@ -5,6 +5,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import benchmark_client as client
@@ -56,6 +57,54 @@ class BenchmarkClientTest(unittest.TestCase):
             (run_dir / "old-journal").touch()
             with self.assertRaisesRegex(ValueError, "fresh"):
                 client.check_workspace(workspace, run_dir)
+
+    def test_foreground_profile_rejects_intercept_before_opening_meter(self):
+        with tempfile.TemporaryDirectory() as name:
+            directory = Path(name)
+            (directory / "tool-usage").mkdir()
+            event = {"hook_event_name": "PreToolUse", "session_id": "synthetic", "turn_id": "fixture",
+                     "tool_name": "Bash", "tool_use_id": "call_1",
+                     "tool_input": {"command": "cd . && apply_patch <<'PATCH'\n*** Begin Patch\n*** End Patch\nPATCH"}}
+            with patch.object(sys, "stdin") as source, patch.object(sys, "stdout", new_callable=io.StringIO) as out:
+                source.buffer.read.return_value = json.dumps(event).encode()
+                self.assertEqual(client.guard_hook("PreToolUse", directory, client.FOREGROUND_PROFILE), 0)
+                self.assertEqual(json.loads(out.getvalue())["hookSpecificOutput"]["permissionDecision"], "deny")
+            state = json.loads((directory / "guard-state.json").read_text())
+            self.assertEqual(state["tool_starts"], 0)
+            self.assertIsNone(state["tool"])
+            self.assertEqual(list((directory / "tool-usage").iterdir()), [])
+            self.assertEqual((directory / "measurement-error").read_text(), "foreground_measurement_invalid")
+            self.assertIsNone(client.PATCH_COMMAND.match("python -c 'print(\"apply_patch\")'"))
+
+    def test_only_foreground_profile_bounds_a_tool_free_prefix(self):
+        for profile in ("legacy", client.FOREGROUND_PROFILE):
+            with self.subTest(profile=profile), tempfile.TemporaryDirectory() as name:
+                directory = Path(name)
+                state = client.hooks.initial_state()
+                state["model_starts"] = 5
+                (directory / "guard-state.json").write_text(json.dumps(state))
+                event = {"hook_event_name": "PreModelRequest", "session_id": "synthetic", "turn_id": "t"}
+                with patch.object(sys, "stdin") as source:
+                    source.buffer.read.return_value = json.dumps(event).encode()
+                    self.assertEqual(client.guard_hook("PreModelRequest", directory, profile), 0)
+                self.assertEqual((directory / "measurement-error").exists(), profile == client.FOREGROUND_PROFILE)
+                if profile == client.FOREGROUND_PROFILE:
+                    self.assertEqual((directory / "measurement-error").read_text(), "foreground_no_tool_progress")
+
+    def test_failed_workflow_diagnostics_expose_only_counts(self):
+        rows = [{"event": "PreToolUse", "tool_name": "Bash", "guard": {"decision": "allow"}},
+                {"event": "PreModelRequest", "guard": {"phase_overlap": True}},
+                {"event": "PreToolUse", "tool_name": "Bash", "guard": {"decision": "deny"}},
+                {"event": "Stop", "guard": {"violations": ["stop_with_active_work"]}}]
+        events = [json.dumps({"type": "item.completed", "item": {"type": kind, "text": "private"}}) for
+                  kind in ("file_change", "command_execution", "agent_message")]
+        counts = client.workflow_counts(rows, io.StringIO("\n".join(events)))
+        self.assertTrue(all(type(value) is int for value in counts.values()))
+        self.assertEqual(counts["opened_shells"], 1)
+        self.assertEqual(counts["completed_shell_hooks"], 0)
+        self.assertEqual(counts["file_change_cli_completions"], 1)
+        self.assertEqual(counts["shell_cli_completions"], 1)
+        self.assertEqual(counts["unfinished_at_stop"], 1)
 
     def test_output_keeps_actual_exit_and_digest(self):
         row = {"type": "item.completed", "item": {"type": "command_execution", "exit_code": 1,

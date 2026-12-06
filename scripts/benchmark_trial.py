@@ -13,16 +13,34 @@ import subprocess
 import sys
 import tempfile
 
+from benchmark_protocol import CURRENT_PROFILE as FOREGROUND_PROFILE
 
 SCRIPTS = Path(__file__).resolve().parent
 HASH = re.compile(r"[0-9a-f]{64}")
 EVENTS = {"PreModelRequest", "PostModelRequest", "PreToolUse", "PostToolUse", "Stop"}
 GRADE_STATUSES = {"accepted", "unresolved", "empty_patch", "grader_error"}
-NATIVE_FAILURES = {"timeout", "native_exit", "invalid_native_workflow", "invalid_tool_cpu_accounting"}
+NATIVE_FAILURES = {"timeout", "native_exit", "invalid_native_workflow", "invalid_tool_cpu_accounting",
+                   "foreground_measurement_invalid", "foreground_no_tool_progress"}
+CONFIG = {"model": "gpt-6.2-sol", "effort": "medium", "mode": "standard"}
+WORKFLOW_COUNTS = ("denied_shell_attempts", "opened_shells", "completed_shell_hooks", "phase_overlaps",
+                   "shell_cli_completions", "file_change_cli_completions", "unfinished_at_stop")
+IMAGE = re.compile(r"swebench/sweb\.eval\.x86_64\.[a-z0-9_.-]+@sha256:[0-9a-f]{64}")
 
 
 def nonnegative(value):
     return type(value) is int and value >= 0
+
+
+def tool_outcomes(outcomes):
+    screened = []
+    if not isinstance(outcomes, list):
+        raise ValueError("invalid_tool_outcomes")
+    for outcome in outcomes:
+        digest = outcome["output_sha256"]
+        if not isinstance(digest, str) or not HASH.fullmatch(digest) or type(outcome["exit_code"]) is not int:
+            raise ValueError("invalid_tool_outcome")
+        screened.append({"exit_code": outcome["exit_code"], "output_sha256": digest})
+    return screened
 
 
 def client_summary(result):
@@ -33,19 +51,33 @@ def client_summary(result):
             summary[key] = result[key]
     if type(result.get("returncode")) is int:
         summary["returncode"] = result["returncode"]
+    if summary["ok"] or "codex_sha256" in result:
+        if any(result.get(key) != expected for key, expected in CONFIG.items()):
+            raise ValueError("unexpected_native_configuration")
+        digest = result["codex_sha256"]
+        if not isinstance(digest, str) or not HASH.fullmatch(digest):
+            raise ValueError("invalid_executable_digest")
+        summary.update(CONFIG, codex_sha256=digest)
+    if "workflow_profile" in result:
+        if result["workflow_profile"] != FOREGROUND_PROFILE:
+            raise ValueError("unexpected_workflow_profile")
+        summary["workflow_profile"] = FOREGROUND_PROFILE
+    if "runtime_image" in result:
+        image = result["runtime_image"]
+        if not isinstance(image, str) or not IMAGE.fullmatch(image):
+            raise ValueError("invalid_runtime_image")
+        summary["runtime_image"] = image
     if not summary["ok"]:
         reason = result.get("error")
         summary["reason"] = reason if isinstance(reason, str) and reason in NATIVE_FAILURES else "native_failed"
+        if "workflow_counts" in result:
+            counts = result["workflow_counts"]
+            if not isinstance(counts, dict) or not all(nonnegative(counts.get(key)) for key in WORKFLOW_COUNTS):
+                raise ValueError("invalid_workflow_counts")
+            summary["workflow_counts"] = {key: counts[key] for key in WORKFLOW_COUNTS}
+        if result.get("outcomes"):
+            summary["outcomes"] = tool_outcomes(result["outcomes"])
         return summary
-
-    for key, value in (("model", "gpt-6.2-sol"), ("effort", "medium"), ("mode", "standard")):
-        if result.get(key) != value:
-            raise ValueError("unexpected_native_configuration")
-        summary[key] = value
-    digest = result["codex_sha256"]
-    if not isinstance(digest, str) or not HASH.fullmatch(digest):
-        raise ValueError("invalid_executable_digest")
-    summary["codex_sha256"] = digest
 
     metrics = result["metrics"]
     for key in ("tool_cpu_ns", "wall_ns", "llm_to_tool", "tool_to_llm"):
@@ -67,12 +99,7 @@ def client_summary(result):
         raise ValueError("invalid_hook_evidence")
     summary["events"] = events
     summary["command_sha256"] = commands
-    summary["outcomes"] = []
-    for outcome in outcomes:
-        digest = outcome["output_sha256"]
-        if not isinstance(digest, str) or not HASH.fullmatch(digest) or type(outcome["exit_code"]) is not int:
-            raise ValueError("invalid_tool_outcome")
-        summary["outcomes"].append({"exit_code": outcome["exit_code"], "output_sha256": digest})
+    summary["outcomes"] = tool_outcomes(outcomes)
     return summary
 
 
@@ -82,9 +109,12 @@ def measure(args):
     prompt = benchmark_prompt(args.prompt_file.read_text(encoding="utf-8"))
     if args.start_gate_fd is not None:
         wait_for_start(args.start_gate_fd)
+    profile = {"profile": args.profile} if args.profile == FOREGROUND_PROFILE else {}
     result = run_client(workspace=args.workspace, prompt=prompt, endpoint=args.endpoint, codex=args.codex,
-                        cpu=args.cpu, run_dir=args.run_dir, timeout=args.timeout)
+                        cpu=args.cpu, run_dir=args.run_dir, timeout=args.timeout, **profile)
     summary = client_summary(result)
+    if result.get("workflow_profile") != profile.get("profile"):
+        raise ValueError("requested_workflow_profile_differs")
     return summary, 0 if summary["ok"] else 1
 
 
@@ -168,6 +198,7 @@ def parser():
     sub.add_argument("--cpu", type=int, required=True)
     sub.add_argument("--timeout", type=int, default=1200)
     sub.add_argument("--start-gate-fd", type=int)
+    sub.add_argument("--profile", choices=("legacy", FOREGROUND_PROFILE), default="legacy")
     return root
 
 

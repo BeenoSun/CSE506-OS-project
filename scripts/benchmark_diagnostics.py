@@ -2,6 +2,7 @@
 from collections import Counter, defaultdict
 import json
 import os
+import re
 import stat
 
 from benchmark_budget import SAFE_BUDGET_ERRORS
@@ -11,6 +12,7 @@ from replay_http_treatment import TREATMENT_ISSUES
 from replay_private_controls import ARCHIVE_REJECTION_CODES
 from replay_record import API_ERROR_CLASSES, MEDIA_FAMILIES
 from replay_server import SAFE_TRANSPORT_ERRORS, SAFE_UPSTREAM_ERRORS, _TAPE_REASONS, tape_error_category
+from replay_tape import KNOWN_FIELDS
 
 
 ALLOWED = {
@@ -36,6 +38,28 @@ ALLOWED = {
 }
 MAX_JOURNAL = 64 * 1024 * 1024
 MAX_LINE = 8 * 1024 * 1024
+SIGNATURE_LABELS = KNOWN_FIELDS | {"other_fields", "prompt_cache_key", "input_type", "input_length", "signature"}
+INPUT_POSITION = re.compile(r"input\[(0|[1-9][0-9]{0,3})\]")
+MAX_SIGNATURE_LABELS = 64
+
+
+def _count_signature_fields(report, fields):
+    if not isinstance(fields, list):
+        return
+    counts = report["categories"]["signature_mismatch_fields"]
+    omitted = 0
+    for field in fields:
+        if not isinstance(field, str):
+            omitted += 1
+            continue
+        position = INPUT_POSITION.fullmatch(field)
+        if (field not in SIGNATURE_LABELS and not (position and int(position[1]) <= 4095)
+                or len(counts) >= MAX_SIGNATURE_LABELS and field not in counts):
+            omitted += 1
+            continue
+        counts[field] += 1
+    if omitted:
+        report["signature_mismatch_omitted_count"] = report.get("signature_mismatch_omitted_count", 0) + omitted
 
 
 def relay_diagnostics(journal_path):
@@ -77,6 +101,8 @@ def relay_diagnostics(journal_path):
                     report["exchange_count"] += 1
                 elif row.get("type") == "divergence":
                     report["divergence_count"] += 1
+                    if mode == "replay" and row.get("reason") == "request_signature_mismatch":
+                        _count_signature_fields(report, row.get("fields"))
                     if "outbound_post_attempts" in row:
                         attempts = row["outbound_post_attempts"]
                         if type(attempts) is not int or not 0 <= attempts <= MAX_EXCHANGES:

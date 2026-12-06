@@ -1,0 +1,45 @@
+{
+  "ok": true,
+  "kind": "synthetic_benchmark_native_control",
+  "workflow_profile": "foreground-shell-v2",
+  "wait4_receipts_per_client": 2,
+  "intercepted_patch_control": {
+    "denied": true,
+    "workspace_edited": false,
+    "cpu_receipt": false,
+    "meter_slot_opened": false,
+    "additional_native_clients": 1
+  },
+  "fresh_native_clients": 2,
+  "model_requests_per_native_client": 3,
+  "tool_calls_per_client": 2,
+  "external_api_requests": 0,
+  "matched_request_signatures": 3,
+  "matched_shell_results": true,
+  "shell_loopback_denied": true,
+  "shell_private_read_denied": true,
+  "shell_key_environment_absent": true,
+  "measurements": [
+    {
+      "tool_cpu_ns": 50143000,
+      "wall_ns": 1237280460,
+      "llm_to_tool": 2,
+      "tool_to_llm": 2
+    },
+    {
+      "tool_cpu_ns": 46642000,
+      "wall_ns": 1209237668,
+      "llm_to_tool": 2,
+      "tool_to_llm": 2
+    }
+  ],
+  "legacy_comparison": {
+    "native_loopback_control_passed": true,
+    "explicit_and_default_arguments_match": true,
+    "argument_count": 96,
+    "before_and_after_argv_sha256": "555190543fe6a2c3ccf5933da68fb914a8031a6df357aa094d07ef2e62449f13",
+    "argv_sha256_method": "SHA-256 of compact JSON encoding of benchmark_client.command_for argv on this checkout using /opt/cse506-offline/bin/codex, /tmp/cse506-control-source, /tmp/cse506-control-run, http://127.0.0.1:20000/control/v1",
+    "fixed_fixture_command_sha256": "cbdf3340fa2b37ab3d0acb9ea82a0e1587ad35575ebecd6a8a9aba5d9ea6da29",
+    "fixture_command_sha256_method": "SHA-256 of UTF-8 shell_command(Path('/tmp/cse506-control-canary'), 20000)"
+  }
+}

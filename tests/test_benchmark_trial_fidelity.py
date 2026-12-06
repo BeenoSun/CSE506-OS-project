@@ -145,6 +145,21 @@ class BenchmarkFidelityTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.verify()
 
+    def test_runtime_and_workflow_profile_must_be_equivalent(self):
+        from benchmark_python import pin
+        for key, valid in (("runtime_image", pin(INSTANCE)), ("workflow_profile", "foreground-shell-v2")):
+            with self.subTest(key=key):
+                self.args["replay_client"][key] = valid
+                with self.assertRaisesRegex(ValueError, "profile changed"):
+                    self.verify()
+                self.args["record_client"][key] = valid
+                self.assertTrue(self.verify()["ok"])
+                self.args["record_client"][key] = self.args["replay_client"][key] = "unknown"
+                with self.assertRaises(ValueError):
+                    self.verify()
+                del self.args["replay_client"][key]
+                del self.args["record_client"][key]
+
     def test_rejects_cost_inconsistent_with_terminal_usage(self):
         rows = journal("record", self.turns, 30)
         rows[1]["api_usage"]["upper_cost_nanousd"] = 999_999

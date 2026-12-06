@@ -1,0 +1,55 @@
+{
+  "profile": "original feasibility recordings, host-stock Python",
+  "source_snapshot": "followup07-initial-pilots.json",
+  "denominator": "Published monotonic native execution duration including hooks and meter, excluding setup and grading.",
+  "cpu_numerator": "Summed wait4 CPU from matched, archived foreground tool receipts. Unclosed actions contribute no observed CPU.",
+  "transition_numerator": "Changes between adjacent closed native phases with matched endpoints. Denied and incomplete actions contribute no confirmed transitions.",
+  "interpretation": "Partial lower bounds on these executions. A zero reports only the observed coverage. All three are excluded from ranking.",
+  "pilots": [
+    {
+      "instance_id": "astropy__astropy-7746",
+      "whole_run_wall_ns": 51850226951,
+      "closed_model_requests": 13,
+      "closed_tools_with_cpu_receipts": 6,
+      "denied_tool_starts": 5,
+      "unclosed_allowed_tool_starts": 1,
+      "observed_tool_cpu_ns": 280167000,
+      "confirmed_model_to_tool": 6,
+      "confirmed_tool_to_model": 6,
+      "partial_cpu_fraction": 0.005403390042338023,
+      "confirmed_transitions_per_min": 13.886149441166792,
+      "coverage": "matched_completed_tools_only",
+      "eligible_for_ranking": false
+    },
+    {
+      "instance_id": "matplotlib__matplotlib-23987",
+      "whole_run_wall_ns": 52073390692,
+      "closed_model_requests": 17,
+      "closed_tools_with_cpu_receipts": 5,
+      "denied_tool_starts": 10,
+      "unclosed_allowed_tool_starts": 1,
+      "observed_tool_cpu_ns": 468152000,
+      "confirmed_model_to_tool": 5,
+      "confirmed_tool_to_model": 5,
+      "partial_cpu_fraction": 0.008990234624224727,
+      "confirmed_transitions_per_min": 11.522199573076342,
+      "coverage": "matched_completed_tools_only",
+      "eligible_for_ranking": false
+    },
+    {
+      "instance_id": "pytest-dev__pytest-5221",
+      "whole_run_wall_ns": 68846247254,
+      "closed_model_requests": 35,
+      "closed_tools_with_cpu_receipts": 0,
+      "denied_tool_starts": 0,
+      "unclosed_allowed_tool_starts": 0,
+      "observed_tool_cpu_ns": 0,
+      "confirmed_model_to_tool": 0,
+      "confirmed_tool_to_model": 0,
+      "partial_cpu_fraction": 0.0,
+      "confirmed_transitions_per_min": 0.0,
+      "coverage": "no_tool_hooks_observed",
+      "eligible_for_ranking": false
+    }
+  ]
+}

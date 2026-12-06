@@ -1,0 +1,15 @@
+{
+  "profile": "foreground-shell-v2",
+  "source": "Independent grade of the retained, unreplayed foreground-shell-v2 pilot workspace",
+  "official_tests_started": false,
+  "grade": {
+    "instance_id": "matplotlib__matplotlib-23987",
+    "base_commit": "e98d8d085e8f53ec0467422b326f7738a2dd695e",
+    "dataset_revision": "b0dde1093fe417d83b7184254edf8199c1f0dff5",
+    "grader_commit": "726c5461e2ef52d83cf1ea2107870a8bb3328d57",
+    "image_manifest": "sha256:608310149a0642551344bf5a5c9b1fee32c127547e5aec24a248da5cfb206b9a",
+    "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "patch_bytes": 0,
+    "status": "empty_patch"
+  }
+}

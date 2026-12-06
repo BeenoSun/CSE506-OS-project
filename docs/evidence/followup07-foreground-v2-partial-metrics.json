@@ -1,0 +1,29 @@
+{
+  "profile": "foreground-shell-v2",
+  "source_snapshot": "followup07-foreground-pilot.json",
+  "denominator": "Published monotonic native execution duration including hooks and meter, excluding setup and grading.",
+  "cpu_numerator": "Summed wait4 CPU from matched, archived foreground tool receipts. Unclosed actions contribute no observed CPU.",
+  "transition_numerator": "Changes between adjacent closed native phases with matched endpoints. Denied and incomplete actions contribute no confirmed transitions.",
+  "interpretation": "Bounds from completed measured actions. The recording ended during its final model exchange and is excluded from ranking.",
+  "pilots": [
+    {
+      "instance_id": "matplotlib__matplotlib-23987",
+      "whole_run_wall_ns": 26887084178,
+      "closed_model_requests": 6,
+      "closed_tools_with_cpu_receipts": 5,
+      "denied_tool_starts": 1,
+      "unclosed_allowed_tool_starts": 0,
+      "observed_tool_cpu_ns": 567028000,
+      "confirmed_model_to_tool": 5,
+      "confirmed_tool_to_model": 5,
+      "partial_cpu_fraction": 0.021089233635232307,
+      "confirmed_transitions_per_min": 22.315547347114048,
+      "coverage": "matched_completed_tools_only",
+      "eligible_for_ranking": false,
+      "model_requests_started": 7,
+      "model_requests_without_completion_hook": 1,
+      "settled_provider_exchanges": 6,
+      "denied_intercepted_shell_patch": 1
+    }
+  ]
+}

@@ -1,11 +1,16 @@
 # Follow-up 07 — Benchmark workload selection
 
-**Pilot screening, December 6, 2026.** The hosted model solved the Matplotlib instance. Its patch passed the target regression and all 43 maintenance tests. The Astropy patch passed all 56 maintenance tests and failed its target regression. Both native executions had an incomplete tool lifecycle and neither qualified for ranking or replay. The third pilot, pytest, finished with 35 model exchanges, zero completed tools and an empty diff. The independent grader classified the empty patch before starting tests. Across all three native pilots, the relay settled 65 model requests. Total cost including the direct probe was $0.2061875. All three pilots used `gpt-6.2-sol` with medium effort and standard reasoning under EEVDF. Main screening is gated on a valid native replay. All 27 remaining candidates are unattempted. [Screening snapshot](evidence/followup07-initial-pilots.json) · [Astropy patch grade](evidence/followup07-astropy-recorded-workspace-grade.json) · [pytest patch grade](evidence/followup07-pytest-recorded-workspace-grade.json) · [API preflight](evidence/followup07-api-preflight.json)
+**Follow-up 07 stopped at feasibility with zero replay-validated workloads.** Native Codex ran three distinct SWE-bench Lite pilots and retried Matplotlib once with a foreground-shell restriction. The first Matplotlib patch passed the target regression and all 43 maintenance tests. Its tool trace was incomplete. On the revised attempt, five metered tools completed before the local guard denied an unmeasured native patch action. The client terminated and the recorder saved no complete tape. A separate grade of that workspace found an empty diff and started no official tests. All four runs used `gpt-6.2-sol` with medium effort and standard reasoning. The 27 other candidates were never launched. [Original pilots](evidence/followup07-initial-pilots.json) · [Revised pilot](evidence/followup07-foreground-pilot.json) · [Revised workspace grade](evidence/followup07-foreground-v2-matplotlib-grade.json)
+
+**Known API cost was $0.2565855.** Across the round there were 73 Responses POST attempts, including the direct probe. The ledger settled 71 of the 72 native reservations. One interrupted request lacked a terminal usage receipt. Its full reservation raises the conservative cumulative upper bound to $9.7223455. Actual billing for that request remains unknown. [Round ledger](evidence/followup07-foreground-pilot.json) · [Probe receipt](evidence/followup07-api-preflight.json)
+
+The first Astropy patch passed all 56 maintenance tests and failed the target regression. The pytest run completed 35 model exchanges, zero observed tools and an empty patch. Its independent grader stopped before test execution. Without a validated pilot, the selection rules yield no frozen pool, and the concurrent classifier demonstration remains unmeasured. [Astropy grade](evidence/followup07-astropy-recorded-workspace-grade.json) · [pytest grade](evidence/followup07-pytest-recorded-workspace-grade.json)
 
 ## Feasibility and cost
 
 | Check | Observation |
 | --- | --- |
+| Linux build and tests | `make -j3` found the build current. `taskset -c 5,7 make test` passed all 739 tests in 7.109 seconds, with zero skips. |
 | Authenticated model lookup | One GET to `/v1/models/gpt-6.2-sol` returned HTTP 200 and the requested model ID. |
 | Direct streamed inference | One POST to `/v1/responses` returned HTTP 200 and nine events through completion. The response reported `gpt-6.2-sol`, `standard`, `medium` and the `default` service tier. |
 | Direct inference usage | 10 ordinary input tokens and 5 output tokens, including 0 reasoning tokens. Cache reads and writes were both 0. With a 128-token output cap, the observed token charge was $0.000070 at published rates. |
@@ -28,15 +33,28 @@ A dash denotes an unmeasured metric. Both metrics use monotonic wall time from i
 
 Rank accepted trajectories by descending C for the five tool-intensive slots. For the five transition-intensive slots, rank remaining trajectories strictly below the accepted cohort's median C by descending F. Break ties lexicographically by instance ID. A failed replay drops that trajectory from consideration while retaining the original cohort median. [Ranking implementation](../scripts/select_benchmark_trajectories.py)
 
+### Partial measurements on excluded executions
+
+The completed shell actions supply lower bounds for three excluded executions. Each CPU receipt matches a command digest, action ID and native interval. The transition counts require adjacent, closed model and tool phases. In each original Astropy and Matplotlib run, one allowed tool action never closed, leaving its CPU and transitions unknown. The revised Matplotlib run completed five metered tools before the denied patch action. Its seventh model request lacked a completion event. For pytest the trace contains 35 paired model requests and no observed shell hook or CPU receipt. These partial observations do not enter the eligible distributions or ranking. [Original partial measurements](evidence/followup07-initial-partial-metrics.json) · [Revised Matplotlib partial measurements](evidence/followup07-foreground-v2-partial-metrics.json)
+
+| Instance | Closed shell tools | Observed CPU seconds | Agent seconds | Verified transitions, LLM→tool / tool→LLM | C lower bound | F lower bound per minute |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Astropy 7746, original | 6 | 0.280167 | 51.850227 | 6 / 6 | ≥0.0054033 | ≥13.8861 |
+| Matplotlib 23987, original | 5 | 0.468152 | 52.073391 | 5 / 5 | ≥0.0089902 | ≥11.5221 |
+| pytest 5221, original | 0 | 0 observed | 68.846247 | 0 / 0 observed | — | — |
+| Matplotlib 23987, revised | 5 | 0.567028 | 26.887084 | 5 / 5 | ≥0.0210892 | ≥22.3155 |
+
 <!-- BEGIN measured benchmark results -->
 
-Of 30 sampled instances, 3 have a screening status receipt. Screening outcomes are 0 accepted, 2 rejected, 1 failed, 0 skipped, 27 pending.
+The current characterization uses `foreground-shell-v2`. The candidate table and distributions use only this profile. Trial receipts below include earlier protocols, and the shared round ledger covers all requests, including the direct probe.
+
+Of 30 sampled instances, 1 have a screening status receipt. Screening outcomes are 0 accepted, 0 rejected, 1 failed, 0 skipped, 29 pending.
 
 | Draw | SWE-bench Lite instance | Screening | Replay | C | F |
 | ---: | --- | --- | --- | ---: | ---: |
-| 1 | `astropy__astropy-7746` | rejected (`local_tool_guard_rejected`) | — | — | — |
-| 2 | `matplotlib__matplotlib-23987` | rejected (`local_tool_guard_rejected`) | — | — | — |
-| 3 | `pytest-dev__pytest-5221` | failed (`native_invalid_native_workflow`) | — | — | — |
+| 1 | `astropy__astropy-7746` | Awaiting screening | — | — | — |
+| 2 | `matplotlib__matplotlib-23987` | failed (`recording_relay_failed`) | — | — | — |
+| 3 | `pytest-dev__pytest-5221` | Awaiting screening | — | — | — |
 | 4 | `scikit-learn__scikit-learn-14983` | Awaiting screening | — | — | — |
 | 5 | `sphinx-doc__sphinx-7738` | Awaiting screening | — | — | — |
 | 6 | `sympy__sympy-17655` | Awaiting screening | — | — | — |
@@ -82,7 +100,7 @@ Concurrent native replay and its kernel wake counts have no verified receipt in 
 
 This snapshot contains no independently verified recording receipts.
 
-The round ledger includes 1 direct probe and 65 native request reservations. 65 native reservations have terminal usage receipts and 0 remain unsettled. The combined cost at published rates is $0.2061875, including the $0.00007 probe once.
+The round ledger includes 1 direct probe and 72 native request reservations. 71 native reservations have terminal usage receipts and 1 remain unsettled. The combined cost at published rates is $0.2565855 to $9.7223455, including the $0.00007 probe once. The upper bound retains the full reservation for each missing receipt.
 
 ### Trial receipts
 
@@ -90,17 +108,34 @@ Each row reports one attempt. A replay-only retry can reuse an earlier recording
 
 | Batch | Instance | Screening | Replay | Agent seconds | Provider POSTs | Settled receipts | Input tokens | Output tokens | Tool calls | Official patch grade |
 | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| Current | `astropy__astropy-7746` | rejected (`local_tool_guard_rejected`) | — | 51.850 | 13 | 13 | 157203 | 2041 | 6 | unresolved |
-| Current | `matplotlib__matplotlib-23987` | rejected (`local_tool_guard_rejected`) | — | 52.073 | 17 | 17 | 193361 | 2015 | 5 | accepted |
-| Current | `pytest-dev__pytest-5221` | failed (`native_invalid_native_workflow`) | — | 68.846 | 35 | 35 | 238946 | 1560 | 0 | — |
+| `foreground-shell-v1` 1 | `astropy__astropy-7746` | rejected (`local_tool_guard_rejected`) | — | 51.850 | 13 | 13 | 157203 | 2041 | 6 | unresolved |
+| `foreground-shell-v1` 1 | `matplotlib__matplotlib-23987` | rejected (`local_tool_guard_rejected`) | — | 52.073 | 17 | 17 | 193361 | 2015 | 5 | accepted |
+| `foreground-shell-v1` 1 | `pytest-dev__pytest-5221` | rejected (`no_observed_tools`) | — | 68.846 | 35 | 35 | 238946 | 1560 | 0 | empty_patch |
+| Current | `matplotlib__matplotlib-23987` | failed (`recording_relay_failed`) | — | 26.887 | 7 | 6 | 54222 | 1384 | 5 | — |
 
 <!-- END measured benchmark results -->
 
-As a separate environment check, the native shell sandbox ran one public Astropy test with Python 3.6.13 and one public pytest test with Python 3.9.20. Both used read-only dependencies from the pinned instance images. The characterization coordinator uses the same host Python profile for all candidates. [Working Python controls](evidence/followup07-working-python.json)
+The revised foreground-shell control used two fresh native processes. Each completed two real shell commands with two CPU receipts and three local model responses. A third client attempted an intercepted patch action. The guard denied it before it opened a meter slot or changed the workspace. All three controls used zero hosted requests. [Foreground-shell control](evidence/followup07-foreground-control.json)
+
+### Diagnostic replay
+
+A fresh native client attempted to replay the original Matplotlib recording offline. Its first request differed at `input[2]`, the only mismatching signature field identified. The relay delivered zero frames and made zero upstream requests. With no replayed stream, frame timing, tool execution and replay acceptance could not be validated. Fresh control traces identify that position as a user-role environment-context item. The differing subfield remains undetermined. [Screened replay check](evidence/followup07-foreground-pilot.json)
+
+### Feasibility blocker
+
+For Astropy and Matplotlib, a permitted shell request invoked the native patch helper. Codex intercepted the action before normal Bash completion, leaving one open meter slot and incomplete tool CPU measurements. The revised prompt specified foreground shell edits, and the revised guard denied intercepted patches before allocating a meter slot. On the hosted retry the model still chose that path. The final request stream ended with a broken pipe after the client was killed. Six revised requests returned receipts, and the seventh is the outstanding reservation. [Astropy audit](evidence/followup07-astropy-native-audit.json) · [Revised receipt](evidence/followup07-foreground-pilot.json)
+
+A continuation using this model needs direct accounting for Codex's native patch operation, or a validated client configuration that consistently completes supported shell actions. A fresh paid attempt can then test independent acceptance and replay before main screening. Using a different model or reasoning configuration requires explicit project approval under the plan. [Follow-up 07 requirements](IMPLEMENTATION_PLAN.md#follow-up-07--benchmark-workload-selection-and-trace-acquisition-2026-12-06)
 
 ## Reproduction
 
-On the prepared laptop, one authenticated coordinator process runs the remaining round, starting with the three prospective pilots. The paid screening phase requires successful native feasibility and replay validation. This command uses the existing grader installation and a 20-minute native timeout per instance. The installed passwordless offline replay command applies to the earlier intervals fixture. [Coordinator](../scripts/run_benchmark_cohort.py)
+To regenerate the published table offline, use the retained screened snapshot from the revised pilot. The command reads the JSON and writes the evidence section to standard output.
+
+```sh
+python3 scripts/report_benchmark_workloads.py docs/evidence/followup07-foreground-pilot.json
+```
+
+The initial paid experiment used an authenticated coordinator on the prepared laptop with a 20-minute native timeout per instance. The paid screening phase requires successful native feasibility and replay validation. [Coordinator](../scripts/run_benchmark_cohort.py)
 
 ```sh
 cd /home/sun/Documents/osproject/CSE506-OS-project
@@ -109,7 +144,7 @@ sudo /usr/bin/python3 -I scripts/run_benchmark_cohort.py --phase round --workers
   --harness-source /tmp/cse506-followup07-pinned-harness
 ```
 
-The coordinator publishes its screened snapshot at `/var/lib/cse506-followup07/reports/status.json`. For each recording that passes native replay validation, the inventory contains its SHA-256 and private reference under `/var/lib/cse506-followup07/tasks/<instance_id>/record-relay/tape.json`.
+The coordinator publishes its screened snapshot at `/var/lib/cse506-followup07/reports/status.json`. The revised protocol keeps a copy under `protocols/foreground-shell-v2/reports/status.json` relative to the spool. For a recording that passes native replay validation, the inventory reports its SHA-256 and the relative path `tasks/<instance_id>/record-relay/tape.json` within its protocol directory.
 
 From the repository root, reproduce the public sample and check it against the retained inventory. The sampler verifies the dataset revision before using network data. Its offline alternative accepts `--parquet PATH`, verifies the file's SHA-256 and requires PyArrow.
 
@@ -140,12 +175,10 @@ On this machine, restart the installed rootless grading daemon as the login user
 eval "$(scripts/start_benchmark_docker.sh)"
 ```
 
-Prepare the pinned base workspaces as the login user, then start the coordinator with the verified native binary, private credential and rootless grader available on this host. The command below sends billable requests. It checks pilot feasibility before starting the main pool, limits screening to three lanes and bounds native execution to 20 minutes per instance. After grading it attempts offline validation of ranked recordings. [Environment preparation](../scripts/prepare_benchmark_sources.py) · [Coordinator](../scripts/run_benchmark_cohort.py)
+Prepare the pinned base workspaces as the login user on a new installation. The initial hosted run used `--phase round` as shown above. The revised experiment used `--phase remediate` with the same grader and timeout. That phase checks a local native control and an offline compatibility diagnostic before permitting a single pilot. [Environment preparation](../scripts/prepare_benchmark_sources.py) · [Coordinator](../scripts/run_benchmark_cohort.py)
 
 ```sh
 python3 scripts/prepare_benchmark_sources.py --first 1 --last 30
-sudo /usr/bin/python3 -I scripts/run_benchmark_cohort.py --phase round --workers 3 --timeout 1200 \
-  --grader-python "$grader_venv/bin/python" --harness-source "$harness"
 ```
 
 On the configured host, the first command below checks model visibility. The second sends one billable request. Both emit screened JSON to standard output. The grader pins record the dataset revision, official harness commit, task base commits and per-platform image digests. [Metadata probe](../scripts/probe_benchmark_model.py) · [Inference probe](../scripts/probe_benchmark_responses.py) · [Grading pins](evidence/followup07-grader-pins.json)

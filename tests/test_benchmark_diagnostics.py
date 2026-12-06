@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from benchmark_diagnostics import relay_diagnostics
+from benchmark_diagnostics import MAX_SIGNATURE_LABELS, relay_diagnostics
 
 
 MARKER = "private-unreviewed-content-should-never-appear"
@@ -94,6 +94,30 @@ class BenchmarkDiagnosticsTests(unittest.TestCase):
         self.assertEqual(result["journal_status"], "complete")
         self.assertEqual(result["exchange_count"], 1)
         self.assertEqual(result["outbound_post_attempts"], 0)
+
+    def test_replay_signature_differences_expose_only_exact_fields_and_bounded_indices(self):
+        error = {"type": "divergence", "mode": "replay", "reason": "request_signature_mismatch",
+                 "fields": ["model", "input_length", "other_fields", "input[0]", "input[4095]",
+                            "input[4096]", "input[-1]", "input[01]", MARKER, {"data": MARKER}]}
+        self.write({**START, "mode": "replay", "source": "tape"}, error, {**summary(0, 1, 0), "mode": "replay"})
+        result = relay_diagnostics(self.path)
+        self.assertEqual(result["categories"]["signature_mismatch_fields"],
+                         {"model": 1, "input_length": 1, "other_fields": 1, "input[0]": 1, "input[4095]": 1})
+        self.assertEqual(result["signature_mismatch_omitted_count"], 5)
+        self.assertEqual(result["outbound_post_attempts"], 0)
+        self.assertNotIn(MARKER, json.dumps(result))
+
+    def test_signature_differences_bound_unique_output_and_ignore_other_divergence_reasons(self):
+        fields = [f"input[{i}]" for i in range(MAX_SIGNATURE_LABELS + 1)] + ["input[0]"]
+        error = {"type": "divergence", "mode": "replay", "reason": "request_signature_mismatch", "fields": fields}
+        self.write({**START, "mode": "replay", "source": "tape"}, error,
+                   {**error, "fields": ["input[2]"], "reason": "unexpected_extra_request"},
+                   {**summary(0, 2, 0), "mode": "replay"})
+        result = relay_diagnostics(self.path)
+        counts = result["categories"]["signature_mismatch_fields"]
+        self.assertEqual(len(counts), MAX_SIGNATURE_LABELS)
+        self.assertEqual((counts["input[0]"], counts["input[2]"]), (2, 1))
+        self.assertEqual(result["signature_mismatch_omitted_count"], 1)
 
     def test_summary_zero_cannot_contradict_a_divergence_post_count(self):
         self.write(START, {"type": "divergence", "mode": "record", "index": 0, "reason": "stream_error",

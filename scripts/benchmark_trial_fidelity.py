@@ -75,6 +75,20 @@ def verify_usage(exchanges, rows):
 def stage(instance, exchanges, mode, journal, client, hooks, grade):
     verify_grade(instance, grade)
     verify_client(client, hooks, exchanges)
+    verify_profile(instance, client)
+    return verify_relay(instance, exchanges, mode, journal, client)
+
+
+def verify_profile(instance, client):
+    if "runtime_image" in client:
+        from benchmark_python import pin
+        require(client["runtime_image"] == pin(instance), "unexpected benchmark runtime image")
+    if "workflow_profile" in client:
+        require(client["workflow_profile"] == "foreground-shell-v2", "unknown benchmark workflow profile")
+
+
+def verify_relay(instance, exchanges, mode, journal, client):
+    """Verify tape and transport independently of local tool accounting completeness."""
     rows = read_jsonl(journal)
     start, end = rows[0], rows[-1]
     expected_source = "tape" if mode == "replay" else "openai_responses_api"
@@ -115,6 +129,20 @@ def verify_pair(instance, tape_path, *, record_journal, replay_journal, record_c
     replayed, _ = stage(instance, exchanges, "replay", replay_journal, replay_client, replay_hooks, replay_grade)
     require(all(record_client[k] == replay_client[k] for k in ("codex_sha256", "uid", "cpu", "command_sha256",
                                                                "events")), "native binary, CPU or decisions changed")
+    verify_pair_context(record_client, replay_client, recorded, replayed, record_grade, replay_grade)
+    outcomes = list(zip(record_client["outcomes"], replay_client["outcomes"], strict=True))
+    require(all(a["exit_code"] == b["exit_code"] for a, b in outcomes), "actual command exit codes changed")
+    return {"ok": True, "instance_id": instance, "recording_sha256": recording_sha256,
+            "matching_model_requests": len(exchanges),
+            "matching_tool_calls": len(outcomes), "matching_exit_codes": len(outcomes),
+            "matching_raw_output_digests": sum(a["output_sha256"] == b["output_sha256"] for a, b in outcomes),
+            "matching_patch": True, "independent_grades": 2, "replay_outbound_requests": 0, "usage": usage,
+            **verify_stream_pair(recorded, replayed)}
+
+
+def verify_pair_context(record_client, replay_client, recorded, replayed, record_grade, replay_grade):
+    require(all(record_client.get(k) == replay_client.get(k) for k in ("runtime_image", "workflow_profile")),
+            "native dependency environment or workflow profile changed")
     require((record_client["pid"], record_client["started_ns"]) != (replay_client["pid"], replay_client["started_ns"])
             and (recorded["server_pid"], recorded["server_start_ticks"]) !=
                 (replayed["server_pid"], replayed["server_start_ticks"])
@@ -122,8 +150,9 @@ def verify_pair(instance, tape_path, *, record_journal, replay_journal, record_c
     require(record_grade["official_run_id"] != replay_grade["official_run_id"]
             and all(record_grade[k] == replay_grade[k] for k in ("patch_sha256", "patch_bytes", "tests")),
             "independent replay grade or final patch differs")
-    outcomes = list(zip(record_client["outcomes"], replay_client["outcomes"], strict=True))
-    require(all(a["exit_code"] == b["exit_code"] for a, b in outcomes), "actual command exit codes changed")
+
+
+def verify_stream_pair(recorded, replayed):
     clocks = compare_stream_clocks(recorded, replayed)
     require(replayed["frame_abs_error_ns"]["p95"] <= max(FLUSH_P95_NS, 5 * recorded["frame_abs_error_ns"]["p95"]),
             "replay p95 event lateness exceeds tolerance")
@@ -131,12 +160,7 @@ def verify_pair(instance, tape_path, *, record_journal, replay_journal, record_c
         tolerance = max(BOUNDARY_FLOOR_NS, request["last_offset_ns"] // 100)
         require(abs(delta["first_delay_change_ns"]) <= tolerance and abs(delta["last_delay_change_ns"]) <= tolerance,
                 "stream boundary timing differs materially from recording")
-    return {"ok": True, "instance_id": instance, "recording_sha256": recording_sha256,
-            "matching_model_requests": len(exchanges),
-            "matching_tool_calls": len(outcomes), "matching_exit_codes": len(outcomes),
-            "matching_raw_output_digests": sum(a["output_sha256"] == b["output_sha256"] for a, b in outcomes),
-            "matching_patch": True, "independent_grades": 2, "replay_outbound_requests": 0, "usage": usage,
-            "frames": replayed["frame_count"], "bytes": replayed["byte_count"],
+    return {"frames": replayed["frame_count"], "bytes": replayed["byte_count"],
             "record_frame_lateness_ns": recorded["frame_abs_error_ns"],
             "replay_frame_lateness_ns": replayed["frame_abs_error_ns"],
             "replay_gap_abs_error_ns": replayed["gap_abs_error_ns"],

@@ -6,9 +6,11 @@ from decimal import Decimal
 from fractions import Fraction
 import json
 from pathlib import Path
+import re
 
+from benchmark_protocol import CURRENT_PROFILE, LEGACY_PROFILE, PROFILES, report_scopes
 from benchmark_recording_inventory import recording_inventory_lines
-from select_benchmark_trajectories import rank_candidates
+from select_benchmark_trajectories import REPLAY, SCREENING, rank_candidates
 
 
 DOCS = Path(__file__).resolve().parents[1] / "docs"
@@ -112,6 +114,25 @@ def trial_table(ids, batches):
     return lines
 
 
+def earlier_profiles(ids, attempts):
+    """Historical protocol rows deliberately omit ranking metrics."""
+    grouped = {}
+    for row in attempts:
+        instance, attempt = row["instance_id"], row["attempt"]
+        if (instance not in ids or row["protocol_profile"] != LEGACY_PROFILE or
+                type(attempt) is not int or attempt < 1 or row["screening"] not in SCREENING or
+                row.get("replay", "pending") not in REPLAY):
+            raise ValueError("invalid historical protocol attempt")
+        for key in ("reason", "replay_reason"):
+            if key in row and (not isinstance(row[key], str) or not re.fullmatch(r"[a-z][a-z0-9_]{0,63}", row[key])):
+                raise ValueError("invalid historical reason code")
+        batch = grouped.setdefault(attempt, {})
+        if instance in batch:
+            raise ValueError("repeated historical protocol attempt")
+        batch[instance] = {**row, "replay": row.get("replay", "pending")}
+    return [(f"`{LEGACY_PROFILE}` {n}", batch, batch) for n, batch in sorted(grouped.items())]
+
+
 def render_snapshot(inventory, snapshot):
     """Read the exact screened aggregate emitted by PhaseRunner.publish."""
     candidates = snapshot["candidates"]
@@ -129,11 +150,20 @@ def render_snapshot(inventory, snapshot):
             if position == len(prior):
                 prior.append([])
             prior[position].append(entry)
+    profile = snapshot.get("protocol_profile")
+    additional_batches = []
+    if profile is not None:
+        if profile not in PROFILES or any(snapshot.get(k) != v for k, v in report_scopes(profile).items()):
+            raise ValueError("invalid accounting or characterization scope")
+        if profile == CURRENT_PROFILE:
+            additional_batches = earlier_profiles(ids, snapshot["previous_profile_attempts"])
+    elif "previous_profile_attempts" in snapshot:
+        raise ValueError("missing current protocol identity")
     return render_results(inventory, active, budget=snapshot.get("budget"), previous=prior,
-                          concurrent=snapshot.get("concurrent"))
+                          concurrent=snapshot.get("concurrent"), profile=profile, historical=additional_batches)
 
 
-def render_results(inventory, statuses, *, budget=None, previous=(), concurrent=None):
+def render_results(inventory, statuses, *, budget=None, previous=(), concurrent=None, profile=None, historical=()):
     ids, current, ranking = ranked_rows(inventory, statuses)
     rows = {row["instance_id"]: row for row in ranking["candidates"]}
     counts = Counter(row["screening"] for row in rows.values())
@@ -145,6 +175,10 @@ def render_results(inventory, statuses, *, budget=None, previous=(), concurrent=
         "| Draw | SWE-bench Lite instance | Screening | Replay | C | F |",
         "| ---: | --- | --- | --- | ---: | ---: |",
     ]
+    if profile is not None:
+        lines[:0] = [f"The current characterization uses `{profile}`. The candidate table and distributions "
+                     "use only this profile. Trial receipts below include earlier protocols, and the shared "
+                     "round ledger covers all requests, including the direct probe.", ""]
     for index, instance in enumerate(ids, 1):
         row = rows[instance]
         screening = result_label(row, "screening") if instance in current else "Awaiting screening"
@@ -203,8 +237,8 @@ def render_results(inventory, statuses, *, budget=None, previous=(), concurrent=
     lines.extend(recording_inventory_lines(statuses))
     lines += ["", *budget_lines(budget)]
 
-    if current or previous:
-        batches = []
+    if current or previous or historical:
+        batches = list(historical)
         for number_, earlier in enumerate(previous, 1):
             _, supplied, historical = ranked_rows(inventory, earlier)
             batches.append((f"Earlier {number_}", supplied,

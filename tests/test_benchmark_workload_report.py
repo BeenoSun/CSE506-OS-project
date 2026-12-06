@@ -5,6 +5,7 @@ from decimal import Decimal
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from benchmark_protocol import CURRENT_PROFILE, LEGACY_PROFILE, previous_profile_attempts, report_scopes
 from report_benchmark_workloads import render_results, render_snapshot
 
 
@@ -17,7 +18,59 @@ def accepted():
             "wall_ns": 60_000_000_000, "tool_cpu_ns": 0, "llm_to_tool": 0, "tool_to_llm": 0}
 
 
+def profile_snapshot():
+    legacy_rows = [
+        {"instance_id": FIRST, "screening": "accepted", "replay": "passed", "stage": "done",
+         "model_requests": 2, "independent_grade": "accepted"},
+        {"instance_id": SECOND, "screening": "rejected", "reason": "local_tool_guard_rejected",
+         "replay": "pending", "stage": "done", "independent_grade": "accepted"},
+    ]
+    return {**report_scopes(CURRENT_PROFILE), "budget": None,
+            "candidates": [{"instance_id": i, "screening": "pending", "replay": "pending"}
+                           for i in (FIRST, SECOND)],
+            "previous_profile_attempts": previous_profile_attempts(legacy_rows)}
+
+
 class BenchmarkWorkloadReportTests(unittest.TestCase):
+    def test_profile_history_preserves_grades_without_entering_current_ranking(self):
+        snapshot = profile_snapshot()
+        self.assertNotIn("wall_ns", snapshot["previous_profile_attempts"][0])
+        report = render_snapshot(INVENTORY, snapshot)
+        self.assertIn("foreground-shell-v1", report)
+        self.assertIn("0 have a screening status receipt", report)
+        self.assertIn("0 recordings meet both the independent grade and workflow requirements", report)
+        self.assertIn("C has no eligible observations", report)
+        historical = next(line for line in report.splitlines() if SECOND in line and "local_tool_guard_rejected" in line)
+        self.assertIn("accepted", historical)
+
+    def test_profile_export_uses_the_round_ledger_including_the_probe_once(self):
+        snapshot = profile_snapshot()
+        snapshot["previous_profile_attempts"][0]["recorded_usage"] = {
+            "settled_receipts": 1, "outbound_post_attempts": 1, "input_tokens": 25, "output_tokens": 5,
+            "lower_cost_nanousd": 100_000, "upper_cost_nanousd": 100_000}
+        snapshot["budget"] = {"capability_probe_attempts": 1, "capability_probe_cost_nanousd": 70_000,
+                              "total_provider_attempts": 4, "reserved_attempts": 3, "settled_attempts": 3,
+                              "unsettled_attempts": 0, "lower_cost_nanousd": 1_234_567_000,
+                              "upper_cost_nanousd": 1_234_567_000}
+        report = render_snapshot(INVENTORY, snapshot)
+        self.assertIn("3 native request reservations", report)
+        self.assertIn("combined cost at published rates is $1.234567,", report)
+        self.assertNotIn("$1.234637", report)
+        self.assertNotIn("$1.234667", report)
+
+    def test_profile_history_rejects_foreign_profile_and_duplicate_attempt(self):
+        for profile in ("unexpected-profile", CURRENT_PROFILE):
+            with self.subTest(profile=profile), self.assertRaises(ValueError):
+                snapshot = profile_snapshot()
+                snapshot["previous_profile_attempts"][0]["protocol_profile"] = profile
+                render_snapshot(INVENTORY, snapshot)
+        snapshot = profile_snapshot()
+        duplicate = snapshot["previous_profile_attempts"][0].copy()
+        self.assertEqual((duplicate["protocol_profile"], duplicate["attempt"]), (LEGACY_PROFILE, 1))
+        snapshot["previous_profile_attempts"].append(duplicate)
+        with self.assertRaises(ValueError):
+            render_snapshot(INVENTORY, snapshot)
+
     def test_measured_zero_and_missing_candidate_remain_distinct(self):
         report = render_results(INVENTORY, [accepted()])
         lines = [line for line in report.splitlines() if line.startswith("|")]
