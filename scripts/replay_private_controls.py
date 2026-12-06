@@ -77,6 +77,26 @@ def moderation_frame_digest(frame):
     return hashlib.sha256(encoded).hexdigest()
 
 
+def message_metadata_frame_digest(frame):
+    """Bind private message annotations and their output positions across envelope projection."""
+    data = b'\n'.join(line[5:].lstrip(b' ') for line in frame.splitlines() if line.startswith(b'data:'))
+    if not data or data == b'[DONE]':
+        return None
+    event = json.loads(data)
+    if event.get('type') in ('response.output_item.added', 'response.output_item.done'):
+        items = [(event.get('output_index'), event.get('item'))]
+    else:
+        response = event.get('response')
+        items = enumerate(response.get('output') or []) if isinstance(response, dict) else ()
+    values = [[index, item['metadata']] for index, item in items
+              if isinstance(item, dict) and item.get('type') == 'message' and item.get('role') == 'assistant'
+              and isinstance(item.get('metadata'), dict) and item['metadata']]
+    if not values:
+        return None
+    encoded = json.dumps(values, sort_keys=True, ensure_ascii=False, separators=(',', ':'), allow_nan=False).encode()
+    return hashlib.sha256(encoded).hexdigest()
+
+
 def private_tape_location(path, *, reading):
     """Keep a private tape in a real user-owned 0700 directory outside a Git checkout."""
     path = Path(path).absolute()

@@ -113,7 +113,8 @@ def _invalid_json_constant(_):
     raise ValueError("nonstandard JSON number")
 
 
-def _model_frame(lines, blank, require_created=False, hosted=False, api_observation=None):
+def _model_frame(lines, blank, require_created=False, hosted=False, api_observation=None,
+                 private_controls=False):
     """Discard account control events and keepalives before client delivery."""
     names = []
     data = []
@@ -154,7 +155,9 @@ def _model_frame(lines, blank, require_created=False, hosted=False, api_observat
                 raise UpstreamError("upstream_api_invalid_receipt")
         if not isinstance(kind, str) or any(name != kind for name in names):
             raise UpstreamError("upstream_invalid_event")
-        validate_public_api_event(parsed)
+        # Acquisition can retain a private, audit-only item. Replay eligibility
+        # is checked independently when loading the tape for execution.
+        validate_public_api_event(parsed, private_controls=private_controls, archive=private_controls)
     if isinstance(kind, str) and kind.startswith(("codex.", "account.", "rate_limits.")):
         # Codex interprets the JSON type; an optional SSE "event" label must
         # never cause a real response.metadata / completion / failure to vanish.
@@ -177,7 +180,7 @@ def _model_frame(lines, blank, require_created=False, hosted=False, api_observat
     return b"".join(line for line in lines if line.startswith((b"event:", b"data:"))) + blank, terminal
 
 
-def _events(response, probe=False, hosted=False, api_observation=None):
+def _events(response, probe=False, hosted=False, api_observation=None, private_controls=False):
     lines, length = [], 0
     pending = probe
     probe_bytes = 0
@@ -212,7 +215,7 @@ def _events(response, probe=False, hosted=False, api_observation=None):
             continue
         try:
             frame, terminal = _model_frame(lines, line, require_created=pending, hosted=hosted,
-                                           api_observation=api_observation)
+                                          api_observation=api_observation, private_controls=private_controls)
         except UnicodeError:
             raise UpstreamError("upstream_invalid_event") from None
         if frame is not None:
@@ -421,7 +424,7 @@ def _response_stream(connection, path, request_bytes, outbound, *, hosted=False,
                 media_observation["http_safety_treatment"] = treatment
         try:
             # Leave the body lazy: headers and each frame get distinct request-relative timestamps.
-            yield _events(response, probe=probe, hosted=hosted,
+            yield _events(response, probe=probe, hosted=hosted, private_controls=private_controls,
                           api_observation=media_observation if public_api else None)
         except UpstreamError as error:
             error.media_family = family

@@ -266,7 +266,7 @@ def run_batch(output, uid, codex, cpu, server_cpu, tapes_from=None, *, local_ups
     extra_sources = (("replay_http_treatment.py",) if hosted_tool_scope else ()) + (
         ("replay_private_controls.py", "replay_private_screen.py") if private_controls else ())
     if public_api:
-        extra_sources += ("api_replay_fds.py", "replay_api_budget.py", "run_api_replay.py")
+        extra_sources += ("api_replay_fds.py", "replay_api_annotations.py", "replay_api_budget.py", "run_api_replay.py")
     report = {"schema": 1, "ok": False, "cpu": cpu, "server_cpu": server_cpu, "uid": uid,
               "real_policy": "refined", "imported_tapes": tapes_from is not None, "runs": [], "tapes": {},
               "state_before": state(), "loader_sha256": sha256(ROOT / "build/scx_agent"),

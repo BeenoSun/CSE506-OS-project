@@ -30,7 +30,11 @@ SOURCES = {'scripts/' + name for name in (
 def check_manifest(manifest, imported):
     from replay_api_budget import DEFAULT_MODEL, MAX_REQUESTS
 
-    check_batch_rows(manifest, STAGES[1:] if imported else STAGES)
+    stages = STAGES[1:] if imported else STAGES
+    if 'record_only' in manifest:
+        require(not imported and manifest['record_only'] is True, 'invalid recording-only batch declaration')
+        stages = STAGES[:1]
+    check_batch_rows(manifest, stages)
     require(manifest.get('public_api') is True and manifest.get('api_origin') == API_ORIGIN
             and manifest.get('response_source') == ('imported_tapes' if imported else API_SOURCE)
             and manifest.get('imported_tapes') is imported
@@ -48,10 +52,12 @@ def check_manifest(manifest, imported):
     require(isinstance(tapes, dict) and set(tapes) == {'intervals'} and isinstance(tapes['intervals'], str)
             and HEX.fullmatch(tapes['intervals']), 'missing intervals tape digest')
     hashes = manifest.get('acquisition_sha256')
-    require(isinstance(hashes, dict) and SOURCES <= hashes.keys()
+    required_sources = SOURCES | ({'scripts/replay_api_annotations.py'} if manifest.get('record_only') else set())
+    require(isinstance(hashes, dict) and required_sources <= hashes.keys()
             and all(isinstance(value, str) and HEX.fullmatch(value) for value in hashes.values())
             and hashes['scripts/run_api_replay.py'] == manifest.get('driver_sha256'),
             'missing or inconsistent fixed-origin transport, budget, isolation or driver source digests')
+    return stages
 
 
 def check_endpoint(manifest, run, rows, mode):
@@ -96,13 +102,15 @@ def read_batch(directory, imported):
             'invalid batch directory or manifest')
     raw = path.read_bytes()
     manifest = json.loads(raw)
-    check_manifest(manifest, imported)
-    stages = STAGES[1:] if imported else STAGES
+    stages = check_manifest(manifest, imported)
     names = {name for name, _, _ in stages}
     require({p.name for p in directory.iterdir()} == names | {'batch.json', 'streams', 'tapes'},
             'unexpected acquisition contents')
     audit = audit_private_hosted_archive(directory)
     require(audit['ok'] and audit['counts']['tapes'] == 1, 'private archive failed confidentiality or integrity review')
+    if audit['counts'].get('private_message_metadata_frames'):
+        require('scripts/replay_api_annotations.py' in manifest['acquisition_sha256'],
+                'annotated tape lacks a recorded metadata classifier source')
     require({p.name for p in (directory / 'streams').iterdir()} == names, 'unexpected stream directory')
     tape_path = directory / 'tapes' / 'intervals.json'
     digest = sha256(tape_path.read_bytes()).hexdigest()
@@ -189,30 +197,84 @@ def compare_pair(original, replay, same_batch):
             'runs': [trial_counts(first), trial_counts(second)]}
 
 
-def verify_api(directory, reference=None):
-    original = read_batch(reference if reference is not None else directory, imported=False)
-    paired = compare_pair(original, original, same_batch=True)
-    if reference is None:
-        return paired
-    require(Path(directory).resolve() != Path(reference).resolve(), 'expected a separate original API acquisition')
+def verify_api_recording(directory):
+    from verify_api_usage import verify_record_usage
+
+    batch = read_batch(directory, imported=False)
+    require(batch.manifest.get('record_only') is True, 'expected a completed dedicated recording')
+    usage = verify_record_usage(batch.tape, batch.journals['record'], model=batch.manifest['model'],
+                                max_requests=batch.manifest['max_model_attempts_per_agent'])
+    return {'ok': True, 'record_only': True, 'response_source': API_SOURCE, 'api_origin': API_ORIGIN,
+            'archive_publication': 'withheld', 'api_usage': usage, 'runs': [trial_counts(batch.stages['record'])]}
+
+
+def imported_replay(original, directory):
     replay = read_batch(directory, imported=True)
     require(replay.manifest.get('reference_manifest_sha256') == original.manifest_sha256
             and all(replay.manifest[key] == original.manifest[key]
-                    for key in ('tapes', 'model', 'max_model_attempts_per_agent', 'acquisition_sha256')),
-            'original batch digest, tape, acquisition source, model, or request cap differs')
-    return compare_pair(original, replay, same_batch=False)
+                    for key in ('tapes', 'model', 'max_model_attempts_per_agent', 'acquisition_sha256',
+                                'cpu', 'server_cpu')),
+            'original batch digest, tape, acquisition source, model, CPUs, or request cap differs')
+    return replay
+
+
+def compare_repeats(first, second):
+    old, new = (stage['workloads']['intervals'] for stage in (first, second))
+    clients = {(agent['local']['pid'], agent['local']['started_ns']) for agent in (old, new)}
+    endpoints = {(agent['stream']['server_pid'], agent['stream']['server_start_ticks']) for agent in (old, new)}
+    require(len(clients) == len(endpoints) == 2, 'repeat reused a client or endpoint lifetime')
+    requests = list(zip(old['stream']['requests'], new['stream']['requests'], strict=True))
+    # Both replays have already passed the recording comparison, including the
+    # ordered requests, stream content, tools, acceptance checks and kernel signals.
+    return {'distinct_replays': 2, 'matching_requests': len(requests),
+            'first_frame_abs_delay_change_ns': timing_stats([abs(a['first_offset_ns'] - b['first_offset_ns'])
+                                                            for a, b in requests]),
+            'last_frame_abs_delay_change_ns': timing_stats([abs(a['last_offset_ns'] - b['last_offset_ns'])
+                                                           for a, b in requests]),
+            'wall_abs_difference_ns': abs(old['local']['wall_ns'] - new['local']['wall_ns']),
+            'runs': [trial_counts(first), trial_counts(second)]}
+
+
+def verify_api(directory, reference=None, previous_replay=None):
+    original = read_batch(reference if reference is not None else directory, imported=False)
+    require(previous_replay is None or reference is not None, 'repeat comparison requires an original recording')
+    prior = None
+    if original.manifest.get('record_only') is not True:
+        paired = compare_pair(original, original, same_batch=True)
+        if reference is None:
+            return paired
+        prior = original
+    require(reference is not None and Path(directory).resolve() != Path(reference).resolve(),
+            'expected a separate original API acquisition and offline replay')
+    replay = imported_replay(original, directory)
+    result = compare_pair(original, replay, same_batch=False)
+    if previous_replay is not None:
+        require(len({Path(p).resolve() for p in (directory, reference, previous_replay)}) == 3,
+                'expected separate original and repeat archives')
+        prior = imported_replay(original, previous_replay)
+        compare_pair(original, prior, same_batch=False)
+    if prior is not None:
+        result['repeatability'] = compare_repeats(prior.stages['replay'], replay.stages['replay'])
+    return result
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('directory', type=Path)
-    parser.add_argument('--reference', type=Path, help='original verified API batch for a standalone replay')
+    original = parser.add_mutually_exclusive_group()
+    original.add_argument('--reference', type=Path, help='original verified API batch for a standalone replay')
+    original.add_argument('--record-only', action='store_true', help='verify a dedicated live acquisition')
+    parser.add_argument('--previous-replay', type=Path, help='compare two independently verified offline replays')
     parser.add_argument('--output', type=Path, help='write aggregate results outside the private acquisition')
     args = parser.parse_args()
-    if args.output and any(args.output.resolve().is_relative_to(p.resolve()) for p in (args.directory, args.reference) if p):
+    if args.previous_replay is not None and args.reference is None:
+        parser.error('--previous-replay requires --reference')
+    if args.output and any(args.output.resolve().is_relative_to(p.resolve())
+                           for p in (args.directory, args.reference, args.previous_replay) if p):
         parser.error('place aggregate verification outside the original and replay archives')
     try:
-        report = verify_api(args.directory, args.reference)
+        report = (verify_api_recording(args.directory) if args.record_only
+                  else verify_api(args.directory, args.reference, args.previous_replay))
     except (ValueError, KeyError, IndexError, OSError, TypeError, RuntimeError):
         # Scope includes untrusted strings in private journals and provider responses.
         print(json.dumps({'ok': False, 'error': 'private_api_evidence_failed_verification'}), file=sys.stderr)

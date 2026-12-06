@@ -95,6 +95,27 @@ class PublicApiTransportTests(unittest.TestCase):
                         self.fail("invalid relay key accepted")
             connect.assert_not_called()
 
+    def test_private_recording_delivers_data_annotations_intact_and_stops_control_metadata(self):
+        def message(metadata):
+            return frame("response.output_item.added", item={
+                "type": "message", "id": "msg_fixture", "role": "assistant", "content": [], "metadata": metadata})
+
+        telemetry = message({"content_token_count": 24})
+        pending_review = message({"fixture_counter": 19})
+        control = message({"requires_approval": True})
+        for private in (False, True):
+            with self.subTest(private=private):
+                source = Response(telemetry + pending_review + control + terminal())
+                self.connection(source)
+                with upstream_api_response(REQUEST, {}, KEY, {}, private_controls=private) as stream:
+                    if private:
+                        self.assertEqual(next(stream), telemetry)
+                        self.assertEqual(next(stream), pending_review)
+                    with self.assertRaises(TapeError):
+                        next(stream)
+                expected = telemetry + pending_review + control if private else telemetry
+                self.assertEqual(source.tell(), len(expected))
+
     def test_invalid_media_compression_redirect_and_challenge_fail_before_body_is_read(self):
         for status, media, headers, reason in [
             (200, None, {}, "upstream_not_event_stream"),

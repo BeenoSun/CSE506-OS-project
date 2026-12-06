@@ -7,7 +7,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from replay_api_budget import API_BUDGET_NANOUSD, DEFAULT_MODEL, INPUT_TOKEN_LIMIT, MAX_OUTPUT_TOKENS
 from replay_tape import request_signature
-from verify_api_usage import digest, verify_usage
+from verify_api_usage import digest, verify_record_usage, verify_usage
 from verify_real_demo import EvidenceError
 
 
@@ -49,6 +49,15 @@ class ApiUsageProofTests(unittest.TestCase):
         self.assertEqual(report["returned_models"], ["gpt-5.4-mini-2026-03-17"])
         self.assertEqual(report["total_tokens"], 1090)
         self.assertEqual(report["replay_api_requests"], 0)
+
+    def test_dedicated_recording_proves_the_charge_without_claiming_a_replay(self):
+        tape, record, _ = fixture()
+        report = verify_record_usage(tape, record, model=DEFAULT_MODEL, max_requests=2)
+        self.assertEqual(report['recorded_cost_nanousd'], 986250)
+        self.assertFalse(any(k.startswith('replay_') for k in report))
+        record[1].pop('api_usage')
+        with self.assertRaises(EvidenceError):
+            verify_record_usage(tape, record, model=DEFAULT_MODEL, max_requests=2)
 
     def test_cannot_replace_receipt_or_ledger_numbers_or_invent_prior_spending(self):
         mutations = [(1, "api_usage", "input_tokens", 1001), (1, "api_usage", "model", DEFAULT_MODEL),

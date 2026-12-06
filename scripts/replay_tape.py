@@ -9,6 +9,7 @@ import shlex
 import tempfile
 
 from restricted_workloads import WORKLOAD_NAMES
+from replay_api_annotations import ARCHIVE_ONLY, private_message_metadata_level
 from replay_http_treatment import private_treatment, validate_treatment
 from replay_private_controls import (MODERATION, is_archivable_control_event, is_private_control_event,
                                      private_archive_rejection, private_tape_location)
@@ -184,7 +185,8 @@ API_SHAPE_CHECKS = {
     'unsuccessful model response': {'event': {'terminal'}, 'response': {'field_value'}},
     'public API response refused': {'event': {'refusal'}, 'part': {'refusal'}},
     'unsupported public API output item': {'response': {'field_value'},
-        'item': {'item_kind', 'unexpected_fields', 'field_value', 'object_type'}},
+        'item': {'item_kind', 'unexpected_fields', 'field_value', 'object_type'},
+        'item_metadata': {'potential_intervention', 'sensitive_or_private_data', 'unbounded_or_ambiguous'}},
     'unsupported public API content part': {'item': {'field_value'},
         'part': {'part_kind', 'unexpected_fields', 'field_value', 'object_type'}},
     'unsupported raw reasoning content': {'part': {'private_reasoning'}, 'event': {'private_reasoning'}},
@@ -237,6 +239,8 @@ def safe_api_schema_shape(value, *, reason=None):
     if value['layer'] in ('event', 'response') and value['item_type'] != 'unspecified':
         return False
     if value['layer'] == 'response' and value['event'] not in API_LIFECYCLE:
+        return False
+    if value['layer'] == 'item_metadata' and value['item_type'] != 'message':
         return False
     routes = API_SHAPE_CHECKS.values() if reason is None else (API_SHAPE_CHECKS.get(reason, {}),)
     return (any(value['check'] in route.get(value['layer'], ()) for route in routes)
@@ -313,7 +317,7 @@ def _api_part(part, expected, event, item_kind=None):
         raise error('unsupported raw reasoning content', 'private_reasoning', {'text'})
 
 
-def _api_item(item, event):
+def _api_item(item, event, private_controls, archive):
     kind = item.get('type') if isinstance(item, dict) else None
     def error(reason, check, keys):
         return _schema_error(reason, event, 'item', item, keys, check=check, item=kind)
@@ -334,7 +338,9 @@ def _api_item(item, event):
             malformed.add(k)
     if item.get('async') is not None and item['async'] is not False:
         malformed.add('async')
-    if item.get('metadata') not in (None, {}):
+    generic = item.get('metadata')
+    if generic not in (None, {}) and not (private_controls and kind == 'message'
+                                          and item.get('role') == 'assistant' and isinstance(generic, dict)):
         malformed.add('metadata')
     metadata = item.get(ITEM_METADATA)
     if metadata is not None:
@@ -365,6 +371,15 @@ def _api_item(item, event):
             for part in parts:
                 legacy_text = (expected == 'reasoning_text' and isinstance(part, dict) and part.get('type') == 'text')
                 _api_part(part, 'text' if legacy_text else expected, event, kind)
+    if not generic:
+        return 0
+    disposition, issue = private_message_metadata_level(generic)
+    if issue:
+        raise _schema_error('unsupported public API output item', event, 'item_metadata', generic,
+                            generic.keys(), check=issue, item=kind)
+    if disposition == ARCHIVE_ONLY and not archive:
+        raise TapeError('private control requires offline review')
+    return disposition
 
 
 def _json_object_string(value):
@@ -374,8 +389,8 @@ def _json_object_string(value):
         return False
 
 
-def validate_public_api_event(event):
-    """Reject unsupported controls before delivery, projection, or acceptance as a successful trace."""
+def validate_public_api_event(event, *, private_controls=False, archive=False):
+    """Validate all control surfaces and return the highest private disposition among the output items."""
     kind = event.get('type') if isinstance(event, dict) else None
     if not isinstance(kind, str):
         raise _schema_error('invalid public API event', kind, 'event', event, {'type'}, check='object_type')
@@ -422,9 +437,7 @@ def validate_public_api_event(event):
         output = response.get('output', [])
         if not isinstance(output, list):
             raise _schema_error('unsupported public API output item', kind, 'response', response, {'output'})
-        for item in output:
-            _api_item(item, kind)
-        return
+        return max((_api_item(item, kind, private_controls, archive) for item in output), default=0)
     segments = kind.split('.')
     if len(segments) != 3 or segments[0] != 'response' or segments[1] not in API_STREAM_FIELDS:
         raise _schema_error('unsupported public API event', kind, 'event', event, {'type'}, check='event_kind')
@@ -438,7 +451,7 @@ def validate_public_api_event(event):
     if event.get('logprobs') not in (None, []):
         raise _schema_error('unsupported public API event', kind, 'event', event, {'logprobs'}, check='field_value')
     if family == 'output_item':
-        _api_item(event.get('item'), kind)
+        return _api_item(event.get('item'), kind, private_controls, archive)
     elif family in ('content_part', 'reasoning_summary_part'):
         part = event.get('part')
         expected = 'summary_text' if family == 'reasoning_summary_part' else 'output_text'
@@ -447,6 +460,7 @@ def validate_public_api_event(event):
         _api_part(part, expected, kind)
     elif family == 'reasoning_text' and (event.get('text') or event.get('delta')):
         raise _schema_error('unsupported raw reasoning content', kind, 'event', event, {'text', 'delta'})
+    return 0
 
 
 def _client_metadata(metadata):
@@ -475,10 +489,11 @@ def _reasoning_marker(value):
     return REASONING_MARKER + hashlib.sha256(value.encode()).hexdigest()
 
 
-def _public_objects(value, *, strip_item_metadata=True, partial_arguments=False):
+def _public_objects(value, *, strip_item_metadata=True, partial_arguments=False, preserve_message_metadata=False):
     """Copy only transformed JSON branches. A completed event can repeat its earlier items."""
     if isinstance(value, list):
-        return [_public_objects(child, strip_item_metadata=strip_item_metadata, partial_arguments=partial_arguments)
+        return [_public_objects(child, strip_item_metadata=strip_item_metadata, partial_arguments=partial_arguments,
+                                preserve_message_metadata=preserve_message_metadata)
                 for child in value]
     if not isinstance(value, dict):
         return value
@@ -491,7 +506,9 @@ def _public_objects(value, *, strip_item_metadata=True, partial_arguments=False)
             raise TapeError('unsupported raw reasoning content')
     result = {}
     for key, child in value.items():
-        if key in OPAQUE_REASONING_FIELDS:
+        if preserve_message_metadata and key == 'metadata' and value.get('type') == 'message':
+            result[key] = child
+        elif key in OPAQUE_REASONING_FIELDS:
             result[key] = _reasoning_marker(child)
         elif key == 'encrypted_function_args' and child not in (None, []):
             # Native calls have plaintext JSON arguments alongside an optional array
@@ -506,7 +523,8 @@ def _public_objects(value, *, strip_item_metadata=True, partial_arguments=False)
         elif strip_item_metadata and key == ITEM_METADATA and child:
             result[key] = {}
         else:
-            result[key] = _public_objects(child, strip_item_metadata=strip_item_metadata, partial_arguments=partial_arguments)
+            result[key] = _public_objects(child, strip_item_metadata=strip_item_metadata, partial_arguments=partial_arguments,
+                                          preserve_message_metadata=preserve_message_metadata)
     return result
 
 
@@ -559,7 +577,8 @@ def _public_event(event, *, public_api=False):
                 'content_index', 'sequence_number'} or event.get('text') or event.get('delta'))):
         raise TapeError('unsupported streamed private response field')
     control = _public_control(event)
-    output = _public_objects(event, partial_arguments=public_api and kind == 'response.output_item.added')
+    output = _public_objects(event, partial_arguments=public_api and kind == 'response.output_item.added',
+                             preserve_message_metadata=public_api)
     if 'headers' in output:
         output['headers'] = public_model_headers(output['headers'])
     if kind in ('response.metadata', 'response.headers'):
@@ -630,7 +649,7 @@ def project_frame(frame, *, private_controls=False, public_api=False):
         except ValueError:
             continue  # Includes [DONE] and frames that split the JSON payload.
         if public_api:
-            validate_public_api_event(event)
+            validate_public_api_event(event, private_controls=private_controls, archive=private_controls)
         reason = private_archive_rejection(event) if private_controls else None
         if private_controls and reason is None:
             # Preserve this native event exactly. Never pass extra SSE fields or comments
@@ -804,7 +823,8 @@ def _validate_stream(data, *, private_controls=False, archive=False, public_api=
         if not isinstance(event, dict):
             raise TapeError('invalid SSE event')
         if public_api:
-            validate_public_api_event(event)
+            level = validate_public_api_event(event, private_controls=private_controls, archive=archive)
+            private_level = max(private_level, level)
             if any(line[6:].strip() != event['type'] for line in lines if line.startswith('event:')):
                 raise _schema_error('invalid public API event', event['type'], 'event', event, {'type'}, check='field_value')
             if event['type'] in API_LIFECYCLE:

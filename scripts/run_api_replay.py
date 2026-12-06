@@ -9,10 +9,13 @@ import sys
 from replay_api_budget import DEFAULT_MODEL, MAX_REQUESTS
 from run_hosted_replay import PreparationError, STAGES, ensure_private_staging, private_parent
 from run_replay_trials import ROOT, run_batch, server_cpu_for, sha256, write_json
-from verify_api_replay import verify_api
+from verify_api_replay import verify_api, verify_api_recording
 
 
-def run_api_pilot(output, uid, codex, cpu, server_cpu, *, task_timeout=None, max_requests=None, reference=None):
+def run_api_pilot(output, uid, codex, cpu, server_cpu, *, task_timeout=None, max_requests=None, reference=None,
+                  record_only=False):
+    if record_only and reference is not None:
+        raise PreparationError("a recording requires a fresh acquisition")
     ensure_private_staging(output, uid)
     original_sha = None
     tapes = None
@@ -20,14 +23,19 @@ def run_api_pilot(output, uid, codex, cpu, server_cpu, *, task_timeout=None, max
         private_parent(reference, uid)
         source = reference / "batch.json"
         original_sha = sha256(source)
-        verify_api(reference)
         report = json.loads(source.read_text())
+        if report.get("record_only") is True:
+            verify_api_recording(reference)
+        else:
+            verify_api(reference)
         if (sha256(source) != original_sha or report.get("response_source") != "openai_responses_api"
                 or report.get("public_api") is not True or report.get("model") != DEFAULT_MODEL):
             raise PreparationError("expected the original verified public API acquisition")
         tapes = report["tapes"]
-        if max_requests is None:
-            max_requests = report["max_model_attempts_per_agent"]
+        recorded_cap = report["max_model_attempts_per_agent"]
+        if max_requests is not None and max_requests != recorded_cap:
+            raise PreparationError("offline replay must use the recording's request limit")
+        max_requests = recorded_cap
         if task_timeout is None:
             task_timeout = report["task_timeout_seconds"]
 
@@ -38,12 +46,15 @@ def run_api_pilot(output, uid, codex, cpu, server_cpu, *, task_timeout=None, max
     if type(requests) is not int or not 2 <= requests <= MAX_REQUESTS:
         raise PreparationError(f"model request limit must be 2..{MAX_REQUESTS}")
     acquired = run_batch(output, uid, codex, cpu, server_cpu, model=DEFAULT_MODEL, task_timeout=timeout,
-                         trials=STAGES, tapes_from=reference / "tapes" if reference else None,
+                         trials=STAGES[:1] if record_only else STAGES,
+                         tapes_from=reference / "tapes" if reference else None,
                          expected_tapes=tapes, hosted_tool_scope=True, max_requests=requests,
                          private_controls=True, public_api=True)
     manifest = output / "batch.json"
     report = json.loads(manifest.read_text())
     report["driver_sha256"] = report["acquisition_sha256"]["scripts/run_api_replay.py"]
+    if record_only:
+        report["record_only"] = True
     if original_sha is not None:
         report["reference_manifest_sha256"] = original_sha
     write_json(manifest, report)
@@ -52,7 +63,10 @@ def run_api_pilot(output, uid, codex, cpu, server_cpu, *, task_timeout=None, max
     try:
         if reference is not None and sha256(reference / "batch.json") != original_sha:
             raise ValueError("original manifest changed during offline replay")
-        verify_api(output, reference=reference)
+        if record_only:
+            verify_api_recording(output)
+        else:
+            verify_api(output, reference=reference)
     except (OSError, KeyError, TypeError, ValueError, RuntimeError):
         report.update(ok=False, error="public_api_verification_failed")
         write_json(manifest, report)
@@ -69,7 +83,10 @@ def main():
     parser.add_argument("--server-cpu", type=int, default=10)
     parser.add_argument("--task-timeout", type=int, help="30..180 seconds per task")
     parser.add_argument("--max-requests", type=int, help=f"2..{MAX_REQUESTS} actual provider attempts")
-    parser.add_argument("--reference", type=Path, help="run only local inference-free replay of an accepted public API batch")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--reference", type=Path, help="run only local inference-free replay of an accepted public API batch")
+    mode.add_argument("--record-only", action="store_true",
+                      help="record and independently verify one task for separate offline replays")
     args = parser.parse_args()
     if os.geteuid() != 0 or args.uid <= 0 or not args.codex.is_file() or not (ROOT / "build/scx_agent").is_file():
         parser.error("requires sched_ext privileges, a non-root --uid, the built scheduler and the installed CLI")
@@ -77,7 +94,7 @@ def main():
         relay = server_cpu_for(args.cpu, args.server_cpu, os.sched_getaffinity(0))
         ok = run_api_pilot(args.output.absolute(), args.uid, args.codex.resolve(), args.cpu, relay,
                            task_timeout=args.task_timeout, max_requests=args.max_requests,
-                           reference=args.reference.resolve() if args.reference else None)
+                           reference=args.reference.resolve() if args.reference else None, record_only=args.record_only)
     except PreparationError as exc:
         parser.error(str(exc))
     except (OSError, KeyError, TypeError, ValueError, RuntimeError) as exc:

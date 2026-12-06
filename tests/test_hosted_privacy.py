@@ -198,6 +198,25 @@ class HostedPrivacyTests(unittest.TestCase):
             with self.assertRaises(TapeError):
                 load_tape(tape, private_controls=True)
 
+    def test_private_api_message_annotations_are_counted_once_per_frame(self):
+        signature = request_signature({"input": "public fixture"}, public_api=True)
+        item = {"type": "message", "role": "assistant", "content": [], "metadata": {"content_token_count": 7}}
+        parts = [self.start, frame("response.output_item.added", item=item),
+                 frame("response.output_item.done", item={**item, "metadata": {}}),
+                 frame("response.completed", response={"id": "resp_fixture", "output": [item, item]})]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "tapes").mkdir(mode=0o700)
+            exchange = make_exchange(signature, enumerate(parts), private_controls=True)
+            write_tape(root / "tapes" / "intervals.json", "intervals", [exchange], private_controls=True)
+            (root / "batch.json").write_text(json.dumps({"private_controls": True, "publication_status": "withheld"}))
+            result = audit_private_hosted_archive(root)
+            self.assertTrue(result["ok"])
+            self.assertEqual(result["counts"]["private_message_metadata_frames"], 2)
+            self.assertEqual(result["counts"]["private_control_frames"], 0)
+            self.assertNotIn("content_token_count", json.dumps(result))
+            self.assertFalse(audit_archive(root)["ok"])
+
 
 if __name__ == "__main__":
     unittest.main()

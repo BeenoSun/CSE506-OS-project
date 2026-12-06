@@ -192,6 +192,13 @@ def verify_stream(tape, rows, mode, workload_cpu=None, workspace=None, *, privat
                         require(frame.get("private_moderation_sha256") == moderation,
                                 "projected carrier changed the recorded moderation value")
                         control_fields.add("private_moderation_sha256")
+                if private_treatment and startup.get("source") == "openai_responses_api":
+                    from replay_private_controls import message_metadata_frame_digest
+                    annotation = message_metadata_frame_digest(data)
+                    if annotation is not None:
+                        require(frame.get("private_message_metadata_sha256") == annotation,
+                                "projected carrier changed the recorded message annotation")
+                        control_fields.add("private_message_metadata_sha256")
                 require(mode == "record" and fields == digest_fields | {"wire_sha256", "wire_bytes"} | control_fields
                         and isinstance(frame["wire_sha256"], str) and HEX_DIGEST.fullmatch(frame["wire_sha256"])
                         and frame["wire_sha256"] != frame["sha256"] and integer(frame["wire_bytes"], 1)

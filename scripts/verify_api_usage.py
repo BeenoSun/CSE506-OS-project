@@ -89,21 +89,17 @@ def check_dispatch(exchange, row, model):
     return dispatch["max_output_tokens"]
 
 
-def verify_usage(tape, record_rows, replay_rows, *, model, max_requests):
-    """Return only public model names and aggregate counts/costs after checking both journals."""
+def verify_record_usage(tape, record_rows, *, model, max_requests):
+    """Reconstruct the recording charge from the provider and the relay independently."""
     require(model == DEFAULT_MODEL and integer(max_requests, 1) and max_requests <= MAX_REQUESTS,
             "unsupported API pilot model or request limit")
     n = len(tape["exchanges"])
-    require(0 < n <= max_requests and len(record_rows) == len(replay_rows) == n + 2, "API attempt count differs from tape")
-    require(record_rows[0].get("source") == "openai_responses_api" and replay_rows[0].get("source") == "tape",
-            "invalid API recording or offline replay source")
-    require(all(not {"api_budget", "api_request", "api_usage", "api_origin", "api_model"}.intersection(row)
-                and integer(row.get("outbound_post_attempts", 0)) and row.get("outbound_post_attempts", 0) == 0
-                for row in replay_rows), "offline replay contains a billed dispatch or accounting state")
+    require(0 < n <= max_requests and len(record_rows) == n + 2, "API attempt count differs from tape")
+    require(record_rows[0].get("source") == "openai_responses_api", "invalid API recording source")
     receipts = []
     for i, exchange in enumerate(tape["exchanges"]):
-        row, replay = record_rows[i + 1], replay_rows[i + 1]
-        require(all(r.get("type") == "exchange" and integer(r.get("index")) and r["index"] == i for r in (row, replay)),
+        row = record_rows[i + 1]
+        require(row.get("type") == "exchange" and integer(row.get("index")) and row["index"] == i,
                 "billing receipt does not identify its exchange")
         receipt = metered_usage(completed_response(exchange), check_dispatch(exchange, row, model))
         require(digest(row.get("api_usage")) == digest(receipt), "API receipt differs from completed response usage")
@@ -126,5 +122,18 @@ def verify_usage(tape, record_rows, replay_rows, *, model, max_requests):
             and ceiling - cost <= (attempts - n) * (INPUT_TOKEN_LIMIT * 750 + MAX_OUTPUT_TOKENS * 4500),
             "invalid cumulative API budget or unresolved reservation")
     return {"requested_model": model, "returned_models": sorted({r["model"] for r in receipts}), **tokens,
-            "recorded_api_requests": n, "recorded_cost_nanousd": cost, "replay_api_requests": 0, "replay_cost_nanousd": 0,
+            "recorded_api_requests": n, "recorded_cost_nanousd": cost,
             "ledger_reserved_attempts": attempts, "ledger_upper_cost_nanousd": ceiling, "budget_nanousd": API_BUDGET_NANOUSD}
+
+
+def verify_usage(tape, record_rows, replay_rows, *, model, max_requests):
+    report = verify_record_usage(tape, record_rows, model=model, max_requests=max_requests)
+    require(len(replay_rows) == len(record_rows) and replay_rows[0].get("source") == "tape",
+            "offline replay source or exchange count differs")
+    for i, row in enumerate(replay_rows[1:-1]):
+        require(row.get("type") == "exchange" and integer(row.get("index")) and row["index"] == i,
+                "replay does not identify its exchange")
+    require(all(not {"api_budget", "api_request", "api_usage", "api_origin", "api_model"}.intersection(row)
+                and integer(row.get("outbound_post_attempts", 0)) and row.get("outbound_post_attempts", 0) == 0
+                for row in replay_rows), "offline replay contains a billed dispatch or accounting state")
+    return {**report, "replay_api_requests": 0, "replay_cost_nanousd": 0}

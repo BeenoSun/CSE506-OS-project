@@ -1,6 +1,7 @@
 """The public Responses pilot reserves spend before sending anonymous native requests."""
 from contextlib import contextmanager
 from email.message import Message
+import http.client
 import io
 import json
 import os
@@ -9,11 +10,12 @@ import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import replay_server
+from replay_private_controls import message_metadata_frame_digest
 from replay_tape import validate_public_api_event
 
 
@@ -454,6 +456,56 @@ class PublicReplayServerTests(unittest.TestCase):
         self.assertEqual(self.ledger.read_bytes(), frozen)
         rows = [json.loads(line) for line in (self.root / "replay.jsonl").read_text().splitlines()]
         self.assertNotIn("api_budget", rows[-1])
+
+    def private_message_exchange(self, metadata):
+        message = {"type": "message", "id": "msg_fixture", "role": "assistant",
+                   "content": [], "metadata": metadata}
+        item = b"data: " + json.dumps({"type": "response.output_item.added", "output_index": 0,
+                                        "item": message}).encode() + b"\n\n"
+        response = {"id": "resp_private_fixture", "status": "in_progress"}
+        complete = event("response.completed", {**response, "status": "completed", "output": [message],
+                                                "instructions": "synthetic fixture echo", **receipt()})
+        source = event("response.created", response) + item + complete
+        sock = Mock()
+        sock.makefile.return_value = io.BytesIO(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n\r\n" + source)
+        upstream = http.client.HTTPResponse(sock)
+        upstream.begin()
+        self.addCleanup(upstream.close)
+        with patch("replay_record.http.client.HTTPSConnection") as connect:
+            connect.return_value.getresponse.return_value = upstream
+            recorded = self.open_session()
+            live = self.post(recorded)
+            connect.return_value.request.assert_called_once()
+        return recorded, live, item, complete
+
+    def test_message_accounting_metadata_round_trips_on_private_replay_only(self):
+        recorded, live, item, complete = self.private_message_exchange({"content_token_count": 7, "create_time": 1.5})
+        self.assertTrue(recorded.finish(), self.journal_rows())
+        self.assertIn(item, live.wfile.getvalue())
+        rows = self.journal_rows()[0]["frames"]
+        self.assertNotIn("private_message_metadata_sha256", rows[1])
+        self.assertEqual(rows[2]["private_message_metadata_sha256"], message_metadata_frame_digest(complete))
+        args = self.args(mode="replay", public_api=False, api_model=None, api_budget_ledger_fd=None)
+        with self.assertRaises(replay_server.TapeError):
+            replay_server.Session(SimpleNamespace(**{**vars(args), "private_controls": False}), self.log)
+        with patch.object(replay_server, "upstream_api_response") as provider:
+            replayed = replay_server.Session(args, self.log)
+            replay = self.post(replayed)
+            self.assertTrue(replayed.finish())
+            self.assertIn(item, replay.wfile.getvalue())
+            provider.assert_not_called()
+        self.assertNotIn("create_time", self.journal.read_text())
+        self.assertNotIn("create_time", self.ledger.read_text())
+
+    def test_message_control_blocks_delivery_and_tape_creation(self):
+        recorded, live, item, _ = self.private_message_exchange({"guardian": {"requires_review": True}})
+        self.assertFalse(recorded.finish())
+        self.assertIn(b"response.created", live.wfile.getvalue())
+        self.assertNotIn(item, live.wfile.getvalue())
+        self.assertNotIn(b"response.completed", live.wfile.getvalue())
+        self.assertFalse(recorded.path.exists())
+        self.assertEqual(self.journal_rows()[0]["error_type"], "TapeError")
+        self.assertEqual(self.journal_rows()[-1]["api_budget"]["unsettled_attempts"], 1)
 
 
 if __name__ == "__main__":

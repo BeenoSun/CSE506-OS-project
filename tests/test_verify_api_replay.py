@@ -15,6 +15,7 @@ def manifest(imported=False):
     return {'ok': True, 'public_api': True, 'response_source': 'imported_tapes' if imported else api.API_SOURCE,
             'api_origin': api.API_ORIGIN, 'imported_tapes': imported, 'tapes': {'intervals': 'a' * 64},
             'model': 'gpt-5.4-mini', 'max_model_attempts_per_agent': 5, 'private_controls': True,
+            'cpu': 0, 'server_cpu': 10,
             'publication_status': 'withheld', 'driver_sha256': 'b' * 64,
             'state_before': {'state': 'disabled'}, 'state_after': {'state': 'disabled'},
             'acquisition_sha256': dict.fromkeys(api.SOURCES, 'b' * 64),
@@ -84,20 +85,67 @@ class ApiEvidenceTests(unittest.TestCase):
                 api.check_endpoint(manifest(), native_run(), rows, 'replay')
 
     def test_standalone_verifies_original_pair_and_binds_manifest_tape_and_code(self):
-        original = api.Batch(manifest(), 'c' * 64, {}, {}, {}, 0)
-        imported = api.Batch({**manifest(True), 'reference_manifest_sha256': 'c' * 64}, 'd' * 64, {}, {}, {}, 0)
+        original = api.Batch(manifest(), 'c' * 64, {}, {'replay': {}}, {}, 0)
+        imported = api.Batch({**manifest(True), 'reference_manifest_sha256': 'c' * 64}, 'd' * 64,
+                             {}, {'replay': {}}, {}, 0)
         api.check_manifest(imported.manifest, True)
-        with patch.object(api, 'read_batch', side_effect=[original, imported]), patch.object(api, 'compare_pair') as compare:
+        with patch.object(api, 'read_batch', side_effect=[original, imported]), \
+                patch.object(api, 'compare_pair') as compare, patch.object(api, 'compare_repeats') as repeat:
             api.verify_api('/new', '/original')
             self.assertEqual(compare.call_args_list[0].args, (original, original))
             self.assertEqual(compare.call_args_list[1].args, (original, imported))
+            repeat.assert_called_once_with(original.stages['replay'], imported.stages['replay'])
         for change in ({'reference_manifest_sha256': '1' * 64}, {'tapes': {'intervals': '1' * 64}},
-                       {'acquisition_sha256': dict.fromkeys(api.SOURCES, 'f' * 64)}, {'max_model_attempts_per_agent': 7}):
+                       {'acquisition_sha256': dict.fromkeys(api.SOURCES, 'f' * 64)}, {'max_model_attempts_per_agent': 7},
+                       {'server_cpu': 5}):
             wrong = api.Batch({**imported.manifest, **change}, '', {}, {}, {}, 0)
             with self.subTest(change=change), patch.object(api, 'read_batch', side_effect=[original, wrong]), \
                     patch.object(api, 'compare_pair') as compare, self.assertRaises(EvidenceError):
                 api.verify_api('/new', '/original')
             self.assertEqual(compare.call_count, 1)
+
+    def test_record_only_requires_an_accepted_original_and_a_pinned_annotation_reader(self):
+        good = manifest()
+        good.update(record_only=True, runs=good['runs'][:1])
+        good['acquisition_sha256']['scripts/replay_api_annotations.py'] = 'a' * 64
+        self.assertEqual(api.check_manifest(good, False), api.STAGES[:1])
+        weak_sources = {k: v for k, v in good['acquisition_sha256'].items() if 'annotations' not in k}
+        for changes in ({'record_only': False}, {'record_only': 1}, {'ok': False},
+                        {'runs': manifest()['runs']}, {'acquisition_sha256': weak_sources}):
+            with self.subTest(changes=changes), self.assertRaises(EvidenceError):
+                api.check_manifest({**good, **changes}, False)
+        with self.assertRaises(EvidenceError):
+            api.check_manifest({**manifest(True), 'record_only': True}, True)
+
+    def test_repeat_proof_requires_two_client_and_endpoint_lifetimes(self):
+        prior = Path(__file__).resolve().parents[1] / 'docs/evidence/followup04-verification.json'
+        first, second = json.loads(prior.read_text())['runs'][1:3]
+        result = api.compare_repeats(first, second)
+        self.assertEqual(result['distinct_replays'], 2)
+        self.assertEqual(result['first_frame_abs_delay_change_ns']['n'], result['matching_requests'])
+        for field, names in (('stream', ('server_pid', 'server_start_ticks')), ('local', ('pid', 'started_ns'))):
+            copy = deepcopy(second)
+            new, old = (run['workloads']['intervals'][field] for run in (copy, first))
+            new.update({k: old[k] for k in names})
+            with self.subTest(field=field), self.assertRaises(EvidenceError):
+                api.compare_repeats(first, copy)
+
+    def test_two_separate_replays_are_bound_to_the_same_dedicated_recording(self):
+        record_manifest = manifest()
+        record_manifest.update(record_only=True, runs=record_manifest['runs'][:1])
+        original = api.Batch(record_manifest, 'c' * 64, {}, {'record': {}}, {}, 0)
+        standalone = {**manifest(True), 'reference_manifest_sha256': 'c' * 64}
+        first, second = (api.Batch(standalone, token * 64, {}, {'replay': {'order': order}}, {}, 0)
+                         for order, token in enumerate(('d', 'e')))
+        with patch.object(api, 'read_batch', side_effect=[original, second, first]), \
+                patch.object(api, 'compare_pair', return_value={}) as pairs, \
+                patch.object(api, 'compare_repeats', return_value={'distinct_replays': 2}) as repeats:
+            report = api.verify_api('/replay2', '/original', '/replay1')
+            self.assertEqual(pairs.call_count, 2)
+            repeats.assert_called_once_with(first.stages['replay'], second.stages['replay'])
+            self.assertEqual(report['repeatability']['distinct_replays'], 2)
+        with patch.object(api, 'read_batch', return_value=original), self.assertRaises(EvidenceError):
+            api.verify_api('/original')
 
     def test_comparison_rechecks_streams_tools_kernel_and_only_returns_aggregates(self):
         # Exercise the pure paired-comparison step with previously published scheduler observations.

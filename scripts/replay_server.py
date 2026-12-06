@@ -78,6 +78,7 @@ _TAPE_REASONS = _API_SCHEMA_REASONS | frozenset((
     "invalid exchange", "invalid response timing", "unordered or empty response frame", "response exceeds tape limit",
     "response content digest mismatch", "invalid tape structure", "unsupported tape version or workload",
     "invalid tape exchange count", "tape exceeds size limit", "private moderation projection mismatch",
+    "private message metadata projection mismatch",
 ))
 _EVENT_NAMES = frozenset((
     "response.created", "response.in_progress", "response.completed", "response.failed", "response.incomplete",
@@ -528,6 +529,13 @@ class Handler(BaseHTTPRequestHandler):
                         raise TapeError("private moderation projection mismatch")
                     if native_control is not None:
                         row["private_moderation_sha256"] = native_control
+                if session.public_api:
+                    from replay_private_controls import message_metadata_frame_digest
+                    native_metadata = message_metadata_frame_digest(wire_data)
+                    if native_metadata != message_metadata_frame_digest(public_data):
+                        raise TapeError("private message metadata projection mismatch")
+                    if native_metadata is not None:
+                        row["private_message_metadata_sha256"] = native_metadata
                 # Keep the in-flight content private. Replay serves the portable
                 # frame at the same offset and both journals identify that frame.
                 row['wire_sha256'] = row['sha256']

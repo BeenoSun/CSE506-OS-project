@@ -94,7 +94,7 @@ class ApiPilotTests(unittest.TestCase):
         self.loader.write_bytes(b"mock scheduler")
         self.stages = []
 
-    def mock_stages(self, **options):
+    def mock_stages(self, *, recording_check=None, **options):
         def trial(name, mode, workloads, output, account, codex, cpu, server_cpu, scratch, **kwargs):
             self.stages.append((name, mode, tuple(workloads), kwargs))
             tape = output / "tapes/intervals.json"
@@ -112,6 +112,7 @@ class ApiPilotTests(unittest.TestCase):
              patch.object(batch, "run_trial", side_effect=trial), \
              patch.object(api, "ensure_private_staging"), \
              patch.object(api, "private_parent"), \
+             patch.object(api, "verify_api_recording", side_effect=recording_check), \
              patch.object(api, "verify_api", return_value={"ok": True}):
             return api.run_api_pilot(self.output, self.uid, self.codex, 0, 10, **options)
 
@@ -158,6 +159,37 @@ class ApiPilotTests(unittest.TestCase):
         self.output = self.root / "rejected"
         with self.assertRaises(ValueError):
             self.mock_stages(reference=reference)
+        self.assertFalse(self.output.exists())
+        self.assertEqual(self.stages, [])
+
+    def test_one_verified_recording_supports_two_offline_replays(self):
+        verified = []
+        original = self.output
+        self.assertTrue(self.mock_stages(record_only=True, max_requests=7, recording_check=verified.append))
+        manifest = json.loads((original / "batch.json").read_text())
+        self.assertIs(manifest["record_only"], True)
+        self.assertEqual([row["mode"] for row in manifest["runs"]], ["record"])
+        self.assertEqual(verified, [original])
+        for count in (1, 2):
+            self.output = self.root / f"offline-{count}"
+            self.assertTrue(self.mock_stages(reference=original, recording_check=verified.append))
+            replay = json.loads((self.output / "batch.json").read_text())
+            self.assertEqual(replay["tapes"], manifest["tapes"])
+            self.assertEqual(replay["reference_manifest_sha256"], batch.sha256(original / "batch.json"))
+            self.assertTrue(replay["imported_tapes"])
+        self.assertEqual(verified, [original] * 3)
+        self.assertEqual([mode for _, mode, _, _ in self.stages], ["record", "replay", "replay"])
+
+    def test_unverified_recording_cannot_start_an_offline_run(self):
+        original = self.output
+        self.assertTrue(self.mock_stages(record_only=True, max_requests=7))
+        self.output = self.root / "rejected"
+        self.stages.clear()
+        with self.assertRaises(ValueError):
+            self.mock_stages(reference=original, recording_check=ValueError("incomplete original"))
+        for options in ({"record_only": True}, {"max_requests": 8}):
+            with self.assertRaises(ValueError):
+                self.mock_stages(reference=original, **options)
         self.assertFalse(self.output.exists())
         self.assertEqual(self.stages, [])
 
