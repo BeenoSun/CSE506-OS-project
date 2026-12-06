@@ -206,3 +206,20 @@ Validate the approach with at least one successful hosted-model recording and co
 The account owner authorizes one additional hosted recording attempt with up to 12 model requests using the latest corrected implementation. Obtain one successful hosted-model recording and validate its corresponding replay. Make necessary technical refinements while preserving existing security and provider safety controls and keeping sensitive data private.
 
 Human-assisted verification, authentication or approval is available if needed. Update `docs/HOSTED_REPLAY_RESULTS.md` with the outcome. If the attempt fails, identify the exact blocker and recommend the most practical next step. Do not launch further hosted recording attempts without fresh approval.
+
+---
+
+## Follow-up 06 — API-Based Codex Trace Acquisition (2026-12-06)
+
+### Goal
+
+[Follow-up 05](HOSTED_REPLAY_RESULTS.md) established connectivity to the ChatGPT-specific Codex backend, but six attempts produced no accepted recording because of recorder compatibility issues. Stop pursuing that recording interface for now. Use the documented public OpenAI Responses API with the real Codex CLI to obtain reproducible hosted-model traces for the final evaluation.
+
+### Investigation and validation
+
+- Retain native Codex prompt construction, tool definitions, agent loop and real local tool execution. Select a capable hosted OpenAI model supported by the installed CLI and API account. Do not substitute a local model or build a separate agent.
+- Reuse the existing recording and replay infrastructure where practical. Choose the specific implementation freely, guided by the official [Codex authentication documentation](https://developers.openai.com/codex/auth/) and [Responses streaming event reference](https://developers.openai.com/api/reference/resources/responses/streaming-events). Preserve the fidelity and scheduler compatibility requirements of Follow-up 04, as well as all applicable provider safety, tool permission and approval controls. Treat unsupported safety-related events as blockers rather than removing or weakening them.
+- Establish feasibility with one successful API-backed recording and corresponding real Codex replay on an existing coding task. Verify the recorded response timing, workload consistency, independent task acceptance and both readiness signals. Do not expand to benchmark acquisition until this pilot is validated.
+- The account owner can assist with secure API-key configuration, sign-in, verification and approvals. Explain any required action without requesting credentials in chat or committing them to the repository. Keep credentials inaccessible to workload tools and sensitive raw traces in private storage. The initial pilot has a $10 API spending budget; monitor usage, bound requests and token consumption conservatively, and stop before exceeding the budget or seek approval if additional spending is required. Offline replay should not consume API inference credits.
+
+Write concise results, reproduction instructions, usage/cost and any remaining blockers to `docs/API_REPLAY_RESULTS.md`. Update implementation and progress documentation as needed. Preserve existing evidence and the Follow-up 03 scheduler. If this approach proves impractical, report the blocker promptly so we can proceed with an alternative evaluation rather than spend excessive time on acquisition infrastructure.
