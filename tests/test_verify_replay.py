@@ -6,7 +6,7 @@ from copy import deepcopy
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from verify_replay import RUNS, bind_manifest, bind_requests, bind_tcp_windows, check_batch_rows, overlap_ns, verify_batch
+from verify_replay import RUNS, bind_manifest, bind_requests, bind_tcp_windows, check_acquisition, check_batch_rows, check_origins, overlap_ns, verify_batch
 from verify_real_demo import EvidenceError
 
 
@@ -80,3 +80,19 @@ class ReplayVerificationTests(unittest.TestCase):
         self.assertEqual(result["between_request_and_last_flush"], 2)
         self.assertEqual(result["endpoint_lifetime_between_request_and_last_flush"], 1)
         self.assertEqual(result["requests_with_a_wake_during_exchange"], 1)
+
+    def test_reused_stage_binds_to_actual_sources_and_matching_provenance(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            stage = root / "record-intervals"
+            stage.mkdir()
+            (stage / "source-sha256.json").write_text(json.dumps({"scripts/collector.py": "old"}))
+            manifest = {"acquisition_sha256": {"scripts/collector.py": "new"},
+                        "prefix_origins": {"record-intervals": {"acquisition_sha256": {"scripts/collector.py": "old"}}},
+                        "runs": [{"name": "record-intervals"}]}
+            self.assertEqual(check_acquisition(root, stage.name, manifest), "verified_prior_run")
+            with self.assertRaisesRegex(EvidenceError, "matching provenance"):
+                check_origins(root, manifest)
+            manifest["prefix_origins"] = {}
+            with self.assertRaisesRegex(EvidenceError, "source hashes"):
+                check_acquisition(root, stage.name, manifest)

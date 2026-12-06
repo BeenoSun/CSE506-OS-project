@@ -183,3 +183,32 @@ class LocalReplayTests(unittest.TestCase):
         (self.root / 'run.json').write_text('{"fixture_profiles":{"intervals":"replay-public-contract-v1"}}')
         with self.assertRaisesRegex(EvidenceError, 'declared run profile'):
             local_agent(self.root, 1)
+
+    def test_ledger_versions_validate_only_their_original_contract_bytes(self):
+        from restricted_workloads import REPLAY_CONTRACT_PROFILE, REPLAY_LEDGER_PROFILE, fixture_files
+        fixture = json.loads((self.directory / 'fixture.json').read_text())
+        acceptance = json.loads((self.directory / 'acceptance.json').read_text())
+        before = self.directory / 'implementation' / 'intervals.py'
+        implementation = before.with_name('ledger.py')
+        before.rename(implementation)
+        code_digest = hashlib.sha256(implementation.read_bytes()).hexdigest()
+        acceptance.update(name='ledger', implementation_sha256={'ledger.py': code_digest},
+                          changed_implementation=['ledger.py'])
+        self.save('acceptance.json', acceptance)
+        initial_contracts = []
+        for profile in (REPLAY_CONTRACT_PROFILE, REPLAY_LEDGER_PROFILE):
+            catalog = fixture_files('ledger', profile)
+            initial = {p: hashlib.sha256(v.encode()).hexdigest() for p, v in catalog.items()}
+            fixture.update(name='ledger', profile=profile, implementation_files=['ledger.py'],
+                           source_sha256=initial, observed_initial_sha256=initial,
+                           public_test_command='python3 -m unittest -v')
+            (self.root / 'run.json').write_text(json.dumps({'fixture_profiles': {'ledger': profile}}))
+            self.save('fixture.json', fixture)
+            self.save('workspace.json', {'final_source_sha256': {**initial, 'ledger.py': code_digest}})
+            self.assertEqual(local_agent(self.root, 1)['fixture_profile'], profile)
+            initial_contracts.append(initial['test_replay_contract.py'])
+        self.assertNotEqual(*initial_contracts)
+        fixture['observed_initial_sha256']['test_replay_contract.py'] = initial_contracts[0]
+        self.save('fixture.json', fixture)
+        with self.assertRaisesRegex(EvidenceError, 'initial workspace'):
+            local_agent(self.root, 1)

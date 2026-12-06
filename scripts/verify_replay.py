@@ -177,6 +177,31 @@ def bind_manifest(manifest, trial, signatures):
                 "endpoint process or affinity disagrees with the batch manifest")
 
 
+def check_acquisition(directory, name, manifest):
+    """Cross-check each restricted run's frozen sources against its actual acquisition batch."""
+    source_hashes = read_json(directory / name / "source-sha256.json")
+    origin = manifest.get("prefix_origins", {}).get(name)
+    expected = (origin if origin is not None else manifest)["acquisition_sha256"]
+    require(isinstance(expected, dict) and expected and all(source_hashes.get(k) == v for k, v in expected.items()),
+            "restricted run source hashes differ from its acquisition batch")
+    return "verified_prior_run" if origin is not None else "acquired_here"
+
+
+def check_origins(directory, manifest):
+    is_prior = {r["name"] for r in manifest["runs"] if r.get("origin") == "verified_prior_run"}
+    origins = set(manifest.get("prefix_origins", {}))
+    require(is_prior == origins, "a reused run lacks matching provenance")
+    if origins:
+        from resume_replay_trials import verify_origin_files
+        from run_replay_trials import BatchFailure
+
+        require(origins == {row[0] for row in RUNS[:3]}, "only the successful intervals prefix may be reused")
+        try:
+            require(verify_origin_files(directory)["ok"], "incomplete prior-run provenance")
+        except (OSError, ValueError, KeyError, TypeError, RuntimeError, BatchFailure) as exc:
+            raise EvidenceError("copied intervals evidence differs from its original checked manifest") from exc
+
+
 def verify_batch(directory, reference=None, *, scripted_control=False):
     from replay_fidelity import compare_stream_clocks
     from replay_local_checks import compare_local
@@ -196,10 +221,12 @@ def verify_batch(directory, reference=None, *, scripted_control=False):
         require(manifest.get("scripted_local_control", False) is False,
                 "a scripted control cannot supply a live recording")
     check_batch_rows(manifest, runs if in_place else [r for r in runs if r[1] == "replay"])
+    check_origins(directory, manifest)
     source_manifest = manifest if in_place else read_json(source / "batch.json")
     if not in_place:
         require(source_manifest.get("scripted_local_control", False) is False, "reference recordings are scripted")
         check_batch_rows(source_manifest, RUNS)
+        check_origins(source, source_manifest)
     fixtures = ("intervals", "ledger")
     tapes = {w: directory / "tapes" / (w + ".json") for w in fixtures}
     signatures = {w: sha256(path.read_bytes()).hexdigest() for w, path in tapes.items()}
@@ -215,6 +242,7 @@ def verify_batch(directory, reference=None, *, scripted_control=False):
         run = verify_run(source if baseline else directory, name, mode, workloads, tapes,
                          authenticated_record=authenticated_record)
         bind_manifest(provenance, run, signatures)
+        run["acquisition"] = check_acquisition(source if baseline else directory, name, provenance)
         current = (run["cpu"], run["codex_version"], run["model"], run["loader_sha256"])
         if common is None:
             common = current

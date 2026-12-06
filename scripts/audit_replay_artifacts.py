@@ -109,6 +109,8 @@ def inspect_tape(path, findings, counts):
 
 
 def expected_file(parts):
+    if parts == ("origins", "interval-prefix", "batch.json"):
+        return True
     if len(parts) == 1:
         return parts[0] in {"batch.json", "verification.json"}
     if parts[0] == "tapes":
