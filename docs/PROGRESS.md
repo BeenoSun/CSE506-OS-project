@@ -1,3 +1,31 @@
+# Follow-up 06 — public Responses API acquisition
+
+**The public API accepted the key on three requests. The pilot produced no
+hosted tape or replay.** On the third request Codex received two lifecycle
+events before the recorder stopped at output-message metadata it could not
+interpret. All three runs ended before a local tool call or a final usage
+receipt. The persistent budget ledger bounds their combined charge at
+$0.955296. Actual usage and cost are unknown. Paid acquisition stopped at
+this point. [First attempt](evidence/followup06-api-attempt-1.json) ·
+[Second attempt](evidence/followup06-api-attempt-2.json) ·
+[Third attempt](evidence/followup06-api-attempt-3.json)
+
+In the offline control, native Codex ran the failing test, repaired the public
+intervals fixture and passed held-out acceptance. A replay under the refined
+scheduler matched three requests and 15 scripted frames, with 15 TCP
+response-ready wakes and two post-tool request-ready wakes. The p95 frame
+flush timing error was 0.184 ms. The scheduler detached after all three
+paid runs and the kernel control. Hosted replay fidelity remains unmeasured.
+[Kernel control](evidence/followup06-kernel-control.json) ·
+[Client and tool control](evidence/followup06-native-control.json) ·
+[Results and reproduction](API_REPLAY_RESULTS.md)
+
+All 539 tests passed on the Linux host. A clean build reproduced the
+published scheduler binary. The Follow-up 04 verifier reproduced its archived
+report byte-for-byte, and all 734 earlier evidence files matched the plan
+commit in content and mode. [Host tests](evidence/followup06-tests.log) ·
+[Build and archive verification](evidence/followup06-integrity.json)
+
 # Follow-up 05 — hosted Codex trace acquisition
 
 **Six live attempts have produced no accepted hosted tape.** In the December 6 update, the corrected header handling allowed 58 frames to reach Codex. It executed one local shell command. The private exporter rejected the first exchange's provider moderation metadata, and the task failed acceptance. The single authorized attempt used one of 12 permitted hosted requests. The scheduler detached, and no replay started. [Update receipt](evidence/followup05-update.json) · [Blocker and next step](HOSTED_REPLAY_RESULTS.md)

@@ -1,0 +1,18 @@
+{
+  "plan_commit": "94589db",
+  "native_cli": "codex-cli 0.169.0",
+  "workload": "intervals",
+  "requested_model": "gpt-5.4-mini",
+  "public_endpoint": "https://api.openai.com/v1/responses",
+  "tls_preflight": {
+    "certificate_verified": true,
+    "tls_version": "TLSv1.3",
+    "http_requests": 0
+  },
+  "kernel_release": "7.0.0-43-generic",
+  "scheduler_sha256": "0e2960c6b7bc49ee80a3bd17fdc9eb439559a8ae8c23a8c3645b2f48d3a4673e",
+  "historical_followup04_verification_reproduced": true,
+  "preflight_inference_requests": 0,
+  "initial_implementation_commit": "d4413b7",
+  "root_only_key_configured_before_dispatch": true
+}

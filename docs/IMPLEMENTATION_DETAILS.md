@@ -1,5 +1,61 @@
 # Scheduler implementation details
 
+## Follow-up 06 — public Responses API
+
+The native Codex client builds the prompts, tool schemas and conversation for
+the standard public `intervals` fixture. Codex calls a private loopback
+Responses endpoint with no login. During recording the relay authenticates
+to `https://api.openai.com/v1/responses` using a project API key. The
+privileged launcher passes the key to the recording relay through a pipe.
+The credential stays outside the workload's environment, configuration and
+tool filesystem. During replay a fresh relay reads the private tape and a
+fresh Codex executes tools under the same fixture permissions. The
+ChatGPT-specific recorder and the earlier local-model tapes have separate
+provenance. [Driver](../scripts/run_api_replay.py) ·
+[Descriptor handling](../scripts/api_replay_fds.py)
+
+The relay accepts text-only requests for a fixed model and local tools. It
+preserves native prompt and tool content, sets the standard service tier and
+`store=false`, and limits output to 4,096 tokens or a lower client request.
+It reserves the maximum cost before dispatch. Request signatures cover the
+original and effective fields. The verifier checks that the changes are
+limited to the budget and retention settings, and independently prices the
+provider's completed usage receipts. It also checks that anonymous replay
+has no provider dispatch or receipt. [API budget](../scripts/replay_api_budget.py) ·
+[Usage verification](../scripts/verify_api_usage.py)
+
+The recorder validates streamed events before delivery and stops on an
+unsupported safety control. Matched replay requests start a new clock for
+their recorded headers and complete SSE events. Tool execution and kernel
+tracing run again on Linux. The independent verifier checks tool and
+workspace consistency, held-out acceptance and both readiness signals before
+producing an aggregate result. The source archive remains private.
+[API verifier](../scripts/verify_api_replay.py) · [Pilot status and reproduction](API_REPLAY_RESULTS.md)
+
+The root launcher opens the protected key and budget ledger, verifies their
+ownership and modes, and splices the key into the relay's pipe in kernel
+memory. The relay caps outbound attempts across restarts using the same
+ledger. An unclosed reservation stays charged at its ceiling for budget
+purposes. The client and its descendants inherit a Linux Landlock TCP
+restriction to their relay port. The harness records this restriction at
+client startup, and local tools also run under the existing Codex tool
+permissions. The recording and replay endpoint runs on a separate physical
+core from the client and its two competing workers.
+[Descriptor checks](../scripts/api_replay_fds.py) · [Pilot driver](../scripts/run_api_replay.py)
+
+The first live stream exposed an incompatibility in the response envelope.
+After support for additional ordinary response fields, both later attempts
+delivered the first two lifecycle events. The item validator recognizes the
+client's native message, reasoning and local tool-call forms. It accepts
+empty generic item metadata and rejects a nonempty object with unknown
+semantics before delivering the item. An owner-only journal can record the
+failed check, known field names and JSON types. It omits field values and
+unreviewed names. The public receipts retain a failure category and counts.
+The client and provider schemas reviewed for this round did not define how
+to interpret the output-message metadata encountered by the pilot.
+[Stream validation](../scripts/replay_tape.py) · [Endpoint diagnostics](../scripts/replay_server.py) ·
+[Public output-message schema](https://github.com/openai/openai-python/blob/main/src/openai/types/responses/response_output_message.py)
+
 ## Follow-up 05 — hosted Codex acquisition
 
 Codex CLI 0.169.0 can write native rollout traces with requests, completed

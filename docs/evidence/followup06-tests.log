@@ -1,0 +1,18 @@
+Follow-up 06 full host test suite
+Commit e44f8e0b6c1e2615637a929f53150b87a31b7146
+Command: taskset -c 5,7 make test
+Test target: python3 -m unittest discover -s tests -v
+Environment: Linux host, loopback sockets available, no paid API requests
+
+Ran 538 tests in 5.574s
+OK
+Command exit status: 0
+
+Final rerun with synthetic output-message metadata regression
+Commit 60155a2f50f6f35a7c5f302ebe2a079e52718085
+Command: taskset -c 5,7 make test
+Environment: Linux host, loopback sockets available, no paid API requests
+
+Ran 539 tests in 5.610s
+OK
+Command exit status: 0

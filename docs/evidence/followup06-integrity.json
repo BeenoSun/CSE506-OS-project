@@ -1,0 +1,43 @@
+{
+  "ok": true,
+  "baseline_commit": "94589db7403d0ca1463537b8c4c9e4de0e3a3c09",
+  "verification_checkout_commit": "e44f8e0b6c1e2615637a929f53150b87a31b7146",
+  "prior_tracked_evidence": {
+    "scope": "Paths tracked under docs/evidence at the baseline commit",
+    "baseline_files": 734,
+    "matching_file_contents": 734,
+    "matching_modes": 734,
+    "missing_files": 0,
+    "all_baseline_modes": "100644",
+    "baseline_tree_sha256": "24f4b2baec86a9400abc33d58014788ba79a48939e2dae49b20b245908a0544d",
+    "observed_tree_sha256": "24f4b2baec86a9400abc33d58014788ba79a48939e2dae49b20b245908a0544d",
+    "digest_method": "Paths sorted by repository-relative path bytes. For each path hash its bytes, NUL, six ASCII octal Git mode bytes, NUL and raw 32-byte SHA-256 of its content into a single SHA-256 stream."
+  },
+  "followup04": {
+    "archive": "docs/evidence/followup04",
+    "verifier": "scripts/verify_replay.py",
+    "ok": true,
+    "byte_identical_to_baseline_report": true,
+    "report_bytes": 270357,
+    "verification_sha256": "54ac76bb0b79a3ecb2d78f998d129fd4cd3bfc3792b22954fa8f5cf3cebeeee8"
+  },
+  "scheduler_build": {
+    "command": "make -B all",
+    "isolated_clean_directory": true,
+    "debug_prefix_mapped_to_checkout": true,
+    "sources_and_makefile_unchanged_from_baseline": true,
+    "all_outputs_byte_identical_to_working_build": true,
+    "loader_matches_previous_published_sha256": true,
+    "sha256": {
+      "vmlinux.h": "eef82dc1b42eb945f83ce2581c5623bb4581e79c362068a4e4914265b6f488a9",
+      "scx_agent.bpf.o": "7e3c268b46ddcedf0af21ca3d9a13e53ff3c4e9aa6424239e0fd142072d2c9be",
+      "scx_agent.skel.h": "e9ac704e0d182cfa5609b8ab8435ecf227c0a6fb9a88bc3dc7642c9e38278382",
+      "scx_agent": "0e2960c6b7bc49ee80a3bd17fdc9eb439559a8ae8c23a8c3645b2f48d3a4673e"
+    }
+  },
+  "sched_ext_at_check": {
+    "state": "disabled",
+    "enable_seq": 60,
+    "root_ops_present": false
+  }
+}

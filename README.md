@@ -32,6 +32,22 @@ object and skeleton, and links `build/scx_agent`. The target kernel must enable
 `CONFIG_SCHED_CLASS_EXT`, `CONFIG_BPF_SYSCALL`, and BTF. The kfunc declarations
 target Linux 7.0; sched_ext is not a stable cross-version ABI.
 
+## Follow-up 06 — public Responses API pilot
+
+The API pilot runs native Codex on the public intervals repair. Its recording
+relay calls the public OpenAI Responses endpoint with a project API key.
+Codex and its local tools use an anonymous home. Three authenticated requests
+reached the public API. The recorder stopped before it could save a hosted
+tape. An offline control reproduced the repair and both kernel readiness
+signals through the same client.
+
+The pilot requests `gpt-5.4-mini` and permits up to 12 paid attempts across
+restarts. At standard text rates, reserving the model's full context and
+4,096 output tokens for every request bounds the pilot at $3.821184 within
+the authorized $10. The driver records actual usage whenever the API returns it.
+[Pilot results and reproduction](docs/API_REPLAY_RESULTS.md) ·
+[OpenAI model pricing](https://developers.openai.com/api/docs/models/gpt-5.4-mini)
+
 ## Follow-up 05 — record and replay hosted Codex
 
 The hosted runner starts a signed-in Codex on the public `intervals` repair.
