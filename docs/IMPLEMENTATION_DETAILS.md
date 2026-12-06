@@ -1,5 +1,87 @@
 # Scheduler implementation details
 
+## Follow-up 03 — transition-specific preference, 2026-12-05
+
+`refined` changes how long a registered agent's threads can enter the preferred
+queue. Both signals still arrive at `sched_waking`, before enqueue. Follow-up
+02 found that a process often spent all 16 admissions while a model response
+was still streaming. The refined policy gives later classified TCP wakes a new
+allowance and gives the shorter post-tool continuation a separate rule.
+In the previous control, adjacent TCP signals were a median 160 ms apart, with
+five observed wake enqueues between signals at the median. Those counts guided
+the initial burst size. Later enqueues and remote model behavior still vary
+from one live run to the next. [Follow-up 02 evidence](PROCESS_PREFERENCE_RESULTS.md) · [Baseline intervals](evidence/followup03-design-baseline.json)
+
+**Response to tool.** Each recognized TCP-readable epoll wake in an eligible
+model epoch replaces the remaining allowance with **four admissions** and sets a
+**one-second deadline** from the latest signal. Any enqueued thread of the
+registered TGID can spend an admission, including a thread admitted earlier
+in that burst. Exhaustion suspends preference until another qualifying wake. A successful
+`PostModelRequest` closes model observation and leaves the remaining allowance
+available to coordinator threads advancing toward the tool.
+
+**Tool to request.** An exit-to-pipe-release wake from the authenticated
+`PostToolUse` helper opens **one second of eligibility from the first signal**.
+Any enqueue of a thread in the same registered TGID can receive preferred
+service during this interval, without an admission cap. A second helper wake
+leaves the original deadline in place. The next `PreModelRequest`, `PreToolUse`,
+`Stop`, abandonment, failure or group exit revokes eligibility in either phase.
+`process` and `single` retain their earlier rules. The two FIFO queues,
+per-CPU alternating dispatch and requested 2 ms slice apply in every mode.
+[Eligibility and dispatch](../src/scx_agent.bpf.c) · [Lifecycle](../src/runtime_control.c)
+
+**Concurrent updates.** The current epoch selects the deadline and admission
+rule for its registered target. A response epoch packs the latest signal time
+as a nanosecond offset from publication, the signal revision, and the remaining
+allowance into one 64-bit field. Refreshes and admissions use compare-and-swap
+on this field. A delayed callback keeps the latest timestamp. The event records
+the successful revision and balance before and after the change. This lets the
+verifier replay each charge even when callbacks run concurrently. An unresolved
+conflict after bounded retries leaves the operation unapplied and increments
+`policy_conflicts`, which must be zero in a verified trial. Each epoch retains
+its TGID and process lifetime until detach. [Policy state](../src/agent_shared.h) · [Event replay](../scripts/verify_refined_events.py)
+
+**Queue depth.** With `--queue-depths`, each dispatch callback reads the normal
+and preferred DSQ lengths in that order before trying either queue. It updates
+per-CPU histograms for all samples and for samples where both reads were
+positive. After detach the loader reports each CPU's histogram and their sum.
+The comparison also isolates callbacks on the CPU shared by the two coding
+agents and their two competitors. Queue depths count tasks waiting in the
+two shared DSQs. A task already running or moved to a CPU's
+local queue is outside those counts. The two reads occur in succession, so
+another CPU may enqueue or dispatch between them. The resulting distributions
+weight dispatch callbacks equally. They describe occupancy seen by the
+scheduler at dispatch. They include work that could be ineligible on that CPU
+and do not estimate how long each depth persisted.
+
+The histogram has exact bins for 0 through 63 and an overflow bin for 64 or
+more. Negative kfunc returns count as read errors. `increment_depth_bin`
+increments the fixed overflow index for large values. For smaller values, a
+64-bit index and an explicit `& 63` give the BPF verifier a provable array
+bound. The first load attempt failed verification with a variable index and
+started no workers. The corrected program attached on this host. Separate
+maxima retain the exact deepest observation. [Kernel sampler](../src/scx_agent.bpf.c) · [Load rejection](evidence/followup03-verifier-rejection.json)
+
+The analyzer pools sample counts, reports nearest-rank median and p95,
+distinguishes an empty
+cohort from zero depth, and bounds a percentile inside an ambiguous overflow
+bin. Verification checks both histograms against the dispatch count and rejects
+read errors. Each CPU times its first sample and every 64th sample thereafter.
+The interval starts after the per-CPU map lookup and covers the two queue reads
+and histogram updates. This estimates sampling cost on the timed path. The
+queue measurements never enter the dispatch decision.
+[Histogram checks](../scripts/queue_depths.py)
+
+**Reproduction.** `run_preference_trials.py --comparison refinement` runs
+`off`, `process`, `refined` on the same `intervals` and `ledger` fixtures with
+two ordinary CPU workers, then repeats the modes in reverse order. The same
+queue sampling and wake classifier are enabled in every real trial. The
+comparison includes every classified TCP wake and records whether it fell
+inside an eligible epoch and which queue admitted it. Each matched enqueue and
+first running callback gives a queue wait. Elapsed time from signal to next
+hook also includes streaming and runtime work. The reports give task completion
+and competing-worker progress alongside these timings. [Benchmark commands](../README.md) · [Refinement results](PREFERENCE_REFINEMENT_RESULTS.md) · [Progress](PROGRESS.md)
+
 ## Follow-up 02 — process-level scheduling preference, 2026-12-05
 
 The policy operates at enqueue. It can give a Codex process preferred service

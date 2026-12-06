@@ -1,0 +1,55 @@
+{
+  "kernel": {
+    "system": "Linux",
+    "node": "sun-HP-EliteBook-845-G8-Notebook-PC",
+    "release": "7.0.0-43-generic",
+    "version": "#43-Ubuntu SMP PREEMPT_DYNAMIC Fri Oct 23 13:25:25 UTC 2026",
+    "machine": "x86_64",
+    "processor": ""
+  },
+  "cpus": 12,
+  "allowed_cpus": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+  ],
+  "uid": 0,
+  "config": {
+    "CONFIG_SCHED_CLASS_EXT": "y",
+    "CONFIG_BPF_SYSCALL": "y",
+    "CONFIG_DEBUG_INFO_BTF": "y",
+    "CONFIG_BPF_JIT": "y"
+  },
+  "btf": true,
+  "sched_ext": {
+    "state": "disabled",
+    "enable_seq": "22",
+    "switch_all": "0",
+    "nr_rejected": "0"
+  },
+  "tools": {
+    "cc": "/usr/bin/cc",
+    "clang": "/usr/bin/clang",
+    "make": "/usr/bin/make",
+    "bpftool": "/usr/sbin/bpftool",
+    "pkg-config": "/usr/bin/pkg-config"
+  },
+  "namespaces": {
+    "pid": "pid:[4026531836]",
+    "time": "time:[4026531834]",
+    "user": "user:[4026531837]"
+  },
+  "time_offsets": "monotonic           0         0\nboottime            0         0",
+  "clang_version": "Ubuntu clang version 21.1.8 (6ubuntu1)\nTarget: x86_64-pc-linux-gnu\nThread model: posix\nInstalledDir: /usr/lib/llvm-21/bin",
+  "libbpf_version": "1.6.3",
+  "bpftool_version": "bpftool v7.7.0\nusing libbpf v1.7\nfeatures:"
+}

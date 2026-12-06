@@ -34,7 +34,7 @@ def post_model_service(scheduler, report):
 
 def collect_refinement(trial_name, scheduler, report, windows, cpu):
     from refinement_admissions import admission_windows
-    from stream_opportunities import stream_samples
+    from stream_opportunities import stream_samples, unlabelled_tcp_samples
 
     depth_rows = [r for r in scheduler if r['type'] == 'queue_depths']
     require(len(depth_rows) == 1, 'expected one measured queue-depth report')
@@ -54,6 +54,9 @@ def collect_refinement(trial_name, scheduler, report, windows, cpu):
     for window in budgets:
         window['trial'] = trial_name
     streams = stream_samples(scheduler, windows, trial_name)
+    missed = unlabelled_tcp_samples(scheduler, windows, trial_name)
+    require(len(missed) == report['signal_verification']['rules']['model_tcp_readable_epoll']['missed_pairs'],
+            'replayed unlabelled TCP wake count differs from the verified detector misses')
     for wake in streams:
         epoch = report['lifecycle'].get(wake['window_id'])
         wake['inside_policy_epoch'] = bool(epoch and epoch['candidate'] == 1
@@ -61,7 +64,7 @@ def collect_refinement(trial_name, scheduler, report, windows, cpu):
     post = post_model_service(scheduler, report)
     for row in post:
         row['trial'] = trial_name
-    return {'streams': streams, 'admissions': budgets,
+    return {'streams': streams, 'missed': missed, 'admissions': budgets,
             'post': post, 'depth_row': depth_rows[0], 'statistics': stats, 'capture': capture,
             'cpu': cpu, 'cpu_rows': cpu_rows, 'target_depths': cpu_summary['target'],
             'queue_depths': report['queue_depths'],
@@ -86,6 +89,7 @@ def summarize_refinement(trials):
         misses.update(tcp['miss_publication_states'])
     streams = pooled('streams')
     eligible = [wake for wake in streams if wake['inside_policy_epoch']]
+    missed = pooled('missed')
     post = pooled('post')
     continuation = {
         'successful_model_epochs': len(post), 'epochs_with_admissions': sum(bool(r['admits']) for r in post),
@@ -101,6 +105,9 @@ def summarize_refinement(trials):
     return {
         'classified_tcp': summarize_stream_samples(streams),
         'tcp_path_coverage': {**detection, 'misses_by_publication_state': dict(misses),
+                             'unlabelled_path_wakes_preferred': sum(w['preferred'] for w in missed),
+                             'unlabelled_path_wakes_normal': sum(not w['preferred'] for w in missed),
+                             'unlabelled_path_queue_ms': duration_stats(w['queue_ns'] for w in missed),
                              'flags_inside_eligible_epoch': len(eligible),
                              'flags_outside_eligible_epoch': len(streams) - len(eligible),
                              'eligible_flags_preferred': sum(w['preferred'] for w in eligible),

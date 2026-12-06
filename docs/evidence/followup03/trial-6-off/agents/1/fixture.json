@@ -1,0 +1,13 @@
+{
+  "implementation_files": [
+    "intervals.py"
+  ],
+  "name": "intervals",
+  "prompt_sha256": "be37951021897af209d7746dffa090a6abb481f5d7e8085065904eb0220fc0ea",
+  "public_test_command": "python3 -m unittest -v",
+  "source_sha256": {
+    "README.md": "9fb2b87c24501c83ddaeebb47d8107da3a54755896e8a64bf67a6f117ea17ee1",
+    "intervals.py": "9858c426409aca3f3d6f36054813bfe660547bbfc76c807316d12304723775f6",
+    "test_intervals.py": "e536bdfba68cf1853cb74b46a66e741489b630e6f1df28e7f05d357976b9548f"
+  }
+}

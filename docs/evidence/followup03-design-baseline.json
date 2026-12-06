@@ -1,0 +1,405 @@
+{
+  "source_directories": [
+    "docs/evidence/followup02-confirmation/trial-1-off",
+    "docs/evidence/followup02-confirmation/trial-3-process"
+  ],
+  "method": [
+    "Use the final Follow-up 02 off and process confirmation trials, one pair of coding tasks in each. Join online runtime_trace enqueue rows in scheduler.jsonl to authenticated hook windows using scripts/analyze_signal_timing.py index_windows. End at next accepted boundary hook entry.",
+    "Inter-signal intervals run from each wake_stack_done_ns (included) to the next (excluded) in the same model window. The final interval ends at next PreToolUse or Stop. Count recorded target wake enqueue ts_ns values in each interval including the trigger if its enqueue falls inside.",
+    "Historical runtime traces cover only published windows, omit subsequent model-window gaps and runnable re-enqueues, and count wakes from a prior policy trajectory. Counts do not predict actual refined admissions or critical-thread execution. Large streams contribute more inter-signal observations. Last-signal-to-boundary time includes unobserved gaps.",
+    "For previous-process cap measurements, use the observed kernel budget event timestamp in verification.json. Durations in milliseconds. P95 uses nearest rank."
+  ],
+  "cohorts": {
+    "off": {
+      "response": {
+        "all": {
+          "signalled_windows": 11,
+          "flags": 205,
+          "inter_signal_ms": {
+            "n": 194,
+            "median": 160.343,
+            "p95": 586.989,
+            "max": 1305.733
+          },
+          "inter_signal_over_1s": 2,
+          "wakes_between_signals": {
+            "n": 194,
+            "median": 5.0,
+            "p95": 31,
+            "max": 71
+          },
+          "inter_signal_intervals_with_at_most_four_wakes": 59,
+          "inter_signal_intervals_with_more_than_four_wakes": 135,
+          "last_signal_to_boundary_ms": {
+            "n": 11,
+            "median": 415.963,
+            "p95": 2058.232,
+            "max": 2058.232
+          },
+          "last_signal_to_boundary_over_1s": 1,
+          "recorded_wakes_from_last_signal": {
+            "n": 11,
+            "median": 15,
+            "p95": 68,
+            "max": 68
+          }
+        },
+        "by_boundary": {
+          "PreToolUse": {
+            "signalled_windows": 9,
+            "flags": 191,
+            "inter_signal_ms": {
+              "n": 182,
+              "median": 160.463,
+              "p95": 415.275,
+              "max": 1305.733
+            },
+            "inter_signal_over_1s": 1,
+            "wakes_between_signals": {
+              "n": 182,
+              "median": 5.0,
+              "p95": 21,
+              "max": 71
+            },
+            "inter_signal_intervals_with_at_most_four_wakes": 54,
+            "inter_signal_intervals_with_more_than_four_wakes": 128,
+            "last_signal_to_boundary_ms": {
+              "n": 9,
+              "median": 450.299,
+              "p95": 2058.232,
+              "max": 2058.232
+            },
+            "last_signal_to_boundary_over_1s": 1,
+            "recorded_wakes_from_last_signal": {
+              "n": 9,
+              "median": 18,
+              "p95": 68,
+              "max": 68
+            }
+          },
+          "Stop": {
+            "signalled_windows": 2,
+            "flags": 14,
+            "inter_signal_ms": {
+              "n": 12,
+              "median": 146.595,
+              "p95": 1144.415,
+              "max": 1144.415
+            },
+            "inter_signal_over_1s": 1,
+            "wakes_between_signals": {
+              "n": 12,
+              "median": 6.0,
+              "p95": 45,
+              "max": 45
+            },
+            "inter_signal_intervals_with_at_most_four_wakes": 5,
+            "inter_signal_intervals_with_more_than_four_wakes": 7,
+            "last_signal_to_boundary_ms": {
+              "n": 2,
+              "median": 351.736,
+              "p95": 353.524,
+              "max": 353.524
+            },
+            "last_signal_to_boundary_over_1s": 0,
+            "recorded_wakes_from_last_signal": {
+              "n": 2,
+              "median": 14.5,
+              "p95": 15,
+              "max": 15
+            }
+          }
+        },
+        "undetected_windows": 0
+      },
+      "request": {
+        "signalled_windows": 9,
+        "flags": 9,
+        "recorded_wakes": {
+          "n": 9,
+          "median": 21,
+          "p95": 45,
+          "max": 45
+        },
+        "signal_to_boundary_ms": {
+          "n": 9,
+          "median": 209.433,
+          "p95": 298.12,
+          "max": 298.12
+        },
+        "windows_over_1s": 0,
+        "windows_with_more_than_16_recorded_wakes": 9,
+        "recorded_wakes_after_the_sixteenth": 75,
+        "undetected_windows": 0
+      }
+    },
+    "process": {
+      "response": {
+        "all": {
+          "signalled_windows": 12,
+          "flags": 211,
+          "inter_signal_ms": {
+            "n": 199,
+            "median": 159.596,
+            "p95": 636.705,
+            "max": 1658.366
+          },
+          "inter_signal_over_1s": 3,
+          "wakes_between_signals": {
+            "n": 199,
+            "median": 5,
+            "p95": 25,
+            "max": 58
+          },
+          "inter_signal_intervals_with_at_most_four_wakes": 71,
+          "inter_signal_intervals_with_more_than_four_wakes": 128,
+          "last_signal_to_boundary_ms": {
+            "n": 12,
+            "median": 459.23,
+            "p95": 655.847,
+            "max": 655.847
+          },
+          "last_signal_to_boundary_over_1s": 0,
+          "recorded_wakes_from_last_signal": {
+            "n": 12,
+            "median": 15.0,
+            "p95": 22,
+            "max": 22
+          },
+          "previous_process_actual_budget_ends": 12,
+          "later_flags_after_actual_budget_end": 186,
+          "windows_with_later_flags_after_actual_budget_end": 11
+        },
+        "by_boundary": {
+          "PreToolUse": {
+            "signalled_windows": 10,
+            "flags": 194,
+            "inter_signal_ms": {
+              "n": 184,
+              "median": 159.654,
+              "p95": 342.153,
+              "max": 1658.366
+            },
+            "inter_signal_over_1s": 2,
+            "wakes_between_signals": {
+              "n": 184,
+              "median": 5.0,
+              "p95": 22,
+              "max": 58
+            },
+            "inter_signal_intervals_with_at_most_four_wakes": 65,
+            "inter_signal_intervals_with_more_than_four_wakes": 119,
+            "last_signal_to_boundary_ms": {
+              "n": 10,
+              "median": 500.312,
+              "p95": 655.847,
+              "max": 655.847
+            },
+            "last_signal_to_boundary_over_1s": 0,
+            "recorded_wakes_from_last_signal": {
+              "n": 10,
+              "median": 15.5,
+              "p95": 22,
+              "max": 22
+            },
+            "previous_process_actual_budget_ends": 10,
+            "later_flags_after_actual_budget_end": 173,
+            "windows_with_later_flags_after_actual_budget_end": 9
+          },
+          "Stop": {
+            "signalled_windows": 2,
+            "flags": 17,
+            "inter_signal_ms": {
+              "n": 15,
+              "median": 147.784,
+              "p95": 1082.606,
+              "max": 1082.606
+            },
+            "inter_signal_over_1s": 1,
+            "wakes_between_signals": {
+              "n": 15,
+              "median": 6,
+              "p95": 43,
+              "max": 43
+            },
+            "inter_signal_intervals_with_at_most_four_wakes": 6,
+            "inter_signal_intervals_with_more_than_four_wakes": 9,
+            "last_signal_to_boundary_ms": {
+              "n": 2,
+              "median": 379.042,
+              "p95": 426.242,
+              "max": 426.242
+            },
+            "last_signal_to_boundary_over_1s": 0,
+            "recorded_wakes_from_last_signal": {
+              "n": 2,
+              "median": 13.5,
+              "p95": 15,
+              "max": 15
+            },
+            "previous_process_actual_budget_ends": 2,
+            "later_flags_after_actual_budget_end": 13,
+            "windows_with_later_flags_after_actual_budget_end": 2
+          }
+        },
+        "undetected_windows": 0
+      },
+      "request": {
+        "signalled_windows": 8,
+        "flags": 8,
+        "recorded_wakes": {
+          "n": 8,
+          "median": 24.0,
+          "p95": 33,
+          "max": 33
+        },
+        "signal_to_boundary_ms": {
+          "n": 8,
+          "median": 221.561,
+          "p95": 277.713,
+          "max": 277.713
+        },
+        "windows_over_1s": 0,
+        "windows_with_more_than_16_recorded_wakes": 8,
+        "recorded_wakes_after_the_sixteenth": 73,
+        "previous_process_actual_budget_ends": 8,
+        "recorded_wakes_after_actual_budget_end": 81,
+        "undetected_windows": 2
+      }
+    },
+    "pooled": {
+      "response": {
+        "all": {
+          "signalled_windows": 23,
+          "flags": 416,
+          "inter_signal_ms": {
+            "n": 393,
+            "median": 159.982,
+            "p95": 586.989,
+            "max": 1658.366
+          },
+          "inter_signal_over_1s": 5,
+          "wakes_between_signals": {
+            "n": 393,
+            "median": 5,
+            "p95": 25,
+            "max": 71
+          },
+          "inter_signal_intervals_with_at_most_four_wakes": 130,
+          "inter_signal_intervals_with_more_than_four_wakes": 263,
+          "last_signal_to_boundary_ms": {
+            "n": 23,
+            "median": 426.242,
+            "p95": 752.241,
+            "max": 2058.232
+          },
+          "last_signal_to_boundary_over_1s": 1,
+          "recorded_wakes_from_last_signal": {
+            "n": 23,
+            "median": 15,
+            "p95": 36,
+            "max": 68
+          },
+          "previous_process_actual_budget_ends": 12,
+          "later_flags_after_actual_budget_end": 186,
+          "windows_with_later_flags_after_actual_budget_end": 11
+        },
+        "by_boundary": {
+          "PreToolUse": {
+            "signalled_windows": 19,
+            "flags": 385,
+            "inter_signal_ms": {
+              "n": 366,
+              "median": 160.095,
+              "p95": 379.686,
+              "max": 1658.366
+            },
+            "inter_signal_over_1s": 3,
+            "wakes_between_signals": {
+              "n": 366,
+              "median": 5.0,
+              "p95": 22,
+              "max": 71
+            },
+            "inter_signal_intervals_with_at_most_four_wakes": 119,
+            "inter_signal_intervals_with_more_than_four_wakes": 247,
+            "last_signal_to_boundary_ms": {
+              "n": 19,
+              "median": 492.217,
+              "p95": 2058.232,
+              "max": 2058.232
+            },
+            "last_signal_to_boundary_over_1s": 1,
+            "recorded_wakes_from_last_signal": {
+              "n": 19,
+              "median": 16,
+              "p95": 68,
+              "max": 68
+            },
+            "previous_process_actual_budget_ends": 10,
+            "later_flags_after_actual_budget_end": 173,
+            "windows_with_later_flags_after_actual_budget_end": 9
+          },
+          "Stop": {
+            "signalled_windows": 4,
+            "flags": 31,
+            "inter_signal_ms": {
+              "n": 27,
+              "median": 147.784,
+              "p95": 1082.606,
+              "max": 1144.415
+            },
+            "inter_signal_over_1s": 2,
+            "wakes_between_signals": {
+              "n": 27,
+              "median": 6,
+              "p95": 43,
+              "max": 45
+            },
+            "inter_signal_intervals_with_at_most_four_wakes": 11,
+            "inter_signal_intervals_with_more_than_four_wakes": 16,
+            "last_signal_to_boundary_ms": {
+              "n": 4,
+              "median": 351.736,
+              "p95": 426.242,
+              "max": 426.242
+            },
+            "last_signal_to_boundary_over_1s": 0,
+            "recorded_wakes_from_last_signal": {
+              "n": 4,
+              "median": 14.5,
+              "p95": 15,
+              "max": 15
+            },
+            "previous_process_actual_budget_ends": 2,
+            "later_flags_after_actual_budget_end": 13,
+            "windows_with_later_flags_after_actual_budget_end": 2
+          }
+        },
+        "undetected_windows": 0
+      },
+      "request": {
+        "signalled_windows": 17,
+        "flags": 17,
+        "recorded_wakes": {
+          "n": 17,
+          "median": 24,
+          "p95": 45,
+          "max": 45
+        },
+        "signal_to_boundary_ms": {
+          "n": 17,
+          "median": 210.703,
+          "p95": 298.12,
+          "max": 298.12
+        },
+        "windows_over_1s": 0,
+        "windows_with_more_than_16_recorded_wakes": 17,
+        "recorded_wakes_after_the_sixteenth": 148,
+        "previous_process_actual_budget_ends": 8,
+        "recorded_wakes_after_actual_budget_end": 81,
+        "undetected_windows": 2
+      }
+    }
+  }
+}

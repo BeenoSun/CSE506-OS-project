@@ -1,3 +1,25 @@
+# Follow-up 03 — transition-specific preference, 2026-12-05
+
+Follow-up 02's fixed budget ran out before 186 later TCP signals in its final process-mode trial. The earlier off and process trials recorded a median of five wake enqueues between successive TCP signals. All 17 observed helper-to-request continuations finished within 298 ms. We chose four admissions per TCP signal and a one-second safety deadline for each transition before running the new comparison. [Historical measurements](evidence/followup03-design-baseline.json) · [Policy and results](PREFERENCE_REFINEMENT_RESULTS.md)
+
+The first kernel load stopped before attachment or workload launch. The verifier could not bound the variable histogram index. The sampler now uses a constant overflow slot and masks an in-range index to six bits. The corrected binary loaded and detached in one-second checks of refined, process and off before the measured batch began. The implementation and final analysis passed 231 unprivileged host tests, including socket credential checks, deadline and boundary cases, and concurrent signal and admission accounting. [Verifier diagnostic](evidence/followup03-verifier-rejection.json) · [Implementation commit](https://github.com/BeenoSun/CSE506-OS-project/commit/9d2bd66b0773977395d56948ef1464b68d4b0d29) · [Host tests](evidence/followup03-tests.log)
+
+We ran the full forward and reverse blocks on CPU 0 under Linux 7.0.0-43-generic with Codex CLI 0.169.0. All 12 unprivileged coding tasks passed independent acceptance. All 20,747 matched wake/run pairs and 2,533 preferred admissions reconciled, with zero lost trace events, accounting conflicts or unrelated admissions. The synthetic control and preference runs verified 28 signal-to-running chains each. The scheduler detached after every trial and ended disabled. A full rebuild produced the live loader SHA-256 `c904cbb0aa06284935e18110ebde3167a9107fb4fc5a8c39d33b3a7185a5810b`. [Full build](evidence/followup03-build.log) · [Batch manifest](evidence/followup03/batch.json) · [Independent integrity audit](evidence/followup03-integrity.json) · [Synthetic control](evidence/followup03/synthetic/disabled.verification.json) · [Synthetic preference](evidence/followup03/synthetic/enabled.verification.json)
+
+Across both refined trials, 469 of 469 classified TCP wakes received preference. The previous process policy admitted 42 of 405. The refined median wait after the first TCP wake fell from 4.42 to 1.51 ms, while the preferred queue's maximum remained four. The refined pair finished 0.21 s sooner in the first block and 2.53 s later in the second. The two competing workers received 0.60 and 1.24 percentage points less CPU. The two blocks support improved streaming wake service with an unresolved end-to-end benefit. [Results and limits](PREFERENCE_REFINEMENT_RESULTS.md) · [Six-trial comparison](evidence/followup03-comparison.json)
+
+The batch uses fresh agent processes for the intervals and ledger fixtures plus two ordinary workers per trial, with identical hooks, classifier and queue instrumentation. The source manifest includes the analysis and tests present during acquisition. The final offline analysis also counts matching TCP wakes lacking a live label and checks which queue actually served them. Reproduce the six trials and both synthetic controls with one privileged launch into a fresh directory.
+
+```bash
+make -B -j4
+make test
+trial=/tmp/cse506-refinement
+sudo python3 scripts/run_preference_trials.py --comparison refinement --blocks 2 \
+  --output "$trial" --uid "$(id -u)" --codex "$(command -v codex)"
+python3 scripts/verify_process_preference.py "$trial/trial-3-refined"
+python3 scripts/compare_process_preference.py "$trial" --output /tmp/cse506-refinement-results.json
+```
+
 # Follow-up 02 — process-level scheduling preference, 2026-12-05
 
 The December 5 plan adopts the two verified real-agent signals and asks how long a process should keep preference. In the previous live trace, the median time from the first TCP signal to the next tool or stop hook was 1.80 seconds, with a maximum of 15.35 seconds. The median for a PostToolUse helper wake to the next model request was 233 ms. These observations motivated an admission cap shared by all threads and an independent safety expiry. [Plan](IMPLEMENTATION_PLAN.md) · [Historical timing evidence](evidence/followup02-design-baseline.json) · [Policy and results](PROCESS_PREFERENCE_RESULTS.md)

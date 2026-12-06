@@ -71,6 +71,28 @@ def stream_samples(scheduler, windows, trial_name):
     return samples
 
 
+def unlabelled_tcp_samples(scheduler, windows, trial_name):
+    """Queue outcomes for symbolized TCP source wakes that lacked the online label."""
+    from analyze_signal_timing import publication_class
+    tcp = {r['stack_id'] for r in scheduler if r['type'] == 'wake_stack' and publication_class(r['frames']) == 1}
+    publications = {r['stack_id']: r['update_begin_ns'] for r in scheduler if r['type'] == 'wake_class_publication'}
+    runs = {r['seq']: r for r in scheduler if r['type'] == 'runtime_trace' and r['kind'] == 'running'}
+    missed = []
+    for enq in scheduler:
+        if enq['type'] != 'runtime_trace' or enq['kind'] != 'enqueue' or enq['wake_candidate'] == 1:
+            continue
+        sid, wid = enq['wake_stack_id'], enq['window_id']
+        if sid not in tcp or windows[wid]['phase'] != 'model':
+            continue
+        run = runs[enq['seq']]
+        missed.append({'trial': trial_name, 'pid': enq['pid'], 'tid': enq['tid'], 'window_id': wid,
+                       'seq': enq['seq'], 'stack_id': sid, 'preferred': enq['boosted'],
+                       'queue_ns': run['ts_ns'] - enq['ts_ns'], 'waking_ns': enq['waking_ns'],
+                       'enqueue_ns': enq['ts_ns'], 'running_ns': run['ts_ns'],
+                       'decision_done_ns': enq['wake_stack_done_ns'], 'publication_begin_ns': publications.get(sid)})
+    return missed
+
+
 def cohort(rows):
     from compare_process_preference import duration_stats
     preferred = sum(r['preferred'] for r in rows)

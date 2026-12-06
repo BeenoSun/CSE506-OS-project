@@ -32,6 +32,30 @@ object and skeleton, and links `build/scx_agent`. The target kernel must enable
 `CONFIG_SCHED_CLASS_EXT`, `CONFIG_BPF_SYSCALL`, and BTF. The kfunc declarations
 target Linux 7.0; sched_ext is not a stable cross-version ABI.
 
+## Follow-up 03 — scheduling streamed responses and tool continuations
+
+After building, run the restricted two-agent benchmark from the repository
+root with your authenticated CLI and a fresh output directory. The refinement
+profile compares `off`, the earlier `process` policy and `refined`, then repeats
+the modes in reverse order. Each trial pins two coding agents and two competing
+workers to one CPU. All six sample both dispatch queues. The batch ends with
+the synthetic regression.
+
+```sh
+batch=docs/evidence/my-refinement-batch
+sudo python3 scripts/run_preference_trials.py --comparison refinement --output "$batch" \
+  --uid "$(id -u)" --codex "$(command -v codex)"
+python3 scripts/verify_process_preference.py "$batch/trial-3-refined"
+python3 scripts/compare_process_preference.py "$batch" --output "$batch/comparison.json"
+```
+
+The two Python analysis commands also run offline on a saved batch. Each
+qualifying TCP wake resets a shared allowance of four preferred admissions
+and refreshes its one-second expiry. A qualifying post-tool helper wake opens
+a one-second continuation with no admission cap. The comparison reports queue
+waits and the depths of both queues at dispatch, including samples when both
+held waiting tasks. [Refinement results](docs/PREFERENCE_REFINEMENT_RESULTS.md) · [Implementation details](docs/IMPLEMENTATION_DETAILS.md) · [Progress](docs/PROGRESS.md)
+
 ## Follow-up 02 — compare real-agent scheduling policies
 
 After building, run the final confirmation from the repository root with your

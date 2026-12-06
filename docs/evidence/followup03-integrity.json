@@ -1,0 +1,287 @@
+{
+  "batch": "docs/evidence/followup03/batch.json",
+  "ok": true,
+  "findings": [],
+  "same_across_six_real_trials": {
+    "fields": [
+      "kernel",
+      "codex_version",
+      "agent_models",
+      "cpu",
+      "uid",
+      "active_loader_sha256",
+      "fixture_sha256",
+      "restriction_config_sha256",
+      "workloads",
+      "launch_hashes",
+      "timeout_seconds",
+      "max_attempts",
+      "classifier_enabled",
+      "loader_args_excluding_policy_or_socket",
+      "queue_settings"
+    ],
+    "workloads": [
+      "intervals",
+      "ledger"
+    ],
+    "fixture_sha256": {
+      "intervals": "aba7ee72e93a467fb9ca784e56e61e299126b0ce57c063a70344d1fafb179f06",
+      "ledger": "48a8c8e73251c054e12d233c4d2b389067ce8cba228d2b4a8dee03953034f942"
+    },
+    "restriction_config_sha256": "c9e3d2fc6a9c37a24687bcd99d4cc2d71ef9a611c17ce6e9dd83be4749907529",
+    "acquisition_scripts_sha256": "ff8a109983ca25c83c0552104984b528ffaaef5b5bf2aef7d542bbbd4b108f4d",
+    "loader_sha256": "c904cbb0aa06284935e18110ebde3167a9107fb4fc5a8c39d33b3a7185a5810b",
+    "cpu": 0,
+    "uid": 1000,
+    "models": [
+      "gpt-6.2-sol"
+    ],
+    "queue_settings": {
+      "last_bin": 64,
+      "enabled": true,
+      "timing_stride": 64
+    }
+  },
+  "hash_method": "SHA-256 over exact file bytes. JSON object digests use sorted keys, UTF-8 and no whitespace. Fixture objects include public source hashes and the prompt digest. acquisition_scripts_sha256 covers batch.json acquisition_sha256.",
+  "manifest_paths_varying_during_acquisition": [],
+  "working_tree_acquisition_hash_mismatches": [],
+  "artifact_checks": {
+    "independent_acceptance_replays_by_workload": {
+      "intervals": 6,
+      "ledger": 6
+    },
+    "replay_command": "python3 scripts/restricted_workloads.py validate WORKLOAD EVIDENCE/agents/ID/implementation",
+    "acceptance_euid": 1000,
+    "checks": [
+      "Rehashed each retained implementation and reran the held-out tests in a temporary project under the target UID. Confirmed the two registered targets and both CPU workers ran under this UID on the requested CPU with SCHED_EXT policy (7).",
+      "Checked the retained file list, symlinks, scheduler stderr, raw payload keys and credential patterns. Task and hook metadata contained no raw prompts, tool commands, tool results, transcript paths or socket endpoints. Socket inventories retained aggregate counts, sample quality, target identity and timing. Stack dictionaries contained named symbols or explicit unresolved frames.",
+      "Matched every preferred admission to a registered coordinator TGID and its launch start time. Reconciled complete policy accounting, paired wake-to-running records, stack dictionaries, per-CPU histogram sums/maxima against the published system totals, conditional both-nonempty samples, and timing-sample counts at the declared stride on each dispatching CPU.",
+      "Hook and process samples record observed activity. The evidence cannot establish packet-level network behavior or rule out unsampled short-lived descendants."
+    ],
+    "raw_pointer_or_credential_pattern_files": []
+  },
+  "capture_error_totals": {
+    "trace_dropped": 0,
+    "runtime_trace_dropped": 0,
+    "runtime_budget_exhausted": 0,
+    "policy_dropped": 0,
+    "missing_context": 0,
+    "invalid_ids": 0,
+    "lookup_failures": 0,
+    "depth_limited_stacks": 0,
+    "classifier_lookup_failures": 0,
+    "classifier_update_failures": 0,
+    "stack_helper_errors": 0,
+    "queue_read_errors": 0
+  },
+  "historical_archives": {
+    "baseline_commit": "d0d92a69b77593778db4675ec93686d75ae1e997",
+    "path_count": 481,
+    "baseline_tree_entries_sha256": "3d1b851544beb1228d4bee26a51e6fee2238860af92f595f2ef673e338a80ce2",
+    "scope": [
+      "docs/evidence",
+      "docs/PROGRESS_INITIAL.md",
+      "docs/PROGRESS_REAL_OBSERVATION.md",
+      "docs/PROGRESS_REFINEMENT.md",
+      "docs/SIGNAL_TIMING_RESULTS.md",
+      "docs/PROCESS_PREFERENCE_RESULTS.md"
+    ],
+    "changed_or_missing": [],
+    "method": "Compare the Git blob and executable bit of every pre-existing scoped path in the working tree against the baseline. The digest covers NUL-delimited git ls-tree -rz output."
+  },
+  "trials": [
+    {
+      "trial": "trial-1-off",
+      "mode": "off",
+      "scheduler_sha256": "0f31b9aef38678f5d8813b54be749472fadeca98f1de8afb95d0415893012fa0",
+      "accepted_agents": 2,
+      "socket_samples": 78,
+      "incomplete_socket_samples": 0,
+      "wake_stack_rows": 19,
+      "runtime_pairs": 3575,
+      "queue_dispatch_callbacks": 138184,
+      "queue_samples": 138184,
+      "both_queues_nonempty": 0,
+      "queue_samples_pinned_cpu": 23397,
+      "both_queues_nonempty_pinned_cpu": 0,
+      "queue_timing_samples": 2166,
+      "preferred_admissions": 0,
+      "normal_admissions": 23257,
+      "unregistered_or_worker_admissions": 0,
+      "policy_events": {
+        "pidfd_exit_after_clear": 2
+      }
+    },
+    {
+      "trial": "trial-2-process",
+      "mode": "process",
+      "scheduler_sha256": "f6a34769d2f3b653e7712df13efbd9a6ef7bd4a028f570e4d91b01fc02910480",
+      "accepted_agents": 2,
+      "socket_samples": 69,
+      "incomplete_socket_samples": 0,
+      "wake_stack_rows": 15,
+      "runtime_pairs": 3470,
+      "queue_dispatch_callbacks": 142995,
+      "queue_samples": 142995,
+      "both_queues_nonempty": 2509,
+      "queue_samples_pinned_cpu": 19757,
+      "both_queues_nonempty_pinned_cpu": 406,
+      "queue_timing_samples": 2241,
+      "preferred_admissions": 256,
+      "normal_admissions": 19497,
+      "unregistered_or_worker_admissions": 0,
+      "policy_events": {
+        "activate": 16,
+        "admit": 256,
+        "budget": 16,
+        "pidfd_exit_after_clear": 2
+      }
+    },
+    {
+      "trial": "trial-3-refined",
+      "mode": "refined",
+      "scheduler_sha256": "f0f2562491e503400108d221807360fffd0f3f4a930c85fa20a74290aff18553",
+      "accepted_agents": 2,
+      "socket_samples": 69,
+      "incomplete_socket_samples": 0,
+      "wake_stack_rows": 17,
+      "runtime_pairs": 3372,
+      "queue_dispatch_callbacks": 118099,
+      "queue_samples": 118099,
+      "both_queues_nonempty": 10680,
+      "queue_samples_pinned_cpu": 19731,
+      "both_queues_nonempty_pinned_cpu": 1505,
+      "queue_timing_samples": 1851,
+      "preferred_admissions": 1011,
+      "normal_admissions": 18664,
+      "unregistered_or_worker_admissions": 0,
+      "policy_events": {
+        "activate": 20,
+        "admit": 1011,
+        "budget": 151,
+        "refresh": 219,
+        "pidfd_exit_after_clear": 2
+      }
+    },
+    {
+      "trial": "trial-4-refined",
+      "mode": "refined",
+      "scheduler_sha256": "99bf5cab33762f59a8fc0f8a2a25d5894ea368589ecb136e02b82fb04ea6bb25",
+      "accepted_agents": 2,
+      "socket_samples": 77,
+      "incomplete_socket_samples": 0,
+      "wake_stack_rows": 18,
+      "runtime_pairs": 3765,
+      "queue_dispatch_callbacks": 129843,
+      "queue_samples": 129843,
+      "both_queues_nonempty": 11065,
+      "queue_samples_pinned_cpu": 21446,
+      "both_queues_nonempty_pinned_cpu": 1459,
+      "queue_timing_samples": 2036,
+      "preferred_admissions": 978,
+      "normal_admissions": 20454,
+      "unregistered_or_worker_admissions": 0,
+      "policy_events": {
+        "activate": 19,
+        "admit": 978,
+        "budget": 160,
+        "refresh": 227,
+        "pidfd_exit_after_clear": 2
+      }
+    },
+    {
+      "trial": "trial-5-process",
+      "mode": "process",
+      "scheduler_sha256": "dc3b9c3e5f2b621a3b7b3a38942f65dd04c52780a13b76c29f5888a2570ffcee",
+      "accepted_agents": 2,
+      "socket_samples": 71,
+      "incomplete_socket_samples": 0,
+      "wake_stack_rows": 17,
+      "runtime_pairs": 3086,
+      "queue_dispatch_callbacks": 113778,
+      "queue_samples": 113778,
+      "both_queues_nonempty": 3145,
+      "queue_samples_pinned_cpu": 19789,
+      "both_queues_nonempty_pinned_cpu": 458,
+      "queue_timing_samples": 1784,
+      "preferred_admissions": 288,
+      "normal_admissions": 19457,
+      "unregistered_or_worker_admissions": 0,
+      "policy_events": {
+        "activate": 18,
+        "admit": 288,
+        "budget": 18,
+        "pidfd_exit_after_clear": 2
+      }
+    },
+    {
+      "trial": "trial-6-off",
+      "mode": "off",
+      "scheduler_sha256": "b3e26cf0e6925a881c86198942add1b39ec91c56354cf287ea61957f2ef1571a",
+      "accepted_agents": 2,
+      "socket_samples": 75,
+      "incomplete_socket_samples": 0,
+      "wake_stack_rows": 17,
+      "runtime_pairs": 3479,
+      "queue_dispatch_callbacks": 129533,
+      "queue_samples": 129533,
+      "both_queues_nonempty": 0,
+      "queue_samples_pinned_cpu": 22083,
+      "both_queues_nonempty_pinned_cpu": 0,
+      "queue_timing_samples": 2030,
+      "preferred_admissions": 0,
+      "normal_admissions": 22055,
+      "unregistered_or_worker_admissions": 0,
+      "policy_events": {
+        "pidfd_exit_after_clear": 2
+      }
+    }
+  ],
+  "operating_system_observed_after_batch": {
+    "kernel_release": "7.0.0-43-generic",
+    "codex_cli": "codex-cli 0.169.0",
+    "sched_ext": {
+      "state": "disabled",
+      "enable_seq": "30",
+      "switch_all": "0",
+      "nr_rejected": "0"
+    }
+  },
+  "synthetic_control_replay": {
+    "loader_sha256": "c904cbb0aa06284935e18110ebde3167a9107fb4fc5a8c39d33b3a7185a5810b",
+    "cpu": 0,
+    "both_replayed_verifications_equal_saved_results": true,
+    "modes": {
+      "disabled": {
+        "completed_workers": 4,
+        "matching_signal_to_running_chains": 28,
+        "preferred_dispatches": 0,
+        "normal_dispatches": 707
+      },
+      "enabled": {
+        "completed_workers": 4,
+        "matching_signal_to_running_chains": 28,
+        "preferred_dispatches": 28,
+        "normal_dispatches": 687,
+        "fairness_turns": 27
+      }
+    },
+    "signal_counts_per_mode": {
+      "REQUEST_READY": 14,
+      "RESPONSE_READY": 14
+    },
+    "trace_loss": 0,
+    "scheduler_and_workload_stderr_bytes": 0,
+    "loader_exit_codes": [
+      0,
+      0
+    ],
+    "enable_sequence_before_between_after": [
+      28,
+      29,
+      30
+    ],
+    "method": "Replayed each saved synthetic trace with scripts/verify_demo.py. The phase-enabled and disabled outputs exactly reproduced the corresponding saved verification objects."
+  },
+  "pre_acquisition_verifier_rejection": "docs/evidence/followup03-verifier-rejection.json"
+}

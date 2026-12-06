@@ -4,7 +4,7 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from stream_opportunities import stream_samples, summarize_stream_samples
+from stream_opportunities import stream_samples, summarize_stream_samples, unlabelled_tcp_samples
 
 
 def wake(seq, at, wait_ms=1, *, window=7, candidate=1, boosted=False, tid=103):
@@ -55,6 +55,20 @@ class StreamOpportunityTests(unittest.TestCase):
         self.assertEqual(summary["subsequent"]["n"], 3)
         self.assertEqual(summary["later_half"]["normal"], 2)
         self.assertEqual(summary["later_half"]["queue_ms"]["p50"], 6.0)
+
+    def test_unlabelled_source_wake_can_receive_existing_preference(self):
+        rows = [{"type": "wake_stack", "stack_id": 5,
+                 "frames": ["ep_poll_callback", "sock_def_readable", "tcp_data_queue"]},
+                {"type": "wake_stack", "stack_id": 6, "frames": ["tcp_data_queue"]},
+                {"type": "wake_class_publication", "stack_id": 5, "update_begin_ns": 200}]
+        for seq, window, stack, candidate, boosted in [(1, 7, 5, 0, True), (2, 7, 5, 0, False),
+                (3, 7, 5, 1, True), (4, 7, 6, 0, False), (5, 8, 5, 0, False)]:
+            rows.extend({**r, "wake_stack_id": stack} for r in
+                        wake(seq, seq * 100, candidate=candidate, window=window, boosted=boosted))
+        misses = unlabelled_tcp_samples(rows, {7: model_window(), 8: {"phase": "continuation"}}, "R")
+        self.assertEqual([(m["seq"], m["preferred"], m["queue_ns"]) for m in misses],
+                         [(1, True, 1_000_000), (2, False, 1_000_000)])
+        self.assertEqual(misses[0]["publication_begin_ns"], 200)
 
     def test_previous_process_cap_must_precede_the_wake_in_its_own_window(self):
         rows = [{"type": "attached", "real_policy": "process"}]

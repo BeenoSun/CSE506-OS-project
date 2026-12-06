@@ -1,0 +1,518 @@
+{
+  "activations": [],
+  "admission_limit": 0,
+  "admissions": [],
+  "admitted_tids": [],
+  "classified_pairs": 221,
+  "controller_race_classified_pairs": 0,
+  "eligible_classified_pairs": 221,
+  "expiry_ns": 5000000000,
+  "kernel_terminations": [],
+  "lifecycle": {
+    "1": {
+      "begin_commit_ns": 71447839494805,
+      "begin_ns": 71447839435042,
+      "candidate": 1,
+      "end_begin_ns": 71450812559684,
+      "end_ns": 71450812573490,
+      "pid": 95174,
+      "start_ticks": 11819467,
+      "termination": "pre_tool"
+    },
+    "2": {
+      "begin_commit_ns": 71448494270292,
+      "begin_ns": 71448494212753,
+      "candidate": 1,
+      "end_begin_ns": 71451971492675,
+      "end_ns": 71451971497805,
+      "pid": 95172,
+      "start_ticks": 11819467,
+      "termination": "pre_tool"
+    },
+    "4": {
+      "begin_commit_ns": 71451245355243,
+      "begin_ns": 71451245317231,
+      "candidate": 2,
+      "end_begin_ns": 71451573335911,
+      "end_ns": 71451573341451,
+      "pid": 95174,
+      "start_ticks": 11819467,
+      "termination": "pre_model"
+    },
+    "5": {
+      "begin_commit_ns": 71451586676737,
+      "begin_ns": 71451586667269,
+      "candidate": 1,
+      "end_begin_ns": 71454056583730,
+      "end_ns": 71454056592045,
+      "pid": 95174,
+      "start_ticks": 11819467,
+      "termination": "pre_tool"
+    },
+    "7": {
+      "begin_commit_ns": 71452411306153,
+      "begin_ns": 71452411296315,
+      "candidate": 2,
+      "end_begin_ns": 71452662204788,
+      "end_ns": 71452662210047,
+      "pid": 95172,
+      "start_ticks": 11819467,
+      "termination": "pre_model"
+    },
+    "8": {
+      "begin_commit_ns": 71452674574811,
+      "begin_ns": 71452674564411,
+      "candidate": 1,
+      "end_begin_ns": 71455240413604,
+      "end_ns": 71455240418653,
+      "pid": 95172,
+      "start_ticks": 11819467,
+      "termination": "pre_tool"
+    },
+    "10": {
+      "begin_commit_ns": 71454605379437,
+      "begin_ns": 71454605368245,
+      "candidate": 2,
+      "end_begin_ns": 71454914538431,
+      "end_ns": 71454914543861,
+      "pid": 95174,
+      "start_ticks": 11819467,
+      "termination": "pre_model"
+    },
+    "11": {
+      "begin_commit_ns": 71454932317606,
+      "begin_ns": 71454932307557,
+      "candidate": 1,
+      "end_begin_ns": 71472128942599,
+      "end_ns": 71472128947498,
+      "pid": 95174,
+      "start_ticks": 11819467,
+      "termination": "pre_tool"
+    },
+    "13": {
+      "begin_commit_ns": 71455776316150,
+      "begin_ns": 71455776306421,
+      "candidate": 2,
+      "end_begin_ns": 71456023880689,
+      "end_ns": 71456023887302,
+      "pid": 95172,
+      "start_ticks": 11819467,
+      "termination": "pre_model"
+    },
+    "14": {
+      "begin_commit_ns": 71456035334784,
+      "begin_ns": 71456035324444,
+      "candidate": 1,
+      "end_begin_ns": 71466226943615,
+      "end_ns": 71466226949196,
+      "pid": 95172,
+      "start_ticks": 11819467,
+      "termination": "pre_tool"
+    },
+    "16": {
+      "begin_commit_ns": 71466998309585,
+      "begin_ns": 71466998299636,
+      "candidate": 2,
+      "end_begin_ns": 71467250985153,
+      "end_ns": 71467250990423,
+      "pid": 95172,
+      "start_ticks": 11819467,
+      "termination": "pre_model"
+    },
+    "17": {
+      "begin_commit_ns": 71467262409201,
+      "begin_ns": 71467262398030,
+      "candidate": 1,
+      "end_begin_ns": 71469353136536,
+      "end_ns": 71469353141966,
+      "pid": 95172,
+      "start_ticks": 11819467,
+      "termination": "pre_tool"
+    },
+    "19": {
+      "begin_commit_ns": 71469901313325,
+      "begin_ns": 71469901303436,
+      "candidate": 2,
+      "end_begin_ns": 71470207432320,
+      "end_ns": 71470207438251,
+      "pid": 95172,
+      "start_ticks": 11819467,
+      "termination": "pre_model"
+    },
+    "20": {
+      "begin_commit_ns": 71470219352845,
+      "begin_ns": 71470219297801,
+      "candidate": 1,
+      "end_begin_ns": 71473305629378,
+      "end_ns": 71473305634978,
+      "pid": 95172,
+      "start_ticks": 11819467,
+      "termination": "stop"
+    },
+    "22": {
+      "begin_commit_ns": 71472906312794,
+      "begin_ns": 71472906302645,
+      "candidate": 2,
+      "end_begin_ns": 71473226840000,
+      "end_ns": 71473226845931,
+      "pid": 95174,
+      "start_ticks": 11819467,
+      "termination": "pre_model"
+    },
+    "23": {
+      "begin_commit_ns": 71473244309741,
+      "begin_ns": 71473244300274,
+      "candidate": 1,
+      "end_begin_ns": 71478180411488,
+      "end_ns": 71478180418381,
+      "pid": 95174,
+      "start_ticks": 11819467,
+      "termination": "pre_tool"
+    },
+    "25": {
+      "begin_commit_ns": 71478695471956,
+      "begin_ns": 71478695458981,
+      "candidate": 2,
+      "end_begin_ns": 71478988525935,
+      "end_ns": 71478988531376,
+      "pid": 95174,
+      "start_ticks": 11819467,
+      "termination": "pre_model"
+    },
+    "26": {
+      "begin_commit_ns": 71479000288231,
+      "begin_ns": 71479000279405,
+      "candidate": 1,
+      "end_begin_ns": 71481002284120,
+      "end_ns": 71481002289690,
+      "pid": 95174,
+      "start_ticks": 11819467,
+      "termination": "pre_tool"
+    },
+    "28": {
+      "begin_commit_ns": 71481612313611,
+      "begin_ns": 71481612303862,
+      "candidate": 2,
+      "end_begin_ns": 71481922595876,
+      "end_ns": 71481922601997,
+      "pid": 95174,
+      "start_ticks": 11819467,
+      "termination": "pre_model"
+    },
+    "29": {
+      "begin_commit_ns": 71481934285254,
+      "begin_ns": 71481934275646,
+      "candidate": 1,
+      "end_begin_ns": 71483995692826,
+      "end_ns": 71483995697996,
+      "pid": 95174,
+      "start_ticks": 11819467,
+      "termination": "pre_tool"
+    },
+    "31": {
+      "begin_commit_ns": 71484599314359,
+      "begin_ns": 71484599304621,
+      "candidate": 2,
+      "end_begin_ns": 71484855529651,
+      "end_ns": 71484855535312,
+      "pid": 95174,
+      "start_ticks": 11819467,
+      "termination": "pre_model"
+    },
+    "32": {
+      "begin_commit_ns": 71484867508817,
+      "begin_ns": 71484867499439,
+      "candidate": 1,
+      "end_begin_ns": 71487392092734,
+      "end_ns": 71487392098365,
+      "pid": 95174,
+      "start_ticks": 11819467,
+      "termination": "stop"
+    }
+  },
+  "mode": "off",
+  "nonwake_admissions": 0,
+  "ok": true,
+  "ordinary_worker_cpu_ns": 42714139138,
+  "ordinary_workers": 2,
+  "queue_accounting": {
+    "accounted_enqueues": 23257,
+    "complete": true,
+    "enqueues": 23257,
+    "normal_dispatches": 23257,
+    "policy_admissions": 0,
+    "preferred_dispatches": 0,
+    "traced_admissions": 0,
+    "type": "policy_accounting"
+  },
+  "queue_depth_cpus": {
+    "cpus": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "target": {
+      "all": {
+        "normal": {
+          "last_bin_samples": 0,
+          "max": 14,
+          "n": 23397,
+          "p50": 3,
+          "p95": 6
+        },
+        "preferred": {
+          "last_bin_samples": 0,
+          "max": 0,
+          "n": 23397,
+          "p50": 0,
+          "p95": 0
+        }
+      },
+      "both": {
+        "normal": {
+          "last_bin_samples": 0,
+          "max": null,
+          "n": 0,
+          "p50": null,
+          "p95": null
+        },
+        "preferred": {
+          "last_bin_samples": 0,
+          "max": null,
+          "n": 0,
+          "p50": null,
+          "p95": null
+        }
+      },
+      "both_empty": 140,
+      "both_nonempty": 0,
+      "both_nonempty_fraction": 0.0,
+      "samples": 23397,
+      "timing": {
+        "max_ns": 2255,
+        "mean_ns": 163.86612021857923,
+        "samples": 366,
+        "stride": 64,
+        "total_ns": 59975
+      }
+    },
+    "target_cpu": 0
+  },
+  "queue_depths": {
+    "all": {
+      "normal": {
+        "last_bin_samples": 0,
+        "max": 14,
+        "n": 138184,
+        "p50": 3,
+        "p95": 6
+      },
+      "preferred": {
+        "last_bin_samples": 0,
+        "max": 0,
+        "n": 138184,
+        "p50": 0,
+        "p95": 0
+      }
+    },
+    "both": {
+      "normal": {
+        "last_bin_samples": 0,
+        "max": null,
+        "n": 0,
+        "p50": null,
+        "p95": null
+      },
+      "preferred": {
+        "last_bin_samples": 0,
+        "max": null,
+        "n": 0,
+        "p50": null,
+        "p95": null
+      }
+    },
+    "both_empty": 879,
+    "both_nonempty": 0,
+    "both_nonempty_fraction": 0.0,
+    "samples": 138184,
+    "timing": {
+      "max_ns": 2255,
+      "mean_ns": 226.0775623268698,
+      "samples": 2166,
+      "stride": 64,
+      "total_ns": 489684
+    }
+  },
+  "real_boosts_applied": false,
+  "registered_targets": {
+    "95172": 11819467,
+    "95174": 11819467
+  },
+  "signal_verification": {
+    "capture": {
+      "capture_errors": {},
+      "captured_enqueues": 3575,
+      "depth_limited_stacks": 0,
+      "invalid_ids": 0,
+      "lookup_failures": 0,
+      "missing_context": 0,
+      "observed_enqueues": 3575,
+      "referenced_stacks": 19,
+      "stack_capacity": 2048,
+      "stack_depth": 48,
+      "symbol_status": "ok",
+      "type": "wake_path_summary",
+      "unresolved_frames": 19
+    },
+    "classifier": {
+      "exit_pipe_candidates": 9,
+      "exit_pipe_stacks": 1,
+      "lookup_failures": 0,
+      "other_stacks": 14,
+      "tcp_candidates": 212,
+      "tcp_stacks": 4,
+      "type": "wake_classifier_summary",
+      "update_failures": 0
+    },
+    "rules": {
+      "model_tcp_readable_epoll": {
+        "boundary_outcomes": {
+          "PreToolUse": 185,
+          "Stop": 27
+        },
+        "classification_done_to_enqueue": {
+          "count": 212,
+          "max_ns": 6142,
+          "median_ns": 1523.0,
+          "min_ns": 741,
+          "p95_ns": 2364
+        },
+        "flag_publication_states": {
+          "already_published": 212
+        },
+        "flagged_pairs": 212,
+        "flagged_windows": 12,
+        "matching_pairs": 212,
+        "miss_publication_states": {
+          "cold_id": 4
+        },
+        "missed_pairs": 4,
+        "misses_with_prior_id": 0,
+        "offline_path_pairs": 216,
+        "offline_path_windows": 12,
+        "unexpected_flags": 0,
+        "wake_to_classification_done": {
+          "count": 212,
+          "max_ns": 19246,
+          "median_ns": 8556.5,
+          "min_ns": 3286,
+          "p95_ns": 12293
+        },
+        "window_boundary_outcomes": {
+          "PreToolUse": 10,
+          "Stop": 2
+        }
+      },
+      "post_tool_helper_pipe_exit": {
+        "boundary_outcomes": {
+          "PreModelRequest": 9
+        },
+        "classification_done_to_enqueue": {
+          "count": 9,
+          "max_ns": 2855,
+          "median_ns": 1814,
+          "min_ns": 1223,
+          "p95_ns": 2855
+        },
+        "flag_publication_states": {
+          "already_published": 9
+        },
+        "flagged_pairs": 9,
+        "flagged_windows": 9,
+        "matching_pairs": 9,
+        "miss_publication_states": {},
+        "missed_pairs": 0,
+        "misses_with_prior_id": 0,
+        "offline_path_pairs": 9,
+        "offline_path_windows": 9,
+        "unexpected_flags": 0,
+        "wake_to_classification_done": {
+          "count": 9,
+          "max_ns": 8266,
+          "median_ns": 7564,
+          "min_ns": 5530,
+          "p95_ns": 8266
+        },
+        "window_boundary_outcomes": {
+          "PreModelRequest": 9
+        }
+      }
+    },
+    "runtime_source_sha256": {
+      "Makefile": "d811b5d70d24ff43559d0117ebfb430989526a29e77cb12691f2f1fad1adcf35",
+      "build/scx_agent": "c904cbb0aa06284935e18110ebde3167a9107fb4fc5a8c39d33b3a7185a5810b",
+      "scripts/codex_exec_child.py": "19d723434bd9b0495486620aad46b06ba08543cfb60ce95578628f8ff9ccd564",
+      "scripts/codex_hook_probe.py": "10a9ca0dce581fd6a67cf6d92057d5a359c399062c68963da0afcddc26a922eb",
+      "scripts/restricted_config.py": "67002660749912a39b003ddccc141c4908a4789725d6ceb0bfae564861a4a90a",
+      "scripts/restricted_hook.py": "7e41d4f204e68f3e670607bc8b5a1b9511eddacb21f01cc8a198fdef9187d5fc",
+      "scripts/restricted_processes.py": "0d959d06b41c539abdd7f7f902d126b8d7c0469ac8cf3ceac1a294f186d08e01",
+      "scripts/restricted_workloads.py": "6bf03a15438343a216373bd6866f2e7da19bef1fa1803805a02f3be1502b6460",
+      "scripts/run_real_demo.py": "d46651dbaf97ed1d57b1cc73c571bff0a3b93f92490505659d9df2e5380bfaa9",
+      "scripts/run_restricted_demo.py": "60f932256318c2b6084e0d78dbea3d6060732deed0e5023a7a7f6749e3986905",
+      "scripts/socket_inventory.py": "19b51189d913a3e9e510b6f56566f477fa1e001f2d4b9fc8127f2d0701f1abc4",
+      "src/agent_shared.h": "0976f1206653252c2c4e44031ebea42796440f023225269b40c20d973f71976c",
+      "src/controller.c": "21aa86729fd125cfed04d56a9b18ebeeea659c510255bad01337502dea180d14",
+      "src/controller.h": "1299542099529476243529a60315937bbeed042547521a9da5e6c7ae6d1a5ab6",
+      "src/queue_depths.h": "925329ab20f1fed95f37270e24587d3c40c066863d67292a2d84dd51299414f9",
+      "src/runtime_control.c": "3ab0aa199e6507d1dc5a870b59ce4d77db0a95ec6df9f49b8c8fe09b61392a6d",
+      "src/runtime_control.h": "8e46e1e9469ca4b82f114a043e0f1440e06bb739a102df007841a6f44eaf6891",
+      "src/scx_agent.bpf.c": "17607a56b336dca5b64e3531f4adbcc15a9f5bdf9afc2e3eee4657ad13eefc9a",
+      "src/scx_agent.c": "52318f2d6b2ea5d167b4c869e91cfa8c3189260673970aac1c9a0c762861b4c5"
+    },
+    "unpublished_matching_stacks": 0
+  },
+  "slice_ns": 2000000,
+  "stats": {
+    "boost_dispatch": 0,
+    "boost_request_ready": 0,
+    "boost_response_ready": 0,
+    "dispatch": 138184,
+    "enqueue": 23257,
+    "exit": 1,
+    "expired": 0,
+    "fairness_turn": 0,
+    "id_mismatch": 0,
+    "init": 1,
+    "no_credit": 0,
+    "nonwake": 0,
+    "normal_dispatch": 23257,
+    "normal_enqueue": 23257,
+    "policy_activations": 0,
+    "policy_admissions": 0,
+    "policy_budget": 0,
+    "policy_conflicts": 0,
+    "policy_dropped": 0,
+    "policy_exit": 0,
+    "policy_expired": 0,
+    "policy_refreshes": 0,
+    "running": 24059,
+    "runtime_budget_exhausted": 0,
+    "runtime_running": 3575,
+    "runtime_trace_dropped": 0,
+    "runtime_wake": 3575,
+    "select_cpu": 0,
+    "trace_dropped": 0,
+    "wake_observed": 0
+  },
+  "target_count": 2,
+  "verified_eligible_wake_admissions": 0
+}

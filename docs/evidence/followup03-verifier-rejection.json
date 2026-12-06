@@ -1,0 +1,19 @@
+{
+  "trial": "trial-1-off",
+  "stage": "program_load",
+  "loader_sha256": "8108ac2bf7e511665e9a42669686645e8ac60c3e567b2044d2864df5357a86c6",
+  "policy_mode": "off",
+  "queue_depths": true,
+  "program": "agent_dispatch",
+  "libbpf_error": "-EACCES",
+  "verifier_reason": "R4 unbounded memory access, make sure to bounds check any such access",
+  "context": "The verifier could not bound the variable index used to update the dispatch-depth histogram. The scheduler did not attach.",
+  "loader_returncode": 1,
+  "agents_started": 0,
+  "workers_started": 0,
+  "scheduler_state_before": "disabled",
+  "scheduler_state_after": "disabled",
+  "enable_sequence_before": 19,
+  "enable_sequence_after": 19,
+  "included_in_comparison": false
+}
