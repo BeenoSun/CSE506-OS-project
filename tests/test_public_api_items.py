@@ -114,6 +114,17 @@ class PublicApiItems(unittest.TestCase):
             with self.subTest(metadata=metadata), self.assertRaises(TapeError):
                 validate_public_api_event(item_event({**MESSAGE, key: metadata}))
 
+    def test_message_metadata_cannot_disclose_an_unknown_payload(self):
+        for metadata in (None, {}):
+            validate_public_api_event(item_event({**MESSAGE, "metadata": metadata}, done=False))
+        item = {**MESSAGE, "metadata": {"fixture_private_field": "fixture_private_value"}}
+        for event in (item_event(item, done=False), item_event(item), finished(item)):
+            with self.subTest(event=event["type"]), self.assertRaises(TapeError) as failure:
+                validate_public_api_event(event)
+            shape = failure.exception.api_schema_shape
+            self.assertEqual(shape["fields"], ["metadata"])
+            self.assertNotIn("fixture_private", json.dumps(shape))
+
 
 if __name__ == "__main__":
     unittest.main()
