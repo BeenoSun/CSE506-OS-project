@@ -15,10 +15,22 @@ SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 from replay_api_budget import DEFAULT_MODEL
 from restricted_config import public_client_environment, restrict_client_tcp_port
+from run_real_demo import checked_task_start
 from run_restricted_demo import command_for, main, replay_workspace
 
 
 class PublicWorkloadTests(unittest.TestCase):
+    def test_task_collector_binds_observed_relay_port_to_launch(self):
+        identity = dict(pid=42, uid=1000, cpu=1, task_id=1)
+        row = dict(identity, type="task_start", policy=7, start_ticks=123, ts_ns=456, euid=1000)
+        port = 23456
+        correct = dict(row, api_client_tcp_port=port)
+        self.assertEqual(checked_task_start(correct, **identity, api_client_tcp_port=port), correct)
+        self.assertEqual(checked_task_start(correct, **identity, api_client_tcp_port=None), row)
+        for invalid in (row, dict(row, api_client_tcp_port=port + 1), dict(row, api_client_tcp_port=str(port))):
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(RuntimeError, "launch_identity"):
+                checked_task_start(invalid, **identity, api_client_tcp_port=port)
+
     def test_client_home_and_environment_exclude_host_credentials(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

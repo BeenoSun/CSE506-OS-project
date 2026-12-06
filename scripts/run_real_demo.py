@@ -162,6 +162,18 @@ def classify_stderr(chunk):
     return matches or ["other"]
 
 
+def checked_task_start(row, *, pid, uid, task_id, cpu, api_client_tcp_port):
+    allowed = ("task_id", "pid", "start_ticks", "uid", "euid", "policy", "cpu", "ts_ns")
+    expected = {"pid": pid, "uid": uid, "euid": uid, "policy": 7, "task_id": task_id, "cpu": cpu}
+    if api_client_tcp_port is not None:
+        allowed += ("api_client_tcp_port",)
+        expected["api_client_tcp_port"] = api_client_tcp_port
+    if (any(type(row.get(key)) is not int for key in allowed) or
+            any(row[key] != value for key, value in expected.items())):
+        raise RuntimeError("invalid_unprivileged_launch_identity")
+    return {"type": "task_start", **{key: row[key] for key in allowed}}
+
+
 def run_task(args, account, environment, project, runtime_socket, private_dir,
              task_index, stream, overall_deadline, *, command_override=None,
              prompt_hash=None, max_requests=0, sample_descendants=False, sample_sockets=False,
@@ -270,13 +282,9 @@ def run_task(args, account, environment, project, runtime_socket, private_dir,
                         continue
                     event_type = safe_tag(row.get("type"))
                     if event_type == "task_start":
-                        allowed = ("task_id", "pid", "start_ticks", "uid", "euid", "policy", "cpu", "ts_ns")
-                        valid_start = all(type(row.get(k)) is int for k in allowed) and \
-                            row["pid"] == process.pid and row["uid"] == row["euid"] == account.pw_uid and \
-                            row["policy"] == 7 and row["task_id"] == task_id and row["cpu"] == args.cpu
-                        if not valid_start:
-                            raise RuntimeError("invalid_unprivileged_launch_identity")
-                        emit(stream, {"type": "task_start", **{k: row[k] for k in allowed}})
+                        emit(stream, checked_task_start(row, pid=process.pid, uid=account.pw_uid,
+                             task_id=task_id, cpu=args.cpu, api_client_tcp_port=api_client_tcp_port))
+                        valid_start = True
                         continue
                     counts[event_type] += 1
                     record = {"type": "codex_event", "task_id": task_id, "pid": process.pid,
