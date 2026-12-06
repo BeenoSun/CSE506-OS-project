@@ -1,0 +1,11 @@
+{
+  "outcome": "discarded_before_tape",
+  "source": "chatgpt_responses",
+  "post_attempts": 1,
+  "delivered_frames": 67,
+  "failure_category": "unsupported_provider_moderation_metadata",
+  "provider_media_family": "missing",
+  "tapes_produced": 0,
+  "state_after": "disabled",
+  "description": "The native client executed one shell command. The recorder declined to export moderation metadata outside its then-supported presentation schema. The diagnostic does not establish whether the provider requested any action."
+}

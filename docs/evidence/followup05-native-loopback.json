@@ -1,0 +1,25 @@
+{
+  "verified": true,
+  "provenance": "scripted public Responses fixture; zero model inference",
+  "native_cli": "codex-cli 0.169.0",
+  "client_network": "Landlock connect-TCP permit list contains only the loopback fixture ephemeral port; configured endpoint 127.0.0.1",
+  "hosted_requests": 0,
+  "credential_files_used": 0,
+  "scheduler_attachments": 0,
+  "synthetic_capture": {
+    "turns": 1,
+    "successful_shell_commands": 1,
+    "matching_fixture_output": true
+  },
+  "production_replay": {
+    "turns": 1,
+    "successful_shell_commands": 1,
+    "matching_fixture_output": true
+  },
+  "wire_observation": "read both native-facing production response headers and all forwarded SSE bytes in an independent loopback relay",
+  "exact_fallback_headers": 2,
+  "exact_passive_moderation_frames": 2,
+  "replayed_exchanges": 2,
+  "replayed_frames": 12,
+  "cursor_errors": 0
+}

@@ -1,0 +1,5 @@
+Linux host test suite
+Command: taskset -c 5,7 make test
+Ran 445 tests in 4.989s
+
+OK

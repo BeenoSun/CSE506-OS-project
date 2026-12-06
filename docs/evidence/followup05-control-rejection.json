@@ -1,0 +1,24 @@
+{
+  "source": "chatgpt_responses",
+  "provider_response_media_family": "missing",
+  "outbound_posts": 1,
+  "native_frames_delivered_before_export_rejection": 56,
+  "frame_counts": {
+    "response.created": 1,
+    "response.in_progress": 1,
+    "response.output_item.added": 2,
+    "response.content_part.added": 1,
+    "response.output_text.delta": 16,
+    "response.output_text.done": 1,
+    "response.content_part.done": 1,
+    "response.output_item.done": 2,
+    "response.function_call_arguments.delta": 28,
+    "response.function_call_arguments.done": 1,
+    "response.metadata": 1,
+    "response.completed": 1
+  },
+  "tape_error_category": "unsupported_provider_control_metadata",
+  "promoted_tapes": 0,
+  "scheduler_state_after": "disabled",
+  "interpretation": "The native client received the real response and used its shell action. The public exporter could not represent a provider control. The diagnostic does not identify the control subtype or value."
+}

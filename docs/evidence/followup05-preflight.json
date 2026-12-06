@@ -1,0 +1,17 @@
+{
+  "native_cli": "codex-cli 0.169.0",
+  "kernel_release": "7.0.0-43-generic",
+  "scheduler_state_before": "disabled",
+  "loader_sha256": "0e2960c6b7bc49ee80a3bd17fdc9eb439559a8ae8c23a8c3645b2f48d3a4673e",
+  "account_status_command": "codex login status",
+  "account_status": "Logged in using ChatGPT",
+  "tls_probe": {
+    "hostname": "chatgpt.com",
+    "port": 443,
+    "certificate_verified": true,
+    "protocol": "TLSv1.3",
+    "sent_http_request": false
+  },
+  "authorized_fixture": "intervals",
+  "requested_model": "gpt-6.2-sol"
+}

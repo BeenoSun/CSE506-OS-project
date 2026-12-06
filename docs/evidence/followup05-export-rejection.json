@@ -1,0 +1,27 @@
+{
+  "source": "chatgpt_responses",
+  "process_outcome": {
+    "background_count": 2,
+    "observer_only": false,
+    "ok": false,
+    "real_policy": "refined",
+    "state_after": "disabled",
+    "synthetic": false,
+    "task_count": 1,
+    "completed_tasks": 0,
+    "accepted_tasks": 0
+  },
+  "endpoint_rejection": {
+    "reason": "stream_error",
+    "error_type": "TapeError"
+  },
+  "model_requests_completed": 1,
+  "shell_commands_completed": 1,
+  "recorded_exchanges": 0,
+  "limits": {
+    "task_seconds": 160,
+    "model_requests": 15
+  },
+  "finding": "The original native client completed a hosted response and executed a Bash tool. Post-delivery tape export rejected the exchange. The exception category did not distinguish the violated tape invariant. The endpoint rejected the next local request before any additional upstream call.",
+  "promoted_tape_count": 0
+}

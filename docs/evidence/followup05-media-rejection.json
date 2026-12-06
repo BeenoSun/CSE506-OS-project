@@ -1,0 +1,27 @@
+{
+  "status": "discarded_before_stream",
+  "http_status": 200,
+  "source": "chatgpt_responses",
+  "reason": "upstream_not_event_stream",
+  "media_type_value_retained": false,
+  "response_body_read": false,
+  "authenticated_http_requests_attempted": 1,
+  "completed_exchanges": 0,
+  "frames_published": 0,
+  "result": {
+    "background_count": 2,
+    "observer_only": false,
+    "ok": false,
+    "real_policy": "refined",
+    "state_after": "disabled",
+    "synthetic": false,
+    "task_count": 1,
+    "completed_tasks": 0,
+    "accepted_tasks": 0
+  },
+  "model_hook_counts": {
+    "PostModelRequest": 1,
+    "PreModelRequest": 1
+  },
+  "promoted_tape_count": 0
+}

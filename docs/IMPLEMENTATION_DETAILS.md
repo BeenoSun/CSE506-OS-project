@@ -1,5 +1,108 @@
 # Scheduler implementation details
 
+## Follow-up 05 — hosted Codex acquisition
+
+Codex CLI 0.169.0 can write native rollout traces with requests, completed
+response items, tool calls and their outputs. Its inference tracer omits stream
+deltas, so completion timestamps leave gaps in the sequence of data arrivals.
+The scheduler can observe a socket becoming readable in any of those gaps. We
+therefore capture complete server-sent events at the Responses endpoint. This
+records the data and timing needed to exercise the same client again, while
+keeping native rollouts and their raw prompts and paths outside the archive.
+[Tagged rollout format](https://github.com/openai/codex/blob/rust-v0.169.0/codex-rs/rollout-trace/README.md) ·
+[Tagged inference tracer](https://github.com/openai/codex/blob/rust-v0.169.0/codex-rs/rollout-trace/src/inference.rs#L74-L86)
+
+**Live acquisition.** The hosted runner selects the standard public
+`intervals` fixture, a single Codex agent, the refined policy and a separate
+CPU for the relay. Codex uses the native Responses protocol over a private
+loopback route. Per-run settings disable WebSockets, request compression and
+provider retries. Only the recording home links to the ordinary user's
+existing Codex login. The relay holds the bearer and account headers in memory
+and forwards each request over certificate-verified HTTPS to the fixed
+`chatgpt.com/backend-api/codex/responses` endpoint. The tool permission
+profile allows the minimal system runtime, read access to the Codex helper,
+and writes to the public fixture. Shell commands run with network access
+disabled. Linux scheduler attachment and Codex sign-in use separate
+authorizations. The runner accepts a cap of 2–15 hosted POSTs per fresh
+acquisition. It passes the limit to both the client watchdog and the relay,
+which rejects the first excess request before forwarding it. Once the relay
+records an exchange failure, later submissions also stop at the relay.
+[Runner](../scripts/run_hosted_replay.py) ·
+[Tool permissions](../scripts/restricted_config.py) · [Recording transport](../scripts/replay_record.py)
+
+The provider returned HTTP 200 without a media type in the live pilot. For
+hosted responses with a missing or `application/octet-stream` media type, the
+recorder examines at most 256 KiB for the first model event. It requires SSE
+framing and a typed `response.created` event with a response object before
+delivering model data. Explicit JSON, HTML and unexpected media types are
+rejected. An identified `response.completed` event ends the exchange as it
+does for Codex. This permits recording even when the provider keeps the HTTP
+connection open. [Hosted transport tests](../tests/test_hosted_stream_media.py) ·
+[Acquisition evidence](HOSTED_REPLAY_RESULTS.md)
+
+When the provider sets native safety-buffering HTTP headers, the transport
+records the enabled-header presence and any supported faster-model hint for
+that exchange. It sends the corresponding headers to both the original client
+and the replay client. The captured build accepted eight public model names.
+The revised reader uses the first physical fallback header, including an
+explicitly empty value, as Codex does. A bounded, screened model name outside
+the public list requires an owner-only version 2 tape, even when no private
+moderation event occurs. The original value stays local, and each exchange's
+journal binds it by digest. A malformed or credential-like name still ends
+capture before the first model frame. [Native header handling](https://github.com/openai/codex/blob/rust-v0.169.0/codex-rs/codex-api/src/safety_buffering.rs#L3-L18) ·
+[Relay](../scripts/replay_server.py)
+
+**Replay clock.** Receipt of a complete POST starts a monotonic clock.
+The recorder timestamps the upstream response headers and each complete model
+event. A fresh anonymous Codex process runs the original task and tools. Its
+loopback server checks each request against the next recorded exchange and
+delivers the screened event bytes at the offsets from *this* request.
+An earlier completed tool can bring its next request and response forward.
+The endpoint rejects credential-bearing requests or content mismatches. TCP
+packetization, thread wakeups and time spent waiting for a CPU are measured
+again on each run. [HTTP endpoint](../scripts/replay_server.py) ·
+[Request matching and event representation](../scripts/replay_tape.py)
+
+**Content screening.** The private staging directory holds the candidate
+archive. Requests are represented by canonical field digests. Response
+envelopes have selected request echoes removed, and opaque reasoning fields
+are replaced by digest markers. For a changed frame, the journal records the
+original byte count and both digests. Task-visible response text
+and shell arguments are still readable when decoded. The archive audit scans
+the allowed files, including reconstructed split text and tool arguments.
+The portable format can represent a typed, action-bound assessment with
+`requires_review=false`. Unrecognized controls stop capture. On failure the
+relay records fixed categories, counts and delivery state. These diagnostics
+do not identify the unrecorded payload or establish a successful replay.
+[Archive auditor](../scripts/audit_replay_artifacts.py) ·
+[Diagnostic example](evidence/followup05-private-rejection.json)
+
+**Owner-only recording.** The owner authorized local retention of original
+moderation JSON on success or failure. Permission to retain a provider event
+and its eligibility for anonymous offline replay are separate decisions.
+The private audit can inspect a `private_archive_only` tape. The executable
+loader checks its contents independently and rejects that classification.
+For eligible events the exporter preserves the moderation JSON value and
+original event offset, and screens other fields in the enclosing SSE event.
+The client still applies the current run's tool permissions. The tape resides in
+an owner-only directory (0700) outside Git and the tape file has mode 0600.
+The whole archive is marked withheld, including when the recording uses only
+portable frames. The public archive auditor rejects it. A separate private
+verifier can emit a report of comparison outcomes, event and scheduler
+counts, and timings. Only that aggregate report is eligible for publication
+after review.
+[Private schema and file checks](../scripts/replay_private_controls.py) ·
+[Private verifier](../scripts/verify_hosted_replay.py)
+
+The independent verifier checks acquisition source and recorder hashes,
+requested-model digests, any returned model identifier, matched tool
+invocations, fixture acceptance, event timing, both scheduler signal types
+and detachment. The report identifies the requested alias and records the
+provider's model identifier when present.
+A replay-only run also binds its tape and manifest to an accepted original.
+The acquisition outcome and measured values are recorded separately.
+[Hosted verifier](../scripts/verify_hosted_replay.py) · [Hosted replay results](HOSTED_REPLAY_RESULTS.md)
+
 ## Follow-up 04 — application-level record and replay
 
 Mahimahi records HTTP exchanges and serves the corresponding response when a

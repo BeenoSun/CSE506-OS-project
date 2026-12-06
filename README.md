@@ -32,6 +32,58 @@ object and skeleton, and links `build/scx_agent`. The target kernel must enable
 `CONFIG_SCHED_CLASS_EXT`, `CONFIG_BPF_SYSCALL`, and BTF. The kfunc declarations
 target Linux 7.0; sched_ext is not a stable cross-version ABI.
 
+## Follow-up 05 — record and replay hosted Codex
+
+The hosted runner starts a signed-in Codex on the public `intervals` repair.
+After an accepted recording it starts an anonymous Codex in a fresh workspace
+and serves the recorded responses over loopback. Five hosted attempts produced
+no accepted tape. The final attempt stopped in the recorder's HTTP header
+handling before any response frame reached the client.
+[Hosted replay results](docs/HOSTED_REPLAY_RESULTS.md)
+
+For an authorized new acquisition, run from the repository root as the
+ordinary account owner. Check `codex login status` first. Complete any required
+sign-in or account verification through the Codex CLI. The hosted request
+includes the public fixture prompt, native instructions, tool definitions and
+local tool output. Linux `sudo` authorizes the scheduler attachment separately.
+The final pilot had a limit of 12 outgoing hosted requests and 160 seconds per
+task. It used one request. Repeating the recording needs fresh account-owner
+authorization. The relay enforces the configured request cap before contacting
+the provider.
+[Codex authentication](https://developers.openai.com/codex/auth/)
+
+```sh
+pilot_private=$(mktemp -d)
+sudo python3 scripts/run_hosted_replay.py --output "$pilot_private/original" \
+  --uid "$(id -u)" --codex "$(command -v codex)" --cpu 0 --server-cpu 10 \
+  --model gpt-6.2-sol --task-timeout 160 --max-requests 12 --private-controls
+python3 scripts/verify_hosted_replay.py "$pilot_private/original" --private-controls \
+  --output "$pilot_private/aggregate.json"
+```
+
+To repeat only the scheduler replay, set `reference` to the directory
+containing an accepted original owner-only `batch.json`. Keep it under an
+ordinary-user-owned private parent outside the repository. The runner verifies
+the reference before executing recorded tool calls and inherits its model,
+timeout and request cap. Replay uses a fresh Codex home without a login.
+
+```sh
+reference="$pilot_private/original"
+replay_private=$(mktemp -d)
+sudo python3 scripts/run_hosted_replay.py --reference "$reference" \
+  --output "$replay_private/replay" --uid "$(id -u)" \
+  --codex "$(command -v codex)" --cpu 0 --server-cpu 10 --private-controls
+python3 scripts/verify_hosted_replay.py "$replay_private/replay" \
+  --reference "$reference" --private-controls --output "$replay_private/aggregate.json"
+```
+
+The `--private-controls` mode withholds the entire recording and replay
+archives. Only the verifier's aggregate report is eligible for publication
+after review. The owner's permission to keep original moderation JSON on this
+machine does not authorize its use as an offline decision. See the results for
+the outcome of the independent replay checks.
+[Implementation and screening](docs/IMPLEMENTATION_DETAILS.md#follow-up-05--hosted-codex-acquisition)
+
 ## Follow-up 04 — replay real Codex coding tasks
 
 Both genuine Qwen3.5-4B recordings passed independent acceptance. Intervals

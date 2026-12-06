@@ -1,0 +1,11 @@
+{
+  "capture_source_commit": "c5db6b067641cf9febaf05a46b041e7edbe0ec95",
+  "capture_source_count": 20,
+  "all_capture_sources_match_commit_and_trial_manifest": true,
+  "scheduler_sha256": "0e2960c6b7bc49ee80a3bd17fdc9eb439559a8ae8c23a8c3645b2f48d3a4673e",
+  "scheduler_matches_capture": true,
+  "prior_followup04_verification_byte_identical": true,
+  "prior_public_verification_sha256": "54ac76bb0b79a3ecb2d78f998d129fd4cd3bfc3792b22954fa8f5cf3cebeeee8",
+  "private_trace_files_in_publication": 0,
+  "rebuilt_scheduler_matches_capture": true
+}
