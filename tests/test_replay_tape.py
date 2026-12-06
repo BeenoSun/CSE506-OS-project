@@ -43,12 +43,23 @@ class TapeTests(unittest.TestCase):
     def test_missing_or_failed_or_reordered_stream_rejected(self):
         failed = event('response.failed', response={'status':'failed'})
         for frames in ([(1,self.start)], [(1,self.start),(2,failed),(3,self.done)],
-                       [(2,self.start),(1,self.done)], [(1,self.done)], [(1,self.start),(2,self.done[:-4])],
+                       [(2,self.start),(1,self.done)], [(1,self.start),(2,self.done[:-4])],
                        [(1,self.start),(2,self.done),(3,self.delta)]):
             with self.subTest(frames=len(frames)), self.assertRaises(TapeError):
                 make_exchange(self.sig, frames)
         with self.assertRaises(TapeError):
             make_exchange(self.sig, self.frames, headers_ns=11)
+
+    def test_native_terminal_without_created_uses_response_id(self):
+        # OpenAI Codex rust-v0.169.0 responses.rs has both variants in its SSE tests.
+        terminal = event('response.completed', response={'id':'resp_1'})
+        item = event('response.output_item.done', item={'type':'message','role':'assistant',
+                    'content':[{'type':'output_text','text':'fixture result'}]})
+        for frames in ([(2,terminal)], [(1,item), (2,terminal)]):
+            self.assertEqual(list(frame_bytes(make_exchange(self.sig, frames))), frames)
+        for response in (None, {}, {'id':None}, {'id':1}, {'id':''}):
+            with self.subTest(response=response), self.assertRaisesRegex(TapeError, 'unmatched'):
+                make_exchange(self.sig, [(1,event('response.completed', response=response))])
 
     def test_loaded_tape_checks_signature_and_response_digest(self):
         with tempfile.TemporaryDirectory() as tmp:

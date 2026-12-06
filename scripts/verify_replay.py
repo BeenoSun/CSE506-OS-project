@@ -85,7 +85,7 @@ def overlap_ns(spans):
     return max(0, min(end for _, end in spans) - max(start for start, _ in spans))
 
 
-def verify_run(directory, name, mode, workloads, tapes, *, authenticated_record=None):
+def verify_run(directory, name, mode, workloads, tapes, *, authenticated_record=None, private_controls=False):
     from replay_fidelity import stream_report
     from replay_kernel_evidence import audit_replay_kernel
     from verify_restricted_demo import lease_coverage
@@ -120,7 +120,8 @@ def verify_run(directory, name, mode, workloads, tapes, *, authenticated_record=
             require(ready["source"] == "tape", "replay endpoint did not read the declared tape")
         coordinator = only(tasks, "task_start")["pid"]
         identities[coordinator] = (ready["pid"], ready["start_ticks"])
-        stream = stream_report(tapes[workload], journal, mode=mode, workload_cpu=run["cpu"])
+        stream = stream_report(tapes[workload], journal, mode=mode, workload_cpu=run["cpu"],
+                               private_controls=private_controls)
         require(stream["workload"] == workload and stream["cpu_affinity"] == ready["cpu_affinity"],
                 "wrong tape or changed endpoint CPU affinity")
         hook_join = bind_requests(hooks, stream)
@@ -129,7 +130,7 @@ def verify_run(directory, name, mode, workloads, tapes, *, authenticated_record=
         stream_spans.append((stream["requests"][0]["request_ns"], stream["requests"][-1]["last_frame_ns"]))
         results[workload] = {"stream": stream, "local": local, "hook_associations": hook_join,
                              "endpoint_port": run["model_server_ports"][agent_id - 1],
-                             "model_to_tool": bind_tape_tools(tapes[workload], local),
+                             "model_to_tool": bind_tape_tools(tapes[workload], local, private_controls=private_controls),
                              "tcp_during_exchange": bind_tcp_windows(hooks, stream, traces)}
     require(len(set(identities.values())) == len(agents), "agents unexpectedly shared one endpoint process")
     overlap = overlap_ns(task_spans)

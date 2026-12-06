@@ -9,6 +9,9 @@ import shlex
 import tempfile
 
 from restricted_workloads import WORKLOAD_NAMES
+from replay_http_treatment import validate_treatment
+from replay_private_controls import (MODERATION, is_archivable_control_event, is_private_control_event,
+                                     private_tape_location)
 
 
 VERSION = 1
@@ -118,9 +121,10 @@ TURN_CONTEXT_FIELDS = {'installation_id', 'session_id', 'thread_id', 'turn_id', 
                        'window_id', 'context_window_id', 'turn_started_at_unix_ms'}
 REASONING_MARKER = 'cse506-replay-sha256:'
 OPAQUE_REASONING_FIELDS = {'encrypted_content', 'reasoning_signature'}
+HOSTED_SIGNATURE = 'hosted-provider-items-v1'
+ITEM_METADATA = 'internal_chat_message_metadata_passthrough'
+CONTROL_ITEM_ID = re.compile(r'[A-Za-z0-9_.:-]{1,256}\Z')
 MODEL_HEADER = re.compile(r'(?:gpt-[a-z0-9][a-z0-9.-]*|o[1-9](?:-[a-z0-9.-]+)?)\Z')
-CONTROL_METADATA = {'openai_verification_recommendation', 'openai_chatgpt_moderation_metadata',
-                    'guardian_assessment', 'safety_buffering'}
 RESPONSE_ECHO_FIELDS = {'instructions', 'input', 'metadata', 'tools', 'user', 'safety_identifier',
                         'prompt_cache_key', 'prompt', 'client_metadata', 'conversation', 'conversation_id',
                         'thread_id', 'session_id', 'account_id', 'organization_id', 'project_id',
@@ -153,18 +157,42 @@ def _reasoning_marker(value):
     return REASONING_MARKER + hashlib.sha256(value.encode()).hexdigest()
 
 
-def _public_objects(value):
+def _public_objects(value, *, strip_item_metadata=True):
     """Copy only transformed JSON branches. A completed event can repeat its earlier items."""
     if isinstance(value, list):
-        return [_public_objects(child) for child in value]
+        return [_public_objects(child, strip_item_metadata=strip_item_metadata) for child in value]
     if not isinstance(value, dict):
         return value
-    if value.get('type') == 'reasoning_text' or (value.get('type') == 'reasoning' and value.get('content')):
+    if value.get('type') == 'reasoning_text' and value.get('text') not in ('', None):
         raise TapeError('unsupported raw reasoning content')
-    if value.get('encrypted_function_args'):
-        raise TapeError('unsupported encrypted function arguments')
-    return {key: (_reasoning_marker(child) if key in OPAQUE_REASONING_FIELDS else _public_objects(child))
-            for key, child in value.items()}
+    if value.get('type') == 'reasoning' and value.get('content'):
+        parts = value['content']
+        if not isinstance(parts, list) or any(not isinstance(p, dict) or p.get('type') not in ('reasoning_text', 'text')
+                or set(p) - {'type', 'text'} or p.get('text') not in ('', None) for p in parts):
+            raise TapeError('unsupported raw reasoning content')
+    result = {}
+    for key, child in value.items():
+        if key in OPAQUE_REASONING_FIELDS:
+            result[key] = _reasoning_marker(child)
+        elif key == 'encrypted_function_args' and child not in (None, []):
+            # Native calls have plaintext JSON arguments alongside an optional array
+            # of opaque companions. Never remove or substitute the executable JSON.
+            if (value.get('type') != 'function_call' or not isinstance(child, list)
+                    or any(not isinstance(v, str) or not v for v in child)
+                    or not isinstance(value.get('arguments'), str)):
+                raise TapeError('unsupported encrypted function arguments')
+            try:
+                arguments = json.loads(value['arguments'])
+            except ValueError:
+                raise TapeError('unsupported encrypted function arguments') from None
+            if not isinstance(arguments, dict):
+                raise TapeError('unsupported encrypted function arguments')
+            result[key] = [_reasoning_marker(v) for v in child]
+        elif strip_item_metadata and key == ITEM_METADATA and child:
+            result[key] = {}
+        else:
+            result[key] = _public_objects(child, strip_item_metadata=strip_item_metadata)
+    return result
 
 
 def public_model_headers(headers):
@@ -180,19 +208,42 @@ def public_model_headers(headers):
     return result
 
 
+def _public_control(event):
+    """Preserve a native, non-reviewing action assessment without copying opaque account metadata."""
+    metadata = event.get('metadata')
+    if event.get('safety_buffering') or isinstance(metadata, dict) and metadata.get('type') == 'safety_buffering':
+        raise TapeError('unsupported provider safety buffering metadata')
+    if not isinstance(metadata, dict):
+        return None
+    if metadata.get('openai_verification_recommendation'):
+        raise TapeError('unsupported provider verification metadata')
+    if metadata.get('openai_chatgpt_moderation_metadata'):
+        raise TapeError('unsupported provider moderation metadata')
+    if metadata.get('safety_buffering') or metadata.get('guardian_assessment'):
+        raise TapeError('unsupported provider control metadata')
+    guardian = metadata.get('guardian')
+    if not guardian:
+        return None
+    if (event.get('type') != 'response.metadata' or not isinstance(guardian, dict)
+            or guardian.get('requires_review') is not False
+            or not isinstance(guardian.get('item_id'), str) or not isinstance(event.get('response_id'), str)
+            or not CONTROL_ITEM_ID.fullmatch(guardian['item_id']) or not CONTROL_ITEM_ID.fullmatch(event['response_id'])):
+        raise TapeError('unsupported provider guardian metadata')
+    # The pinned native parser reads just these fields, and the enclosing
+    # response ID. The stream validator binds both IDs to this exchange.
+    return {'guardian': {key: guardian[key] for key in ('item_id', 'requires_review')}}
+
+
 def _public_event(event):
     if not isinstance(event, dict):
         raise TapeError('invalid SSE event')
     kind = event.get('type', '')
     if (not isinstance(kind, str) or 'encrypted' in kind or 'reasoning_signature' in kind
-            or kind.startswith('response.reasoning_text.')):
+            or kind.startswith('response.reasoning_text.') and (kind not in ('response.reasoning_text.delta',
+                'response.reasoning_text.done') or set(event) - {'type', 'delta', 'text', 'item_id', 'output_index',
+                'content_index', 'sequence_number'} or event.get('text') or event.get('delta'))):
         raise TapeError('unsupported streamed private response field')
-    metadata = event.get('metadata')
-    if (event.get('safety_buffering') or isinstance(metadata, dict) and
-            (metadata.get('type') == 'safety_buffering' or any(metadata.get(key) for key in CONTROL_METADATA))):
-        # The live CLI has already received this event. Do not publish a replay
-        # that discards an intervention or exports its account-specific reasons.
-        raise TapeError('unsupported provider control metadata')
+    control = _public_control(event)
     output = _public_objects(event)
     if 'headers' in output:
         output['headers'] = public_model_headers(output['headers'])
@@ -203,6 +254,8 @@ def _public_event(event):
         output = {k: v for k, v in output.items() if k in ('type', 'sequence_number', 'response_id', 'headers')}
         if isinstance(nested_headers, dict) and 'headers' in nested_headers:
             output['response'] = {'headers': public_model_headers(nested_headers['headers'])}
+        if control is not None:
+            output['metadata'] = control
     response = output.get('response')
     if isinstance(response, dict):
         if 'headers' in response:
@@ -213,7 +266,31 @@ def _public_event(event):
     return output
 
 
-def project_frame(frame):
+def _project_private_event(event):
+    # The pinned decoder exposes this object to the client as JSON. Preserve it
+    # verbatim as a value, independently of the allowlisted public envelope.
+    # In particular a Guardian assessment still takes the normal public checks.
+    metadata = event['metadata']
+    envelope = {**event, 'metadata': {k: v for k,v in metadata.items() if k != MODERATION}}
+    if 'guardian' in envelope['metadata'] and not envelope['metadata']['guardian']:
+        raise TapeError('unsupported provider guardian metadata')
+    output = _public_event(envelope)
+    output['metadata'] = {**output.get('metadata', {}), MODERATION: metadata[MODERATION]}
+    return output
+
+
+def _private_pairs(pairs):
+    # An ignored duplicate key could conceal arbitrary text in the original
+    # bytes of an otherwise allowed private presentation envelope.
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise TapeError('duplicate private control field')
+        result[key] = value
+    return result
+
+
+def project_frame(frame, *, private_controls=False):
     """Preserve each frame's bytes unless parsed SSE data includes private envelope fields.
 
     A multipart SSE event can contain several data lines. The SSE consumer joins
@@ -234,10 +311,18 @@ def project_frame(frame):
             continue
         payload = '\n'.join(fields[i][5:].removeprefix(' ') for i in positions)
         try:
-            event = json.loads(payload)
+            event = json.loads(payload, object_pairs_hook=_private_pairs if private_controls else None)
         except ValueError:
             continue  # Includes [DONE] and frames that split the JSON payload.
-        public = _public_event(event)
+        if private_controls and is_archivable_control_event(event):
+            # Preserve this native event exactly. Never pass extra SSE fields or comments
+            # that might contain an account identifier along with the presentation hint.
+            for line in fields[::2]:
+                if line and not line.startswith('data:') and line not in ('event: response.metadata', 'event:response.metadata'):
+                    raise TapeError('invalid private control frame')
+            public = _project_private_event(event)
+        else:
+            public = _public_event(event)
         if public == event:
             continue
         fields[positions[0]] = 'data: ' + json.dumps(public, ensure_ascii=False, separators=(',', ':'))
@@ -248,7 +333,7 @@ def project_frame(frame):
     return ''.join(blocks).encode() if changed else frame
 
 
-def request_signature(body, workspace=None):
+def request_signature(body, workspace=None, *, hosted=False):
     """Fingerprint the ordered input, tool associations and all semantic request fields."""
     if not isinstance(body, dict) or not isinstance(body.get('input'), (str, list)):
         raise TapeError('expected a Responses request with input')
@@ -286,15 +371,27 @@ def request_signature(body, workspace=None):
             if ((item.get('role') in ('developer', 'system', 'user') or kind == 'additional_tools')
                     and re.fullmatch(r'(?:[a-z_]+_)?' + UUID, str(item.get('id', '')))):
                 item = {**item, 'id': '<client-item>'}
-            # Native Codex mints an fco_<UUID> wrapper ID for the local result.
-            # call_id links that result to the precise model-selected command.
-            if kind == 'function_call_output' and re.fullmatch('fco_' + UUID, str(item.get('id', ''))):
+            # Codex creates an ID for each local result. The separate call_id
+            # binds the complete result to the recorded model-selected call.
+            result_id = str(item.get('id', ''))
+            if ((kind == 'function_call_output' and re.fullmatch('fco_' + UUID, result_id)) or
+                    (hosted and kind == 'custom_tool_call_output' and re.fullmatch('ctco_' + UUID, result_id))):
                 item = {**item, 'id': '<client-result>'}
-            if kind == 'reasoning':
-                item = _public_objects(item)
+            if hosted and ITEM_METADATA in item and isinstance(item[ITEM_METADATA], dict):
+                # Codex mints a turn ID and creation time when the portable item
+                # omits them. All other request-side metadata still affects matching.
+                item = dict(item)
+                nonvolatile = {k: v for k, v in item.pop(ITEM_METADATA).items()
+                               if k not in ('turn_id', 'create_time', 'content_token_count')}
+                if nonvolatile:
+                    item[ITEM_METADATA] = nonvolatile
+            if hosted or kind == 'reasoning':
+                item = _public_objects(item, strip_item_metadata=False)
             inputs.append(_digest(_context(item, workspace)))
         input_type = 'items'
     parts = {'fields': fields, 'input': inputs, 'input_type': input_type}
+    if hosted:
+        parts['normalization'] = HOSTED_SIGNATURE
     return {**parts, 'sha256': _digest(parts)}
 
 
@@ -313,7 +410,10 @@ def signature_differences(actual, expected):
 
 
 def _validate_signature(sig):
-    if not isinstance(sig, dict) or set(sig) != {'sha256','fields','input','input_type'}:
+    if not isinstance(sig, dict):
+        raise TapeError('invalid request signature')
+    keys = {'sha256', 'fields', 'input', 'input_type'}
+    if set(sig) != keys and (set(sig) != keys | {'normalization'} or sig['normalization'] != HOSTED_SIGNATURE):
         raise TapeError('invalid request signature')
     if (not isinstance(sig['fields'], dict) or set(sig['fields']) - (KNOWN_FIELDS | {'other_fields','prompt_cache_key'})
             or not isinstance(sig['input'], list) or sig['input_type'] not in ('text', 'items')):
@@ -343,14 +443,18 @@ def _valid_offset(n):
     return type(n) is int and 0 <= n <= MAX_REQUEST_NS
 
 
-def _validate_stream(data):
+def _validate_stream(data, *, private_controls=False, archive=False):
     try:
         sse = data.decode('utf-8').replace('\r\n','\n').replace('\r','\n')
     except UnicodeError as exc:
         raise TapeError('invalid SSE encoding') from exc
     if not sse.endswith('\n\n'):
         raise TapeError('incomplete SSE frame')
+    private_level = 0  # 0 = public, 1 = private executable, 2 = private audit only
+    presentation_response_ids = set()
     started = completed = done = False
+    guardian_bindings = set()
+    action_items = set()
     for block in sse.split('\n\n'):
         lines = block.split('\n')
         parts = [line[5:].removeprefix(' ') for line in lines if line.startswith('data:')]
@@ -365,14 +469,33 @@ def _validate_stream(data):
         if completed or done:
             raise TapeError('event after completed stream')
         try:
-            event = json.loads(payload)
+            event = json.loads(payload, object_pairs_hook=_private_pairs if private_controls else None)
         except ValueError as exc:
             raise TapeError('invalid SSE event JSON') from exc
         if not isinstance(event, dict):
             raise TapeError('invalid SSE event')
-        if _public_event(event) != event:
+        if private_controls and is_archivable_control_event(event):
+            if any(line and not line.startswith('data:') and line not in ('event: response.metadata', 'event:response.metadata')
+                   for line in lines):
+                raise TapeError('invalid private control frame')
+            if _project_private_event(event) != event:
+                raise TapeError('invalid private control frame')
+            replayable = is_private_control_event(event)
+            if not archive and not replayable:
+                raise TapeError('private control requires offline review')
+            private_level = max(private_level, 1 if replayable else 2)
+            if event.get('response_id'):
+                presentation_response_ids.add(event['response_id'])
+        elif _public_event(event) != event:
             raise TapeError('unprojected private response field in tape')
         kind = event.get('type')
+        if kind == 'response.metadata' and isinstance(event.get('metadata'), dict) and event['metadata'].get('guardian'):
+            guardian_bindings.add((event['response_id'], event['metadata']['guardian']['item_id']))
+        if kind == 'response.output_item.done':
+            item = event.get('item')
+            if isinstance(item, dict) and item.get('type') in ('function_call', 'custom_tool_call', 'local_shell_call'):
+                if isinstance(item.get('id'), str):
+                    action_items.add(item['id'])
         if kind in ('error','response.failed','response.incomplete','response.cancelled'):
             raise TapeError('unsuccessful model response')
         if kind == 'response.created':
@@ -380,15 +503,27 @@ def _validate_stream(data):
                 raise TapeError('duplicate response.created')
             started = True
         elif kind == 'response.completed':
-            if not started or not isinstance(event.get('response'), dict):
+            response = event.get('response')
+            if not isinstance(response, dict):
                 raise TapeError('unmatched response.completed')
+            # Native Responses SSE can begin with output items, or even just
+            # completion. The terminal response ID identifies it in that form.
+            if not started and (not isinstance(response.get('id'), str) or not response['id']):
+                raise TapeError('unmatched response.completed')
+            if any(rid != response.get('id') or iid not in action_items for rid, iid in guardian_bindings):
+                raise TapeError('unsupported provider guardian metadata')
+            if presentation_response_ids and presentation_response_ids != {response.get('id')}:
+                raise TapeError('private control response mismatch')
             completed = True
     if not completed:
         raise TapeError('missing response.completed')
+    return private_level
 
 
-def _validate_exchange(exchange):
-    if not isinstance(exchange, dict) or set(exchange) != {'request','headers_ns','frames','response_sha256'}:
+def _validate_exchange(exchange, *, private_controls=False, archive=False):
+    required = {'request', 'headers_ns', 'frames', 'response_sha256'}
+    if (not isinstance(exchange, dict) or set(exchange) not in (required, required | {'http_safety_treatment'}) or
+            'http_safety_treatment' in exchange and not validate_treatment(exchange['http_safety_treatment'])):
         raise TapeError('invalid exchange')
     _validate_signature(exchange['request'])
     if not _valid_offset(exchange['headers_ns']) or not isinstance(exchange['frames'], list):
@@ -404,15 +539,15 @@ def _validate_exchange(exchange):
         stream.extend(frame)
     if hashlib.sha256(stream).hexdigest() != exchange['response_sha256']:
         raise TapeError('response content digest mismatch')
-    _validate_stream(stream)
+    return _validate_stream(stream, private_controls=private_controls, archive=archive)
 
 
-def make_exchange(signature, frames, headers_ns=0):
+def make_exchange(signature, frames, headers_ns=0, *, private_controls=False, http_safety_treatment=None):
     encoded = []
     digest = hashlib.sha256()
     total = 0
     for offset, payload in frames:
-        payload = project_frame(payload)
+        payload = project_frame(payload, private_controls=private_controls)
         total += len(payload)
         if total > MAX_STREAM_BYTES:
             raise TapeError('response exceeds tape limit')
@@ -424,36 +559,70 @@ def make_exchange(signature, frames, headers_ns=0):
         encoded.append({'offset_ns': offset, **frame})
     exchange = {'request': signature, 'headers_ns': headers_ns, 'frames': encoded,
                 'response_sha256': digest.hexdigest()}
-    _validate_exchange(exchange)
+    if http_safety_treatment is not None:
+        exchange["http_safety_treatment"] = http_safety_treatment
+    _validate_exchange(exchange, private_controls=private_controls, archive=private_controls)
     return exchange
 
 
-def _validate_tape(tape):
-    if not isinstance(tape, dict) or set(tape) != {'version','workload','exchanges'}:
+def _validate_tape(tape, *, private_controls=False, archive=False):
+    if not isinstance(tape, dict):
         raise TapeError('invalid tape structure')
-    if type(tape['version']) is not int or tape['version'] != VERSION or tape['workload'] not in WORKLOAD_NAMES:
+    visibility = tape.get('visibility')
+    if visibility == 'private_archive_only' and not archive:
+        raise TapeError('private control requires offline review')
+    private = private_controls and tape.get('version') == 2 and visibility in ('private_provider_controls','private_archive_only')
+    keys = {'version', 'workload', 'exchanges'}
+    if set(tape) != (keys | {'visibility'} if private else keys):
+        raise TapeError('invalid tape structure')
+    if type(tape['version']) is not int or tape['version'] != (2 if private else VERSION) or tape['workload'] not in WORKLOAD_NAMES:
         raise TapeError('unsupported tape version or workload')
     if not isinstance(tape['exchanges'], list) or not tape['exchanges'] or len(tape['exchanges']) > 128:
         raise TapeError('invalid tape exchange count')
+    level = 0
     for exchange in tape['exchanges']:
-        _validate_exchange(exchange)
+        level = max(level, _validate_exchange(exchange, private_controls=private, archive=archive))
+    expected = {0:None, 1:'private_provider_controls', 2:'private_archive_only'}
+    if visibility != expected[level]:
+        raise TapeError('invalid tape visibility')
 
 
-def load_tape(path):
+def _read_tape(path, *, private_controls, archive):
     path = Path(path)
     if path.stat().st_size > MAX_TAPE_BYTES:
         raise TapeError('tape exceeds size limit')
     with path.open(encoding='utf-8') as f:
         tape = json.load(f)
-    _validate_tape(tape)
+    if private_controls and isinstance(tape, dict) and tape.get('version') == 2:
+        if not private_tape_location(path, reading=True):
+            raise TapeError('invalid private tape location')
+    _validate_tape(tape, private_controls=private_controls, archive=archive)
     return tape
 
 
-def write_tape(path, workload, exchanges):
+def load_tape(path, *, private_controls=False):
+    """Execution path. The verifier recomputes the private disposition from the retained data."""
+    return _read_tape(path, private_controls=private_controls, archive=False)
+
+
+def load_tape_for_private_audit(path):
+    """Owner-only archive inspection; callers must never forward data from this function."""
+    return _read_tape(path, private_controls=True, archive=True)
+
+
+def write_tape(path, workload, exchanges, *, private_controls=False):
     """Publish a validated tape atomically, without overwriting an existing recording."""
     tape = {'version': VERSION, 'workload': workload, 'exchanges': exchanges}
-    _validate_tape(tape)
     path = Path(path)
+    if private_controls:
+        level = 0
+        for exchange in exchanges:
+            level = max(level, _validate_exchange(exchange, private_controls=True, archive=True))
+        if level:
+            if not private_tape_location(path, reading=False):
+                raise TapeError('invalid private tape location')
+            tape.update(version=2, visibility='private_archive_only' if level == 2 else 'private_provider_controls')
+    _validate_tape(tape, private_controls=private_controls, archive=private_controls)
     payload = json.dumps(tape, ensure_ascii=False, indent=2).encode() + b'\n'
     if len(payload) > MAX_TAPE_BYTES:
         raise TapeError('tape exceeds size limit')

@@ -53,11 +53,11 @@ class ReplayServerTests(unittest.TestCase):
         self.contents = [[event("created", f"resp_{i}"), event("completed", f"resp_{i}")]
                          for i in range(len(self.requests))]
 
-    def launch(self, local_upstream=None):
-        tape_path = self.directory / "tape.json"
+    def launch(self, local_upstream=None, *, existing_tape=None, private_controls=False, record=False):
+        tape_path = existing_tape or self.directory / "tape.json"
         ready_path = self.directory / "ready.json"
-        mode = "record" if local_upstream else "replay"
-        if mode == "replay":
+        mode = "record" if local_upstream or record else "replay"
+        if mode == "replay" and existing_tape is None:
             # A paced response gives the client a chance to run between the two events.
             exchanges = [make_exchange(request_signature(body, str(self.workspace)),
                                        [(15_000_000, frames[0]), (115_000_000, frames[1])])
@@ -67,6 +67,8 @@ class ReplayServerTests(unittest.TestCase):
         command = [sys.executable, str(ROOT / "scripts/replay_server.py"), "--mode", mode,
                    "--tape", str(tape_path), "--workspace", str(self.workspace), "--ready", str(ready_path),
                    "--journal", str(self.journal), "--workload", "intervals", "--cpu", str(self.cpu)]
+        if private_controls:
+            command.append("--private-controls")
         if local_upstream is not None:
             command.extend(["--local-upstream", local_upstream])
         self.process = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
@@ -162,10 +164,11 @@ class ReplayServerTests(unittest.TestCase):
         self.assertFalse(any(r["type"] == "exchange" for r in rows))
         self.assertNotIn("private-account-marker", self.journal.read_text())
 
-    def record_turn(self, directory, upstream):
+    def record_turn(self, directory, upstream, expect_incomplete=False, private_controls=False, captured_headers=None):
         tape_path = directory / "recording.json"
         journal_path = directory / "recording.jsonl"
-        args = SimpleNamespace(mode="record", workspace=self.workspace, workload="intervals", tape=tape_path)
+        args = SimpleNamespace(mode="record", workspace=self.workspace, workload="intervals", tape=tape_path,
+                               private_controls=private_controls)
         with journal_path.open("x", encoding="utf-8") as journal:
             session = replay_server.Session(args, journal)
             with HTTPServer(("127.0.0.1", 0), replay_server.Handler) as server:
@@ -177,7 +180,15 @@ class ReplayServerTests(unittest.TestCase):
                     serving = Thread(target=server.handle_request, daemon=True)
                     serving.start()
                     response = self.post(self.requests[0])
-                    status, data = response.status, response.read()
+                    status = response.status
+                    if captured_headers is not None:
+                        captured_headers.update(dict(response.getheaders()))
+                    if expect_incomplete:
+                        with self.assertRaises(http.client.IncompleteRead) as error:
+                            response.read()
+                        data = error.exception.partial
+                    else:
+                        data = response.read()
                     serving.join(timeout=5)
                     self.assertFalse(serving.is_alive(), "the recording request did not finish")
             ok = session.finish()
@@ -194,7 +205,7 @@ class ReplayServerTests(unittest.TestCase):
 
         @contextmanager
         def upstream(body, headers, media):
-            media["upstream_media_family"] = "missing"
+            media.update(upstream_media_family="missing", post_attempted=True)
             seen.append((json.loads(body), headers.get("X-Fixture")))
             yield iter([public_event, wire_event])
 
@@ -206,10 +217,11 @@ class ReplayServerTests(unittest.TestCase):
         self.assertTrue(rows[-1]["ok"])
         self.assertEqual(rows[-1]["requests"], 1)
         self.assertEqual(rows[0].get("upstream_media_family"), "missing")
+        self.assertEqual(rows[-1]["outbound_post_attempts"], 1)
         self.assertNotIn("local_tools", rows[0])
         self.assertFalse(any(row["type"] == "local_tool_results" for row in rows))
         exchange, = load_tape(path)["exchanges"]
-        self.assertEqual(exchange["request"], request_signature(self.requests[0], str(self.workspace)))
+        self.assertEqual(exchange["request"], request_signature(self.requests[0], str(self.workspace), hosted=True))
         archived = list(frame_bytes(exchange))
         self.assertEqual(len(archived), 2)
         self.assertEqual(archived[0][1], public_event)
@@ -225,6 +237,111 @@ class ReplayServerTests(unittest.TestCase):
         self.assertEqual(timings[1]["wire_sha256"], hashlib.sha256(wire_event).hexdigest())
         for marker in ("private-instructions-marker", "private-header-marker", "first fixture turn"):
             self.assertNotIn(marker, path.read_text() + json.dumps(rows))
+
+    def test_post_delivery_tape_failure_discloses_only_reviewed_categories(self):
+        events = [{"type": "response.created", "response": {"id": "resp_01"}},
+                  {"type": "unknown-private-label", "value": "private-stream-value"},
+                  {"type": "response.completed", "response": {"id": "resp_01", "output": []}}]
+        wire = [b"data: " + json.dumps(event).encode() + b"\n\n" for event in events]
+
+        @contextmanager
+        def upstream(body, headers, media):
+            media.update(upstream_media_family="octet_stream", post_attempted=True)
+            yield iter(wire)
+
+        for message, category in (("unsupported provider control metadata", "unsupported_provider_control_metadata"),
+                                  ("unexpected raw private-exception-value", "other_tape_error")):
+            with tempfile.TemporaryDirectory() as tmp, patch.object(
+                    replay_server, "make_exchange", side_effect=replay_server.TapeError(message)):
+                path, rows, status, data, ok = self.record_turn(Path(tmp), upstream, expect_incomplete=True)
+                self.assertFalse(ok)
+                self.assertFalse(path.exists())
+                self.assertEqual((status, data), (200, b"".join(wire)))
+                diagnostic, summary = rows
+                self.assertEqual(diagnostic["tape_error_category"], category)
+                self.assertEqual(diagnostic["upstream_media_family"], "octet_stream")
+                self.assertEqual(diagnostic["delivered_frame_count"], 3)
+                self.assertEqual(diagnostic["delivered_events"], {
+                    "response.created": 1, "other_event": 1, "response.completed": 1})
+                self.assertEqual(summary["requests"], 0)
+                self.assertEqual(diagnostic["outbound_post_attempts"], 1)
+                self.assertEqual(summary["outbound_post_attempts"], 1)
+                self.assertNotIn("private-", json.dumps(rows))
+
+    def test_final_tape_error_keeps_safe_summary_after_successful_exchange(self):
+        @contextmanager
+        def upstream(body, headers, media):
+            media.update(upstream_media_family="event_stream", post_attempted=True)
+            yield iter(self.contents[0])
+        with patch.object(replay_server, "write_tape", side_effect=replay_server.TapeError("tape exceeds size limit")):
+            path, rows, _, _, ok = self.record_turn(self.directory, upstream)
+        self.assertFalse(ok)
+        self.assertFalse(path.exists())
+        self.assertEqual(rows[-2]["reason"], "final_tape_invalid")
+        self.assertEqual(rows[-2]["tape_error_category"], "tape_exceeds_size_limit")
+        self.assertEqual(rows[-1]["requests"], 1)
+        self.assertEqual(rows[-1]["outbound_post_attempts"], 1)
+
+    def test_private_record_and_replay_preserve_only_supported_presentation(self):
+        metadata = b'data: {"type":"response.metadata","metadata":{"openai_chatgpt_moderation_metadata":{"presentation":"inline"}}}\n\n'
+        frames = [self.contents[0][0], metadata, self.contents[0][1]]
+        @contextmanager
+        def upstream(body, headers, media):
+            media.update(upstream_media_family="event_stream", post_attempted=True,
+                         http_safety_treatment={"enabled_header_present": True, "faster_model": "gpt-6.2-sol"})
+            yield iter(frames)
+
+        captured = {}
+        path, journal, status, live_bytes, ok = self.record_turn(
+            self.directory, upstream, private_controls=True, captured_headers=captured)
+        self.assertEqual(captured["x-codex-safety-buffering-enabled"], "true")
+        self.assertEqual(captured["x-codex-safety-buffering-faster-model"], "gpt-6.2-sol")
+        self.assertTrue(ok)
+        self.assertEqual(status, 200)
+        self.assertEqual(live_bytes, b"".join(frames))
+        self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(load_tape(path, private_controls=True)["version"], 2)
+        with self.assertRaises(replay_server.TapeError):
+            load_tape(path)
+        self.launch(existing_tape=path, private_controls=True)
+        response = self.post(self.requests[0])
+        self.assertEqual((response.status, response.read()), (200, live_bytes))
+        for name in ("x-codex-safety-buffering-enabled", "x-codex-safety-buffering-faster-model"):
+            self.assertEqual(response.getheader(name), captured[name])
+        self.assertEqual(self.stop(), 0)
+        self.assertIs(self.journal_rows()[0]["private_controls"], True)
+        self.assertEqual(journal[0]["http_safety_treatment_sha256"],
+                         self.journal_rows()[1]["http_safety_treatment_sha256"])
+
+    def test_projected_private_envelope_binds_exact_moderation_value(self):
+        from replay_private_controls import moderation_frame_digest
+        note = {"type": "response.metadata", "metadata": {"openai_chatgpt_moderation_metadata": {
+                "presentation": "inline"}}, "headers": {"x-unrelated": "fixture-routing-marker"}}
+        wire = b"data: " + json.dumps(note).encode() + b"\n\n"
+        @contextmanager
+        def upstream(body, headers, media):
+            media.update(upstream_media_family="event_stream", post_attempted=True)
+            yield iter([self.contents[0][0], wire, self.contents[0][1]])
+
+        path, journal, _, live_bytes, ok = self.record_turn(self.directory, upstream, private_controls=True)
+        self.assertTrue(ok)
+        self.assertIn(wire, live_bytes)
+        exchange = load_tape(path, private_controls=True)["exchanges"][0]
+        _, stored = list(frame_bytes(exchange))[1]
+        self.assertNotIn(b"fixture-routing-marker", stored)
+        self.assertNotEqual(stored, wire)
+        self.assertEqual(moderation_frame_digest(wire), moderation_frame_digest(stored))
+        self.assertEqual(journal[0]["frames"][1]["private_moderation_sha256"], moderation_frame_digest(wire))
+        self.assertNotIn("fixture-routing-marker", json.dumps(journal))
+
+    def test_private_record_startup_is_marked_and_local_combination_is_rejected(self):
+        self.launch(record=True, private_controls=True)
+        self.stop()  # Do not submit any request to the recording endpoint.
+        start = self.journal_rows()[0]
+        self.assertEqual((start["mode"], start["private_controls"]), ("record", True))
+        with self.assertRaisesRegex(ValueError, "cannot be combined"):
+            replay_server.Session(SimpleNamespace(mode="record", private_controls=True,
+                                  local_upstream="http://127.0.0.1:8000/v1/responses"), None)
 
     def test_recording_errors_keep_only_reviewed_diagnostics(self):
         for error, expected_reason in ((UpstreamError("upstream_http_403", status=403), "upstream_http_403"),

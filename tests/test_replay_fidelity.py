@@ -168,6 +168,41 @@ class ReplayFidelityTests(unittest.TestCase):
         self.assertNotIn("local_tool_results", result)
         self.assertNotIn("local_schema_profiles", result)
 
+    def test_http_treatment_must_match_its_exchange_in_both_journals(self):
+        from replay_http_treatment import treatment_digest
+        field = "http_safety_treatment_sha256"
+        treatment = {"enabled_header_present": True, "faster_model": None}
+        for mode in ("record", "replay"):
+            with self.subTest(mode=mode):
+                tape, rows = capture(mode, [1_000, 5_000])
+                tape["exchanges"][0]["http_safety_treatment"] = treatment
+                with self.assertRaises(EvidenceError):
+                    verify_stream(tape, rows, mode)
+                rows[1][field] = treatment_digest(treatment)
+                verified = verify_stream(tape, rows, mode)
+                self.assertEqual(verified["requests"][0][field], rows[1][field])
+                self.assertNotIn(field, verified["requests"][1])
+                for unexpected in (None, rows[1][field]):
+                    rows[2][field] = unexpected
+                    with self.assertRaises(EvidenceError):
+                        verify_stream(tape, rows, mode)
+                del rows[2][field]
+                rows[1][field] = "a" * 64
+                with self.assertRaises(EvidenceError):
+                    verify_stream(tape, rows, mode)
+
+    def test_clock_comparison_detects_two_distinct_valid_http_treatments(self):
+        from replay_http_treatment import treatment_digest
+        reports = []
+        for mode, model in (("record", None), ("replay", "gpt-5.4")):
+            tape, rows = capture(mode, [1_000])
+            treatment = {"enabled_header_present": True, "faster_model": model}
+            tape["exchanges"][0]["http_safety_treatment"] = treatment
+            rows[1]["http_safety_treatment_sha256"] = treatment_digest(treatment)
+            reports.append(verify_stream(tape, rows, mode))
+        with self.assertRaises(EvidenceError):
+            compare_stream_clocks(*reports)
+
     def test_late_frames_report_numeric_error(self):
         tape, rows = capture("replay", [10_000])
         rows[1]["frames"][1]["actual_ns"] += 200

@@ -23,30 +23,39 @@ class PreparationError(ValueError):
     """Public setup diagnostic containing no request, credential or response data."""
 
 
+def private_parent(directory, uid):
+    parent = directory.parent.stat()
+    if not stat.S_ISDIR(parent.st_mode) or parent.st_uid != uid or parent.st_mode & 0o077:
+        raise PreparationError("use a private parent directory owned by the Codex user (mktemp -d)")
+    if directory.resolve().is_relative_to(ROOT.resolve()):
+        raise PreparationError("keep acquisition in private staging outside the repository")
+
+
 def ensure_private_staging(output, uid):
     """The unprivileged client needs to traverse the output's enclosing directory."""
     if output.exists() or output.is_symlink():
         raise PreparationError("choose a new output directory")
-    parent = output.parent.stat()
-    if not stat.S_ISDIR(parent.st_mode) or parent.st_uid != uid or parent.st_mode & 0o077:
-        raise PreparationError("use a private parent directory owned by the Codex user (mktemp -d)")
-    if output.resolve().is_relative_to(ROOT.resolve()):
-        raise PreparationError("keep acquisition in private staging outside the repository")
+    private_parent(output, uid)
 
 
 def run_focused(output, uid, codex, cpu, server_cpu, *, model=None, task_timeout=None, reference=None,
-                max_requests=None):
+                max_requests=None, private_controls=False):
     ensure_private_staging(output, uid)
     origin_digest = None
     tape_digests = None
+    verification_options = {"private_controls": True} if private_controls else {}
     if reference is not None:
+        if private_controls:
+            private_parent(reference, uid)
         origin = reference / "batch.json"
         origin_digest = sha256(origin)
         # Verify the accepted hosted recording before any recorded command can execute.
-        verify_hosted(reference)
-        if not audit_archive(reference)["ok"] or sha256(origin) != origin_digest:
+        verify_hosted(reference, **verification_options)
+        if (not private_controls and not audit_archive(reference)["ok"]) or sha256(origin) != origin_digest:
             raise PreparationError("hosted reference changed or did not pass the archive audit")
         original = json.loads(origin.read_text())
+        if bool(original.get("private_controls")) != private_controls:
+            raise PreparationError("selected control privacy mode differs from the original recording")
         if model is not None and model != original["model"]:
             raise PreparationError("replay model must match the hosted recording")
         model = original["model"]
@@ -70,7 +79,8 @@ def run_focused(output, uid, codex, cpu, server_cpu, *, model=None, task_timeout
     driver_digest = sha256(driver)
     acquired = run_batch(output, uid, codex, cpu, server_cpu, model=model, task_timeout=task_timeout,
                          trials=STAGES, tapes_from=reference / "tapes" if reference else None,
-                         expected_tapes=tape_digests, hosted_tool_scope=True, max_requests=max_requests)
+                         expected_tapes=tape_digests, hosted_tool_scope=True, max_requests=max_requests,
+                         private_controls=private_controls)
     manifest = output / "batch.json"
     report = json.loads(manifest.read_text())
     report["driver_sha256"] = driver_digest
@@ -85,8 +95,8 @@ def run_focused(output, uid, codex, cpu, server_cpu, *, model=None, task_timeout
             raise ValueError("acquisition changed or cleanup failed")
         if reference is not None and sha256(reference / "batch.json") != origin_digest:
             raise ValueError("reference manifest changed during replay")
-        verify_hosted(output, reference=reference)
-        if not audit_archive(output)["ok"]:
+        verify_hosted(output, reference=reference, **verification_options)
+        if not private_controls and not audit_archive(output)["ok"]:
             raise ValueError("archive privacy audit failed")
     except (OSError, KeyError, TypeError, ValueError, RuntimeError):
         report.update(ok=False, error="hosted_verification_or_privacy_audit_failed")
@@ -107,6 +117,8 @@ def main():
     parser.add_argument("--task-timeout", type=int, help="seconds per task, from 30 to 180")
     parser.add_argument("--max-requests", type=int,
                         help="hosted POST limit (2..15); offline replay inherits the recording's limit")
+    parser.add_argument("--private-controls", action="store_true",
+                        help="preserve native provider controls for local replay; withhold the entire archive")
     parser.add_argument("--reference", type=Path, help="replay one verified hosted archive without sign-in or inference")
     args = parser.parse_args()
     if os.geteuid() != 0 or args.uid <= 0:
@@ -117,6 +129,7 @@ def main():
         relay = server_cpu_for(args.cpu, args.server_cpu, os.sched_getaffinity(0))
         ok = run_focused(args.output.absolute(), args.uid, args.codex.resolve(), args.cpu, relay,
                          model=args.model, task_timeout=args.task_timeout, max_requests=args.max_requests,
+                         private_controls=args.private_controls,
                          reference=args.reference.resolve() if args.reference else None)
     except PreparationError as exc:
         parser.error(str(exc))

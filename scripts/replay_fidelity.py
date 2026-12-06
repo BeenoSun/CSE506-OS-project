@@ -4,7 +4,8 @@ from hashlib import sha256
 import json
 from statistics import median
 
-from replay_tape import (HEX_DIGEST, OPAQUE_REASONING_FIELDS, REASONING_MARKER, frame_bytes,
+from replay_http_treatment import treatment_digest, validate_treatment
+from replay_tape import (HEX_DIGEST, ITEM_METADATA, OPAQUE_REASONING_FIELDS, REASONING_MARKER, frame_bytes,
                          load_tape, public_model_headers)
 from verify_real_demo import integer, read_jsonl, require
 
@@ -37,6 +38,13 @@ def permitted_projection(data):
     while pending:
         item = pending.pop()
         if isinstance(item, dict):
+            if item.get(ITEM_METADATA) == {}:
+                return True
+            companions = item.get("encrypted_function_args")
+            if isinstance(companions, list) and companions and all(isinstance(v, str)
+                    and v.startswith(REASONING_MARKER) and HEX_DIGEST.fullmatch(v[len(REASONING_MARKER):])
+                    for v in companions):
+                return True
             for field in OPAQUE_REASONING_FIELDS:
                 marker = item.get(field)
                 if isinstance(marker, str) and marker.startswith(REASONING_MARKER) and HEX_DIGEST.fullmatch(marker[len(REASONING_MARKER):]):
@@ -100,9 +108,10 @@ def journal_exchanges(tape, rows, mode, workspace):
     return indexed, dict(outcomes), dict(profiles)
 
 
-def stream_report(tape_path, journal_path, *, mode="replay", workload_cpu=None, workspace=None):
+def stream_report(tape_path, journal_path, *, mode="replay", workload_cpu=None, workspace=None, private_controls=False):
     """Return payload-free metrics for one verified recording, scripted baseline or replay journal."""
-    return verify_stream(load_tape(tape_path), read_jsonl(journal_path), mode, workload_cpu, workspace)
+    return verify_stream(load_tape(tape_path, private_controls=private_controls), read_jsonl(journal_path),
+                         mode, workload_cpu, workspace)
 
 
 def verify_stream(tape, rows, mode, workload_cpu=None, workspace=None):
@@ -142,6 +151,16 @@ def verify_stream(tape, rows, mode, workload_cpu=None, workspace=None):
         packed = json.dumps(exchange["request"], sort_keys=True, separators=(",", ":")).encode()
         digest = sha256(packed).hexdigest()
         require(row.get("request_sha256") == digest, "stream request differs from recorded request")
+        treatment = {}
+        if "http_safety_treatment" in exchange:
+            value = exchange["http_safety_treatment"]
+            require(validate_treatment(value), "invalid recorded HTTP safety treatment")
+            stamp = treatment_digest(value)
+            require(row.get("http_safety_treatment_sha256") == stamp,
+                    "HTTP safety treatment differs from the corresponding recorded exchange")
+            treatment["http_safety_treatment_sha256"] = stamp
+        else:
+            require("http_safety_treatment_sha256" not in row, "unexpected HTTP safety treatment digest")
         start, end, header = (row.get(k) for k in ("request_ns", "complete_ns", "headers_ns"))
         require(integer(start, wall_start) and integer(end, start) and end <= wall_end and integer(header) and
                 (not requests or start > requests[-1]["request_ns"]),
@@ -163,7 +182,15 @@ def verify_stream(tape, rows, mode, workload_cpu=None, workspace=None):
             if fields == digest_fields:
                 wire_size += len(data)
             else:
-                require(mode == "record" and fields == digest_fields | {"wire_sha256", "wire_bytes"}
+                control_fields = set()
+                if tape.get("version") == 2:
+                    from replay_private_controls import moderation_frame_digest
+                    moderation = moderation_frame_digest(data)
+                    if moderation is not None:
+                        require(frame.get("private_moderation_sha256") == moderation,
+                                "projected carrier changed the recorded moderation value")
+                        control_fields.add("private_moderation_sha256")
+                require(mode == "record" and fields == digest_fields | {"wire_sha256", "wire_bytes"} | control_fields
                         and isinstance(frame["wire_sha256"], str) and HEX_DIGEST.fullmatch(frame["wire_sha256"])
                         and frame["wire_sha256"] != frame["sha256"] and integer(frame["wire_bytes"], 1)
                         and permitted_projection(data),
@@ -183,6 +210,7 @@ def verify_stream(tape, rows, mode, workload_cpu=None, workspace=None):
         errors["first"].append(sent[0] - targets[0])
         errors["last"].append(sent[-1] - targets[-1])
         requests.append({"index": index, "request_sha256": digest, "response_sha256": exchange["response_sha256"],
+                         **treatment,
                          "request_ns": start,
                          "first_frame_ns": start + sent[0], "last_frame_ns": start + sent[-1],
                          "first_offset_ns": sent[0], "last_offset_ns": sent[-1], "complete_ns": end,
@@ -212,6 +240,7 @@ def compare_stream_clocks(baseline, replay):
     for old, new in zip(baseline["requests"], replay["requests"]):
         require(old["index"] == new["index"] and old["request_sha256"] == new["request_sha256"] and
                 old["response_sha256"] == new["response_sha256"] and
+                old.get("http_safety_treatment_sha256") == new.get("http_safety_treatment_sha256") and
                 old["frames"] == new["frames"] and old["bytes"] == new["bytes"],
                 "cannot compare different requests or responses")
         submission = new["request_ns"] - old["request_ns"] - base

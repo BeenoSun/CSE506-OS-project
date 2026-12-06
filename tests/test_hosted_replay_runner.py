@@ -45,13 +45,16 @@ class HostedRunnerTests(unittest.TestCase):
         account = SimpleNamespace(pw_uid=self.uid, pw_gid=os.getgid())
         with patch.object(batch, "ROOT", self.root), \
              patch.object(batch.pwd, "getpwuid", return_value=account), \
-             patch.object(batch, "script_hashes", side_effect=lambda: self.source_hashes.copy()), \
+             patch.object(batch, "script_hashes", side_effect=lambda *files: {
+                 **self.source_hashes, **{"scripts/" + file: "e" * 64 for file in files}}), \
              patch.object(batch, "state", return_value={"state": "disabled"}), \
              patch.object(batch, "run_trial", side_effect=run_trial), \
-             patch.object(hosted, "ensure_private_staging"), \
-             patch.object(hosted, "audit_archive", return_value={"ok": audit_ok}), \
+             patch.object(hosted, "ensure_private_staging") as staging_check, \
+             patch.object(hosted, "audit_archive", return_value={"ok": audit_ok}) as audit, \
              patch.object(hosted, "verify_hosted", return_value={"ok": True}, side_effect=verify_error) as verify:
             self.verify = verify
+            self.audit = audit
+            self.staging_check = staging_check
             return hosted.run_focused(self.output, self.uid, self.codex, 0, 10, **options)
 
     def test_default_runs_one_authenticated_recording_and_one_replay(self):
@@ -181,6 +184,53 @@ class HostedRunnerTests(unittest.TestCase):
         report = json.loads((self.output / "batch.json").read_text())
         self.assertFalse(report["ok"])
         self.assertEqual(report["error"], "hosted_verification_or_privacy_audit_failed")
+
+    def test_private_controls_run_withholds_archive_and_verifies_replay(self):
+        self.assertTrue(self.run_focused(private_controls=True, audit_ok=False))
+        self.staging_check.assert_called_once_with(self.output, self.uid)
+        self.verify.assert_called_once_with(self.output, reference=None, private_controls=True)
+        self.audit.assert_not_called()
+        report = json.loads((self.output / "batch.json").read_text())
+        self.assertIs(report["private_controls"], True)
+        self.assertEqual(report["publication_status"], "withheld")
+        self.assertEqual([row[1] for row in self.calls], ["record", "replay"])
+        self.assertTrue(all(row[3]["private_controls"] is True for row in self.calls))
+        self.assertTrue({"scripts/replay_private_controls.py", "scripts/replay_private_screen.py",
+                         "scripts/replay_http_treatment.py"} <= report["acquisition_sha256"].keys())
+        self.assertEqual(self.output.stat().st_mode & 0o777, 0o700)
+
+    def test_failed_private_verification_is_not_publishable(self):
+        self.assertFalse(self.run_focused(private_controls=True, verify_error=ValueError("private trace detail")))
+        saved = (self.output / "batch.json").read_text()
+        report = json.loads(saved)
+        self.assertFalse(report["ok"])
+        self.assertEqual(report["publication_status"], "withheld")
+        self.assertNotIn("private trace detail", saved)
+
+    def test_private_parent_owner_and_repository_boundary(self):
+        owner = os.stat(self.root).st_uid
+        hosted.ensure_private_staging(self.output, owner)
+        with self.assertRaises(ValueError):
+            hosted.ensure_private_staging(self.output, owner + 1)
+        with patch.object(hosted, "ROOT", self.root), self.assertRaises(ValueError):
+            hosted.ensure_private_staging(self.output, owner)
+
+    def test_private_reference_requires_explicit_private_mode(self):
+        self.assertTrue(self.run_focused(private_controls=True))
+        reference = self.output
+        self.output = self.root / "offline"
+        self.calls.clear()
+        with self.assertRaises(ValueError):
+            self.run_focused(reference=reference)
+        self.assertFalse(self.output.exists())
+        self.assertEqual(self.calls, [])
+        with patch.object(hosted, "private_parent") as private_parent:
+            self.assertTrue(self.run_focused(reference=reference, private_controls=True, audit_ok=False))
+        private_parent.assert_called_once_with(reference, self.uid)
+        self.assertEqual([row[1] for row in self.calls], ["replay"])
+        self.assertEqual(json.loads((self.output / "batch.json").read_text())["publication_status"], "withheld")
+        self.verify.assert_any_call(reference, private_controls=True)
+        self.verify.assert_any_call(self.output, reference=reference, private_controls=True)
 
 
 if __name__ == "__main__":

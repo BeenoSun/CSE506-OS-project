@@ -46,8 +46,8 @@ def sha256(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def script_hashes():
-    return {"scripts/" + name: sha256(ROOT / "scripts" / name) for name in ACQUISITION}
+def script_hashes(*additional_sources):
+    return {"scripts/" + name: sha256(ROOT / "scripts" / name) for name in (*ACQUISITION, *additional_sources)}
 
 
 def server_cpu_for(cpu, requested, allowed):
@@ -64,7 +64,7 @@ def server_cpu_for(cpu, requested, allowed):
     return eligible[-1] if requested is None else requested
 
 
-def copy_artifact(source, destination, uid):
+def copy_artifact(source, destination, uid, *, private=False):
     # Recorders run without privilege. Never follow a recorder-supplied link or
     # use the privileged batch to read a file inaccessible to the selected UID.
     with os.fdopen(os.open(source, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW), "rb") as incoming:
@@ -72,7 +72,8 @@ def copy_artifact(source, destination, uid):
         if (not stat.S_ISREG(info.st_mode) or info.st_size > 128 * 1024 * 1024 or
                 (info.st_uid != uid and not info.st_mode & stat.S_IROTH)):
             raise BatchFailure("unexpected_artifact")
-        with destination.open("xb") as outgoing:
+        mode = 0o600 if private else 0o666
+        with os.fdopen(os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL, mode), "wb") as outgoing:
             shutil.copyfileobj(incoming, outgoing)
 
 
@@ -109,7 +110,8 @@ def ready_info(path, process, account, cpu):
 
 
 def run_trial(name, mode, workloads, output, account, codex, cpu, server_cpu, scratch, *,
-              local_upstream=None, model=None, task_timeout=None, hosted_tool_scope=False, max_requests=None):
+              local_upstream=None, model=None, task_timeout=None, hosted_tool_scope=False, max_requests=None,
+              private_controls=False):
     from run_restricted_demo import replay_project_path
 
     journals = output / "streams" / name
@@ -130,6 +132,8 @@ def run_trial(name, mode, workloads, output, account, codex, cpu, server_cpu, sc
                 command.extend(["--local-upstream", local_upstream])
             if max_requests is not None:
                 command.extend(["--max-requests", str(max_requests)])
+            if private_controls:
+                command.append("--private-controls")
             process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL, user=account.pw_uid, group=account.pw_gid, extra_groups=[],
                 env=user_environment(account), start_new_session=True)
@@ -148,6 +152,8 @@ def run_trial(name, mode, workloads, output, account, codex, cpu, server_cpu, sc
             command.extend(["--max-requests", str(max_requests)])
         if hosted_tool_scope:
             command.append("--hosted-tool-scope")
+        if private_controls:
+            command.append("--private-controls")
         # The account-backed provider is used only for explicit remote recording.
         if mode == "record" and local_upstream is None:
             command.append("--record-model")
@@ -173,7 +179,8 @@ def run_trial(name, mode, workloads, output, account, codex, cpu, server_cpu, sc
         raise BatchFailure("workload_evidence_mismatch")
     for workload, private, _, _ in servers:
         if mode == "record":
-            copy_artifact(private / "tape.json", output / "tapes" / (workload + ".json"), account.pw_uid)
+            copy_artifact(private / "tape.json", output / "tapes" / (workload + ".json"), account.pw_uid,
+                          private=private_controls)
     return {"servers": [s[3] for s in servers]}
 
 
@@ -203,11 +210,13 @@ def local_model_identity(pid, port, uid, cpu, server_cpu):
 
 def run_batch(output, uid, codex, cpu, server_cpu, tapes_from=None, *, local_upstream=None,
               model=None, local_model_pid=None, task_timeout=None, trials=TRIALS, expected_tapes=None,
-              hosted_tool_scope=False, max_requests=None):
+              hosted_tool_scope=False, max_requests=None, private_controls=False):
     if local_upstream is not None and tapes_from is not None:
         raise ValueError("offline tape replay does not accept an upstream")
     if local_model_pid is not None and (local_upstream is None or local_model_pid <= 0):
         raise ValueError("local model PID requires a local recording endpoint")
+    if private_controls and (not hosted_tool_scope or local_upstream is not None):
+        raise ValueError("private provider controls require the isolated hosted trial")
     port = validate_local_upstream(local_upstream) if local_upstream is not None else None
     if tapes_from is not None and (tapes_from.parent / "batch.json").is_file():
         reference = json.loads((tapes_from.parent / "batch.json").read_text())
@@ -223,15 +232,23 @@ def run_batch(output, uid, codex, cpu, server_cpu, tapes_from=None, *, local_ups
     account = pwd.getpwuid(uid)
     output.mkdir(parents=True, exist_ok=False)
     # Codex and the servers traverse these directories under the target UID.
-    output.chmod(0o755)
+    if private_controls:
+        os.chown(output, -1, account.pw_gid)
+    output.chmod(0o710 if private_controls else 0o755)
     tapes = output / "tapes"
     tapes.mkdir()
-    tapes.chmod(0o755)
+    if private_controls:
+        os.chown(tapes, uid, account.pw_gid)
+    tapes.chmod(0o700 if private_controls else 0o755)
+    extra_sources = (("replay_http_treatment.py",) if hosted_tool_scope else ()) + (
+        ("replay_private_controls.py", "replay_private_screen.py") if private_controls else ())
     report = {"schema": 1, "ok": False, "cpu": cpu, "server_cpu": server_cpu, "uid": uid,
               "real_policy": "refined", "imported_tapes": tapes_from is not None, "runs": [], "tapes": {},
               "state_before": state(), "loader_sha256": sha256(ROOT / "build/scx_agent"),
-              "acquisition_sha256": script_hashes()}
+              "acquisition_sha256": script_hashes(*extra_sources)}
     report["model"] = model or REPLAY_MODEL
+    if private_controls:
+        report.update(private_controls=True, publication_status="withheld")
     report["task_timeout_seconds"] = task_timeout or 180
     if max_requests is not None:
         report["max_model_attempts_per_agent"] = max_requests
@@ -248,7 +265,7 @@ def run_batch(output, uid, codex, cpu, server_cpu, tapes_from=None, *, local_ups
         if tapes_from is not None:
             for fixture in dict.fromkeys(w for _, _, workloads in trials for w in workloads):
                 tape = tapes / (fixture + ".json")
-                copy_artifact(tapes_from / tape.name, tape, uid)
+                copy_artifact(tapes_from / tape.name, tape, uid, private=private_controls)
                 report["tapes"][fixture] = sha256(tape)
                 os.chown(tape, uid, account.pw_gid)
             if expected_tapes is not None and report["tapes"] != expected_tapes:
@@ -276,6 +293,8 @@ def run_batch(output, uid, codex, cpu, server_cpu, tapes_from=None, *, local_ups
                     transport["max_requests"] = max_requests
                 if hosted_tool_scope:
                     transport["hosted_tool_scope"] = True
+                if private_controls:
+                    transport["private_controls"] = True
                 # Replays have no upstream even when their tape came from a local model.
                 if local_upstream is not None and mode == "record":
                     transport["local_upstream"] = local_upstream
@@ -284,7 +303,7 @@ def run_batch(output, uid, codex, cpu, server_cpu, tapes_from=None, *, local_ups
                 details = run_trial(name, mode, workloads, output, account, codex, cpu, server_cpu, scratch, **transport)
                 if state()["state"] != "disabled":
                     raise BatchFailure("scheduler_active_after_trial")
-                if script_hashes() != report["acquisition_sha256"] or sha256(ROOT / "build/scx_agent") != report["loader_sha256"]:
+                if script_hashes(*extra_sources) != report["acquisition_sha256"] or sha256(ROOT / "build/scx_agent") != report["loader_sha256"]:
                     raise BatchFailure("acquisition_changed")
                 for fixture, digest in report["tapes"].items():
                     if sha256(tapes / (fixture + ".json")) != digest:
@@ -307,6 +326,8 @@ def run_batch(output, uid, codex, cpu, server_cpu, tapes_from=None, *, local_ups
         write_json(manifest, report)
         for path in (output, manifest, tapes):
             os.chown(path, uid, account.pw_gid)
+        if private_controls:
+            output.chmod(0o700)
     return report["ok"]
 
 

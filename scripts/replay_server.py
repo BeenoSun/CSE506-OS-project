@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Serve one Codex Responses recording or replay session over loopback TCP."""
 import argparse
+from collections import Counter
 import hashlib
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
@@ -14,8 +15,9 @@ import time
 
 from replay_record import (MEDIA_FAMILIES, UpstreamError, has_auth_headers, local_schema_evidence, upstream_local_response,
                            upstream_response, validate_local_upstream)
+from replay_http_treatment import ENABLED, FASTER_MODEL, treatment_digest, validate_treatment
 from replay_tool_diagnostics import completed_tools, previous_results
-from replay_tape import (MAX_STREAM_BYTES, frame_bytes, load_tape, make_exchange, request_signature,
+from replay_tape import (HOSTED_SIGNATURE, MAX_STREAM_BYTES, TapeError, frame_bytes, load_tape, make_exchange, request_signature,
                          signature_differences, write_tape)
 
 
@@ -26,7 +28,8 @@ MAX_REQUEST_BYTES = 16 * 1024 * 1024
 SAFE_UPSTREAM_ERRORS = {
     'upstream_auth_missing', 'upstream_request_compressed', 'upstream_invalid_event',
     'upstream_incomplete_event', 'upstream_event_too_large', 'upstream_not_event_stream',
-    'upstream_unrecognized_sse', 'upstream_access_challenge',
+    'upstream_unrecognized_sse', 'upstream_access_challenge', 'upstream_invalid_completion',
+    'upstream_unsupported_http_safety_treatment', 'upstream_terminal_failure', 'upstream_unsupported_control_envelope',
     'upstream_response_compressed', 'upstream_invalid_local_url', 'upstream_local_auth_forbidden', 'upstream_local_exec_schema',
 }
 SAFE_TRANSPORT_ERRORS = {
@@ -34,6 +37,59 @@ SAFE_TRANSPORT_ERRORS = {
     'SSLError', 'SSLCertVerificationError', 'gaierror', 'RemoteDisconnected',
     'IncompleteRead', 'BadStatusLine', 'ConnectionAbortedError', 'OSError', 'ValueError',
 }
+
+
+# Enumerate local exception messages and protocol event names. Unknown strings can
+# contain model text or account data and must never become public diagnostic keys.
+_TAPE_REASONS = frozenset((
+    "unsupported opaque reasoning field", "unsupported raw reasoning content",
+    "unsupported encrypted function arguments", "invalid SSE event", "unsupported streamed private response field",
+    "unsupported provider guardian metadata", "unsupported provider verification metadata",
+    "unsupported provider moderation metadata", "unsupported provider safety buffering metadata",
+    "unsupported provider control metadata", "expected a Responses request with input", "invalid Responses input item",
+    "invalid request signature", "invalid request signature components", "invalid request digest",
+    "request signature digest mismatch", "invalid encoded stream frame", "invalid stream frame",
+    "invalid SSE encoding", "incomplete SSE frame", "unexpected SSE end marker", "event after completed stream",
+    "invalid SSE event JSON", "unprojected private response field in tape", "unsuccessful model response",
+    "duplicate response.created", "unmatched response.completed", "missing response.completed",
+    "invalid exchange", "invalid response timing", "unordered or empty response frame", "response exceeds tape limit",
+    "response content digest mismatch", "invalid tape structure", "unsupported tape version or workload",
+    "invalid tape exchange count", "tape exceeds size limit", "private moderation projection mismatch",
+))
+_EVENT_NAMES = frozenset((
+    "response.created", "response.in_progress", "response.completed", "response.failed", "response.incomplete",
+    "response.cancelled", "response.output_item.added", "response.output_item.done",
+    "response.content_part.added", "response.content_part.done", "response.output_text.delta",
+    "response.output_text.done", "response.function_call_arguments.delta", "response.function_call_arguments.done",
+    "response.custom_tool_call_input.delta", "response.custom_tool_call_input.done",
+    "response.reasoning_summary_part.added", "response.reasoning_summary_part.done",
+    "response.reasoning_summary_text.delta", "response.reasoning_summary_text.done",
+    "response.reasoning_text.delta", "response.reasoning_text.done", "response.metadata", "response.headers", "error",
+))
+
+
+def tape_error_category(exc):
+    message = str(exc)
+    return message.lower().replace(".", "_").replace(" ", "_") if message in _TAPE_REASONS else "other_tape_error"
+
+
+def hosted_tape_diagnostic(exc, frames):
+    """Count already delivered events only on rejection; publish no raw event data or digests."""
+    names = Counter()
+    for _, data in frames:
+        payload = b"\n".join(line[5:].lstrip(b" ") for line in data.splitlines() if line.startswith(b"data:"))
+        if payload == b"[DONE]":
+            name = "done_marker"
+        else:
+            try:
+                event = json.loads(payload)
+                kind = event.get("type") if isinstance(event, dict) else None
+                name = kind if isinstance(kind, str) and kind in _EVENT_NAMES else "other_event"
+            except (ValueError, RecursionError):
+                name = "invalid_event"
+        names[name] += 1
+    return {"tape_error_category": tape_error_category(exc), "delivered_frame_count": len(frames),
+            "delivered_events": dict(names)}
 
 
 def process_info():
@@ -55,8 +111,11 @@ class Session:
     def __init__(self, args, journal):
         self.mode = args.mode
         self.max_requests = getattr(args, 'max_requests', None)
+        self.private_controls = getattr(args, 'private_controls', False)
         self.local_upstream = getattr(args, 'local_upstream', None)
         if self.local_upstream is not None:
+            if self.private_controls:
+                raise ValueError('--private-controls cannot be combined with --local-upstream')
             if self.mode != 'record':
                 raise ValueError('--local-upstream requires recording mode')
             validate_local_upstream(self.local_upstream)
@@ -65,6 +124,7 @@ class Session:
         self.path = args.tape
         self.journal = journal
         self.errors = 0
+        self.hosted_post_attempts = 0
         self.count = 0
         self.prior_local_calls = []
         self.exchanges = []
@@ -72,7 +132,7 @@ class Session:
             if args.tape.exists():
                 raise ValueError('recording requires a fresh tape path')
         else:
-            tape = load_tape(args.tape)
+            tape = load_tape(args.tape, private_controls=self.private_controls)
             if self.workload != tape['workload']:
                 raise ValueError('tape workload does not match selected fixture')
             self.exchanges = tape['exchanges']
@@ -89,10 +149,15 @@ class Session:
     def finish(self):
         expected = len(self.exchanges)
         ok = self.errors == 0 and self.count > 0 and self.count == expected
+        hosted = {'outbound_post_attempts': self.hosted_post_attempts} if self.mode == 'record' and not self.local_upstream else {}
         if ok and self.mode == 'record':
-            write_tape(self.path, self.workload, self.exchanges)
+            try:
+                write_tape(self.path, self.workload, self.exchanges, private_controls=self.private_controls)
+            except TapeError as exc:
+                self.reject('final_tape_invalid', tape_error_category=tape_error_category(exc), **hosted)
+                ok = False
         self.log('summary', ok=ok, requests=self.count, expected=expected,
-                 errors=self.errors, **process_info())
+                 errors=self.errors, **hosted, **process_info())
         return ok
 
 
@@ -115,8 +180,15 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
         self.close_connection = True
 
-    def start_stream(self):
+    def start_stream(self, treatment=None):
+        if treatment is not None and not validate_treatment(treatment):
+            raise ValueError("unsupported HTTP safety treatment")
         self.send_response(200)
+        if treatment:
+            if treatment["enabled_header_present"]:
+                self.send_header(ENABLED, 'true')
+            if treatment["faster_model"] is not None:
+                self.send_header(FASTER_MODEL, treatment["faster_model"])
         self.send_header('Content-Type', 'text/event-stream')
         self.send_header('Cache-Control', 'no-cache')
         self.send_header('Transfer-Encoding', 'chunked')
@@ -138,6 +210,8 @@ class Handler(BaseHTTPRequestHandler):
         session = self.server.session
         self.streaming = False
         self.media_observation = {}
+        self.http_safety_treatment = None
+        self.hosted_frames = []
         if session.errors:
             self.reply(409)
             return
@@ -171,13 +245,16 @@ class Handler(BaseHTTPRequestHandler):
             if session.local_upstream and session.prior_local_calls:
                 session.log('local_tool_results', index=session.count,
                             results=previous_results(request, session.prior_local_calls))
-            signature = request_signature(request, session.workspace)
+            hosted = session.mode == 'record' and session.local_upstream is None
             if session.mode == 'replay':
                 if session.count == len(session.exchanges):
                     session.reject('unexpected_extra_request')
                     self.reply(409)
                     return
                 exchange = session.exchanges[session.count]
+                hosted = exchange['request'].get('normalization') == HOSTED_SIGNATURE
+            signature = request_signature(request, session.workspace, hosted=hosted)
+            if session.mode == 'replay':
                 if signature != exchange['request']:
                     session.reject('request_signature_mismatch',
                                    fields=signature_differences(signature, exchange['request']))
@@ -193,6 +270,8 @@ class Handler(BaseHTTPRequestHandler):
             digest = hashlib.sha256(json.dumps(signature, sort_keys=True,
                                                separators=(',', ':')).encode()).hexdigest()
             diagnostics = {}
+            if self.http_safety_treatment is not None:
+                diagnostics["http_safety_treatment_sha256"] = treatment_digest(self.http_safety_treatment)
             media = self.media_observation.get("upstream_media_family")
             if media in MEDIA_FAMILIES:
                 diagnostics["upstream_media_family"] = media
@@ -222,6 +301,14 @@ class Handler(BaseHTTPRequestHandler):
                     or reason.removeprefix('upstream_transport_') in SAFE_TRANSPORT_ERRORS and
                         reason.startswith('upstream_transport_')):
                     details['upstream_reason'] = reason
+            if session.mode == "record" and not session.local_upstream:
+                details["outbound_post_attempts"] = session.hosted_post_attempts + int(
+                    self.media_observation.get("post_attempted") is True)
+                media = self.media_observation.get("upstream_media_family")
+                if media in MEDIA_FAMILIES:
+                    details["upstream_media_family"] = media
+                if isinstance(exc, TapeError):
+                    details.update(hosted_tape_diagnostic(exc, self.hosted_frames))
             session.reject('stream_error', **details)
             if not self.streaming:
                 try:
@@ -229,16 +316,23 @@ class Handler(BaseHTTPRequestHandler):
                 except OSError:
                     pass
             self.close_connection = True
+        finally:
+            if self.media_observation.get("post_attempted") is True:
+                session.hosted_post_attempts += 1
+            self.hosted_frames = []
 
     def record(self, body, signature, start):
         frames = []
         observations = []
         total = 0
         local = self.server.session.local_upstream
+        if local is None:
+            self.hosted_frames = frames
         provider = upstream_local_response(body, self.headers, local) if local is not None else upstream_response(body, self.headers, self.media_observation)
         with provider as events:
             target_headers = time.monotonic_ns() - start
-            self.start_stream()
+            self.http_safety_treatment = self.media_observation.get("http_safety_treatment")
+            self.start_stream(self.http_safety_treatment)
             headers = time.monotonic_ns() - start
             for data in events:
                 offset = time.monotonic_ns() - start
@@ -249,12 +343,21 @@ class Handler(BaseHTTPRequestHandler):
                 frames.append((offset, data))
                 observations.append({'target_ns': offset, 'actual_ns': emitted,
                                      'sha256': hashlib.sha256(data).hexdigest()})
-        exchange = make_exchange(signature, frames, headers_ns=target_headers)
+        exchange = make_exchange(signature, frames, headers_ns=target_headers,
+                                 private_controls=self.server.session.private_controls,
+                                 http_safety_treatment=self.http_safety_treatment)
         for row, (_, wire_data), (offset, public_data) in zip(observations, frames, frame_bytes(exchange), strict=True):
             if offset != row['target_ns']:
                 raise ValueError('export changed frame timing')
             public_digest = hashlib.sha256(public_data).hexdigest()
             if public_digest != row['sha256']:
+                if self.server.session.private_controls:
+                    from replay_private_controls import moderation_frame_digest
+                    native_control = moderation_frame_digest(wire_data)
+                    if native_control != moderation_frame_digest(public_data):
+                        raise TapeError("private moderation projection mismatch")
+                    if native_control is not None:
+                        row["private_moderation_sha256"] = native_control
                 # Keep the in-flight content private. Replay serves the portable
                 # frame at the same offset and both journals identify that frame.
                 row['wire_sha256'] = row['sha256']
@@ -264,7 +367,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def replay(self, exchange, start):
         sleep_until(start + exchange['headers_ns'])
-        self.start_stream()
+        self.http_safety_treatment = exchange.get('http_safety_treatment')
+        self.start_stream(self.http_safety_treatment)
         headers = time.monotonic_ns() - start
         observations = []
         for offset, data in frame_bytes(exchange):
@@ -277,6 +381,8 @@ class Handler(BaseHTTPRequestHandler):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--private-controls', action='store_true',
+                        help='allow verified private hosted tapes with the supported inline presentation event')
     parser.add_argument('--max-requests', type=int, choices=range(2, 17),
                         help='reject excess POSTs before reading or forwarding the request')
     parser.add_argument('--mode', choices=('record', 'replay'), required=True)
@@ -315,7 +421,8 @@ def main(argv=None):
             if args.mode == 'record':
                 source = 'local_responses' if session.local_upstream else 'chatgpt_responses'
             limit = {} if session.max_requests is None else {'max_requests': session.max_requests}
-            session.log('server_start', source=source, **identity, **limit)
+            private = {'private_controls': True} if session.private_controls else {}
+            session.log('server_start', source=source, **identity, **limit, **private)
             ready = {'base_url': f'http://127.0.0.1:{server.server_port}{private_path}',
                      **identity, 'cpu': args.cpu}
             temp = args.ready.with_name(args.ready.name + '.tmp')

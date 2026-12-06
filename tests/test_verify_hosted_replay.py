@@ -48,6 +48,13 @@ class HostedVerificationTests(unittest.TestCase):
         tape = {"exchanges": [tape_exchange(), tape_exchange(returned=None)]}
         result = hosted.model_evidence(tape, "gpt-example")
         self.assertEqual(result["returned_by_exchange"], ["gpt-example-2026", None])
+        self.assertEqual(result["response_model_headers_by_exchange"], [[], []])
+        exchange = tape_exchange(returned=None)
+        delta = b'data: {"type":"response.metadata","headers":{"OpenAI-Model":["gpt-snapshot"]}}\n\n'
+        exchange["frames"].insert(1, {"offset_ns": 2, "data": delta.decode()})
+        identity = hosted.model_evidence({"exchanges": [exchange]}, "gpt-example")
+        self.assertEqual(identity["returned_by_exchange"], [None])
+        self.assertEqual(identity["response_model_headers_by_exchange"], [["gpt-snapshot"]])
         with self.assertRaisesRegex(EvidenceError, "requested model"):
             hosted.model_evidence(tape, "gpt-other")
         for exchange in (tape_exchange(completed="gpt-different"), tape_exchange(returned="private text here")):
@@ -74,6 +81,55 @@ class HostedVerificationTests(unittest.TestCase):
                                                {"max_model_attempts_per_agent": configured},
                                                {"max_requests": relay}, calls)
 
+    def test_withheld_source_cannot_be_mistaken_for_publishable_archive(self):
+        recorded = manifest()
+        hashes = {**recorded["acquisition_sha256"], **dict.fromkeys(
+            ("scripts/replay_private_controls.py", "scripts/replay_private_screen.py", "scripts/replay_http_treatment.py"),
+            "0" * 64)}
+        private = {**recorded, "private_controls": True, "publication_status": "withheld", "acquisition_sha256": hashes}
+        with self.assertRaisesRegex(EvidenceError, "explicit private"):
+            hosted.check_hosted_manifest(private)
+        with self.assertRaisesRegex(EvidenceError, "explicit private"):
+            hosted.check_hosted_manifest(recorded, private_controls=True)
+        hosted.check_hosted_manifest(private, private_controls=True)
+
+    def test_withheld_control_must_match_the_actual_recorded_wire_frame(self):
+        event = {"type": "response.metadata", "metadata": {
+            "openai_chatgpt_moderation_metadata": {"presentation": "inline"}}}
+        wire = ("data: " + json.dumps(event) + "\n\n").encode()
+        tape = {"exchanges": [{"frames": [{"offset_ns": 10, "data": wire.decode()}]}]}
+        observation = {"target_ns": 10, "actual_ns": 15, "sha256": sha256(wire).hexdigest()}
+        rows = [{"type": "exchange", "frames": [observation]}]
+        hosted.check_control_frames(tape, rows)
+        from replay_private_controls import moderation_frame_digest
+        projected = {**observation, "wire_sha256": "2" * 64, "wire_bytes": len(wire) + 5,
+                     "private_moderation_sha256": moderation_frame_digest(wire)}
+        native = {"type": "exchange", "mode": "record", "frames": [projected]}
+        hosted.check_control_frames({**tape, "version": 2}, [native])
+        for change in ({"mode": "replay"}, {"frames": [{**projected, "private_moderation_sha256": "0" * 64}]}):
+            with self.assertRaises(EvidenceError):
+                hosted.check_control_frames({**tape, "version": 2}, [{**native, **change}])
+        for change in ({"wire_sha256": "0" * 64}, {"target_ns": 9}, {"sha256": "1" * 64}):
+            with self.subTest(change=change), self.assertRaisesRegex(EvidenceError, "original delivered frame"):
+                hosted.check_control_frames(tape, [{"type": "exchange", "frames": [{**observation, **change}]}])
+
+    def test_private_report_exports_only_aggregate_values(self):
+        data = Path(__file__).resolve().parents[1] / "docs/evidence/followup04-verification.json"
+        archived = json.loads(data.read_text())
+        sentinel = "PRIVATE-CONTROL-SENTINEL"
+        aud = {"runs": archived["runs"][:2], "model_identity": {"requested": "gpt-example", "private_data": sentinel},
+               "tape_version": 2, "archive_screening": {"counts": {"private_control_frames": 3}, "raw": sentinel},
+               "local_comparison": {"same_model_requests": 4, "same_tool_calls": 3}}
+        aud["runs"][0]["kernel"]["agents"][0]["example"] = sentinel
+        with patch.object(hosted, "_verify_hosted", return_value=aud):
+            report = hosted.verify_hosted("unused", private_controls=True)
+        self.assertEqual(report["tape_version"], 2)
+        self.assertEqual(report["archive_publication"], "withheld")
+        self.assertEqual(report["private_control_frames_in_tape"], 3)
+        serialized = json.dumps(report)
+        for forbidden in (sentinel, "call_id", "command_sha256", "server_pid", "prompt_sha256", "final_workspace"):
+            self.assertNotIn(forbidden, serialized)
+
     def test_two_real_stage_sources_are_bound_in_order(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "capture"
@@ -93,7 +149,7 @@ class HostedVerificationTests(unittest.TestCase):
                 folder.mkdir(parents=True)
                 (folder / "intervals.jsonl").write_text(json.dumps({"type": "server_start",
                     "source": "chatgpt_responses" if mode == "record" else "tape"}) + "\n")
-            def stage(directory, name, mode, workloads, tapes, *, authenticated_record):
+            def stage(directory, name, mode, workloads, tapes, *, authenticated_record, private_controls=False):
                 self.assertEqual(authenticated_record, mode == "record")
                 agent = {"model_to_tool": [{"shell_command_digest_checked": True}],
                          "local": {"started_ns": 20 if mode == "replay" else 1, "finished_ns": 10,

@@ -10,6 +10,8 @@ import json
 import re
 from contextlib import contextmanager
 
+from replay_http_treatment import read_treatment
+
 
 _UPSTREAM_HOST = "chatgpt.com"
 _UPSTREAM_PATH = "/backend-api/codex/responses"
@@ -59,7 +61,7 @@ def _upstream_headers(headers):
     return outbound
 
 
-def _model_frame(lines, blank, require_created=False):
+def _model_frame(lines, blank, require_created=False, hosted=False):
     """Discard account control events and keepalives before client delivery."""
     names = []
     data = []
@@ -71,7 +73,7 @@ def _model_frame(lines, blank, require_created=False):
         elif key == b"data":
             data.append(value.removeprefix(b" "))
     if not data:
-        return None
+        return None, False
     payload = b"\n".join(data)
     parsed = None
     if payload.strip() != b"[DONE]":
@@ -83,18 +85,30 @@ def _model_frame(lines, blank, require_created=False):
             raise UpstreamError("upstream_invalid_event")
         if isinstance(parsed.get("type"), str):
             names.append(parsed["type"])
-    if any(name.startswith(("codex.", "account.", "rate_limits.")) for name in names):
-        return None
+    kind = parsed.get("type") if isinstance(parsed, dict) else None
+    if isinstance(kind, str) and kind.startswith(("codex.", "account.", "rate_limits.")):
+        # Codex interprets the JSON type; an optional SSE "event" label must
+        # never cause a real response.metadata / completion / failure to vanish.
+        if hosted and (parsed.get("safety_buffering") or isinstance(parsed.get("metadata"), dict)
+                       and parsed["metadata"].get("type") == "safety_buffering"):
+            raise UpstreamError("upstream_unsupported_control_envelope")
+        return None, False
     if require_created and (not isinstance(parsed, dict) or parsed.get("type") != "response.created" or
                             not isinstance(parsed.get("response"), dict) or
                             any(name != "response.created" for name in names)):
         raise UpstreamError("upstream_unrecognized_sse")
+    terminal = kind if hosted and isinstance(kind, str) and kind in (
+        "response.completed", "response.failed", "response.incomplete", "response.cancelled", "error") else None
+    if terminal == "response.completed":
+        response = parsed.get("response")
+        if not isinstance(response, dict) or not isinstance(response.get("id"), str) or not response["id"]:
+            raise UpstreamError("upstream_invalid_completion")
     # Strip optional comments, IDs, or retry hints. The model event and data
     # fields, including multiline content, remain byte-for-byte intact.
-    return b"".join(line for line in lines if line.startswith((b"event:", b"data:"))) + blank
+    return b"".join(line for line in lines if line.startswith((b"event:", b"data:"))) + blank, terminal
 
 
-def _events(response, probe=False):
+def _events(response, probe=False, hosted=False):
     lines, length = [], 0
     pending = probe
     probe_bytes = 0
@@ -126,12 +140,16 @@ def _events(response, probe=False):
             lines.append(line)
             continue
         try:
-            frame = _model_frame(lines, line, require_created=pending)
+            frame, terminal = _model_frame(lines, line, require_created=pending, hosted=hosted)
         except UnicodeError:
             raise UpstreamError("upstream_invalid_event") from None
         if frame is not None:
             pending = False
             yield frame
+            if terminal == "response.completed":
+                return  # Native Codex resolves the request at the provider's completed event.
+            if terminal:
+                raise UpstreamError("upstream_terminal_failure")
         lines, length = [], 0
 
 
@@ -255,6 +273,8 @@ def _media_family(response):
 def _response_stream(connection, path, request_bytes, outbound, *, hosted=False, media_observation=None):
     try:
         try:
+            if hosted and media_observation is not None:
+                media_observation["post_attempted"] = True
             connection.request("POST", path, body=request_bytes, headers=outbound)
             response = connection.getresponse()
         except (OSError, ValueError, http.client.HTTPException) as error:
@@ -271,9 +291,18 @@ def _response_stream(connection, path, request_bytes, outbound, *, hosted=False,
             raise UpstreamError("upstream_response_compressed", response.status, family)
         if media_observation is not None:
             media_observation["upstream_media_family"] = family
+        if hosted:
+            try:
+                treatment = read_treatment(response)
+            except ValueError:
+                raise UpstreamError("upstream_unsupported_http_safety_treatment", response.status, family) from None
+            if treatment is not None:
+                if media_observation is None:
+                    raise UpstreamError("upstream_unsupported_http_safety_treatment", response.status, family)
+                media_observation["http_safety_treatment"] = treatment
         try:
             # Leave the body lazy: headers and each frame get distinct request-relative timestamps.
-            yield _events(response, probe=probe)
+            yield _events(response, probe=probe, hosted=hosted)
         except UpstreamError as error:
             error.media_family = family
             error.status = response.status

@@ -30,6 +30,24 @@ class ReplayToolDriftTests(unittest.TestCase):
                 changed["input"][index][key] = value
                 self.assertEqual(signature_differences(request_signature(changed), expected), [f"input[{index}]"])
 
+    def test_hosted_custom_result_ignores_only_native_wrapper_uuid(self):
+        patch = {"type": "custom_tool_call", "id": "ctc_recorded", "name": "apply_patch",
+                 "call_id": "call_fixture", "input": "public patch"}
+        result = {"type": "custom_tool_call_output", "call_id": "call_fixture",
+                  "output": [{"type": "input_text", "text": "Success. Updated intervals.py."}]}
+
+        def signature(n, *, hosted=True, call=patch, **overrides):
+            item = {**result, "id": f"ctco_06027775-b462-4fa2-a0ab-{n:012d}", **overrides}
+            return request_signature({"input": [call, item]}, hosted=hosted)
+
+        expected = signature(1)
+        self.assertEqual(expected, signature(2))
+        self.assertNotEqual(signature(1, hosted=False), signature(2, hosted=False))
+        for overrides in [{"call_id": "call_other"}, {"output": "Failed."}, {"id": "ctco_non_uuid"},
+                          {"type": "function_call_output"}, {"call": {**patch, "input": "different patch"}}]:
+            with self.subTest(overrides=overrides):
+                self.assertNotEqual(expected, signature(2, **overrides))
+
     def test_non_exec_tool_preserves_wrapper_looking_result(self):
         request = {"input": [
             {"type": "custom_tool_call", "name": "apply_patch", "call_id": "call_edit", "input": "fixture"},

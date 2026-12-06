@@ -317,6 +317,8 @@ def main():
                         help="use native Codex login with the local live-recording transport")
     parser.add_argument("--hosted-tool-scope", action="store_true",
                         help="use a fixture-scoped native tool filesystem for hosted record and replay")
+    parser.add_argument("--private-controls", action="store_true",
+                        help="require the native Codex version validated for private control replay")
     parser.add_argument("--task-timeout", type=float, default=180)
     parser.add_argument("--max-requests", type=int, default=16)
     parser.add_argument("--cpu", type=int)
@@ -329,6 +331,8 @@ def main():
     parser.add_argument("--queue-depths", action="store_true",
                         help="sample preferred and ordinary queue depths for an explicit real policy")
     args = parser.parse_args()
+    if args.private_controls and not args.hosted_tool_scope:
+        parser.error("private control replay requires hosted tool scope")
     if args.hosted_tool_scope and (not args.model_endpoints or len(args.workloads) != 1):
         parser.error("hosted tool scope requires one fixture and its explicit model endpoint")
     if args.model_endpoints:
@@ -367,6 +371,8 @@ def main():
     version = re.fullmatch(r"codex-cli ([0-9]+\.[0-9]+\.[0-9]+(?:[-+][\w.+-]+)?)", version_probe.stdout.strip())
     if version_probe.returncode or not version:
         parser.error("could not identify the installed Codex version")
+    if args.private_controls and version.group(1) != "0.169.0":
+        parser.error("private control replay requires Codex CLI 0.169.0")
     args.output.mkdir(parents=True, exist_ok=False)
     policy_info = {"observer_only": args.real_policy in (None, "off")}
     if args.real_policy is not None:

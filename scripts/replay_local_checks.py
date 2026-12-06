@@ -190,9 +190,9 @@ def _response_calls(exchange):
     return items or completed
 
 
-def bind_tape_tools(tape_path, summary):
+def bind_tape_tools(tape_path, summary, *, private_controls=False):
     """Join actual model outputs to later pre-tool hooks and the next client request (one-based)."""
-    tape = load_tape(tape_path)
+    tape = load_tape(tape_path, private_controls=private_controls)
     exchanges = tape['exchanges']
     require(tape['workload'] == summary['workload'] and len(exchanges) == summary['model_requests'],
             'model exchange count or workload differs from hooks')
