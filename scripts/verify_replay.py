@@ -88,6 +88,7 @@ def overlap_ns(spans):
 def verify_run(directory, name, mode, workloads, tapes, *, authenticated_record=None):
     from replay_fidelity import stream_report
     from replay_kernel_evidence import audit_replay_kernel
+    from verify_restricted_demo import lease_coverage
     from replay_local_checks import bind_tape_tools, local_agent
 
     trial = directory / name
@@ -138,11 +139,16 @@ def verify_run(directory, name, mode, workloads, tapes, *, authenticated_record=
     if len(agents) > 1:
         require(stream_overlap > 0, "independent agents did not overlap while using their recorded endpoints")
     kernel = audit_replay_kernel(traces, agents, identities)
+    coverage = lease_coverage(traces)
     return {"name": name, "mode": mode, "cpu": run["cpu"], "codex_version": run["codex_version"], "model": run["model"],
             "loader_sha256": loader, "workloads": results, "kernel": kernel,
             "concurrent_task_overlap_ns": overlap if len(agents) > 1 else None,
             "concurrent_stream_span_overlap_ns": stream_overlap if len(agents) > 1 else None,
-            "generic_wake_capture": {"complete": True, "omitted_enqueues": 0, "retained_pairs": policy["stats"]["runtime_wake"]},
+            "generic_wake_capture": {
+                "complete": coverage["complete"], "omitted_by_event_cap": policy["stats"]["runtime_budget_exhausted"],
+                "retained_pairs": policy["stats"]["runtime_wake"], "lease_coverage": coverage,
+                "unobserved_enqueue_count": 0 if coverage["complete"] else None,
+            },
             "runtime_max_events": only(traces, "attached").get("runtime_max_events", 2048),
             "wake_run_pairs": policy["stats"]["runtime_wake"],
             "preferred_admissions": policy["stats"]["policy_admissions"],

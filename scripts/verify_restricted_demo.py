@@ -65,7 +65,7 @@ def verify_kernel(scheduler, real_policy=None):
     return verify_real_accounting(scheduler, real_policy)
 
 
-def verify_markers(scheduler, targets, uid):
+def verify_markers(scheduler, targets, uid, *, replay_model_leases=False):
     watches, windows = {}, {}
     for row in (r for r in scheduler if r.get("type") == "runtime_marker"):
         pid, action = row.get("target_pid"), row.get("action")
@@ -100,13 +100,45 @@ def verify_markers(scheduler, targets, uid):
         pid = begin["target_pid"]
         require(last_end[pid] <= begin["published_ns"] <= begin["committed_ns"] <= end["published_ns"],
                 "overlapping controller windows for a target")
-        require(end["committed_ns"] <= begin["published_ns"] + LEASE_NS,
+        require(end["committed_ns"] <= begin["published_ns"] + LEASE_NS or
+                (replay_model_leases and begin.get("phase") == 1),
                 "phase outlived the BPF observation lease")
         last_end[pid] = end["committed_ns"]
     return windows
 
 
-def verify_pairs(scheduler, windows, stats, real_policy=None):
+def lease_coverage(scheduler):
+    """Describe lease time in authenticated controller windows; overlaps across agents count separately.
+
+    BEGIN publication and END commit are the outer bounds on actual map residency.
+    observed_ns denotes time inside the lease, not a count of observed events.
+    """
+    begins = {r["window_id"]: r for r in scheduler
+              if r["type"] == "runtime_marker" and r["action"] == "BEGIN"}
+    ends = {r["window_id"]: r for r in scheduler
+            if r["type"] == "runtime_marker" and r["action"] == "END"}
+    require(begins and begins.keys() == ends.keys(), "incomplete window markers in lease coverage")
+    windows = []
+    enqueues = Counter(r["window_id"] for r in scheduler if r["type"] == "runtime_trace" and r["kind"] == "enqueue")
+    for wid, begin in sorted(begins.items()):
+        end = ends[wid]
+        start_ns, end_ns = begin["published_ns"], end["committed_ns"]
+        deadline = start_ns + LEASE_NS
+        require(start_ns <= begin["committed_ns"] <= end["published_ns"] <= end_ns, "invalid lease window")
+        windows.append({"window_id": wid, "pid": begin["target_pid"], "phase": begin.get("phase"),
+                        "begin_ns": start_ns, "end_ns": end_ns, "deadline_ns": deadline,
+                        "hook_interval_ns": end["hook_entry_ns"] - begin["hook_entry_ns"],
+                        "closing_hook_entry_ns": end["hook_entry_ns"], "end_publication_ns": end["published_ns"],
+                        "unobserved_before_closing_hook_ns": max(0, end["hook_entry_ns"] - deadline),
+                        "unobserved_before_end_publication_ns": max(0, end["published_ns"] - deadline),
+                        "observed_ns": min(end_ns, deadline) - start_ns,
+                        "unobserved_ns": max(0, end_ns - deadline), "retained_enqueue_count": enqueues[wid]})
+    missing = sum(w["unobserved_ns"] for w in windows)
+    return {"complete": missing == 0, "lease_ns": LEASE_NS, "windows": windows,
+            "unobserved_ns": missing, "observed_ns": sum(w["observed_ns"] for w in windows)}
+
+
+def verify_pairs(scheduler, windows, stats, real_policy=None, *, replay_model_leases=False):
     traces = defaultdict(dict)
     admissions = defaultdict(list)
     for i, row in enumerate(scheduler):
@@ -141,6 +173,11 @@ def verify_pairs(scheduler, windows, stats, real_policy=None):
         begin, end = window["BEGIN"], window["END"]
         require(begin["published_ns"] <= enq["waking_ns"] < begin["published_ns"] + LEASE_NS and
                 enq["waking_ns"] <= enq["ts_ns"] <= run["ts_ns"], "invalid phase wake/run ordering")
+        if replay_model_leases:
+            # Enqueue emits after its in-kernel eligibility check. We cannot independently
+            # time that check if emission straddles expiry, so decline that pair.
+            require(enq["ts_ns"] < begin["published_ns"] + LEASE_NS,
+                    "replay enqueue record reaches or exceeds BPF observation lease")
         # The admission callback runs before the in-window trace is emitted. A
         # zero admission waking_ns can occur across a phase change. Off-window
         # enqueues and slice re-enqueues have no corresponding runtime pair.
@@ -534,7 +571,9 @@ def verify_records(scheduler, workers, agents, run, result):
         pid = event.get("pid")
         require(pid in targets and event.get("start_ticks") == targets[pid]["start_ticks"],
                 "preference event for an unregistered or stale process lifetime")
-    windows = verify_markers(scheduler, targets, uid)
+    replay_model_leases = (run.get("model_transport") == "local-responses-http" and real_policy == "refined"
+                           and type(run.get("record_model")) is bool)
+    windows = verify_markers(scheduler, targets, uid, replay_model_leases=replay_model_leases)
     paired, requests, summaries = set(), {}, []
     task_intervals = []
     for agent in agents:
@@ -560,12 +599,22 @@ def verify_records(scheduler, workers, agents, run, result):
     require(max(start for start, _ in task_intervals) < min(end for _, end in task_intervals),
             "agent tasks did not overlap in wall-clock execution")
     require(len(paired) == 2 * len(windows), "controller phase window lacks hook provenance")
-    by_window, races = verify_pairs(scheduler, windows, stats, real_policy)
+    if replay_model_leases:
+        for window in windows.values():
+            if window["END"]["committed_ns"] > window["BEGIN"]["published_ns"] + LEASE_NS:
+                require(window["phase"] == "model" and window["open_hook"]["event"] == "PreModelRequest" and
+                        window["close_hook"]["event"] == "PostModelRequest",
+                        "expired replay observation window is not a matched model request")
+    by_window, races = verify_pairs(scheduler, windows, stats, real_policy, replay_model_leases=replay_model_leases)
     observed_targets = {pair["enqueue"]["pid"] for pairs in by_window.values() for pair in pairs}
     require(observed_targets == set(targets), "missing live wakes for one or more coding agents")
     analysis = analyze(windows, by_window, requests)
-    return {"ok": True, "synthetic": False, "observation_complete": True,
-            "observation_scope": "complete retained wake/running pairs within published phase windows; not an uninterrupted agent or descendant trace",
+    coverage = lease_coverage(scheduler) if replay_model_leases else None
+    complete = coverage is None or coverage["complete"]
+    scope = ("complete retained wake/running pairs within published phase windows; not an uninterrupted agent or descendant trace"
+             if complete else "model-window wake observations end at the BPF lease deadline; subsequent wakes are unobserved")
+    return {"ok": True, "synthetic": False, "observation_complete": complete, "observation_scope": scope,
+            **({"lease_coverage": coverage} if coverage is not None else {}),
             "real_response_wakeup_identified": False, "real_boosts_applied": stats.get("policy_admissions", 0) > 0,
             "speedup_claim": False, **({"real_policy": real_policy} if real_policy is not None else {}),
             "uid": uid, "cpu": cpu, "agent_count": len(agents), "agents": summaries,

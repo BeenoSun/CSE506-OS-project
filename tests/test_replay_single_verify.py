@@ -57,5 +57,55 @@ class ReplayPopulationTests(unittest.TestCase):
             verifier.verify_records(*records)
 
 
+class ReplayLeaseTests(unittest.TestCase):
+    def markers(self):
+        pid = 15
+        identity = {"type": "runtime_marker", "result": "OK", "boosted": False, "target_pid": pid,
+                    "start_ticks": 8, "sender_pid": 52}
+        root = {**identity, "action": "WATCH", "sender_uid": 0}
+        history = {**identity, "sender_uid": 1000, "request_key": "b" * 64, "window_id": 1}
+        opened = {**history, "action": "BEGIN", "phase": 1, "hook_entry_ns": 9,
+                  "published_ns": 15, "committed_ns": 19}
+        deadline = opened["published_ns"] + verifier.LEASE_NS
+        closed = {**history, "action": "END", "hook_entry_ns": deadline + 50,
+                  "published_ns": deadline + 56, "committed_ns": deadline + 61}
+        return [root, opened, closed], {pid: {"start_ticks": 8}}, deadline
+
+    def test_late_model_close_reports_hook_and_kernel_coverage_separately(self):
+        markers, targets, deadline = self.markers()
+        verifier.verify_markers(markers, targets, 1000, replay_model_leases=True)
+        report = verifier.lease_coverage(markers)
+        self.assertFalse(report["complete"])
+        self.assertEqual(report["observed_ns"], verifier.LEASE_NS)
+        self.assertEqual(report["unobserved_ns"], 61)
+        window, = report["windows"]
+        self.assertEqual((window["deadline_ns"], window["unobserved_before_closing_hook_ns"],
+                          window["unobserved_before_end_publication_ns"]), (deadline, 50, 56))
+        self.assertEqual(window["hook_interval_ns"], verifier.LEASE_NS + 56)
+        with self.assertRaisesRegex(verifier.EvidenceError, "outlived"):
+            verifier.verify_markers(markers, targets, 1000)
+        for phase in (2, 3, 4):
+            markers[1]["phase"] = phase
+            with self.assertRaisesRegex(verifier.EvidenceError, "outlived"):
+                verifier.verify_markers(markers, targets, 1000, replay_model_leases=True)
+
+    def test_enqueue_and_wake_must_precede_deadline_while_running_can_follow(self):
+        markers, targets, deadline = self.markers()
+        windows = verifier.verify_markers(markers, targets, 1000, replay_model_leases=True)
+        record = {"type": "runtime_trace", "window_id": 1, "seq": 1, "pid": 15, "tid": 16,
+                  "waking_ns": deadline - 2, "waker_pid": 42, "waker_tid": 42, "boosted": False, "enq_flags": 1}
+        enq = {**record, "kind": "enqueue", "ts_ns": deadline - 1}
+        run = {**record, "kind": "running", "ts_ns": deadline + 3}
+        stats = {"runtime_wake": 1, "runtime_running": 1}
+        pairs, _ = verifier.verify_pairs([enq, run], windows, stats, replay_model_leases=True)
+        self.assertEqual(len(pairs[1]), 1)
+        enq["ts_ns"] = deadline
+        with self.assertRaisesRegex(verifier.EvidenceError, "lease"):
+            verifier.verify_pairs([enq, run], windows, stats, replay_model_leases=True)
+        run["waking_ns"] = enq["waking_ns"] = deadline
+        with self.assertRaisesRegex(verifier.EvidenceError, "ordering"):
+            verifier.verify_pairs([enq, run], windows, stats, replay_model_leases=True)
+
+
 if __name__ == "__main__":
     unittest.main()
