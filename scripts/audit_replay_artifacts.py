@@ -115,8 +115,10 @@ def inspect_tape(path, findings, counts, *, private_controls=False):
             envelope = event.get("response")
             if private_controls and tape["version"] == 2 and exchange["request"].get("normalization") == PUBLIC_API_SIGNATURE:
                 items = envelope.get("output", []) if isinstance(envelope, dict) else [event.get("item")]
-                if any(isinstance(item, dict) and item.get("type") == "message" and item.get("role") == "assistant"
-                       and item.get("metadata") for item in items):
+                annotated_kinds = {item["type"] for item in items if isinstance(item, dict) and item.get("metadata")}
+                if annotated_kinds:
+                    counts["private_item_metadata_frames"] += 1
+                if "message" in annotated_kinds:
                     counts["private_message_metadata_frames"] += 1
             for container in (event, envelope):
                 if isinstance(container, dict) and "headers" in container:
@@ -258,6 +260,7 @@ def audit_private_hosted_archive(directory):
                        "requests": sum(t["requests"] for t in tapes), "frames": sum(t["frames"] for t in tapes),
                        "response_bytes": sum(t["response_bytes"] for t in tapes),
                        "private_control_frames": full["counts"].get("private_control_frames", 0),
+                       "private_item_metadata_frames": full["counts"].get("private_item_metadata_frames", 0),
                        "private_message_metadata_frames": full["counts"].get("private_message_metadata_frames", 0)}}
 
 

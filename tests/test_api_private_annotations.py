@@ -20,6 +20,37 @@ def event_sequence(metadata):
 
 
 class PrivateMessageAnnotations(unittest.TestCase):
+    def test_direct_telemetry_roundtrips_on_native_calls_and_reasoning(self):
+        telemetry = {"content_token_count": 3, "create_time": 1.25}
+        for item in ({"type": "function_call", "arguments": '{"cmd":"pwd"}', "call_id": "call_1",
+                      "name": "exec_command", "namespace": "functions"},
+                     {"type": "custom_tool_call", "input": "fixture", "call_id": "call_2", "name": "patch"},
+                     {"type": "reasoning", "summary": [], "encrypted_content": None}):
+            events = event_sequence(telemetry)
+            for event in events:
+                candidate = {**item, "metadata": telemetry}
+                if "item" in event:
+                    event["item"] = candidate
+                else:
+                    event["response"]["output"] = [candidate]
+                with self.subTest(kind=item["type"], event=event["type"]):
+                    self.assertEqual(validate_public_api_event(event, private_controls=True), 1)
+                    with self.assertRaises(TapeError):
+                        validate_public_api_event(event)
+                    for unknown, issue in (({"measurement": 1}, "unreviewed_item_annotation"),
+                                           ({"action_review": "pass"}, "potential_intervention")):
+                        candidate["metadata"] = unknown
+                        with self.assertRaises(TapeError) as failure:
+                            validate_public_api_event(event, private_controls=True, archive=True)
+                        shape = failure.exception.api_schema_shape
+                        self.assertEqual((shape['item_type'], shape['check']), (item['type'], issue))
+                        self.assertTrue(safe_api_schema_shape(shape, reason=str(failure.exception)))
+                    candidate["metadata"] = telemetry
+            wire = [(n * 10, ("data: " + json.dumps(e) + "\n\n").encode()) for n, e in enumerate(events, 1)]
+            exchange = make_exchange(request_signature({"input": "fixture"}, public_api=True), wire,
+                                     private_controls=True)
+            self.assertEqual(list(frame_bytes(exchange)), wire)
+
     def test_known_and_unreviewed_data_have_distinct_private_dispositions(self):
         for meta, visibility in [
                 ({"content_token_count": 13, "create_time": 1.5,

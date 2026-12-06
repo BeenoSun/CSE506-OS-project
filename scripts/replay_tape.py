@@ -9,7 +9,7 @@ import shlex
 import tempfile
 
 from restricted_workloads import WORKLOAD_NAMES
-from replay_api_annotations import ARCHIVE_ONLY, private_message_metadata_level
+from replay_api_annotations import ARCHIVE_ONLY, TYPED_ANNOTATION_ITEMS, private_item_metadata_level
 from replay_http_treatment import private_treatment, validate_treatment
 from replay_private_controls import (MODERATION, is_archivable_control_event, is_private_control_event,
                                      private_archive_rejection, private_tape_location)
@@ -186,7 +186,8 @@ API_SHAPE_CHECKS = {
     'public API response refused': {'event': {'refusal'}, 'part': {'refusal'}},
     'unsupported public API output item': {'response': {'field_value'},
         'item': {'item_kind', 'unexpected_fields', 'field_value', 'object_type'},
-        'item_metadata': {'potential_intervention', 'sensitive_or_private_data', 'unbounded_or_ambiguous'}},
+        'item_metadata': {'potential_intervention', 'sensitive_or_private_data', 'unbounded_or_ambiguous',
+                          'unreviewed_item_annotation'}},
     'unsupported public API content part': {'item': {'field_value'},
         'part': {'part_kind', 'unexpected_fields', 'field_value', 'object_type'}},
     'unsupported raw reasoning content': {'part': {'private_reasoning'}, 'event': {'private_reasoning'}},
@@ -240,7 +241,7 @@ def safe_api_schema_shape(value, *, reason=None):
         return False
     if value['layer'] == 'response' and value['event'] not in API_LIFECYCLE:
         return False
-    if value['layer'] == 'item_metadata' and value['item_type'] != 'message':
+    if value['layer'] == 'item_metadata' and value['item_type'] not in TYPED_ANNOTATION_ITEMS:
         return False
     routes = API_SHAPE_CHECKS.values() if reason is None else (API_SHAPE_CHECKS.get(reason, {}),)
     return (any(value['check'] in route.get(value['layer'], ()) for route in routes)
@@ -339,9 +340,20 @@ def _api_item(item, event, private_controls, archive):
     if item.get('async') is not None and item['async'] is not False:
         malformed.add('async')
     generic = item.get('metadata')
-    if generic not in (None, {}) and not (private_controls and kind == 'message'
-                                          and item.get('role') == 'assistant' and isinstance(generic, dict)):
-        malformed.add('metadata')
+    if generic not in (None, {}):
+        if not private_controls or kind not in TYPED_ANNOTATION_ITEMS or not isinstance(generic, dict):
+            malformed.add('metadata')
+        elif kind == 'message' and item.get('role') != 'assistant':
+            malformed.add('role')
+        elif kind in ('function_call', 'custom_tool_call'):
+            # The native typed variants require these fields even on an added
+            # event. Streaming arguments/input may initially be empty.
+            malformed.update(k for k in ('name', 'call_id') if not isinstance(item.get(k), str) or not item[k])
+            payload = 'arguments' if kind == 'function_call' else 'input'
+            if not isinstance(item.get(payload), str):
+                malformed.add(payload)
+        elif kind == 'reasoning' and not isinstance(item.get('summary'), list):
+            malformed.add('summary')
     metadata = item.get(ITEM_METADATA)
     if metadata is not None:
         if (not isinstance(metadata, dict) or metadata.keys() - {'turn_id', 'content_token_count', 'create_time'}
@@ -373,7 +385,7 @@ def _api_item(item, event, private_controls, archive):
                 _api_part(part, 'text' if legacy_text else expected, event, kind)
     if not generic:
         return 0
-    disposition, issue = private_message_metadata_level(generic)
+    disposition, issue = private_item_metadata_level(kind, generic)
     if issue:
         raise _schema_error('unsupported public API output item', event, 'item_metadata', generic,
                             generic.keys(), check=issue, item=kind)
@@ -489,11 +501,11 @@ def _reasoning_marker(value):
     return REASONING_MARKER + hashlib.sha256(value.encode()).hexdigest()
 
 
-def _public_objects(value, *, strip_item_metadata=True, partial_arguments=False, preserve_message_metadata=False):
+def _public_objects(value, *, strip_item_metadata=True, partial_arguments=False, preserve_typed_metadata=False):
     """Copy only transformed JSON branches. A completed event can repeat its earlier items."""
     if isinstance(value, list):
         return [_public_objects(child, strip_item_metadata=strip_item_metadata, partial_arguments=partial_arguments,
-                                preserve_message_metadata=preserve_message_metadata)
+                                preserve_typed_metadata=preserve_typed_metadata)
                 for child in value]
     if not isinstance(value, dict):
         return value
@@ -506,7 +518,8 @@ def _public_objects(value, *, strip_item_metadata=True, partial_arguments=False,
             raise TapeError('unsupported raw reasoning content')
     result = {}
     for key, child in value.items():
-        if preserve_message_metadata and key == 'metadata' and value.get('type') == 'message':
+        if (preserve_typed_metadata and key == 'metadata' and isinstance(value.get('type'), str)
+                and value['type'] in TYPED_ANNOTATION_ITEMS):
             result[key] = child
         elif key in OPAQUE_REASONING_FIELDS:
             result[key] = _reasoning_marker(child)
@@ -524,7 +537,7 @@ def _public_objects(value, *, strip_item_metadata=True, partial_arguments=False,
             result[key] = {}
         else:
             result[key] = _public_objects(child, strip_item_metadata=strip_item_metadata, partial_arguments=partial_arguments,
-                                          preserve_message_metadata=preserve_message_metadata)
+                                          preserve_typed_metadata=preserve_typed_metadata)
     return result
 
 
@@ -578,7 +591,7 @@ def _public_event(event, *, public_api=False):
         raise TapeError('unsupported streamed private response field')
     control = _public_control(event)
     output = _public_objects(event, partial_arguments=public_api and kind == 'response.output_item.added',
-                             preserve_message_metadata=public_api)
+                             preserve_typed_metadata=public_api)
     if 'headers' in output:
         output['headers'] = public_model_headers(output['headers'])
     if kind in ('response.metadata', 'response.headers'):

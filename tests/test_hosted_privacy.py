@@ -198,12 +198,20 @@ class HostedPrivacyTests(unittest.TestCase):
             with self.assertRaises(TapeError):
                 load_tape(tape, private_controls=True)
 
-    def test_private_api_message_annotations_are_counted_once_per_frame(self):
+    def test_private_api_item_annotations_are_counted_once_per_frame(self):
         signature = request_signature({"input": "public fixture"}, public_api=True)
-        item = {"type": "message", "role": "assistant", "content": [], "metadata": {"content_token_count": 7}}
-        parts = [self.start, frame("response.output_item.added", item=item),
-                 frame("response.output_item.done", item={**item, "metadata": {}}),
-                 frame("response.completed", response={"id": "resp_fixture", "output": [item, item]})]
+        metadata = {"content_token_count": 7}
+        message = {"type": "message", "role": "assistant", "content": [], "metadata": metadata}
+        function = {"type": "function_call", "name": "exec_command", "call_id": "call_test",
+                    "arguments": '{"cmd":"pwd"}', "metadata": metadata}
+        custom = {"type": "custom_tool_call", "name": "apply_patch", "call_id": "patch_test",
+                  "input": "fixture", "metadata": metadata}
+        reasoning = {"type": "reasoning", "id": "rs_test", "summary": [], "metadata": metadata}
+        parts = [self.start, frame("response.output_item.added", item=message),
+                 frame("response.output_item.done", item={**message, "metadata": {}}),
+                 frame("response.output_item.done", item=function), frame("response.output_item.done", item=custom),
+                 frame("response.output_item.done", item=reasoning),
+                 frame("response.completed", response={"id": "resp_fixture", "output": [message, function, reasoning]})]
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "tapes").mkdir(mode=0o700)
@@ -213,6 +221,7 @@ class HostedPrivacyTests(unittest.TestCase):
             result = audit_private_hosted_archive(root)
             self.assertTrue(result["ok"])
             self.assertEqual(result["counts"]["private_message_metadata_frames"], 2)
+            self.assertEqual(result["counts"]["private_item_metadata_frames"], 5)
             self.assertEqual(result["counts"]["private_control_frames"], 0)
             self.assertNotIn("content_token_count", json.dumps(result))
             self.assertFalse(audit_archive(root)["ok"])

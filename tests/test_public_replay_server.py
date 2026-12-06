@@ -15,7 +15,7 @@ from unittest.mock import Mock, patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import replay_server
-from replay_private_controls import message_metadata_frame_digest
+from replay_private_controls import item_metadata_frame_digest
 from replay_tape import validate_public_api_event
 
 
@@ -457,13 +457,13 @@ class PublicReplayServerTests(unittest.TestCase):
         rows = [json.loads(line) for line in (self.root / "replay.jsonl").read_text().splitlines()]
         self.assertNotIn("api_budget", rows[-1])
 
-    def private_message_exchange(self, metadata):
-        message = {"type": "message", "id": "msg_fixture", "role": "assistant",
-                   "content": [], "metadata": metadata}
+    def private_annotation_exchange(self, annotation, output_item=None):
+        annotated = {**(output_item or {"type": "message", "id": "msg_fixture", "role": "assistant",
+                                        "content": []}), "metadata": annotation}
         item = b"data: " + json.dumps({"type": "response.output_item.added", "output_index": 0,
-                                        "item": message}).encode() + b"\n\n"
+                                        "item": annotated}).encode() + b"\n\n"
         response = {"id": "resp_private_fixture", "status": "in_progress"}
-        complete = event("response.completed", {**response, "status": "completed", "output": [message],
+        complete = event("response.completed", {**response, "status": "completed", "output": [annotated],
                                                 "instructions": "synthetic fixture echo", **receipt()})
         source = event("response.created", response) + item + complete
         sock = Mock()
@@ -479,12 +479,12 @@ class PublicReplayServerTests(unittest.TestCase):
         return recorded, live, item, complete
 
     def test_message_accounting_metadata_round_trips_on_private_replay_only(self):
-        recorded, live, item, complete = self.private_message_exchange({"content_token_count": 7, "create_time": 1.5})
+        recorded, live, item, complete = self.private_annotation_exchange({"content_token_count": 7, "create_time": 1.5})
         self.assertTrue(recorded.finish(), self.journal_rows())
         self.assertIn(item, live.wfile.getvalue())
         rows = self.journal_rows()[0]["frames"]
         self.assertNotIn("private_message_metadata_sha256", rows[1])
-        self.assertEqual(rows[2]["private_message_metadata_sha256"], message_metadata_frame_digest(complete))
+        self.assertEqual(rows[2]["private_message_metadata_sha256"], item_metadata_frame_digest(complete))
         args = self.args(mode="replay", public_api=False, api_model=None, api_budget_ledger_fd=None)
         with self.assertRaises(replay_server.TapeError):
             replay_server.Session(SimpleNamespace(**{**vars(args), "private_controls": False}), self.log)
@@ -498,7 +498,7 @@ class PublicReplayServerTests(unittest.TestCase):
         self.assertNotIn("create_time", self.ledger.read_text())
 
     def test_message_control_blocks_delivery_and_tape_creation(self):
-        recorded, live, item, _ = self.private_message_exchange({"guardian": {"requires_review": True}})
+        recorded, live, item, _ = self.private_annotation_exchange({"guardian": {"requires_review": True}})
         self.assertFalse(recorded.finish())
         self.assertIn(b"response.created", live.wfile.getvalue())
         self.assertNotIn(item, live.wfile.getvalue())
@@ -506,6 +506,21 @@ class PublicReplayServerTests(unittest.TestCase):
         self.assertFalse(recorded.path.exists())
         self.assertEqual(self.journal_rows()[0]["error_type"], "TapeError")
         self.assertEqual(self.journal_rows()[-1]["api_budget"]["unsettled_attempts"], 1)
+
+    def test_function_annotation_is_bound_to_the_original_native_action(self):
+        call = {"type": "function_call", "id": "fc_fixture", "name": "exec_command", "call_id": "call_fixture",
+                "arguments": '{"cmd":"pwd"}'}
+        recorded, live, item, complete = self.private_annotation_exchange({"content_token_count": 5}, call)
+        self.assertTrue(recorded.finish(), self.journal_rows())
+        self.assertIn(item, live.wfile.getvalue())
+        digest = self.journal_rows()[0]["frames"][-1]["private_message_metadata_sha256"]
+        self.assertEqual(digest, item_metadata_frame_digest(complete))
+        self.assertNotEqual(digest, item_metadata_frame_digest(complete.replace(b"pwd", b"uname")))
+        self.assertNotIn("call_fixture", self.journal.read_text())
+        args = self.args(mode="replay", public_api=False, api_model=None, api_budget_ledger_fd=None)
+        replayed = replay_server.Session(args, self.log)
+        self.assertIn(item, self.post(replayed).wfile.getvalue())
+        self.assertTrue(replayed.finish())
 
 
 if __name__ == "__main__":

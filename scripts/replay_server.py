@@ -530,9 +530,9 @@ class Handler(BaseHTTPRequestHandler):
                     if native_control is not None:
                         row["private_moderation_sha256"] = native_control
                 if session.public_api:
-                    from replay_private_controls import message_metadata_frame_digest
-                    native_metadata = message_metadata_frame_digest(wire_data)
-                    if native_metadata != message_metadata_frame_digest(public_data):
+                    from replay_private_controls import item_metadata_frame_digest
+                    native_metadata = item_metadata_frame_digest(wire_data)
+                    if native_metadata != item_metadata_frame_digest(public_data):
                         raise TapeError("private message metadata projection mismatch")
                     if native_metadata is not None:
                         row["private_message_metadata_sha256"] = native_metadata

@@ -1,9 +1,9 @@
-"""Private disposition for generic metadata on a native assistant message.
+"""Private disposition for generic metadata on native Responses output items.
 
-Codex 0.169.0 deserializes the message as a typed ResponseItem with no generic
-metadata member. Provider event controls and the separate native passthrough
-member take different paths. A new annotation can therefore be captured
-intact for offline study, without authorizing a replay of its contents.
+Codex 0.169.0 decodes these four ResponseItem variants without a generic
+metadata member. Their action arguments and the provider's event controls
+take different paths. Only assistant messages may quarantine unreviewed
+data. An action or reasoning item must carry reviewed telemetry.
 """
 import json
 import re
@@ -13,6 +13,7 @@ from replay_private_screen import private_moderation_payload_storable
 
 ELIGIBLE = 1
 ARCHIVE_ONLY = 2
+TYPED_ANNOTATION_ITEMS = frozenset(('message', 'function_call', 'custom_tool_call', 'reasoning'))
 
 # Intervention or action semantics are outside the annotation channel.
 # Also refuse control-like members whose name would be changed by sanitizing.
@@ -57,7 +58,7 @@ def _data_issue(value, depth=0):
     return None
 
 
-def private_message_metadata_level(metadata):
+def private_item_metadata_level(kind, metadata):
     """Return a private disposition or a fixed reason for stopping before native delivery."""
     try:
         size = len(json.dumps(metadata, ensure_ascii=False, separators=(',', ':'), allow_nan=False).encode())
@@ -80,5 +81,7 @@ def private_message_metadata_level(metadata):
             continue
         if name == 'turn_id' and (value is None or isinstance(value, str) and TURN_ID.fullmatch(value)):
             continue
-        return ARCHIVE_ONLY, None
+        if kind == 'message':
+            return ARCHIVE_ONLY, None
+        return None, 'unreviewed_item_annotation'
     return ELIGIBLE, None

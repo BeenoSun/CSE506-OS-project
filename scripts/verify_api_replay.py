@@ -94,6 +94,7 @@ class Batch:
     journals: dict
     private_frames: int
     message_metadata_frames: int = 0
+    item_metadata_frames: int = 0
 
 
 def read_batch(directory, imported):
@@ -109,7 +110,9 @@ def read_batch(directory, imported):
             'unexpected acquisition contents')
     audit = audit_private_hosted_archive(directory)
     require(audit['ok'] and audit['counts']['tapes'] == 1, 'private archive failed confidentiality or integrity review')
-    if audit['counts'].get('private_message_metadata_frames'):
+    message_frames = audit['counts'].get('private_message_metadata_frames', 0)
+    item_frames = audit['counts'].get('private_item_metadata_frames', message_frames)
+    if item_frames:
         require('scripts/replay_api_annotations.py' in manifest['acquisition_sha256'],
                 'annotated tape lacks a recorded metadata classifier source')
     require({p.name for p in (directory / 'streams').iterdir()} == names, 'unexpected stream directory')
@@ -149,7 +152,7 @@ def read_batch(directory, imported):
         reports[mode], journals[mode] = trial, journal
     require(path.read_bytes() == raw, 'batch manifest changed during verification')
     return Batch(manifest, sha256(raw).hexdigest(), tape, reports, journals, audit['counts']['private_control_frames'],
-                 audit['counts'].get('private_message_metadata_frames', 0))
+                 message_frames, item_frames)
 
 
 def trial_counts(trial):
@@ -195,6 +198,7 @@ def compare_pair(original, replay, same_batch):
             'matching_tool_outcomes': local['same_cli_tool_outcomes'], 'matching_final_files': True,
             'private_control_frames_in_tape': original.private_frames,
             'private_message_metadata_frames_in_tape': original.message_metadata_frames,
+            'private_item_metadata_frames_in_tape': original.item_metadata_frames,
             'first_frame_abs_delay_change_ns': timing_stats([abs(x['first_delay_change_ns']) for x in clocks]),
             'last_frame_abs_delay_change_ns': timing_stats([abs(x['last_delay_change_ns']) for x in clocks]),
             'runs': [trial_counts(first), trial_counts(second)]}
@@ -210,6 +214,7 @@ def verify_api_recording(directory):
     return {'ok': True, 'record_only': True, 'response_source': API_SOURCE, 'api_origin': API_ORIGIN,
             'archive_publication': 'withheld', 'api_usage': usage,
             'private_message_metadata_frames_in_tape': batch.message_metadata_frames,
+            'private_item_metadata_frames_in_tape': batch.item_metadata_frames,
             'runs': [trial_counts(batch.stages['record'])]}
 
 

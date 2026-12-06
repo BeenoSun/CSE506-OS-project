@@ -77,8 +77,10 @@ def moderation_frame_digest(frame):
     return hashlib.sha256(encoded).hexdigest()
 
 
-def message_metadata_frame_digest(frame):
-    """Bind private message annotations and their output positions across envelope projection."""
+def item_metadata_frame_digest(frame):
+    """Bind private typed-item annotations to output positions and their original actions."""
+    from replay_api_annotations import TYPED_ANNOTATION_ITEMS
+
     data = b'\n'.join(line[5:].lstrip(b' ') for line in frame.splitlines() if line.startswith(b'data:'))
     if not data or data == b'[DONE]':
         return None
@@ -88,13 +90,27 @@ def message_metadata_frame_digest(frame):
     else:
         response = event.get('response')
         items = enumerate(response.get('output') or []) if isinstance(response, dict) else ()
-    values = [[index, item['metadata']] for index, item in items
-              if isinstance(item, dict) and item.get('type') == 'message' and item.get('role') == 'assistant'
-              and isinstance(item.get('metadata'), dict) and item['metadata']]
+    values = []
+    for index, item in items:
+        if not isinstance(item, dict) or item.get('type') not in TYPED_ANNOTATION_ITEMS:
+            continue
+        metadata = item.get('metadata')
+        if not isinstance(metadata, dict) or not metadata:
+            continue
+        if item['type'] == 'message':
+            if item.get('role') == 'assistant':
+                values.append([index, metadata])  # Preserve the digest of earlier message-only recordings.
+        else:
+            identity = {key: item[key] for key in ('type', 'id', 'call_id', 'name', 'namespace', 'arguments', 'input')
+                        if key in item}
+            values.append([index, identity, metadata])
     if not values:
         return None
     encoded = json.dumps(values, sort_keys=True, ensure_ascii=False, separators=(',', ':'), allow_nan=False).encode()
     return hashlib.sha256(encoded).hexdigest()
+
+
+message_metadata_frame_digest = item_metadata_frame_digest
 
 
 def private_tape_location(path, *, reading):

@@ -42,6 +42,35 @@ def capture(mode, starts):
 
 
 class ReplayFidelityTests(unittest.TestCase):
+    def test_projected_function_annotation_is_bound_to_the_executable_call_and_position(self):
+        from replay_private_controls import item_metadata_frame_digest
+
+        tape, rows = capture('record', [1_000])
+        tape.update(version=2, visibility='private_provider_controls')
+        rows[0]['source'] = 'openai_responses_api'
+        call = {'type': 'function_call', 'id': 'item1', 'call_id': 'call1', 'name': 'exec_command',
+                'arguments': '{"cmd":"pwd"}', 'metadata': {'content_token_count': 8}}
+
+        def payload(items):
+            event = {'type': 'response.completed', 'response': {'output': items}}
+            return ('data: ' + json.dumps(event) + '\n\n').encode()
+
+        saved = payload([call])
+        observed = rows[1]['frames'][0]
+        observed.update(sha256=digest(saved), wire_sha256=digest(b'live with projected echo'), wire_bytes=len(saved) + 50,
+                        private_message_metadata_sha256=item_metadata_frame_digest(saved))
+        tape['exchanges'][0]['frames'][0]['data'] = saved.decode()
+        self.assertEqual(verify_stream(tape, rows, 'record', private_controls=True)['projected_frame_count'], 1)
+        for change in ({'id': 'another'}, {'call_id': 'another'}, {'name': 'other_tool'},
+                       {'arguments': '{"cmd":"ls"}'}, {'namespace': 'other'}, {'metadata': {'content_token_count': 7}},
+                       'output_index'):
+            items = [{'type': 'message'}, call] if change == 'output_index' else [{**call, **change}]
+            modified = payload(items)
+            tape['exchanges'][0]['frames'][0]['data'] = modified.decode()
+            observed['sha256'] = digest(modified)
+            with self.subTest(change=change), self.assertRaisesRegex(EvidenceError, 'annotation'):
+                verify_stream(tape, rows, 'record', private_controls=True)
+
     def test_projected_public_api_carrier_binds_its_private_message_metadata(self):
         from replay_private_controls import message_metadata_frame_digest
 
