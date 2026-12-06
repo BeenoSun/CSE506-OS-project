@@ -14,7 +14,7 @@ from test_signal_timing import paired_evidence
 class PolicySignalSourceTests(unittest.TestCase):
     def test_publications_are_checked_even_before_a_label_is_reused(self):
         rows = paired_evidence()
-        rows[0].update(real_policy='off', classify_wakes=True)
+        rows[0].update(real_policy='refined', classify_wakes=True)
         publication = {'type': 'wake_class_publication', 'stack_id': 4, 'class_id': 2,
                        'first_seq': 8, 'update_begin_ns': 114, 'update_end_ns': 115}
         summary = {'type': 'wake_classifier_summary', 'tcp_stacks': 0, 'exit_pipe_stacks': 1,
@@ -62,6 +62,20 @@ class PolicySignalSourceTests(unittest.TestCase):
             manifest.write_text(json.dumps(recorded))
             with self.assertRaises(ValueError):
                 timing.recorded_signal_sources(trial)
+
+    def test_queue_sampling_requires_its_recorded_source_in_every_comparison_mode(self):
+        previous = ROOT / 'docs/evidence/followup01-online'
+        recorded = json.loads((previous / 'source-sha256.json').read_text())
+        for mode in ('off', 'process', 'refined'):
+            attached = {'type': 'attached', 'real_policy': mode, 'classify_wakes': True, 'queue_depths': True}
+            with self.subTest(mode=mode), self.assertRaisesRegex(ValueError, 'runtime source digests'):
+                timing.verify_signal_source(previous, [attached], [])
+        with tempfile.TemporaryDirectory() as tmp:
+            trial = Path(tmp)
+            recorded['src/queue_depths.h'] = 'a' * 64
+            (trial / 'source-sha256.json').write_text(json.dumps(recorded))
+            self.assertEqual(timing.recorded_signal_sources(trial, queue_depths=True)['src/queue_depths.h'],
+                             recorded['src/queue_depths.h'])
 
 
 if __name__ == '__main__':

@@ -39,6 +39,8 @@ class RuntimeProtocolTests(unittest.TestCase):
         cls.lib.opener_matches.argtypes = [ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint64]
         cls.lib.policy_generation.restype = ctypes.c_uint64
         cls.lib.trace_generation.restype = cls.lib.last_epoch.restype = ctypes.c_uint64
+        cls.lib.epoch_published_ns.argtypes = [ctypes.c_uint64]
+        cls.lib.epoch_published_ns.restype = ctypes.c_uint64
         cls.lib.cold_epoch_for.argtypes = [ctypes.c_uint64, ctypes.c_uint32, ctypes.c_uint64,
                                           ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint64]
         cls.lib.fail_next.argtypes = [ctypes.c_int, ctypes.c_int]
@@ -154,7 +156,9 @@ class RuntimeProtocolTests(unittest.TestCase):
             accepted("POLICY", model_key, pre_model, "pre_model")
             self.assertEqual(self.lib.policy_generation(), 0)
             begin = accepted("BEGIN", phase_key, pre_model, "model")
-            first_generation = int(begin.split()[1])
+            first_generation, model_published = map(int, begin.split()[1:3])
+            self.assertGreater(model_published, 0)
+            self.assertEqual(self.lib.epoch_published_ns(first_generation), model_published)
             self.assertEqual(self.lib.map_calls(), b"EGW")
             self.assertEqual(self.lib.policy_generation(), first_generation)
             sender = exchange.sender_pid
@@ -180,7 +184,9 @@ class RuntimeProtocolTests(unittest.TestCase):
             accepted("POLICY", tool_key, post_tool, "tool_ok")
             accepted("END", phase_key, post_tool)
             begin = accepted("BEGIN", phase_key, post_tool, "continuation")
-            continuation = int(begin.split()[1])
+            continuation, tool_published = map(int, begin.split()[1:3])
+            self.assertGreater(tool_published, model_published)
+            self.assertEqual(self.lib.epoch_published_ns(continuation), tool_published)
             self.assertGreater(continuation, first_generation)
             self.assertEqual(self.lib.policy_generation(), continuation)
             self.assertTrue(cold(continuation, 2))
@@ -198,6 +204,8 @@ class RuntimeProtocolTests(unittest.TestCase):
             self.assertTrue(cold(first_generation, 1))
             self.assertTrue(cold(continuation, 2))
             self.assertEqual(ctypes.c_uint.in_dll(self.lib, "invalid_epoch_edits").value, 0)
+            self.assertEqual(self.lib.epoch_published_ns(first_generation), model_published)
+            self.assertEqual(self.lib.epoch_published_ns(continuation), tool_published)
 
     def test_publication_faults_leave_only_unpublished_slots(self):
         for failed_map, expected_calls, slot_count in (

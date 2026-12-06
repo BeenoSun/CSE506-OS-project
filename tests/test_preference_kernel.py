@@ -11,9 +11,12 @@ class PreferenceKernelTests(unittest.TestCase):
         directory = tempfile.TemporaryDirectory()
         cls.addClassCleanup(directory.cleanup)
         cls.fixture = Path(directory.name) / "preference"
-        source = Path(__file__).with_name("preference_policy_fixture.c")
-        subprocess.run(["cc", "-std=gnu11", "-O2", "-Wall", "-Wextra", "-Werror",
-                        "-pthread", str(source), "-o", str(cls.fixture)], check=True)
+        cls.refined = Path(directory.name) / "refined"
+        for case, binary in (("preference_policy_fixture.c", cls.fixture),
+                             ("refined_policy_fixture.c", cls.refined)):
+            source = Path(__file__).with_name(case)
+            subprocess.run(["cc", "-std=gnu11", "-O2", "-Wall", "-Wextra", "-Werror",
+                            "-pthread", str(source), "-o", str(binary)], check=True)
 
     def test_shared_budget_and_repeated_signals(self):
         subprocess.run([self.fixture, "budget"], check=True, timeout=5)
@@ -29,6 +32,18 @@ class PreferenceKernelTests(unittest.TestCase):
 
     def test_concurrent_activations_and_ordinal_uniqueness(self):
         subprocess.run([self.fixture, "concurrent"], check=True, timeout=5)
+
+    def test_response_refresh_reset_and_latest_signal_deadline(self):
+        subprocess.run([self.refined, "burst"], check=True, timeout=5)
+
+    def test_post_tool_continuation_remains_uncapped_until_expiry(self):
+        subprocess.run([self.refined, "continuation"], check=True, timeout=5)
+
+    def test_refined_timestamp_and_revision_limits(self):
+        subprocess.run([self.refined, "limits"], check=True, timeout=5)
+
+    def test_concurrent_reset_and_debit_reconcile_per_signal(self):
+        subprocess.run([self.refined, "concurrent"], check=True, timeout=5)
 
     def test_gate_replacement_keeps_retained_claims_on_the_original_epoch(self):
         source = Path(__file__).resolve().with_name("preference_epoch_lookup_fixture.c")

@@ -23,6 +23,9 @@ COUNTERS = ("init", "exit", "select_cpu", "enqueue", "dispatch", "running",
 POLICY_EVENT_COUNTERS = {"activate": "policy_activations", "admit": "policy_admissions",
                          "budget": "policy_budget", "expire": "policy_expired", "exit": "policy_exit"}
 POLICY_COUNTERS = (*POLICY_EVENT_COUNTERS.values(), "policy_dropped")
+REFINED_COUNTERS = ("policy_refreshes", "policy_conflicts")
+ENABLED_REAL_POLICIES = ("single", "process", "refined")
+REAL_POLICIES = ("off", *ENABLED_REAL_POLICIES)
 LOSS_COUNTERS = ("runtime_trace_dropped", "runtime_budget_exhausted", "trace_dropped")
 HOOK_FIELDS = {"type", "schema_version", "synthetic", "entry_ns", "parsed_ns", "write_ns",
                "pid", "ppid", "uid", "euid", "event", "valid_json", "input_too_large",
@@ -75,25 +78,42 @@ def only(rows, kind):
 def verify_real_accounting(scheduler, real_policy=None):
     """Reconcile every enqueue, preference trace and final loader counter snapshot."""
     attached = only(scheduler, "attached")
-    require(real_policy in (None, "off", "single", "process"), "unknown real preference mode")
+    require(real_policy is None or real_policy in REAL_POLICIES, "unknown real preference mode")
+    sampled = attached.get("queue_depths", False)
+    require(type(sampled) is bool and (not sampled or real_policy is not None),
+            "invalid queue sampling mode for this attachment")
     if real_policy is None:
         require("real_policy" not in attached, "unexpected preference-mode attachment")
-        require(not any(r.get("type") in ("policy_event", "policy_accounting", "policy_marker")
+        require(not any(r.get("type") in ("policy_event", "policy_accounting", "policy_marker", "queue_depths", "queue_depth_cpu")
                         for r in scheduler), "preference records in historical observation")
     else:
         require(attached.get("real_policy") == real_policy and attached.get("boosts_enabled") is False
                 and attached.get("wake_paths") is True and attached.get("classify_wakes") is True,
                 "real preference mode or instrumentation differs from attachment")
-    counters = dict.fromkeys(COUNTERS + POLICY_COUNTERS, 0)
+    if real_policy == "refined":
+        require(integer(attached.get("policy_expiry_ns")) and attached["policy_expiry_ns"] == 1_000_000_000
+                and integer(attached.get("policy_response_budget")) and attached["policy_response_budget"] == 4
+                and "policy_request_budget" in attached and attached["policy_request_budget"] is None
+                and "policy_admission_limit" not in attached, "invalid refined policy limits")
+    else:
+        require("policy_response_budget" not in attached and "policy_request_budget" not in attached,
+                "unexpected refined limits in historical policy mode")
+
+    required = COUNTERS
+    if real_policy is not None:
+        required += POLICY_COUNTERS
+    if sampled or real_policy == "refined":
+        required += REFINED_COUNTERS
+    inactive = set(POLICY_COUNTERS + REFINED_COUNTERS) - set(required)
+    counters = dict.fromkeys(required, 0)
     snapshots = [r.get("stats") for r in scheduler if r.get("type") == "stats"]
     require(snapshots, "missing kernel counter snapshots")
     for snapshot in snapshots:
         require(isinstance(snapshot, dict), "invalid kernel counter snapshot")
-        for key in COUNTERS + POLICY_COUNTERS:
-            if key in POLICY_COUNTERS and real_policy is None:
-                require(integer(snapshot.get(key, 0)) and snapshot.get(key, 0) == 0,
-                        "unexpected real preference counter in historical observation")
-                continue
+        for key in inactive:
+            require(integer(snapshot.get(key, 0)) and snapshot.get(key, 0) == 0,
+                    "unexpected real preference counter in historical policy mode")
+        for key in required:
             require(integer(snapshot.get(key)) and snapshot[key] >= counters[key],
                     f"invalid or decreasing counter: {key}")
         counters = snapshot
@@ -104,14 +124,27 @@ def verify_real_accounting(scheduler, real_policy=None):
     losses = {key: counters[key] for key in LOSS_COUNTERS}
     if real_policy is not None:
         losses["policy_dropped"] = counters["policy_dropped"]
+    if sampled or real_policy == "refined":
+        losses["policy_conflicts"] = counters["policy_conflicts"]
     require(not any(losses.values()), "trace loss or exhausted observation budget", observation_complete=False, **losses)
     admissions = counters.get("policy_admissions", 0)
     require(counters["enqueue"] == counters["normal_enqueue"] + admissions and
             counters["boost_dispatch"] <= admissions, "real enqueue or preferred dispatch accounting mismatch")
     if real_policy is not None:
-        events = Counter(r.get("kind") for r in scheduler if r.get("type") == "policy_event")
-        require(all(k in POLICY_EVENT_COUNTERS for k in events) and
-                all(events[kind] == counters[key] for kind, key in POLICY_EVENT_COUNTERS.items()),
+        event_counters = dict(POLICY_EVENT_COUNTERS)
+        if real_policy == "refined":
+            event_counters["refresh"] = "policy_refreshes"
+        else:
+            require(counters.get("policy_refreshes", 0) == 0, "refreshed budget outside refined policy mode")
+        events = Counter()
+        for row in (r for r in scheduler if r.get("type") == "policy_event"):
+            kind = row.get("kind")
+            require(isinstance(kind, str) and kind in event_counters, "unexpected preference event kind")
+            if real_policy == "refined":
+                require(all(integer(row.get(k)) for k in ("revision", "remaining_before", "remaining_after", "signal_ns")),
+                        "incomplete refined preference event")
+            events[kind] += 1
+        require(all(events[kind] == counters[key] for kind, key in event_counters.items()),
                 "preference event counts differ from kernel counters")
         require(real_policy != "off" or not events, "preference activity in control mode")
         accounting = only(scheduler, "policy_accounting")

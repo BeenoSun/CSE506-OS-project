@@ -11,7 +11,7 @@ from pathlib import Path
 import re
 import sys
 
-from verify_real_demo import (ANCESTOR_FIELDS, BRIDGE_FIELDS, COUNTERS, HOOK_FIELDS,
+from verify_real_demo import (ANCESTOR_FIELDS, BRIDGE_FIELDS, COUNTERS, ENABLED_REAL_POLICIES, HOOK_FIELDS, REAL_POLICIES,
                               EvidenceError, integer, only, read_jsonl, require,
                               verify_real_accounting, verify_tasks)
 from restricted_config import config_arguments
@@ -123,7 +123,7 @@ def verify_pairs(scheduler, windows, stats, real_policy=None):
                 all(integer(row.get(k), 1) for k in ("tid", "ts_ns", "waking_ns")) and
                 all(integer(row.get(k)) for k in ("waker_pid", "waker_tid")),
                 "kernel phase trace target or provenance mismatch")
-        require(type(row.get("boosted")) is bool and (not row["boosted"] or real_policy in ("single", "process"))
+        require(type(row.get("boosted")) is bool and (not row["boosted"] or real_policy in ENABLED_REAL_POLICIES)
                 and integer(row.get("enq_flags")) and row["enq_flags"] & 1,
                 "phase trace has an invalid preference decision or is not a wakeup enqueue")
         traces[seq][kind] = row
@@ -492,7 +492,7 @@ def verify_records(scheduler, workers, agents, run, result):
     manifests = [run, result, only(workers, "run_start"), only(workers, "run_result")]
     real_policy = run.get("real_policy")
     if any("real_policy" in record for record in manifests):
-        require(real_policy in ("off", "single", "process") and all(
+        require(real_policy in REAL_POLICIES and all(
                 record.get("real_policy") == real_policy and record.get("observer_only") is (real_policy == "off")
                 for record in manifests), "real preference mode differs across runner records")
         require(run.get("wake_paths") is True and run.get("classify_wakes") is True,
@@ -501,6 +501,21 @@ def verify_records(scheduler, workers, agents, run, result):
         require(all(record.get("observer_only", True) is True for record in manifests),
                 "historical trial does not record observer-only operation")
     stats = verify_kernel(scheduler, real_policy)
+    attached = only(scheduler, "attached")
+    queue_depths = attached.get("queue_depths", False)
+    require(type(queue_depths) is bool and all(r.get("queue_depths", False) is queue_depths for r in manifests),
+            "queue-depth measurement mode differs across loader and run records")
+    queue_rows = [r for r in scheduler if r.get("type") == "queue_depths"]
+    queue_cpu_rows = [r for r in scheduler if r.get("type") == "queue_depth_cpu"]
+    require(len(queue_rows) == int(queue_depths), "missing or unexpected queue-depth measurement")
+    queue_summary = {}
+    if queue_depths:
+        from queue_depths import summarize_queue_depths, verify_queue_cpus
+        require(integer(run.get("cpu")) and run["cpu"] == cpu, "queue-depth target CPU differs from worker affinity")
+        queue_summary["queue_depths"] = summarize_queue_depths(queue_rows, stats["dispatch"])
+        queue_summary["queue_depth_cpus"] = verify_queue_cpus(queue_cpu_rows, queue_rows[0], cpu)
+    else:
+        require(not queue_cpu_rows, "unexpected per-CPU queue-depth measurements")
     for event in (r for r in scheduler if r.get("type") == "policy_event"):
         pid = event.get("pid")
         require(pid in targets and event.get("start_ticks") == targets[pid]["start_ticks"],
@@ -549,7 +564,7 @@ def verify_records(scheduler, workers, agents, run, result):
                 "background_absence": "guarded obvious syntax plus prompt; not a complete proof",
                 "descendant_sample_records": sum(row.get("type") == "process_tree_snapshot" for row in combined),
                 "network_absence": "configured sandbox/tool restrictions; not a packet-level proof"},
-            "stats": stats, "publication_boundary_observations": races, **analysis}
+            "stats": stats, "publication_boundary_observations": races, **analysis, **queue_summary}
 
 
 def verify_trial(directory):

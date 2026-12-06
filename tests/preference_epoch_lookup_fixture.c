@@ -53,6 +53,8 @@ int main(void)
 		.candidate = WAKE_CANDIDATE_MODEL_TCP, .activation_ns = 115 };
 	slots[3] = (struct preference_state){ .window_id = 13, .tgid = 42, .start_ticks = 2000,
 		.candidate = WAKE_CANDIDATE_MODEL_TCP, .activation_ns = 119 };
+	for (unsigned int i = 0; i < sizeof(slots) / sizeof(slots[0]); i++)
+		slots[i].published_ns = 1;
 	gate_id = 10;
 	publish_during_epoch_lookup = 11;
 	struct preference_state *retained = current_policy_epoch(&sibling);
@@ -78,5 +80,16 @@ int main(void)
 	assert(current_policy_epoch(&sibling) == &slots[3]);
 	assert(policy_claim_process(current_policy_epoch(&sibling), 122, &ordinal) == POLICY_ADMIT);
 	assert(ordinal == 1 && slots[3].admissions == 1);
+
+	/* A late refresh and debit cannot touch the successor's separate burst word. */
+	struct refined_change change = {};
+	assert(policy_refined_signal(retained, 130, &change) == POLICY_ACTIVATE);
+	assert(policy_refined_signal(retained, 131, &change) == POLICY_REFRESH);
+	assert(policy_refined_claim(retained, 132, &change) == POLICY_ADMIT);
+	assert(!policy_refined_claim(current_policy_epoch(&sibling), 133, &change));
+	assert(policy_refined_signal(current_policy_epoch(&sibling), 134, &change) == POLICY_ACTIVATE);
+	assert(change.revision == 1);
+	assert(policy_refined_claim(current_policy_epoch(&sibling), 135, &change) == POLICY_ADMIT);
+	assert(change.revision == 1 && change.ordinal == 1);
 	return 0;
 }

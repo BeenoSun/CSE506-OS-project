@@ -160,9 +160,13 @@ def main():
                         help="record kernel stack IDs at target wakeups and their symbol names")
     parser.add_argument("--classify-wakes", action="store_true",
                         help="classify wake candidates before enqueue with phase binding (implies --wake-paths)")
-    parser.add_argument("--real-policy", choices=("off", "single", "process"),
+    parser.add_argument("--real-policy", choices=("off", "single", "process", "refined"),
                         help="evaluate real-agent preference with the same classifier and lifecycle hooks in every mode")
+    parser.add_argument("--queue-depths", action="store_true",
+                        help="sample preferred and ordinary queue depths for an explicit real policy")
     args = parser.parse_args()
+    if args.queue_depths and args.real_policy is None:
+        parser.error("--queue-depths requires --real-policy")
     args.classify_wakes = args.classify_wakes or args.real_policy is not None
     args.wake_paths = args.wake_paths or args.classify_wakes
     if os.geteuid() != 0 or args.uid <= 0:
@@ -190,6 +194,8 @@ def main():
     policy_info = {"observer_only": args.real_policy in (None, "off")}
     if args.real_policy is not None:
         policy_info["real_policy"] = args.real_policy
+    if args.queue_depths:
+        policy_info["queue_depths"] = True
     result = {"ok": False, "synthetic": False, **policy_info, "uid": args.uid,
               "task_count": 0, "background_count": 0, "tasks": []}
     metadata = {"utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
@@ -230,6 +236,8 @@ def main():
                 command.append("--classify-wakes")
             if args.real_policy is not None:
                 command.extend(["--real-policy", args.real_policy])
+            if args.queue_depths:
+                command.append("--queue-depths")
             metadata["loader_command"] = command
             loader = subprocess.Popen(command, stdout=scheduler_log, stderr=scheduler_err)
             backgrounds = []

@@ -15,20 +15,36 @@ from run_real_demo import ROOT, state, write_json
 # Each mode occupies matching positions around the midpoint. Fresh agents run
 # the same fixture pair every time, so independent model decisions can vary.
 TRIAL_MODES = ("off", "single", "process", "process", "single", "off")
+REFINEMENT_MODES = ("off", "process", "refined", "refined", "process", "off")
 WORKLOADS = ("intervals", "ledger")
+ACQUISITION_SCRIPTS = ("run_preference_trials.py", "run_restricted_demo.py", "run_real_demo.py",
+                       "run_demo.py", "preflight.py", "codex_exec_child.py", "codex_hook_probe.py",
+                       "restricted_hook.py", "restricted_config.py", "restricted_workloads.py",
+                       "restricted_processes.py", "socket_inventory.py", "workload.py", "verify_demo.py")
 
 
-def run_batch(output, uid, codex, cpu, blocks=2):
+def acquisition_hashes():
+    return {f"scripts/{name}": hashlib.sha256((ROOT / "scripts" / name).read_bytes()).hexdigest()
+            for name in ACQUISITION_SCRIPTS}
+
+
+def run_batch(output, uid, codex, cpu, blocks=2, comparison="process"):
     if blocks not in (1, 2):
         raise ValueError("blocks must be 1 or 2")
-    trial_modes = TRIAL_MODES[:3 * blocks]
+    if comparison not in ("process", "refinement"):
+        raise ValueError("unknown comparison")
+    refinement = comparison == "refinement"
+    trial_modes = (REFINEMENT_MODES if refinement else TRIAL_MODES)[:3 * blocks]
     loader = ROOT / "build/scx_agent"
     digest = hashlib.sha256(loader.read_bytes()).hexdigest()
     scripts = ROOT / "scripts"
     account = pwd.getpwuid(uid)
+    acquisition = acquisition_hashes() if refinement else {}
     output.mkdir(parents=True, exist_ok=False)
     report = {"ok": False, "cpu": cpu, "uid": uid, "workloads": list(WORKLOADS),
               "trial_order": list(trial_modes), "loader_sha256": digest, "runs": []}
+    if refinement:
+        report.update(comparison=comparison, queue_depths=True, acquisition_sha256=acquisition)
     manifest = output / "batch.json"
     write_json(manifest, report)
     try:
@@ -37,12 +53,16 @@ def run_batch(output, uid, codex, cpu, blocks=2):
                 raise RuntimeError("scheduler_active_before_trial")
             if hashlib.sha256(loader.read_bytes()).hexdigest() != digest:
                 raise RuntimeError("loader_changed_before_trial")
+            if refinement and acquisition_hashes() != acquisition:
+                raise RuntimeError("acquisition_changed_before_trial")
             name = f"trial-{index}-{mode}" if mode else "synthetic"
             destination = output / name
             if mode:
                 command = [sys.executable, str(scripts / "run_restricted_demo.py"),
                            "--uid", str(uid), "--codex", str(codex),
                            "--workloads", *WORKLOADS, "--real-policy", mode]
+                if refinement:
+                    command.append("--queue-depths")
             else:
                 command = [sys.executable, str(scripts / "run_demo.py"), "--seconds", "2"]
             command.extend(["--output", str(destination), "--cpu", str(cpu)])
@@ -58,7 +78,13 @@ def run_batch(output, uid, codex, cpu, blocks=2):
             recorded = json.loads((destination / "source-sha256.json").read_text())
             if recorded["build/scx_agent"] != digest:
                 raise RuntimeError("trial_loader_hash_mismatch")
+            if refinement and any(recorded.get(path) != stamp for path, stamp in acquisition.items()):
+                raise RuntimeError("trial_acquisition_hash_mismatch")
             result = json.loads((destination / "result.json").read_text())
+            if refinement and mode:
+                info = json.loads((destination / "run.json").read_text())
+                if info.get("queue_depths") is not True or info.get("real_policy") != mode:
+                    raise RuntimeError("trial_instrumentation_mismatch")
             run["ok"] = run["returncode"] == 0 and result["ok"] is True
             if mode and not run["ok"]:
                 info = json.loads((destination / "run.json").read_text())
@@ -90,8 +116,10 @@ def main():
     parser.add_argument("--uid", required=True, type=int)
     parser.add_argument("--codex", required=True, type=Path)
     parser.add_argument("--cpu", type=int, default=min(os.sched_getaffinity(0)))
+    parser.add_argument("--comparison", choices=("process", "refinement"), default="process",
+                        help="compare off/single/process, or off/process/refined with queue sampling")
     parser.add_argument("--blocks", type=int, choices=(1, 2), default=2,
-                        help="run off/single/process once or repeat in reverse order (default: 2)")
+                        help="run one block of three modes or repeat in reverse order (default: 2)")
     args = parser.parse_args()
     if os.geteuid() != 0 or args.uid <= 0:
         parser.error("root batch runner and non-root Codex UID required")
@@ -99,7 +127,8 @@ def main():
         parser.error("CPU outside allowed affinity")
     if not args.codex.is_file() or not (ROOT / "build/scx_agent").is_file():
         parser.error("missing Codex or built scheduler")
-    return 0 if run_batch(args.output.resolve(), args.uid, args.codex.resolve(), args.cpu, args.blocks) else 1
+    return 0 if run_batch(args.output.resolve(), args.uid, args.codex.resolve(), args.cpu,
+                          args.blocks, args.comparison) else 1
 
 
 if __name__ == "__main__":

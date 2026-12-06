@@ -25,6 +25,7 @@ extern s32 scx_bpf_create_dsq(u64 dsq_id, s32 node) __ksym;
 extern void scx_bpf_dsq_insert(struct task_struct *p, u64 dsq_id,
 			       u64 slice, u64 enq_flags) __ksym;
 extern bool scx_bpf_dsq_move_to_local(u64 dsq_id) __ksym;
+extern s32 scx_bpf_dsq_nr_queued(u64 dsq_id) __ksym;
 extern s32 scx_bpf_select_cpu_dfl(struct task_struct *p, s32 prev_cpu,
 				 u64 wake_flags, bool *is_idle) __ksym;
 
@@ -37,6 +38,7 @@ extern s32 scx_bpf_select_cpu_dfl(struct task_struct *p, s32 prev_cpu,
 
 const volatile __u64 user_hz = 100;
 const volatile bool boosts_enabled = true;
+const volatile bool measure_queue_depths = false;
 const volatile bool capture_wake_stacks = false;
 const volatile bool classify_wakes = false;
 const volatile __u32 real_policy = REAL_POLICY_OFF;
@@ -181,6 +183,69 @@ struct {
 	__type(value, __u32);
 } normal_due SEC(".maps");
 
+/* Dispatch is serialized on a CPU. Each CPU only updates its own histograms,
+ * which the loader reads once after detach. No shared cache line or ring row
+ * is needed per dispatch. */
+struct {
+	__uint(type, BPF_MAP_TYPE_PERCPU_ARRAY);
+	__uint(max_entries, 1);
+	__type(key, __u32);
+	__type(value, struct dispatch_depths);
+} queue_depth_hist SEC(".maps");
+
+static __always_inline void increment_depth_bin(__u64 *bins, __u32 depth)
+{
+	_Static_assert(QUEUE_DEPTH_LAST_BIN && !(QUEUE_DEPTH_LAST_BIN & (QUEUE_DEPTH_LAST_BIN - 1)),
+		       "queue depth overflow index must be a power of two");
+	if (depth >= QUEUE_DEPTH_LAST_BIN) {
+		bins[QUEUE_DEPTH_LAST_BIN]++;
+	} else {
+		/* Keep a full-width mask visible to the BPF verifier after the kfunc return. */
+		__u64 bin = depth;
+		barrier_var(bin);
+		bins[bin & (QUEUE_DEPTH_LAST_BIN - 1)]++;
+	}
+}
+
+static __always_inline void add_depth_pair(struct depth_pair *pair, __u32 normal, __u32 preferred)
+{
+	increment_depth_bin(pair->normal, normal);
+	increment_depth_bin(pair->preferred, preferred);
+	if (normal > pair->normal_max) pair->normal_max = normal;
+	if (preferred > pair->preferred_max) pair->preferred_max = preferred;
+}
+
+static __always_inline void sample_dispatch_depths(void)
+{
+	__u32 zero = 0;
+	struct dispatch_depths *depths = bpf_map_lookup_elem(&queue_depth_hist, &zero);
+	if (!depths) return;
+	__u64 dispatch_no = depths->samples + depths->read_errors;
+	bool timed = dispatch_no % QUEUE_DEPTH_TIMING_STRIDE == 0;
+	__u64 start_ns = timed ? bpf_ktime_get_ns() : 0;
+	/* The two lockless observations are adjacent, not an atomic snapshot.
+	 * Their order and the dispatch policy are identical across treatments. */
+	s32 normal = scx_bpf_dsq_nr_queued(NORMAL_DSQ);
+	s32 preferred = scx_bpf_dsq_nr_queued(BOOST_DSQ);
+	if (normal < 0 || preferred < 0) {
+		depths->read_errors++;
+	} else {
+		depths->samples++;
+		add_depth_pair(&depths->all, normal, preferred);
+		if (normal && preferred) {
+			depths->both_nonempty++;
+			add_depth_pair(&depths->both, normal, preferred);
+		}
+	}
+	if (timed) {
+		__u64 elapsed = bpf_ktime_get_ns() - start_ns;
+		depths->timed_samples++;
+		depths->elapsed_ns += elapsed;
+		if (elapsed > depths->max_elapsed_ns)
+			depths->max_elapsed_ns = elapsed;
+	}
+}
+
 static __always_inline void stat_inc(__u32 index)
 {
 	__u64 *count = bpf_map_lookup_elem(&stats, &index);
@@ -221,9 +286,9 @@ static __always_inline struct preference_state *current_policy_epoch(struct task
 	return state;
 }
 
-static __always_inline void emit_policy_event(struct task_struct *p, struct preference_state *state,
-					      __u32 kind, __u32 ordinal, __u64 activation_ns,
-					      __u64 now, __u64 waking_ns, __u64 flags)
+static __always_inline void emit_policy_change(struct task_struct *p, struct preference_state *state,
+					       __u32 kind, const struct refined_change *change, __u64 now,
+					       __u64 waking_ns, __u64 flags, __u64 signal_ns)
 {
 	struct policy_event *event = bpf_ringbuf_reserve(&policy_events, sizeof(*event), 0);
 	if (!event) {
@@ -232,11 +297,21 @@ static __always_inline void emit_policy_event(struct task_struct *p, struct pref
 	}
 	*event = (struct policy_event){
 		.window_id = state->window_id, .start_ticks = state->start_ticks,
-		.activation_ns = activation_ns, .ts_ns = now, .waking_ns = waking_ns,
+		.activation_ns = change->activation_ns, .ts_ns = now, .waking_ns = waking_ns,
 		.enq_flags = flags, .tgid = p->tgid, .tid = p->pid, .kind = kind,
-		.candidate = state->candidate, .ordinal = ordinal,
+		.candidate = state->candidate, .ordinal = change->ordinal, .revision = change->revision,
+		.remaining_before = change->remaining_before, .remaining_after = change->remaining_after,
+		.signal_ns = signal_ns,
 	};
 	bpf_ringbuf_submit(event, 0);
+}
+
+static __always_inline void emit_policy_event(struct task_struct *p, struct preference_state *state,
+					      __u32 kind, __u32 ordinal, __u64 activation_ns,
+					      __u64 now, __u64 waking_ns, __u64 flags)
+{
+	struct refined_change change = {.ordinal = ordinal, .activation_ns = activation_ns};
+	emit_policy_change(p, state, kind, &change, now, waking_ns, flags, 0);
 }
 
 static __always_inline void activate_policy(struct task_struct *p, struct runtime_window *window,
@@ -249,9 +324,26 @@ static __always_inline void activate_policy(struct task_struct *p, struct runtim
 	     context->waker_start_ticks != state->opener_start_ticks)))
 		return;
 	__u64 now = bpf_ktime_get_ns();
-	if (real_policy == REAL_POLICY_SINGLE) {
-		if (!policy_epoch_matches(state, context->waking_window_id, window->start_ticks, candidate))
+	if (!policy_epoch_matches(state, context->waking_window_id, window->start_ticks, candidate))
+		return;
+	if (real_policy == REAL_POLICY_REFINED) {
+		struct refined_change change;
+		__u32 kind = policy_refined_signal(state, now, &change);
+		if (kind == AGENT_REFINED_CONFLICT) {
+			now = bpf_ktime_get_ns();
+			kind = policy_refined_signal(state, now, &change);
+		}
+		if (kind == AGENT_REFINED_CONFLICT) {
+			stat_inc(STAT_POLICY_CONFLICTS);
 			return;
+		}
+		if (!kind)
+			return;
+		stat_inc(kind == POLICY_REFRESH ? STAT_POLICY_REFRESHES : STAT_POLICY_ACTIVATIONS);
+		emit_policy_change(p, state, kind, &change, bpf_ktime_get_ns(), context->waking_ns, 0, now);
+		return;
+	}
+	if (real_policy == REAL_POLICY_SINGLE) {
 		context->single_activation_ns = now;
 	} else if (real_policy != REAL_POLICY_PROCESS ||
 		   !policy_activate_process(state, context->waking_window_id, window->start_ticks, candidate, now)) {
@@ -273,8 +365,13 @@ int BPF_PROG(policy_process_exit, struct task_struct *p, bool group_dead)
 	struct preference_state *state = current_policy_epoch(p);
 	if (state) {
 		stat_inc(STAT_POLICY_EXIT);
-		emit_policy_event(p, state, POLICY_EXIT, state->admissions & ~AGENT_POLICY_EXPIRED,
-				  state->activation_ns, bpf_ktime_get_ns(), 0, 0);
+		if (real_policy == REAL_POLICY_REFINED) {
+			struct refined_change change = policy_refined_status(state);
+			emit_policy_change(p, state, POLICY_EXIT, &change, bpf_ktime_get_ns(), 0, 0, 0);
+		} else {
+			emit_policy_event(p, state, POLICY_EXIT, state->admissions & ~AGENT_POLICY_EXPIRED,
+					  state->activation_ns, bpf_ktime_get_ns(), 0, 0);
+		}
 		bpf_map_delete_elem(&preference_states, &tgid);
 	}
 	return 0;
@@ -483,6 +580,23 @@ static __always_inline bool admit_real_task(struct task_struct *p, __u64 flags)
 		waking_ns = context->waking_ns;
 
 	__u64 now = bpf_ktime_get_ns();
+	if (real_policy == REAL_POLICY_REFINED) {
+		struct refined_change change;
+		kind = policy_refined_claim(state, now, &change);
+		if (kind == AGENT_REFINED_CONFLICT) {
+			stat_inc(STAT_POLICY_CONFLICTS);
+			return false;
+		}
+		if (!kind)
+			return false;
+		stat_inc(kind == POLICY_EXPIRE ? STAT_POLICY_EXPIRED : STAT_POLICY_ADMISSIONS);
+		emit_policy_change(p, state, kind, &change, now, waking_ns, flags, 0);
+		if (kind == POLICY_ADMIT && !change.remaining_after) {
+			stat_inc(STAT_POLICY_BUDGET);
+			emit_policy_change(p, state, POLICY_BUDGET, &change, now, waking_ns, flags, 0);
+		}
+		return kind == POLICY_ADMIT;
+	}
 	if (real_policy == REAL_POLICY_SINGLE) {
 		if (!context || !context->single_activation_ns)
 			return false;
@@ -644,6 +758,8 @@ void STRUCT_OPS(agent_dispatch, s32 cpu, struct task_struct *prev)
 	__u32 *due = bpf_map_lookup_elem(&normal_due, &zero);
 
 	stat_inc(STAT_DISPATCH);
+	if (measure_queue_depths)
+		sample_dispatch_depths();
 	/* The first attempt after a boosted dispatch always favors normal
 	 * work. A failed move means no task eligible for this CPU was moved.
 	 */

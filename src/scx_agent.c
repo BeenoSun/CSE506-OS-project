@@ -18,6 +18,7 @@
 #include <unistd.h>
 #include "agent_shared.h"
 #include "controller.h"
+#include "queue_depths.h"
 #include "runtime_control.h"
 #include "scx_agent.skel.h"
 
@@ -48,7 +49,8 @@ static void json_string(const char *text)
 }
 
 struct policy_report {
-	__u64 events[POLICY_EXIT + 1];
+	__u64 events[POLICY_REFRESH + 1];
+	bool refined, queue_depths;
 };
 
 static int on_policy_event(void *context, void *data, size_t size)
@@ -56,19 +58,24 @@ static int on_policy_event(void *context, void *data, size_t size)
 	static const char *const kinds[] = {
 		[POLICY_ACTIVATE] = "activate", [POLICY_ADMIT] = "admit",
 		[POLICY_BUDGET] = "budget", [POLICY_EXPIRE] = "expire", [POLICY_EXIT] = "exit",
+		[POLICY_REFRESH] = "refresh",
 	};
 	const struct policy_event *event = data;
 	struct policy_report *report = context;
 	if (size != sizeof(*event) || event->kind >= sizeof(kinds) / sizeof(kinds[0]) ||
-	    !kinds[event->kind]) return -EINVAL;
+	    !kinds[event->kind] || (event->kind == POLICY_REFRESH && !report->refined)) return -EINVAL;
 	report->events[event->kind]++;
 	printf("{\"type\":\"policy_event\",\"kind\":\"%s\",\"pid\":%u,\"tid\":%u,"
 	       "\"window_id\":%llu,\"start_ticks\":%llu,\"activation_ns\":%llu,"
 	       "\"ts_ns\":%llu,\"waking_ns\":%llu,\"enq_flags\":%llu,"
-	       "\"candidate\":%u,\"ordinal\":%u}\n",
+	       "\"candidate\":%u,\"ordinal\":%u",
 	       kinds[event->kind], event->tgid, event->tid, event->window_id, event->start_ticks,
 	       event->activation_ns, event->ts_ns, event->waking_ns, event->enq_flags,
 	       event->candidate, event->ordinal);
+	if (report->refined)
+		printf(",\"revision\":%u,\"remaining_before\":%u,\"remaining_after\":%u,\"signal_ns\":%llu",
+		       event->revision, event->remaining_before, event->remaining_after, event->signal_ns);
+	puts("}");
 	return 0;
 }
 
@@ -85,7 +92,9 @@ static int check_policy_counts(const __u64 *totals, const struct policy_report *
 	                report->events[POLICY_ADMIT] == admissions &&
 	                report->events[POLICY_BUDGET] == totals[STAT_POLICY_BUDGET] &&
 	                report->events[POLICY_EXPIRE] == totals[STAT_POLICY_EXPIRED] &&
-	                report->events[POLICY_EXIT] == totals[STAT_POLICY_EXIT];
+	                report->events[POLICY_EXIT] == totals[STAT_POLICY_EXIT] &&
+	                report->events[POLICY_REFRESH] == totals[STAT_POLICY_REFRESHES] &&
+	                !totals[STAT_POLICY_CONFLICTS];
 	printf("{\"type\":\"policy_accounting\",\"enqueues\":%llu,\"accounted_enqueues\":%llu,"
 	       "\"policy_admissions\":%llu,\"traced_admissions\":%llu,\"complete\":%s}\n",
 	       totals[STAT_ENQUEUE], accounted, admissions, report->events[POLICY_ADMIT],
@@ -97,8 +106,11 @@ static int emit_stats(struct scx_agent *skel, int ncpu, __u64 *values,
                       const struct policy_report *report, bool final)
 {
 	__u64 totals[STAT_COUNT] = {0};
-	const __u32 count = report ? STAT_COUNT : STAT_POLICY_ACTIVATIONS;
-	for (__u32 key = 0; key < count; key++) {
+	__u32 output_count = STAT_POLICY_ACTIVATIONS;
+	if (report)
+		output_count = report->refined || report->queue_depths ? STAT_COUNT : STAT_POLICY_REFRESHES;
+	const __u32 read_count = final && report ? STAT_COUNT : output_count;
+	for (__u32 key = 0; key < read_count; key++) {
 		if (bpf_map_lookup_elem(bpf_map__fd(skel->maps.stats), &key, values)) {
 			fprintf(stderr, "read stats: %s\n", strerror(errno));
 			return -1;
@@ -106,7 +118,7 @@ static int emit_stats(struct scx_agent *skel, int ncpu, __u64 *values,
 		for (int cpu = 0; cpu < ncpu; cpu++) totals[key] += values[cpu];
 	}
 	printf("{\"type\":\"stats\",\"monotonic_ns\":%llu,\"stats\":{", now_ns());
-	for (__u32 key = 0; key < count; key++)
+	for (__u32 key = 0; key < output_count; key++)
 		printf("%s\"%s\":%llu", key ? "," : "", agent_stat_names[key], totals[key]);
 	puts("}}");
 	return final && report ? check_policy_counts(totals, report) : 0;
@@ -387,7 +399,7 @@ int main(int argc, char **argv)
 	__u32 real_policy = REAL_POLICY_OFF;
 	uid_t runtime_uid = (uid_t)-1;
 	unsigned long duration = 30;
-	bool boost = true, wake_paths = false, classify_wakes = false;
+	bool boost = true, wake_paths = false, classify_wakes = false, queue_depths = false;
 	for (int i = 1; i < argc; i++) {
 		if (!strcmp(argv[i], "--socket") && i + 1 < argc) path = argv[++i];
 		else if (!strcmp(argv[i], "--runtime-socket") && i + 1 < argc) runtime_path = argv[++i];
@@ -402,17 +414,20 @@ int main(int argc, char **argv)
 		} else if (!strcmp(argv[i], "--no-boost")) boost = false;
 		else if (!strcmp(argv[i], "--wake-paths")) wake_paths = true;
 		else if (!strcmp(argv[i], "--classify-wakes")) classify_wakes = wake_paths = true;
+		else if (!strcmp(argv[i], "--queue-depths")) queue_depths = true;
 		else if (!strcmp(argv[i], "--real-policy") && i + 1 < argc && !policy_name) {
 			policy_name = argv[++i];
 			if (!strcmp(policy_name, "off")) real_policy = REAL_POLICY_OFF;
 			else if (!strcmp(policy_name, "single")) real_policy = REAL_POLICY_SINGLE;
 			else if (!strcmp(policy_name, "process")) real_policy = REAL_POLICY_PROCESS;
+			else if (!strcmp(policy_name, "refined")) real_policy = REAL_POLICY_REFINED;
 			else goto usage;
 			wake_paths = classify_wakes = true;
 		}
 		else goto usage;
 	}
-	if (!path || (!!runtime_path != (runtime_uid != (uid_t)-1)) || (wake_paths && !runtime_path)) goto usage;
+	if (!path || (!!runtime_path != (runtime_uid != (uid_t)-1)) || (wake_paths && !runtime_path) ||
+	    (queue_depths && !policy_name)) goto usage;
 	umask(077);
 	setvbuf(stdout, NULL, _IOLBF, 0);
 	libbpf_set_print(libbpf_log);
@@ -420,7 +435,8 @@ int main(int argc, char **argv)
 	int rc = 1, fd = -1, runtime_fd = -1, ncpu = libbpf_num_possible_cpus();
 	struct bpf_link *link = NULL, *waking_link = NULL, *exit_link = NULL;
 	int window_map_fd = -1, policy_map_fd = -1, epoch_map_fd = -1;
-	struct policy_report counts = {0}, *report = policy_name ? &counts : NULL;
+	struct policy_report counts = { .refined = real_policy == REAL_POLICY_REFINED, .queue_depths = queue_depths };
+	struct policy_report *report = policy_name ? &counts : NULL;
 	struct ring_buffer *ring = NULL, *runtime_ring = NULL;
 	struct path_report *paths = wake_paths ? calloc(1, sizeof(*paths)) : NULL;
 	struct symbol_table symbols = {0};
@@ -434,6 +450,7 @@ int main(int argc, char **argv)
 	skel->rodata->capture_wake_stacks = wake_paths;
 	skel->rodata->classify_wakes = classify_wakes;
 	skel->rodata->real_policy = real_policy;
+	skel->rodata->measure_queue_depths = queue_depths;
 	if (!wake_paths && bpf_map__set_max_entries(skel->maps.wake_stacks, 1)) {
 		fprintf(stderr, "configure inactive wake stack map failed\n"); goto out;
 	}
@@ -486,11 +503,16 @@ int main(int argc, char **argv)
 	       "\"partial\":true,\"slice_ns\":%llu,\"lease_ns\":%llu,\"cooldown_ns\":%llu%s%s",
 	       boost ? "true" : "false", (unsigned long long)AGENT_SLICE_NS, AGENT_LEASE_NS, AGENT_COOLDOWN_NS,
 	       wake_paths ? ",\"wake_paths\":true" : "", classify_wakes ? ",\"classify_wakes\":true" : "");
-	if (report)
+	if (report && report->refined)
+		printf(",\"real_policy\":\"refined\",\"policy_response_budget\":%u,"
+		       "\"policy_request_budget\":null,\"policy_expiry_ns\":%llu",
+		       (unsigned int)AGENT_REFINED_K, (unsigned long long)AGENT_REFINED_TTL_NS);
+	else if (report)
 		printf(",\"real_policy\":\"%s\",\"policy_admission_limit\":%u,\"policy_expiry_ns\":%llu",
 		       policy_name, real_policy == REAL_POLICY_SINGLE ? 1U :
 		       real_policy == REAL_POLICY_PROCESS ? (unsigned int)AGENT_POLICY_MAX_ADMISSIONS : 0U,
 		       (unsigned long long)AGENT_POLICY_TTL_NS);
+	if (queue_depths) fputs(",\"queue_depths\":true", stdout);
 	puts("}");
 	__u64 deadline = now_ns() + duration * 1000000000ULL, next_stats = 0, next_reap = 0;
 	rc = 0;
@@ -526,6 +548,7 @@ out:
         if (runtime_ring && ring_buffer__consume(runtime_ring) < 0) rc = 1;
 		if (ring_buffer__consume(ring) < 0) rc = 1;
 		if (emit_stats(skel, ncpu, values, report, true)) rc = 1;
+		if (queue_depths && emit_queue_depths(bpf_map__fd(skel->maps.queue_depth_hist), ncpu)) rc = 1;
 		if (paths) {
 			if (!classify_wakes) symbols = load_symbols();
 			emit_wake_paths(paths, &symbols);
@@ -545,6 +568,6 @@ out:
 	free(paths);
 	return rc;
 usage:
-	fprintf(stderr, "Usage: %s --socket PATH [--duration 1..3600] [--no-boost] [--runtime-socket PATH --runtime-uid UID [--wake-paths | --classify-wakes | --real-policy off|single|process]]\n", argv[0]);
+	fprintf(stderr, "Usage: %s --socket PATH [--duration 1..3600] [--no-boost] [--runtime-socket PATH --runtime-uid UID [--wake-paths | --classify-wakes | --real-policy off|single|process|refined [--queue-depths]]]\n", argv[0]);
 	return 2;
 }

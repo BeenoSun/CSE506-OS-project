@@ -161,6 +161,12 @@ __u64 last_epoch(void)
 	return epoch_count ? epochs[epoch_count - 1].window_id : 0;
 }
 
+__u64 epoch_published_ns(__u64 generation)
+{
+	const struct preference_state *epoch = epoch_by_id(generation);
+	return epoch ? epoch->published_ns : 0;
+}
+
 int cold_epoch_for(__u64 window_id, __u32 target, __u64 ticks, __u32 candidate,
 		   __u32 opener, __u64 opener_ticks)
 {

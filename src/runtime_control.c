@@ -185,6 +185,7 @@ static int open_window(struct watched *record, int map_fd, int gate_fd, int epoc
 			.tgid = record->pid, .opener_pid = value->opener_pid,
 			.opener_start_ticks = value->opener_start_ticks,
 			.start_ticks = record->start_ticks, .window_id = value->window_id,
+			.published_ns = value->published_ns,
 			.candidate = value->phase == RUNTIME_PHASE_MODEL ?
 				WAKE_CANDIDATE_MODEL_TCP : WAKE_CANDIDATE_HOOK_CONTINUATION
 		};

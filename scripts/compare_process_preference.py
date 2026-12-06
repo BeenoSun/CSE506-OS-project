@@ -12,8 +12,9 @@ from verify_restricted_demo import only, read_jsonl, require
 
 
 MODES = ('off', 'single', 'process')
+REFINEMENT_MODES = ('off', 'process', 'refined')
 PHASES = {1: 'model', 2: 'continuation'}
-TRIAL = re.compile(r'trial-([1-9][0-9]*)-(off|single|process)\Z')
+TRIAL = re.compile(r'trial-([1-9][0-9]*)-(off|single|process|refined)\Z')
 
 
 def worker_progress(rows):
@@ -116,7 +117,8 @@ def summarize_policy(report, windows):
     admits = report['admissions']
     groups = defaultdict(list)
     for row in admits:
-        groups[(row['pid'], row['activation_ns'])].append(row)
+        generation = row['window_id'] if report.get('mode') == 'refined' else row['activation_ns']
+        groups[(row['pid'], generation)].append(row)
     tids = {(row['pid'], row['tid']) for row in admits}
     per_window = Counter(r['window_id'] for r in admits)
     details = {}
@@ -137,7 +139,7 @@ def summarize_policy(report, windows):
             'admissions_by_source_phase': details}
 
 
-def read_trial(directory):
+def read_trial(directory, *, refinement=False):
     from verify_process_preference import verify_trial
     report = verify_trial(directory)
     require(report['ok'] is True, 'trial verification failed')
@@ -207,6 +209,10 @@ def read_trial(directory):
         for label, candidate in (('all', None), ('tcp', 1), ('helper_exit', 2))}
     trial['detector'] = {rule: {key: details[key] for key in ('offline_path_pairs', 'flagged_pairs',
         'matching_pairs', 'unexpected_flags', 'missed_pairs')} for rule, details in report['signal_verification']['rules'].items()}
+    if refinement:
+        from refinement_comparison import collect_refinement
+        require(run.get('queue_depths') is True, 'refinement trial lacks the common DSQ depth probe')
+        trial['_refinement'] = collect_refinement(directory.name, scheduler, report, windows, run['cpu'])
     return trial, samples, common, hashes
 
 
@@ -218,14 +224,24 @@ def compare(batch):
     batch_metadata = json.loads((batch / 'batch.json').read_text())
     require(batch_metadata.get('trial_order') == [mode for _, mode, _ in trials],
             'incomplete batch or unexpected trial order')
-    require(len(trials) % len(MODES) == 0, 'expected complete blocks of three modes')
+    refinement = batch_metadata.get('comparison') == 'refinement'
+    modes = REFINEMENT_MODES if refinement else MODES
+    if refinement:
+        require(batch_metadata.get('queue_depths') is True, 'refinement batch lacks the common DSQ depth probe')
+    require(len(trials) % len(modes) == 0, 'expected complete blocks of three modes')
     for offset in range(0, len(trials), 3):
-        require({mode for _, mode, _ in trials[offset:offset + 3]} == set(MODES),
-                'each matched block must contain off, single and process')
+        require({mode for _, mode, _ in trials[offset:offset + 3]} == set(modes),
+                'each matched block must contain the three declared policy modes')
     by_mode, mode_samples, results, manifests = defaultdict(list), defaultdict(list), [], []
     reference = None
+    refinement_runs = defaultdict(list)
     for _, mode, directory in trials:
-        trial, samples, common, manifest = read_trial(directory)
+        trial, samples, common, manifest = read_trial(directory, refinement=True) if refinement else read_trial(directory)
+        if refinement:
+            measurements = trial.pop('_refinement')
+            trial['dispatch_queue_depths'] = measurements['queue_depths']
+            trial['pinned_cpu_dispatch_queue_depths'] = measurements['target_depths']
+            refinement_runs[mode].append(measurements)
         manifests.append(manifest)
         require(trial['mode'] == mode, 'mode differs from directory name')
         if reference is None:
@@ -244,8 +260,12 @@ def compare(batch):
             'batch and real trials disagree on the loader, UID, CPU or workloads')
     real_status = [(r['name'], r['real_policy'], r['ok']) for r in batch_metadata['runs'] if r['real_policy']]
     require(real_status == [(p.name, mode, True) for _, mode, p in trials], 'incomplete real-trial status in batch')
+    if refinement:
+        recorded = batch_metadata['acquisition_sha256']
+        require(isinstance(recorded, dict) and recorded and all(m.get(key) == value
+                for m in manifests for key, value in recorded.items()), 'batch and trial acquisition digests disagree')
     summary = {}
-    for mode in MODES:
+    for mode in modes:
         rounds = by_mode[mode]
         summary[mode] = {'trials': len(rounds), 'transitions': summarize_transitions(mode_samples[mode]),
                          'pair_wall_s': [r['pair_wall_s'] for r in rounds],
@@ -254,19 +274,30 @@ def compare(batch):
                          'activations': sum(r['policy']['activations'] for r in rounds),
                          'admissions': sum(r['policy']['admissions'] for r in rounds),
                          'readmissions_within_activation': sum(r['policy']['readmissions_within_activation'] for r in rounds)}
+        if refinement:
+            from refinement_comparison import summarize_refinement
+            summary[mode]['refinement'] = summarize_refinement(refinement_runs[mode])
     blocks = []
-    for offset in range(0, len(results), len(MODES)):
+    for offset in range(0, len(results), len(modes)):
         group = {r['mode']: r for r in results[offset:offset + 3]}
         differences = {}
-        for mode in ('single', 'process'):
+        for mode in modes[1:]:
             observed, control = group[mode], group['off']
             differences[mode] = {'pair_wall_s': round(observed['pair_wall_s'] - control['pair_wall_s'], 3),
                 'worker_loop_cpu_percentage_points': round(100 * (observed['competing_workers']['loop_cpu_fraction']
                     - control['competing_workers']['loop_cpu_fraction']), 3)}
-        blocks.append({'order': [r['mode'] for r in results[offset:offset + 3]], 'observed_minus_off': differences})
+        block = {'order': [r['mode'] for r in results[offset:offset + 3]], 'observed_minus_off': differences}
+        if refinement:
+            updated, previous = group['refined'], group['process']
+            block['refined_minus_previous_process'] = {
+                'pair_wall_s': round(updated['pair_wall_s'] - previous['pair_wall_s'], 3),
+                'worker_loop_cpu_percentage_points': round(100 * (updated['competing_workers']['loop_cpu_fraction']
+                    - previous['competing_workers']['loop_cpu_fraction']), 3),
+                'preferred_admissions': updated['policy']['admissions'] - previous['policy']['admissions']}
+        blocks.append(block)
     manifest_paths = set().union(*(m.keys() for m in manifests))
     varied_files = sorted(name for name in manifest_paths if len({m.get(name) for m in manifests}) > 1)
-    return {'verified': True, 'matched_blocks': blocks, 'varying_non_runtime_manifest_paths': varied_files, 'cpu': reference['cpu'], 'codex_version': reference['codex_version'],
+    result = {'verified': True, 'matched_blocks': blocks, 'varying_non_runtime_manifest_paths': varied_files, 'cpu': reference['cpu'], 'codex_version': reference['codex_version'],
             'scheduler_sha256': reference['binary_sha256'], 'trials': results, 'by_mode': summary,
             'definitions': {
                 'phase_endpoint': 'Model and continuation windows grouped by the next accepted PreToolUse, PreModelRequest or Stop hook entry. Classifier completion is the verdict timestamp. Late flags at the trailing boundary are counted separately. Hook entry follows resumed execution and does not establish a particular useful handler.',
@@ -278,6 +309,16 @@ def compare(batch):
                 'sources': 'All trials use identical measured runtime sources, harness, fixtures, restrictions and loader binary. Per-trial source-sha256.json also includes offline scripts and tests. Varying paths outside the measurement inputs are listed.',
                 'wake_instrumentation': 'Elapsed from the filtered sched_waking timestamp to completion of identity checks, stack capture, class lookup and any activation attempt. Units are microseconds. Queue admission and dispatch occur afterward. These intervals do not isolate the marginal CPU cost of preference.',
                 'wall': 'Per-task wall time covers spawn through runner cleanup. Pair wall spans earliest task start through latest finish. Independent real model executions may choose different tools, request counts and streaming patterns. Descriptive differences do not isolate scheduler effects.'}}
+
+
+    if refinement:
+        result['definitions'].update({
+            'dispatch_depths': 'The dispatch-entry probe counts global FIFO queue depths before selection. The marginal histograms include empty samples. The conditional histograms use entries with both queues nonempty. Sampling weights dispatch callbacks. Concurrent queue observations may differ from their lengths at the later move.',
+            'after_successful_post_model': 'Strict interval from model_ok policy commit through the start of the next terminating map update. Admissions inside either update bracket are shown separately. Ordinary coordinator enqueues in gaps between runtime windows are not fully traced.',
+            'refined_admissions': 'Refined readmissions in the trial policy summary use the entire transition epoch. Per-transition measurements separately identify TCP budget refreshes. Queue admission counts and nominal requested slices do not establish actual CPU consumed.',
+            'tcp_scope': 'TCP queue delays include every classified wake, whichever queue it entered. A recovered opportunity identifies observed service following a refresh. Each policy mode ran independent agents.',
+        })
+    return result
 
 
 def main():

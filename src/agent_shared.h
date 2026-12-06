@@ -23,6 +23,13 @@
 #define AGENT_POLICY_MAX_EPOCHS 8192U
 #define AGENT_POLICY_TTL_NS 5000000000ULL
 #define AGENT_POLICY_EXPIRED (1U << 31)
+#define AGENT_REFINED_K 4U
+#define AGENT_REFINED_TTL_NS 1000000000ULL
+#define AGENT_REFINED_UNLIMITED ((__u32)-1)
+#define AGENT_REFINED_CONFLICT ((__u32)-1)
+#define AGENT_REFINED_EXPIRED 5U
+#define AGENT_REFINED_MAX_REVISION ((1U << 24) - 1)
+#define AGENT_REFINED_MAX_OFFSET ((1ULL << 37) - 1)
 
 enum agent_phase {
 	AGENT_REQUEST_READY = 1,
@@ -78,15 +85,16 @@ enum wake_candidate {
 };
 
 enum real_policy_mode {
-	REAL_POLICY_OFF, REAL_POLICY_SINGLE, REAL_POLICY_PROCESS,
+	REAL_POLICY_OFF, REAL_POLICY_SINGLE, REAL_POLICY_PROCESS, REAL_POLICY_REFINED,
 };
 
 enum policy_event_kind {
-	POLICY_ACTIVATE = 1, POLICY_ADMIT, POLICY_BUDGET, POLICY_EXPIRE, POLICY_EXIT,
+	POLICY_ACTIVATE = 1, POLICY_ADMIT, POLICY_BUDGET, POLICY_EXPIRE, POLICY_EXIT, POLICY_REFRESH,
 };
 
-/* Created once for a unique window_id, retained until detach. Only activation
- * and admissions can change. A separate TGID gate selects the eligible epoch.
+/* Created once for a unique window_id, retained until detach. A separate
+ * TGID gate selects the eligible epoch. The refined response path owns the
+ * packed word; the continuation and legacy paths use activation/admissions.
  */
 struct preference_state {
 	__u64 start_ticks;
@@ -97,11 +105,20 @@ struct preference_state {
 	__u32 tgid;
 	__u32 opener_pid;
 	__u64 opener_start_ticks;
+	__u64 published_ns;
+	__u64 refined_word;
 };
 
 struct policy_event {
 	__u64 window_id, start_ticks, activation_ns, ts_ns, waking_ns, enq_flags;
-	__u32 tgid, tid, kind, candidate, ordinal, reserved;
+	__u32 tgid, tid, kind, candidate, ordinal, revision;
+	__u32 remaining_before, remaining_after;
+	__u64 signal_ns;
+};
+
+struct refined_change {
+	__u64 activation_ns;
+	__u32 revision, remaining_before, remaining_after, ordinal;
 };
 
 #if defined(__VMLINUX_H__) || defined(AGENT_POLICY_TEST)
@@ -167,6 +184,129 @@ static inline __u32 policy_claim_process(struct preference_state *state, __u64 n
 	}
 	return 0;
 }
+
+/* Response word, high to low: exact latest ns since epoch publication (37),
+ * signal revision (24), remaining credits or explicit expiry (3). A 120s
+ * observation window fits in the 137s offset range without clock rounding.
+ * Capture both sides of the successful CAS for independent event replay.
+ */
+static inline __u32 policy_refined_signal(struct preference_state *state, __u64 now,
+					  struct refined_change *out)
+{
+	if (!state->published_ns || now < state->published_ns ||
+	    now - state->published_ns > AGENT_REFINED_MAX_OFFSET)
+		return AGENT_REFINED_CONFLICT;
+	if (state->candidate == WAKE_CANDIDATE_HOOK_CONTINUATION) {
+		if (__sync_val_compare_and_swap(&state->activation_ns, 0, now))
+			return 0;
+		*out = (struct refined_change){.activation_ns = now, .revision = 1,
+					      .remaining_after = AGENT_REFINED_UNLIMITED};
+		return POLICY_ACTIVATE;
+	}
+	if (state->candidate != WAKE_CANDIDATE_MODEL_TCP)
+		return 0;
+	__u64 word = POLICY_LOAD(state->refined_word);
+	for (unsigned int attempts = 0; attempts < 32; attempts++) {
+		__u32 previous = (word >> 3) & AGENT_REFINED_MAX_REVISION;
+		__u32 balance = word & 7;
+		__u64 last_offset = word >> 27;
+		__u64 offset = now - state->published_ns;
+		/* A preempted producer can resume after another CPU already saw
+		 * this lease expire. Resample the clock before reopening it.
+		 */
+		if (previous == AGENT_REFINED_MAX_REVISION ||
+		    (balance == AGENT_REFINED_EXPIRED && offset < last_offset + AGENT_REFINED_TTL_NS))
+			return AGENT_REFINED_CONFLICT;
+		if (offset < last_offset)
+			offset = last_offset;
+		__u32 revision = previous + 1;
+		__u64 next = (offset << 27) | ((__u64)revision << 3) | AGENT_REFINED_K;
+		__u64 prior = __sync_val_compare_and_swap(&state->refined_word, word, next);
+		if (prior == word) {
+			*out = (struct refined_change){.activation_ns = state->published_ns + offset,
+				.revision = revision, .remaining_before = balance == AGENT_REFINED_EXPIRED ? 0 : balance,
+				.remaining_after = AGENT_REFINED_K};
+			return previous ? POLICY_REFRESH : POLICY_ACTIVATE;
+		}
+		word = prior;
+	}
+	return AGENT_REFINED_CONFLICT;
+}
+
+static inline __u32 policy_refined_claim(struct preference_state *state, __u64 now,
+					 struct refined_change *out)
+{
+	if (state->candidate == WAKE_CANDIDATE_HOOK_CONTINUATION) {
+		__u64 activation = POLICY_LOAD(state->activation_ns);
+		if (!activation || now < activation)
+			return 0;
+		int expired = now - activation >= AGENT_REFINED_TTL_NS;
+		__u32 count = POLICY_LOAD(state->admissions);
+		for (unsigned int attempts = 0; attempts < 32; attempts++) {
+			if (count & AGENT_POLICY_EXPIRED)
+				return 0;
+			if (count == AGENT_POLICY_EXPIRED - 1)
+				return AGENT_REFINED_CONFLICT;
+			__u32 next = expired ? count | AGENT_POLICY_EXPIRED : count + 1;
+			__u32 prior = __sync_val_compare_and_swap(&state->admissions, count, next);
+			if (prior == count) {
+				*out = (struct refined_change){.activation_ns = activation, .revision = 1,
+					.remaining_before = AGENT_REFINED_UNLIMITED,
+					.remaining_after = expired ? 0 : AGENT_REFINED_UNLIMITED,
+					.ordinal = expired ? count : next};
+				return expired ? POLICY_EXPIRE : POLICY_ADMIT;
+			}
+			count = prior;
+		}
+		return AGENT_REFINED_CONFLICT;
+	}
+	if (state->candidate != WAKE_CANDIDATE_MODEL_TCP)
+		return 0;
+	__u64 word = POLICY_LOAD(state->refined_word);
+	for (unsigned int attempts = 0; attempts < 32; attempts++) {
+		__u32 balance = word & 7;
+		if (!balance || balance > AGENT_REFINED_K)
+			return 0;
+		__u64 latest = state->published_ns + (word >> 27);
+		if (now < latest)
+			return 0;
+		int expired = now - latest >= AGENT_REFINED_TTL_NS;
+		__u32 next_balance = expired ? AGENT_REFINED_EXPIRED : balance - 1;
+		__u64 next = (word & ~7ULL) | next_balance;
+		__u64 prior = __sync_val_compare_and_swap(&state->refined_word, word, next);
+		if (prior == word) {
+			*out = (struct refined_change){.activation_ns = latest,
+				.revision = (word >> 3) & AGENT_REFINED_MAX_REVISION, .remaining_before = balance,
+				.remaining_after = expired ? 0 : next_balance,
+				.ordinal = AGENT_REFINED_K - balance + !expired};
+			return expired ? POLICY_EXPIRE : POLICY_ADMIT;
+		}
+		word = prior;
+	}
+	return AGENT_REFINED_CONFLICT;
+}
+
+static inline struct refined_change policy_refined_status(struct preference_state *state)
+{
+	struct refined_change status = {};
+	if (state->candidate == WAKE_CANDIDATE_MODEL_TCP) {
+		__u64 word = POLICY_LOAD(state->refined_word);
+		status.revision = (word >> 3) & AGENT_REFINED_MAX_REVISION;
+		if (status.revision) {
+			status.activation_ns = state->published_ns + (word >> 27);
+			status.remaining_after = (word & 7) == AGENT_REFINED_EXPIRED ? 0 : word & 7;
+		}
+	} else {
+		status.activation_ns = POLICY_LOAD(state->activation_ns);
+		if (status.activation_ns) {
+			status.revision = 1;
+			status.remaining_after = POLICY_LOAD(state->admissions) & AGENT_POLICY_EXPIRED ?
+				0 : AGENT_REFINED_UNLIMITED;
+		}
+	}
+	status.remaining_before = status.remaining_after;
+	return status;
+}
 #endif
 
 /* Observation and eligibility use separate maps. Model observation can end
@@ -213,8 +353,22 @@ struct runtime_trace {
 
 _Static_assert(sizeof(struct runtime_window) == 56, "runtime window ABI");
 _Static_assert(sizeof(struct runtime_trace) == 96, "runtime trace ABI");
-_Static_assert(sizeof(struct preference_state) == 48, "preference epoch ABI");
-_Static_assert(sizeof(struct policy_event) == 72, "policy trace ABI");
+_Static_assert(sizeof(struct preference_state) == 64, "preference epoch ABI");
+_Static_assert(sizeof(struct policy_event) == 88, "policy trace ABI");
+
+/* Bin 64 includes every depth >=64; the maxima always hold exact depths. */
+#define QUEUE_DEPTH_LAST_BIN 64
+#define QUEUE_DEPTH_TIMING_STRIDE 64
+struct depth_pair {
+	__u64 normal[QUEUE_DEPTH_LAST_BIN + 1];
+	__u64 preferred[QUEUE_DEPTH_LAST_BIN + 1];
+	__u32 normal_max, preferred_max;
+};
+struct dispatch_depths {
+	struct depth_pair all, both;
+	__u64 samples, both_nonempty, read_errors;
+	__u64 timed_samples, elapsed_ns, max_elapsed_ns;
+};
 
 enum agent_stat {
 	STAT_INIT,
@@ -245,6 +399,8 @@ enum agent_stat {
 	STAT_POLICY_EXPIRED,
 	STAT_POLICY_EXIT,
 	STAT_POLICY_DROPPED,
+	STAT_POLICY_REFRESHES,
+	STAT_POLICY_CONFLICTS,
 	STAT_COUNT,
 };
 
@@ -278,6 +434,8 @@ static const char *const agent_stat_names[STAT_COUNT] = {
 	[STAT_POLICY_EXPIRED] = "policy_expired",
 	[STAT_POLICY_EXIT] = "policy_exit",
 	[STAT_POLICY_DROPPED] = "policy_dropped",
+	[STAT_POLICY_REFRESHES] = "policy_refreshes",
+	[STAT_POLICY_CONFLICTS] = "policy_conflicts",
 };
 #endif
 

@@ -310,7 +310,7 @@ def index_windows(agents):
     return dict(windows)
 
 
-def recorded_signal_sources(directory):
+def recorded_signal_sources(directory, *, queue_depths=False):
     """Return the recorded runtime inputs for comparison across policy trials."""
     sources = json.loads((directory / 'source-sha256.json').read_text())
     required = {'Makefile', 'build/scx_agent', 'src/agent_shared.h', 'src/controller.c',
@@ -320,6 +320,8 @@ def recorded_signal_sources(directory):
                 'scripts/restricted_hook.py', 'scripts/codex_hook_probe.py',
                 'scripts/codex_exec_child.py', 'scripts/restricted_processes.py',
                 'scripts/restricted_workloads.py', 'scripts/socket_inventory.py'}
+    if queue_depths:
+        required.add('src/queue_depths.h')
     require(isinstance(sources, dict) and required <= sources.keys() and
             all(isinstance(value, str) and SHA256.fullmatch(value) for value in sources.values()),
             'incomplete or invalid runtime source digests')
@@ -333,9 +335,11 @@ def verify_signal_source(directory, scheduler, agents):
     from wake_roles import WakeRoleIndex
 
     attached = only(scheduler, 'attached')
-    require(attached.get('real_policy') in ('off', 'single', 'process') and
+    require(attached.get('real_policy') in ('off', 'single', 'process', 'refined') and
             attached.get('classify_wakes') is True, 'policy trial lacks prospective wake classification')
-    sources = recorded_signal_sources(directory)
+    queue_depths = attached.get('queue_depths', False)
+    require(type(queue_depths) is bool, 'invalid queue-depth sampling flag')
+    sources = recorded_signal_sources(directory, queue_depths=queue_depths)
     stacks, pairs, capture = verify_paths(scheduler)
     classifier = only(scheduler, 'wake_classifier_summary')
     publications = verify_publications(scheduler, pairs, stacks, classifier)

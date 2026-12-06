@@ -13,6 +13,8 @@ POLICY_COUNTER = {'activate': 'policy_activations', 'admit': 'policy_admissions'
                   'budget': 'policy_budget', 'expire': 'policy_expired', 'exit': 'policy_exit'}
 LIMIT = {'off': 0, 'single': 1, 'process': 16}
 EXPIRY_NS = 5_000_000_000
+REFINED_RESPONSE_BUDGET = 4
+REFINED_EXPIRY_NS = 1_000_000_000
 
 
 def expected_boundary(hook, previous):
@@ -280,20 +282,37 @@ def verify_trial(directory):
                'fixture': json.loads((p / 'fixture.json').read_text())}
               for p in sorted((directory / 'agents').iterdir()) if p.is_dir()]
     mode = run.get('real_policy')
-    require(mode in LIMIT, 'missing explicit evaluation mode')
+    require(mode in (*LIMIT, 'refined'), 'missing explicit evaluation mode')
     baseline = verify_records(scheduler, workers, agents, run, result)
     attached, accounting = only(scheduler, 'attached'), only(scheduler, 'policy_accounting')
     stats = baseline['stats']
-    require(attached.get('real_policy') == mode and attached.get('slice_ns') == 2_000_000 and
-            attached.get('policy_admission_limit') == LIMIT[mode] and attached.get('policy_expiry_ns') == EXPIRY_NS,
-            'attachment limits differ from the selected real policy')
+    require(attached.get('real_policy') == mode and attached.get('slice_ns') == 2_000_000,
+            'attachment differs from the selected real policy')
     targets = {r['pid']: r['start_ticks'] for a in agents for r in a['tasks'] if r['type'] == 'task_start'}
     epochs = verify_lifecycle(scheduler, agents, targets)
     signals = verify_signal_source(directory, scheduler, agents)
-    verified = verify_policy_events(scheduler, mode, targets, epochs, stats, LIMIT[mode], EXPIRY_NS)
+    if mode == 'refined':
+        from verify_refined_events import verify_refined_events
+        require(attached.get('policy_response_budget') == REFINED_RESPONSE_BUDGET and
+                'policy_request_budget' in attached and attached['policy_request_budget'] is None and
+                'policy_admission_limit' not in attached and attached.get('policy_expiry_ns') == REFINED_EXPIRY_NS,
+                'attachment limits differ from the refined policy')
+        verified = verify_refined_events(scheduler, targets, epochs, stats, REFINED_RESPONSE_BUDGET, REFINED_EXPIRY_NS)
+        verified.update(response_budget=REFINED_RESPONSE_BUDGET, request_budget=None)
+    else:
+        require(attached.get('policy_admission_limit') == LIMIT[mode] and attached.get('policy_expiry_ns') == EXPIRY_NS,
+                'attachment limits differ from the selected policy')
+        verified = verify_policy_events(scheduler, mode, targets, epochs, stats, LIMIT[mode], EXPIRY_NS)
+    if 'queue_depths' in baseline:
+        verified['queue_depths'] = baseline['queue_depths']
+        verified['queue_depth_cpus'] = baseline['queue_depth_cpus']
     admissions = verified['admissions']
+    for worker in (r for r in workers if r['type'] == 'background'):
+        require(not any(a['tid'] == worker['pid'] and worker['measured_loop_start_ns'] <= a['ts_ns'] <=
+                        worker['measured_loop_end_ns'] for a in admissions),
+                'a measured competing worker was admitted as a coordinator thread')
     return {'ok': True, 'mode': mode, 'target_count': len(targets), 'registered_targets': targets,
-            'admission_limit': LIMIT[mode], 'expiry_ns': EXPIRY_NS, 'slice_ns': attached['slice_ns'],
+            'admission_limit': LIMIT.get(mode), 'expiry_ns': attached['policy_expiry_ns'], 'slice_ns': attached['slice_ns'],
             'lifecycle': epochs, 'stats': stats, 'signal_verification': signals,
             'queue_accounting': {'preferred_dispatches': stats['boost_dispatch'],
                                  'normal_dispatches': stats['normal_dispatch'], **accounting},
