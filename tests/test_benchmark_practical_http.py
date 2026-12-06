@@ -125,6 +125,34 @@ class PracticalHTTPTests(unittest.TestCase):
         self.provider.assert_not_called()
         self.assertFalse(self.tape.exists())
 
+    def test_initial_git_enrichment_replays_only_with_frozen_clean_head_and_same_controls(self):
+        from benchmark_e2e_git_metadata import PROOF, TURN, verified_git_exchanges
+        head = "b" * 40
+        settings = {"agent_name": "/root", "sandbox": "seccomp", "sandbox_mode": "workspace-write"}
+        initial = {**REQUEST, "client_metadata": {TURN: json.dumps(settings)}}
+        configured = {**settings, "workspaces": {str(self.root): {"latest_git_commit_hash": head,
+                                                                  "has_changes": False}}}
+        observed = {**initial, "client_metadata": {TURN: json.dumps(configured)}}
+        record = self.session("record")
+        self.assertEqual(post(record, initial)[0], 200)
+        self.assertTrue(record.finish())
+        self.provider.reset_mock()
+        for pin, request, want in ((None, observed, 409), (head, observed, 200),
+                                   (head, {**observed, "input": [{"role": "user", "content": "different"}]}, 409),
+                                   (head, {**observed, "client_metadata": {TURN: json.dumps(
+                                       {**configured, "sandbox_mode": "read-only"})}}, 409)):
+            replay = self.session("replay")
+            replay.initial_git_head = pin
+            code, wire = post(replay, request)
+            self.assertEqual(code, want)
+            if code == 200:
+                self.assertTrue(replay.finish())
+                self.assertIn(PROOF, rows(replay)[0])
+                self.assertEqual(verified_git_exchanges(replay.exchanges, rows(replay), self.root, head, {}), 1)
+            else:
+                self.assertNotIn(b"response.", wire)
+        self.provider.assert_not_called()
+
     def test_refusal_and_following_frames_are_never_delivered_or_taped(self):
         blocked = frame("response.refusal.delta", delta="private-disposition")
         self.provider.return_value.getresponse.return_value = Response(self.created + blocked + self.done)
