@@ -7,6 +7,7 @@ from fractions import Fraction
 import json
 from pathlib import Path
 
+from benchmark_recording_inventory import recording_inventory_lines
 from select_benchmark_trajectories import rank_candidates
 
 
@@ -86,12 +87,12 @@ def counter(row, field):
 
 def trial_table(ids, batches):
     lines = ["", "### Trial receipts", "",
-             "Earlier attempts remain visible alongside the current receipt. A replay-only retry can reuse "
-             "a recording, so these rows must not be added to compute the round's total. Token columns "
-             "cover settled recording receipts. A dash marks unavailable data.", "",
+             "Each row reports one attempt. A replay-only retry can reuse an earlier recording. "
+             "The round total comes from the shared ledger. Token columns cover only settled recording "
+             "receipts. A dash marks unavailable data.", "",
              "| Batch | Instance | Screening | Replay | Agent seconds | Provider POSTs | "
-             "Settled receipts | Input tokens | Output tokens | Tool calls |",
-             "| --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |"]
+             "Settled receipts | Input tokens | Output tokens | Tool calls | Official patch grade |",
+             "| --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |"]
     for label, current, rows in batches:
         for instance in ids:
             if instance not in current:
@@ -103,8 +104,11 @@ def trial_table(ids, batches):
             replay = result_label(row, "replay") if row["screening"] == "accepted" else "—"
             counts = " | ".join(counter(usage, field) for field in
                                 ("outbound_post_attempts", "settled_receipts", "input_tokens", "output_tokens"))
+            grade = receipt.get("independent_grade")
+            if grade not in ("accepted", "unresolved", "empty_patch"):
+                grade = "accepted" if row["screening"] == "accepted" else "—"
             lines.append(f"| {label} | `{instance}` | {result_label(row, 'screening')} | {replay} | {wall} | "
-                         f"{counts} | {counter(receipt, 'tool_calls')} |")
+                         f"{counts} | {counter(receipt, 'tool_calls')} | {grade} |")
     return lines
 
 
@@ -144,13 +148,17 @@ def render_results(inventory, statuses, *, budget=None, previous=(), concurrent=
     for index, instance in enumerate(ids, 1):
         row = rows[instance]
         screening = result_label(row, "screening") if instance in current else "Awaiting screening"
+        if row["screening"] == "pending":
+            stage = current.get(instance, {}).get("stage")
+            screening = {"recording": "Recording", "recorded": "Awaiting grade"}.get(stage, screening)
         replay_status = result_label(row, "replay") if row["screening"] == "accepted" else "—"
         lines.append(f"| {index} | `{instance}` | {screening} | {replay_status} | "
                      f"{number(row['C'])} | {number(row['F'])} |")
 
     lines += ["", "### Selection and validation", "",
-              f"Pool status is **{ranking['status']}**. Independent grading accepted {ranking['eligible_count']} "
-              f"recordings. Their replay outcomes are {counts_text(replay, ('passed', 'failed', 'pending'))}."]
+              f"Pool status is **{ranking['status']}**. {ranking['eligible_count']} recordings meet both the "
+              f"independent grade and workflow requirements. Their replay outcomes are "
+              f"{counts_text(replay, ('passed', 'failed', 'pending'))}."]
     for metric, distribution in ranking["distributions"].items():
         if distribution:
             lines.append(f"{metric} among accepted recordings ranges from {number(distribution['min'])} to "
@@ -192,6 +200,7 @@ def render_results(inventory, statuses, *, budget=None, previous=(), concurrent=
             if any(agent[k + "_during_overlap"] > agent[k] for k in fields[:2]):
                 raise ValueError("overlap wake count exceeds the whole-task count")
             lines.append(f"| `{agent['instance_id']}` | " + " | ".join(str(agent[k]) for k in fields) + " |")
+    lines.extend(recording_inventory_lines(statuses))
     lines += ["", *budget_lines(budget)]
 
     if current or previous:

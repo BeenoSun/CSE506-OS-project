@@ -5,6 +5,7 @@ import argparse
 import json
 from pathlib import Path
 import shlex
+import shutil
 import subprocess
 import tempfile
 
@@ -34,9 +35,24 @@ def prepare(instance, destination):
         finally:
             subprocess.run(["docker", "rm", cid], stdout=subprocess.DEVNULL, check=True)
         prefix = stage / "env"
+        # Conda can package upstream test fixtures containing public Git history.
+        # Remove their metadata in staging before exposing the dependency prefix.
+        for path in sorted(prefix.rglob(".git"), reverse=True):
+            if path.is_dir() and not path.is_symlink():
+                shutil.rmtree(path)
+            else:
+                path.unlink()
         for path in prefix.rglob("*"):
             if path.name == ".git" or (path.is_symlink() and not path.resolve().is_relative_to(prefix)):
                 raise ValueError("runtime prefix contains history or an external symlink")
+        if instance == "matplotlib__matplotlib-23987":
+            # Preserve this editable install's namespace registration while
+            # resolving mpl_toolkits at the working checkout's lib directory.
+            namespace = prefix / "lib/python3.11/site-packages/matplotlib-nspkg.pth"
+            contents = namespace.read_text()
+            if namespace.is_symlink() or contents.count("'/testbed/lib'") != 1:
+                raise ValueError("unexpected Matplotlib editable namespace metadata")
+            namespace.write_text(contents.replace("'/testbed/lib'", "os.environ['PYTHONPATH']"))
         if not (prefix / "bin/python").is_file():
             raise ValueError("pinned prefix lacks Python")
         # Installed console scripts have shebangs pointing to /opt/miniconda3.
@@ -67,8 +83,11 @@ def runtime_environment(runtime, workspace, instance):
     paths = {"astropy/astropy": ".", "matplotlib/matplotlib": "lib", "pytest-dev/pytest": "src"}
     _, candidate = candidate_row(instance)
     source = str(workspace / paths[candidate["repo"]])
+    # The rerunfailures plugin opens an IPv4 server socket at pytest startup,
+    # even for one non-retried test. Use the same offline setting in every image.
     variables = {"PATH": f"{runtime}/commands:{runtime}/env/bin:/usr/local/bin:/usr/bin:/bin",
-                 "PYTHONPATH": source, "PYTHONNOUSERSITE": "1", "PYTHONDONTWRITEBYTECODE": "1"}
+                 "PYTHONPATH": source, "PYTHONNOUSERSITE": "1", "PYTHONDONTWRITEBYTECODE": "1",
+                 "PYTEST_ADDOPTS": "-p no:rerunfailures"}
     return variables, reference
 
 

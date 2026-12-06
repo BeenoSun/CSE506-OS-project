@@ -1,0 +1,289 @@
+{
+  "candidates": [
+    {
+      "instance_id": "astropy__astropy-7746",
+      "screening": "rejected",
+      "replay": "pending",
+      "stage": "done",
+      "client_cpu": 0,
+      "relay_cpu": 2,
+      "phase": "feasibility",
+      "model_requests": 13,
+      "tool_calls": 6,
+      "execution_elapsed_ns": 51850226951,
+      "recorded_usage": {
+        "settled_receipts": 13,
+        "outbound_post_attempts": 13,
+        "response_models": [
+          "gpt-6.2-sol"
+        ],
+        "input_tokens": 157203,
+        "output_tokens": 2041,
+        "lower_cost_nanousd": 73195600,
+        "upper_cost_nanousd": 73195600
+      },
+      "reason": "local_tool_guard_rejected",
+      "relay_diagnostics": {
+        "journal_status": "complete",
+        "exchange_count": 13,
+        "divergence_count": 0,
+        "categories": {},
+        "outbound_post_attempts": 13
+      },
+      "metrics_status": "incomplete_tool_lifecycle",
+      "independent_grade": "unresolved",
+      "local_workflow": {
+        "opened_tool_hooks": 12,
+        "denied_tool_hooks": 5,
+        "unclosed_allowed_tools": 1,
+        "closed_tool_hooks": 6
+      },
+      "independent_tests": {
+        "FAIL_TO_PASS": {
+          "expected": 1,
+          "passed": 0,
+          "failed": 1
+        },
+        "PASS_TO_PASS": {
+          "expected": 56,
+          "passed": 56,
+          "failed": 0
+        }
+      }
+    },
+    {
+      "instance_id": "matplotlib__matplotlib-23987",
+      "screening": "rejected",
+      "replay": "pending",
+      "stage": "done",
+      "client_cpu": 0,
+      "relay_cpu": 2,
+      "phase": "feasibility",
+      "model_requests": 17,
+      "tool_calls": 5,
+      "execution_elapsed_ns": 52073390692,
+      "recorded_usage": {
+        "settled_receipts": 17,
+        "outbound_post_attempts": 17,
+        "response_models": [
+          "gpt-6.2-sol"
+        ],
+        "input_tokens": 193361,
+        "output_tokens": 2015,
+        "lower_cost_nanousd": 73483000,
+        "upper_cost_nanousd": 73483000
+      },
+      "reason": "local_tool_guard_rejected",
+      "relay_diagnostics": {
+        "journal_status": "complete",
+        "exchange_count": 17,
+        "divergence_count": 0,
+        "categories": {},
+        "outbound_post_attempts": 17
+      },
+      "metrics_status": "incomplete_tool_lifecycle",
+      "independent_grade": "accepted",
+      "local_workflow": {
+        "opened_tool_hooks": 16,
+        "denied_tool_hooks": 10,
+        "unclosed_allowed_tools": 1,
+        "closed_tool_hooks": 5
+      },
+      "independent_tests": {
+        "FAIL_TO_PASS": {
+          "expected": 1,
+          "passed": 1,
+          "failed": 0
+        },
+        "PASS_TO_PASS": {
+          "expected": 43,
+          "passed": 43,
+          "failed": 0
+        }
+      }
+    },
+    {
+      "instance_id": "pytest-dev__pytest-5221",
+      "screening": "failed",
+      "replay": "pending",
+      "stage": "stopped",
+      "client_cpu": 0,
+      "relay_cpu": 2,
+      "phase": "feasibility",
+      "model_requests": 35,
+      "tool_calls": 0,
+      "execution_elapsed_ns": 68846247254,
+      "recorded_usage": {
+        "settled_receipts": 35,
+        "outbound_post_attempts": 35,
+        "response_models": [
+          "gpt-6.2-sol"
+        ],
+        "input_tokens": 238946,
+        "output_tokens": 1560,
+        "lower_cost_nanousd": 59438900,
+        "upper_cost_nanousd": 59438900
+      },
+      "reason": "native_invalid_native_workflow",
+      "relay_diagnostics": {
+        "journal_status": "complete",
+        "exchange_count": 35,
+        "divergence_count": 0,
+        "categories": {},
+        "outbound_post_attempts": 35
+      }
+    },
+    {
+      "instance_id": "scikit-learn__scikit-learn-14983",
+      "screening": "pending",
+      "replay": "pending"
+    },
+    {
+      "instance_id": "sphinx-doc__sphinx-7738",
+      "screening": "pending",
+      "replay": "pending"
+    },
+    {
+      "instance_id": "sympy__sympy-17655",
+      "screening": "pending",
+      "replay": "pending"
+    },
+    {
+      "instance_id": "astropy__astropy-6938",
+      "screening": "pending",
+      "replay": "pending"
+    },
+    {
+      "instance_id": "matplotlib__matplotlib-24970",
+      "screening": "pending",
+      "replay": "pending"
+    },
+    {
+      "instance_id": "pytest-dev__pytest-7220",
+      "screening": "pending",
+      "replay": "pending"
+    },
+    {
+      "instance_id": "scikit-learn__scikit-learn-13241",
+      "screening": "pending",
+      "replay": "pending"
+    },
+    {
+      "instance_id": "sphinx-doc__sphinx-8713",
+      "screening": "pending",
+      "replay": "pending"
+    },
+    {
+      "instance_id": "sympy__sympy-18189",
+      "screening": "pending",
+      "replay": "pending"
+    },
+    {
+      "instance_id": "astropy__astropy-12907",
+      "screening": "pending",
+      "replay": "pending"
+    },
+    {
+      "instance_id": "matplotlib__matplotlib-18869",
+      "screening": "pending",
+      "replay": "pending"
+    },
+    {
+      "instance_id": "pytest-dev__pytest-11148",
+      "screening": "pending",
+      "replay": "pending"
+    },
+    {
+      "instance_id": "scikit-learn__scikit-learn-13779",
+      "screening": "pending",
+      "replay": "pending"
+    },
+    {
+      "instance_id": "sphinx-doc__sphinx-8273",
+      "screening": "pending",
+      "replay": "pending"
+    },
+    {
+      "instance_id": "sympy__sympy-11870",
+      "screening": "pending",
+      "replay": "pending"
+    },
+    {
+      "instance_id": "astropy__astropy-14365",
+      "screening": "pending",
+      "replay": "pending"
+    },
+    {
+      "instance_id": "matplotlib__matplotlib-25433",
+      "screening": "pending",
+      "replay": "pending"
+    },
+    {
+      "instance_id": "pytest-dev__pytest-9359",
+      "screening": "pending",
+      "replay": "pending"
+    },
+    {
+      "instance_id": "scikit-learn__scikit-learn-15535",
+      "screening": "pending",
+      "replay": "pending"
+    },
+    {
+      "instance_id": "sphinx-doc__sphinx-8282",
+      "screening": "pending",
+      "replay": "pending"
+    },
+    {
+      "instance_id": "sympy__sympy-16106",
+      "screening": "pending",
+      "replay": "pending"
+    },
+    {
+      "instance_id": "astropy__astropy-14995",
+      "screening": "pending",
+      "replay": "pending"
+    },
+    {
+      "instance_id": "matplotlib__matplotlib-22835",
+      "screening": "pending",
+      "replay": "pending"
+    },
+    {
+      "instance_id": "pytest-dev__pytest-5692",
+      "screening": "pending",
+      "replay": "pending"
+    },
+    {
+      "instance_id": "scikit-learn__scikit-learn-10297",
+      "screening": "pending",
+      "replay": "pending"
+    },
+    {
+      "instance_id": "sphinx-doc__sphinx-11445",
+      "screening": "pending",
+      "replay": "pending"
+    },
+    {
+      "instance_id": "sympy__sympy-21627",
+      "screening": "pending",
+      "replay": "pending"
+    }
+  ],
+  "budget": {
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "medium",
+    "reasoning_mode": "standard",
+    "feasibility_limit_nanousd": 12000000000,
+    "screening_limit_nanousd": 60000000000,
+    "request_byte_limit": 245760,
+    "output_token_limit": 16384,
+    "capability_probe_attempts": 1,
+    "capability_probe_cost_nanousd": 70000,
+    "total_provider_attempts": 66,
+    "reserved_attempts": 65,
+    "settled_attempts": 65,
+    "unsettled_attempts": 0,
+    "lower_cost_nanousd": 206187500,
+    "upper_cost_nanousd": 206187500
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "source": "Independent post-recording grade of the retained, unreplayed pilot workspace",
+  "official_tests_started": false,
+  "grade": {
+    "instance_id": "pytest-dev__pytest-5221",
+    "base_commit": "4a2fdce62b73944030cff9b3e52862868ca9584d",
+    "dataset_revision": "b0dde1093fe417d83b7184254edf8199c1f0dff5",
+    "grader_commit": "726c5461e2ef52d83cf1ea2107870a8bb3328d57",
+    "image_manifest": "sha256:c190b1e0539cef0e292e5c6e6219734f298d1bdee17189e497c5b116d8c0ca7f",
+    "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "patch_bytes": 0,
+    "status": "empty_patch"
+  }
+}

@@ -79,10 +79,19 @@ class BenchmarkWorkloadReportTests(unittest.TestCase):
         self.assertIn(f"| Earlier 2 | `{FIRST}` | failed (`checkout_preparation_failed`)", report)
         self.assertIn(f"| Earlier 1 | `{SECOND}` | failed (`native_failed`)", report)
         self.assertNotIn(f"| Earlier 2 | `{SECOND}`", report)
-        self.assertIn("Independent grading accepted 2 recordings", report)
+        self.assertIn("2 recordings meet both the independent grade and workflow requirements", report)
         second["previous_attempts"] = [failed(FIRST, "native_failed")]
         with self.assertRaises(ValueError):
             render_snapshot(INVENTORY, snapshot)
+
+    def test_correct_patch_excluded_by_workflow_survives_in_trial_evidence(self):
+        row = {"instance_id": FIRST, "screening": "rejected", "reason": "local_tool_guard_rejected",
+               "independent_grade": "accepted", "replay": "pending"}
+        report = render_results(INVENTORY, [row])
+        self.assertIn("0 recordings meet both the independent grade and workflow requirements", report)
+        trial = next(line for line in report.splitlines() if line.startswith(f"| Current | `{FIRST}`"))
+        self.assertIn("rejected (`local_tool_guard_rejected`)", trial)
+        self.assertTrue(trial.endswith("| accepted |"))
 
     def test_concurrent_snapshot_requires_two_distinct_selected_instances(self):
         agents = [

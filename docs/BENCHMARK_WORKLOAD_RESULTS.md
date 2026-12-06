@@ -1,6 +1,6 @@
 # Follow-up 07 — Benchmark workload selection
 
-**Infrastructure checkpoint, December 6, 2026.** The required model completed a streamed request with standard reasoning and medium effort for $0.000070. On Linux, `make test` passed all 689 tests in 6.837 seconds. Two real native Codex clients completed a synthetic tool workflow, and the official Astropy grader distinguished a working repair from an unrelated change. All 30 benchmark candidates still await recording. The coordinator is awaiting Linux administrator authentication for its first native hosted pilot. [API receipt](evidence/followup07-api-preflight.json) · [Native control](evidence/followup07-native-control.json) · [Grader controls](evidence/followup07-grader-control.json)
+**Pilot screening, December 6, 2026.** The hosted model solved the Matplotlib instance. Its patch passed the target regression and all 43 maintenance tests. The Astropy patch passed all 56 maintenance tests and failed its target regression. Both native executions had an incomplete tool lifecycle and neither qualified for ranking or replay. The third pilot, pytest, finished with 35 model exchanges, zero completed tools and an empty diff. The independent grader classified the empty patch before starting tests. Across all three native pilots, the relay settled 65 model requests. Total cost including the direct probe was $0.2061875. All three pilots used `gpt-6.2-sol` with medium effort and standard reasoning under EEVDF. Main screening is gated on a valid native replay. All 27 remaining candidates are unattempted. [Screening snapshot](evidence/followup07-initial-pilots.json) · [Astropy patch grade](evidence/followup07-astropy-recorded-workspace-grade.json) · [pytest patch grade](evidence/followup07-pytest-recorded-workspace-grade.json) · [API preflight](evidence/followup07-api-preflight.json)
 
 ## Feasibility and cost
 
@@ -13,7 +13,8 @@
 | Grading prerequisites | The initial host inventory found six physical-core sibling groups and sched_ext disabled. Registry metadata identified immutable linux/amd64 images for all 30 candidates. |
 | Independent grader controls | On Astropy's base commit, the published reference patch passed 1/1 target and 56/56 maintenance tests. A README-only patch passed 0/1 target and 56/56 maintenance tests and was classified unresolved. An empty diff was classified separately. [Control receipts](evidence/followup07-grader-control.json) |
 | Native synthetic control | Two fresh Codex 0.169.0 clients each made two local model requests and executed one real shell command. Both request signatures and the shell results matched. External API calls were zero. [Native control](evidence/followup07-native-control.json) |
-| Local grading runtime | A user-owned rootless Docker 29.1.3 daemon ran offline checks of the Astropy and pytest images. Both contained their pinned base commits and a working testbed Python. [Host checks](evidence/followup07-host.json) |
+| Local grading runtime | A user-owned rootless Docker 29.1.3 daemon ran all three pinned pilot images with networking disabled and read-only roots. Each contained its base commit. Testbed Python was 3.6.13 for Astropy, 3.11.11 for Matplotlib and 3.9.20 for pytest. [Host checks](evidence/followup07-host.json) |
+| Restricted working-shell controls | All three pilot workspaces passed a public test using image-derived Python dependencies. Each also completed a guarded native run with two local model responses and one real shell command. One earlier parallel pytest control failed workflow validation and subsequently passed in isolation. [Working-shell checks](evidence/followup07-working-python.json) |
 
 The API defines `standard` as its default reasoning mode. The benchmark relay makes it explicit before forwarding requests and pins the standard service tier. The direct check used a short fixed prompt. Its token cost cannot predict the cost of solving a SWE-bench issue. [Reasoning modes](https://developers.openai.com/api/docs/guides/reasoning#reasoning-mode) · [Model prices](https://developers.openai.com/api/docs/models/gpt-6.2-sol) · [Host inventory](evidence/followup07-host.json) · [Pinned grading images](evidence/followup07-grader-pins.json)
 
@@ -29,42 +30,69 @@ Rank accepted trajectories by descending C for the five tool-intensive slots. Fo
 
 <!-- BEGIN measured benchmark results -->
 
-| Draw | SWE-bench Lite instance | Screening outcome | C | F |
-| ---: | --- | --- | ---: | ---: |
-| 1 | `astropy__astropy-7746` | Pilot drawn | — | — |
-| 2 | `matplotlib__matplotlib-23987` | Pilot drawn | — | — |
-| 3 | `pytest-dev__pytest-5221` | Pilot drawn | — | — |
-| 4 | `scikit-learn__scikit-learn-14983` | Awaiting pilot validation | — | — |
-| 5 | `sphinx-doc__sphinx-7738` | Awaiting pilot validation | — | — |
-| 6 | `sympy__sympy-17655` | Awaiting pilot validation | — | — |
-| 7 | `astropy__astropy-6938` | Awaiting pilot validation | — | — |
-| 8 | `matplotlib__matplotlib-24970` | Awaiting pilot validation | — | — |
-| 9 | `pytest-dev__pytest-7220` | Awaiting pilot validation | — | — |
-| 10 | `scikit-learn__scikit-learn-13241` | Awaiting pilot validation | — | — |
-| 11 | `sphinx-doc__sphinx-8713` | Awaiting pilot validation | — | — |
-| 12 | `sympy__sympy-18189` | Awaiting pilot validation | — | — |
-| 13 | `astropy__astropy-12907` | Awaiting pilot validation | — | — |
-| 14 | `matplotlib__matplotlib-18869` | Awaiting pilot validation | — | — |
-| 15 | `pytest-dev__pytest-11148` | Awaiting pilot validation | — | — |
-| 16 | `scikit-learn__scikit-learn-13779` | Awaiting pilot validation | — | — |
-| 17 | `sphinx-doc__sphinx-8273` | Awaiting pilot validation | — | — |
-| 18 | `sympy__sympy-11870` | Awaiting pilot validation | — | — |
-| 19 | `astropy__astropy-14365` | Awaiting pilot validation | — | — |
-| 20 | `matplotlib__matplotlib-25433` | Awaiting pilot validation | — | — |
-| 21 | `pytest-dev__pytest-9359` | Awaiting pilot validation | — | — |
-| 22 | `scikit-learn__scikit-learn-15535` | Awaiting pilot validation | — | — |
-| 23 | `sphinx-doc__sphinx-8282` | Awaiting pilot validation | — | — |
-| 24 | `sympy__sympy-16106` | Awaiting pilot validation | — | — |
-| 25 | `astropy__astropy-14995` | Awaiting pilot validation | — | — |
-| 26 | `matplotlib__matplotlib-22835` | Awaiting pilot validation | — | — |
-| 27 | `pytest-dev__pytest-5692` | Awaiting pilot validation | — | — |
-| 28 | `scikit-learn__scikit-learn-10297` | Awaiting pilot validation | — | — |
-| 29 | `sphinx-doc__sphinx-11445` | Awaiting pilot validation | — | — |
-| 30 | `sympy__sympy-21627` | Awaiting pilot validation | — | — |
+Of 30 sampled instances, 3 have a screening status receipt. Screening outcomes are 0 accepted, 2 rejected, 1 failed, 0 skipped, 27 pending.
 
-### Selection and replay
+| Draw | SWE-bench Lite instance | Screening | Replay | C | F |
+| ---: | --- | --- | --- | ---: | ---: |
+| 1 | `astropy__astropy-7746` | rejected (`local_tool_guard_rejected`) | — | — | — |
+| 2 | `matplotlib__matplotlib-23987` | rejected (`local_tool_guard_rejected`) | — | — | — |
+| 3 | `pytest-dev__pytest-5221` | failed (`native_invalid_native_workflow`) | — | — | — |
+| 4 | `scikit-learn__scikit-learn-14983` | Awaiting screening | — | — | — |
+| 5 | `sphinx-doc__sphinx-7738` | Awaiting screening | — | — | — |
+| 6 | `sympy__sympy-17655` | Awaiting screening | — | — | — |
+| 7 | `astropy__astropy-6938` | Awaiting screening | — | — | — |
+| 8 | `matplotlib__matplotlib-24970` | Awaiting screening | — | — | — |
+| 9 | `pytest-dev__pytest-7220` | Awaiting screening | — | — | — |
+| 10 | `scikit-learn__scikit-learn-13241` | Awaiting screening | — | — | — |
+| 11 | `sphinx-doc__sphinx-8713` | Awaiting screening | — | — | — |
+| 12 | `sympy__sympy-18189` | Awaiting screening | — | — | — |
+| 13 | `astropy__astropy-12907` | Awaiting screening | — | — | — |
+| 14 | `matplotlib__matplotlib-18869` | Awaiting screening | — | — | — |
+| 15 | `pytest-dev__pytest-11148` | Awaiting screening | — | — | — |
+| 16 | `scikit-learn__scikit-learn-13779` | Awaiting screening | — | — | — |
+| 17 | `sphinx-doc__sphinx-8273` | Awaiting screening | — | — | — |
+| 18 | `sympy__sympy-11870` | Awaiting screening | — | — | — |
+| 19 | `astropy__astropy-14365` | Awaiting screening | — | — | — |
+| 20 | `matplotlib__matplotlib-25433` | Awaiting screening | — | — | — |
+| 21 | `pytest-dev__pytest-9359` | Awaiting screening | — | — | — |
+| 22 | `scikit-learn__scikit-learn-15535` | Awaiting screening | — | — | — |
+| 23 | `sphinx-doc__sphinx-8282` | Awaiting screening | — | — | — |
+| 24 | `sympy__sympy-16106` | Awaiting screening | — | — | — |
+| 25 | `astropy__astropy-14995` | Awaiting screening | — | — | — |
+| 26 | `matplotlib__matplotlib-22835` | Awaiting screening | — | — | — |
+| 27 | `pytest-dev__pytest-5692` | Awaiting screening | — | — | — |
+| 28 | `scikit-learn__scikit-learn-10297` | Awaiting screening | — | — | — |
+| 29 | `sphinx-doc__sphinx-11445` | Awaiting screening | — | — | — |
+| 30 | `sympy__sympy-21627` | Awaiting screening | — | — | — |
 
-At this checkpoint there are zero native benchmark recording attempts, independently accepted trajectories, validated replays or selected workloads. All five slots in each category remain open. The C and F distributions and concurrent classifier counts require benchmark execution. The direct inference probe accounts for the round's entire measured cost of $0.000070.
+### Selection and validation
+
+Pool status is **provisional**. 0 recordings meet both the independent grade and workflow requirements. Their replay outcomes are 0 passed, 0 failed, 0 pending.
+C has no eligible observations.
+F has no eligible observations.
+
+| Category | Ranked trajectories | Shortfall against five |
+| --- | --- | ---: |
+| Tool-intensive | — | 5 |
+| Transition-intensive | — | 5 |
+
+Concurrent native replay and its kernel wake counts have no verified receipt in this export.
+
+### Recording inventory
+
+This snapshot contains no independently verified recording receipts.
+
+The round ledger includes 1 direct probe and 65 native request reservations. 65 native reservations have terminal usage receipts and 0 remain unsettled. The combined cost at published rates is $0.2061875, including the $0.00007 probe once.
+
+### Trial receipts
+
+Each row reports one attempt. A replay-only retry can reuse an earlier recording. The round total comes from the shared ledger. Token columns cover only settled recording receipts. A dash marks unavailable data.
+
+| Batch | Instance | Screening | Replay | Agent seconds | Provider POSTs | Settled receipts | Input tokens | Output tokens | Tool calls | Official patch grade |
+| --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Current | `astropy__astropy-7746` | rejected (`local_tool_guard_rejected`) | — | 51.850 | 13 | 13 | 157203 | 2041 | 6 | unresolved |
+| Current | `matplotlib__matplotlib-23987` | rejected (`local_tool_guard_rejected`) | — | 52.073 | 17 | 17 | 193361 | 2015 | 5 | accepted |
+| Current | `pytest-dev__pytest-5221` | failed (`native_invalid_native_workflow`) | — | 68.846 | 35 | 35 | 238946 | 1560 | 0 | — |
 
 <!-- END measured benchmark results -->
 
@@ -81,7 +109,7 @@ sudo /usr/bin/python3 -I scripts/run_benchmark_cohort.py --phase round --workers
   --harness-source /tmp/cse506-followup07-pinned-harness
 ```
 
-The coordinator publishes its screened snapshot at `/var/lib/cse506-followup07/reports/status.json`. For each verified recording, the inventory contains its SHA-256 and private reference under `/var/lib/cse506-followup07/tasks/<instance_id>/record-relay/tape.json`.
+The coordinator publishes its screened snapshot at `/var/lib/cse506-followup07/reports/status.json`. For each recording that passes native replay validation, the inventory contains its SHA-256 and private reference under `/var/lib/cse506-followup07/tasks/<instance_id>/record-relay/tape.json`.
 
 From the repository root, reproduce the public sample and check it against the retained inventory. The sampler verifies the dataset revision before using network data. Its offline alternative accepts `--parquet PATH`, verifies the file's SHA-256 and requires PyArrow.
 

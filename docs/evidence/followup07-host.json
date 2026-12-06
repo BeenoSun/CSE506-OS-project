@@ -58,9 +58,24 @@
     "docker_security_options": ["name=seccomp,profile=builtin", "name=rootless", "name=cgroupns"],
     "runtime_owner": "unprivileged login user",
     "runtime_directory_mode": "0700",
+    "engine_directory_mode": "0700",
     "user_unit": "cse506-followup07-docker.service",
     "unit_persistence": "transient",
+    "cold_start_and_existing_service_verified_with": "scripts/start_benchmark_docker.sh",
     "system_units_verified_inactive": ["docker.service", "docker.socket", "containerd.service"],
+    "matplotlib_rootless_extraction": {
+      "initial_status": "failed_with_initial_subordinate_id_range",
+      "layer_digest": "sha256:526b2963f3ed92f09fca000b2cf12e0761fe4777798900569eb71c02fe9383bd",
+      "archive_ownership_above_initial_mapping": [{"uid": 197609, "gid": 197121}],
+      "requested_additional_host_subuid_inclusive": [165536, 297608],
+      "requested_additional_host_subgid_inclusive": [165536, 297120],
+      "overlapping_account_or_subordinate_range_found": false,
+      "mapping_status": "applied_and_verified_in_a_fresh_rootless_namespace",
+      "highest_mapped_container_uid": 197609,
+      "highest_mapped_container_gid": 197121,
+      "pinned_image_extraction_after_restart": "passed",
+      "observed_qhull_directory_owner_in_offline_container": {"uid": 197609, "gid": 197121}
+    },
     "offline_smoke": {
       "network": "none",
       "read_only_root": true,
@@ -68,7 +83,11 @@
       "no_new_privileges": true,
       "official_image_pins": "followup07-grader-pins.json",
       "checks": "Git cat-file found the expected base commit object in /testbed; /opt/miniconda3/envs/testbed/bin/python --version exited successfully.",
-      "passed": {"astropy__astropy-7746": "3.6.13", "pytest-dev__pytest-5221": "3.9.20"}
+      "passed": {
+        "astropy__astropy-7746": "3.6.13",
+        "matplotlib__matplotlib-23987": "3.11.11",
+        "pytest-dev__pytest-5221": "3.9.20"
+      }
     }
   }
 }

@@ -3,6 +3,7 @@
   "native_client": "codex-cli 0.169.0",
   "native_entry": "codex --no-daemon sandbox",
   "reproduction": "tests/manual_benchmark_python.py INSTANCE RESTORED_WORKSPACE EXTRACTED_RUNTIME",
+  "guarded_reproduction": "tests/manual_benchmark_python.py --guarded-exec INSTANCE RESTORED_WORKSPACE EXTRACTED_RUNTIME",
   "profile": {
     "project": "restored public base checkout with ignored build products from the pinned image",
     "dependency_access": "read-only",
@@ -10,6 +11,7 @@
     "private_file_read_denied": true,
     "dependency_interpreter_write_denied": true,
     "hidden_grader_data_mounted": false,
+    "pytest_addopts": "-p no:rerunfailures",
     "external_model_requests": 0
   },
   "controls": [
@@ -26,8 +28,42 @@
       "git_status_after_restore": "clean",
       "public_control": "astropy/io/ascii/tests/test_fixedwidth.py::test_read_normal",
       "public_tests_passed": 1,
-      "pytest_reported_seconds": 0.26,
+      "pytest_reported_seconds": 0.24,
+      "guarded_native_exec": {
+        "transport": "anonymous loopback response fixture",
+        "requests": 2,
+        "tool_calls": 1,
+        "tool_exit": 0,
+        "tool_output_sha256": "54a1807a40337c4ac5e2d7dee40eba8a3c49996801791cee0cf36e2cc3e20b9d",
+        "completion_marker_written": true,
+        "reported_image_matches_pin": true
+      },
       "notes": "The existing plugin emitted a pytest rewrite warning, and Astropy used configuration defaults in the sandbox."
+    },
+    {
+      "instance": "matplotlib__matplotlib-23987",
+      "platform_manifest": "sha256:608310149a0642551344bf5a5c9b1fee32c127547e5aec24a248da5cfb206b9a",
+      "python": "3.11.11",
+      "numpy": "1.25.2",
+      "pytest": "8.3.4",
+      "ignored_build_product_count": 10,
+      "ignored_build_product_bytes": 1945488,
+      "ignored_build_product_set_sha256": "16f0572fac86848093f756ac5d169c63517220c5ed238f9de55d4493e39e1a11",
+      "project_import_from_workspace": true,
+      "git_status_after_restore": "clean",
+      "public_control": "lib/matplotlib/tests/test_colors.py::test_color_names",
+      "public_tests_passed": 1,
+      "pytest_reported_seconds": 1.39,
+      "guarded_native_exec": {
+        "transport": "anonymous loopback response fixture",
+        "requests": 2,
+        "tool_calls": 1,
+        "tool_exit": 0,
+        "tool_output_sha256": "c9ff04e031fd506cc8b7627521d8a23739bbabc1cc2163d6f473c763a52a9cd8",
+        "completion_marker_written": true,
+        "reported_image_matches_pin": true
+      },
+      "notes": "Removed Git metadata in a packaged Conda test fixture and relocated the editable mpl_toolkits namespace to the working checkout. The shared pytest profile disables the rerunfailures plugin, which opened an IPv4 server socket during startup."
     },
     {
       "instance": "pytest-dev__pytest-5221",
@@ -40,7 +76,17 @@
       "git_status_after_restore": "clean",
       "public_control": "testing/test_assertion.py::test_reprcompare_notin",
       "public_tests_passed": 1,
-      "pytest_reported_seconds": 0.11
+      "pytest_reported_seconds": 0.10,
+      "guarded_native_exec": {
+        "transport": "anonymous loopback response fixture",
+        "requests": 2,
+        "tool_calls": 1,
+        "tool_exit": 0,
+        "tool_output_sha256": "d7387b5bd08d7b330be88d74e38418688d58c99981fd049e4f5db19630819439",
+        "completion_marker_written": true,
+        "reported_image_matches_pin": true,
+        "earlier_parallel_control": "One concurrent rerun returned invalid_native_workflow with zero observed tool completions. An isolated rerun passed. The cause was not established."
+      }
     }
   ]
 }

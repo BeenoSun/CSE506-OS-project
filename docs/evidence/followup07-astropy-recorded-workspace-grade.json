@@ -1,0 +1,26 @@
+{
+  "source": "Independent post-recording grade of the retained, unreplayed pilot workspace",
+  "grade": {
+    "instance_id": "astropy__astropy-7746",
+    "base_commit": "d5bd3f68bb6d5ce3a61bdce9883ee750d1afade5",
+    "dataset_revision": "b0dde1093fe417d83b7184254edf8199c1f0dff5",
+    "grader_commit": "726c5461e2ef52d83cf1ea2107870a8bb3328d57",
+    "image_manifest": "sha256:eb09bc366b912d0d6092512376469f1451cdf692066110f30c5ff8fc38ab5c31",
+    "patch_sha256": "3ca1c99def36b54696beafece5719bace99b5ce5c6e9014210f07db5ef17c0c6",
+    "patch_bytes": 2563,
+    "status": "unresolved",
+    "tests": {
+      "FAIL_TO_PASS": {
+        "expected": 1,
+        "passed": 0,
+        "failed": 1
+      },
+      "PASS_TO_PASS": {
+        "expected": 56,
+        "passed": 56,
+        "failed": 0
+      }
+    },
+    "official_run_id": "pilot-6f278155684c4767b9f29c32d8a3dde1"
+  }
+}

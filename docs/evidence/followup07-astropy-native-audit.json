@@ -1,0 +1,17 @@
+{
+  "instance_id": "astropy__astropy-7746",
+  "profile": "host-stock Python, first feasibility recording",
+  "model_requests_started": 13,
+  "model_requests_completed": 13,
+  "allowed_shell_starts": 7,
+  "completed_shell_hooks": 6,
+  "archived_cpu_receipts": 6,
+  "pending_meter_slot_at_exit": true,
+  "pending_meter_has_completion_receipt": false,
+  "model_requests_while_prior_shell_pending": 6,
+  "later_shell_attempts_denied_as_overlapping": 5,
+  "stop_with_active_work": true,
+  "guard_failed": true,
+  "screening_eligible": false,
+  "disposition": "Incomplete native shell lifecycle and CPU accounting. Preserve as excluded feasibility evidence."
+}
