@@ -1,20 +1,24 @@
 # Follow-up 07 — Benchmark workload selection
 
-**The 30-task draw produced nine frozen workloads across all six repositories, with five tool-intensive and four transition-intensive.** Sixteen recordings passed the independent grade and workflow checks. Ten passed fresh native replay. The tenth validated recording, scikit-learn 13779, had a tool CPU intensity of 3.228%. That placed it below the top five and above the 3.194% median cutoff for the transition-intensive group. The next ten preselected tasks are prepared. At this checkpoint the 40-task driver is waiting for Linux administrator authentication and no reserve task has started. [Frozen selection, recordings and receipts](evidence/followup07-stable-home-results.json) · [Reserve draw](evidence/followup07-reserve-candidates.json)
+**The 40-task SWE-bench Lite draw produced the full ten-workload pool, with five tool-intensive and five transition-intensive trajectories across six repositories.** All ten passed fresh native replay and official grading. The first 30 tasks had filled nine slots. Screening the next ten admitted seven additional recordings, raised the median C cutoff from 3.194% to 3.320%, and filled the remaining slot. No tasks from positions 41–50 were needed. [Frozen selection, recording inventory and receipts](evidence/followup07-stable-home-results.json) · [Preselected reserve](evidence/followup07-reserve-candidates.json)
 
-The tool-intensive group used **3.863%** of agent wall time as local CPU service at the median, versus **2.724%** for the transition-intensive group. Their observed CPU ranges were disjoint (3.353–5.515% and 2.463–3.094%). Transition rates overlapped. The tool-intensive group had a median of 27.444 transitions/minute (18.431–33.290), versus 24.503 (23.929–26.550) in the transition-intensive group. The latter group ranks high-frequency eligible recordings within the lower-CPU subset. It had a lower median transition rate than the top-CPU group in this draw. [Per-trajectory measurements and group distributions](evidence/followup07-stable-home-results.json)
+Eight of the original nine remained selected. In the tool-intensive group, pytest 5495 displaced SymPy 17655. The new cutoff made the previously validated scikit-learn 13779 trajectory eligible for the transition-intensive group. Its C was 3.228% and its F was 27.125/min. Across all 40 tasks, 23 recordings passed workflow checks and official grading. Eleven passed fresh replay, eight diverged and four did not reach replay because higher-ranked eligible trajectories filled the slots. The remaining replay-validated recording, SymPy 17655, remains available in the inventory. [30-task selection](https://github.com/BeenoSun/CSE506-OS-project/blob/4f7ef431d4d684b2fa7f9d921bf0280e819f147d/docs/evidence/followup07-stable-home-results.json) · [40-task selection](evidence/followup07-stable-home-results.json)
 
-**All nine selected replays reproduced the final patch and passed independent grading.** Together they matched 112 model requests, 89 shell actions, 14 native patch actions and 21,078 streamed frames with zero provider requests. Per-trajectory p95 absolute inter-frame gap errors ranged from 0.409 to 0.577 ms. Of the 89 shell actions, 82 had identical complete output hashes. Six more matched outside verified directory display fields across the complete output. One SymPy action matched outside those fields only over the clipped output visible to the model. Its hidden bytes remain unverified. [Pairwise verification and private recording inventory](evidence/followup07-stable-home-results.json)
+The tool-intensive group used **3.946%** of agent wall time as local CPU service at the median, versus **2.822%** for the transition-intensive group. The C ranges were disjoint (3.576–5.515% and 2.463–3.228%). Transition rates overlapped. The tool-intensive group had a median F of 28.525 transitions/min (18.431–33.290), versus 24.929 (23.929–27.125) in the transition-intensive group. The rule ranks F within the below-median-C subset, which in this draw had a lower selected median F than the top-CPU group. [Candidate measurements and group distributions](evidence/followup07-stable-home-results.json)
 
-**The selected Matplotlib 23987 and pytest 5692 sessions overlapped for 45.030 seconds under EEVDF**, including 44.130 seconds of overlap between their stream spans. The passive kernel observer counted 3,869 TCP-readiness and 13 post-tool wakes for Matplotlib across its full run, and 1,696 and 10 for pytest. It reported zero lost events. During the overlap it classified 1,445 TCP-readiness and 9 post-tool wakes for Matplotlib, and 1,696 TCP-readiness and 10 post-tool wakes for pytest. The proof identifies the recording digest of every member of the frozen pool. [Concurrent replay receipt](evidence/followup07-stable-home-results.json)
+**The ten selected replays reproduced 117 model requests, 93 shell actions, 14 direct native patch actions, 22,279 streamed frames and all ten independently accepted final patches.** Each replay made zero provider requests. Across the ten tapes, per-task p95 absolute inter-frame gap errors ranged from 0.408 to 0.577 ms. Eighty-eight shell outputs had identical complete hashes. The other five matched across the full output outside 21 verified directory display-time fields and one `/proc` link count. None of the ten selected trajectories relies on clipped-output-only verification. [Paired validation and private tape references](evidence/followup07-stable-home-results.json)
 
-The 30 recordings under the fixed model and CPU configuration used 360 settled hosted requests, 5,298,318 input tokens and 99,262 output tokens, costing **$2.9955118**. Native task wall time ranged from 31.876 to 143.492 seconds, with median 51.812 seconds. Across the direct probe, earlier acquisitions and the 30-task cohort, known usage cost **$3.5307881**. The conservative upper bound is **$12.9965481** because one earlier interrupted request had no terminal usage receipt. Offline replay used zero API requests. [Round ledger and trial receipts](evidence/followup07-stable-home-results.json)
+**The strongest selected pair, Matplotlib 23987 and scikit-learn 13779, ran concurrently under EEVDF for 40.516 seconds**, including 39.023 seconds of overlap between their stream spans. The passive kernel observer measured 3,822 TCP-readiness and 13 post-tool wakes for Matplotlib, and 1,511 TCP-readiness and 9 post-tool wakes for scikit-learn. During the overlap the respective counts were 1,243 and 8 for Matplotlib, and 1,511 and 9 for scikit-learn. No events were lost. The concurrent proof identifies the recording digest of each of the ten frozen members. [Kernel observation and selected recording digests](evidence/followup07-stable-home-results.json)
+
+The 40 recordings used **476 settled hosted requests for $3.927602**, comprising 6,947,828 input tokens and 128,589 output tokens. Native task wall time ranged from 31.876 to 143.492 seconds, with median 49.536 seconds. The ten reserve tasks added 116 requests for $0.9320902. Across the direct probe, earlier feasibility profiles and the 40-task cohort, known usage cost **$4.4628783**. One interrupted historical request had no terminal usage receipt, giving a conservative cumulative upper bound of **$13.9286383**. [Cohort usage and round ledger](evidence/followup07-stable-home-results.json)
 
 ### Screening and replay exclusions
 
-Of the 14 excluded recordings, eleven failed one or more target regressions while passing all maintenance tests. Two of these also had incomplete native tool coverage. Two Matplotlib repairs passed their target regressions but broke maintenance tests. The remaining SymPy suite reached its 600-second limit before producing test counts. Of the 16 accepted recordings, six failed fresh replay validation. The last pytest 11148 retry delivered eleven exchanges and stopped when a tool result at `input[31]` still differed. Its relay made zero provider requests. [Screening exclusions and failed replay receipts](evidence/followup07-stable-home-results.json)
+Seventeen of the 40 recordings were excluded before ranking. Thirteen repairs failed one or more target regressions while passing all maintenance tests. Two of those also had incomplete native tool coverage. Three other repairs passed their target regressions but broke maintenance tests. The remaining SymPy suite reached its 600-second limit before producing per-test counts. Independently accepted repairs could also fail replay. For example, pytest 11148 reproduced eleven exchanges before a model-visible tool result still differed at `input[31]`. Its relay stopped before delivering the next response. [Official grades, exclusions and offline replay evidence](evidence/followup07-stable-home-results.json)
 
-The first replay pass validated six recordings. Its strongest pair, Matplotlib 23987 and scikit-learn 15535, generated both kernel signals. An offline investigation traced the first mismatches of nine excluded replays to directory display times. Four more recordings subsequently completed fresh replay, patch and official grade checks. The initial observation remains evidence for that earlier six-workload pool. [Initial aggregate](evidence/followup07-initial-validation.json) · [Earlier concurrent proof](evidence/followup07-initial-concurrent.json) · [Directory evidence](evidence/followup07-directory-forensics.json)
+### Prior 30-task results
+
+The original draw had 16 independently accepted recordings. The first replay pass validated six. An investigation of directory display times allowed four more to pass a fresh native replay. Nine met the ranking rules, five tool-intensive and four transition-intensive. Their strongest pair, Matplotlib 23987 and pytest 5692, overlapped for 45.030 seconds, and both produced TCP-readiness and post-tool wakes with zero lost events. The admission receipt preserves the nine-workload ranking and the original below-median cutoff. [Original 30-task checkpoint](https://github.com/BeenoSun/CSE506-OS-project/blob/4f7ef431d4d684b2fa7f9d921bf0280e819f147d/docs/evidence/followup07-stable-home-results.json) · [First-pass aggregate](evidence/followup07-initial-validation.json) · [Directory evidence](evidence/followup07-directory-forensics.json)
 
 ### Stable-home feasibility pilot
 
@@ -52,7 +56,7 @@ Two fresh native Codex clients each completed a direct patch, a shell-intercepte
 
 | Check | Observation |
 | --- | --- |
-| Linux build and tests | `make -j3` found the build current. `taskset -c 5,7 make test` passed all 1,047 tests in 9.182 seconds, with zero skips. The host's sched_ext state was disabled. |
+| Linux build and tests | `make -j3` found the build current. `taskset -c 5,7 make test` passed all 1,047 tests in 9.242 seconds, with zero skips. The host's sched_ext state was disabled. |
 | Authenticated model lookup | One GET to `/v1/models/gpt-6.2-sol` returned HTTP 200 and the requested model ID. |
 | Direct streamed inference | One POST to `/v1/responses` returned HTTP 200 and nine events through completion. The response reported `gpt-6.2-sol`, `standard`, `medium` and the `default` service tier. |
 | Direct inference usage | 10 ordinary input tokens and 5 output tokens, including 0 reasoning tokens. Cache reads and writes were both 0. With a 128-token output cap, the observed token charge was $0.000070 at published rates. |
@@ -68,7 +72,7 @@ The API defines `standard` as its default reasoning mode. The benchmark relay ma
 
 ## Candidate characterization
 
-The sample contains five instances per repository from the pinned 300-instance SWE-bench Lite test split. The six repositories contain 162 candidate rows. Within each repository, the sampler orders instance IDs by a seeded SHA-256 digest and breaks ties by instance ID. It takes one row per repository per pass. The inventory records each base commit, dataset row, issue-text digest and image name. [Candidate inventory](evidence/followup07-candidates.json) · [Sampler](../scripts/sample_benchmark_candidates.py)
+The initial sample contains five instances per repository from the pinned 300-instance SWE-bench Lite test split. The 40-task extension includes seven each from Matplotlib, pytest, scikit-learn and Sphinx, and six each from Astropy and SymPy. The six repositories contain 162 candidate rows. Within each repository, the sampler orders instance IDs by a seeded SHA-256 digest and breaks ties by instance ID. It takes one row per repository per pass. The inventory records each base commit, dataset row, issue-text digest and image name. [Candidate inventory](evidence/followup07-candidates.json) · [Sampler](../scripts/sample_benchmark_candidates.py)
 
 A dash denotes an unmeasured metric. Both metrics use monotonic wall time from immediately before native Codex starts through observed process termination, including hook and meter overhead. Preparation, independent grading and subsequent replay fall outside that interval.
 
@@ -91,9 +95,15 @@ The completed shell actions supply lower bounds for three excluded executions. E
 
 <!-- BEGIN measured benchmark results -->
 
+### Reserve admission
+
+| Prior draw | Expanded draw | Prior median C | Prior tool-intensive shortfall | Prior transition-intensive shortfall |
+| ---: | ---: | ---: | ---: | ---: |
+| 30 | 40 | 0.031939 | 0 | 1 |
+
 The current characterization uses `native-tools-v3-stable-home`. The candidate table and distributions use only this profile. Trial receipts below include earlier protocols, and the shared round ledger covers all requests, including the direct probe.
 
-Of 30 sampled instances, 30 have a screening status receipt. Screening outcomes are 16 accepted, 14 rejected, 0 failed, 0 skipped, 0 pending.
+Of 40 sampled instances, 40 have a screening status receipt. Screening outcomes are 23 accepted, 17 rejected, 0 failed, 0 skipped, 0 pending.
 
 | Draw | SWE-bench Lite instance | Screening | Replay | C | F |
 | ---: | --- | --- | --- | ---: | ---: |
@@ -127,29 +137,39 @@ Of 30 sampled instances, 30 have a screening status receipt. Screening outcomes 
 | 28 | `scikit-learn__scikit-learn-10297` | accepted | failed (`replay_relay_failed`) | 0.031602 | 24.006 |
 | 29 | `sphinx-doc__sphinx-11445` | accepted | failed (`replay_relay_failed`) | 0.030789 | 20.165 |
 | 30 | `sympy__sympy-21627` | rejected (`unresolved`) | — | 0.038110 | 21.065 |
+| 31 | `astropy__astropy-14182` | accepted | failed (`replay_relay_failed`) | 0.036340 | 20.411 |
+| 32 | `matplotlib__matplotlib-25332` | accepted | failed (`replay_relay_failed`) | 0.043081 | 21.937 |
+| 33 | `pytest-dev__pytest-5227` | accepted | pending | 0.035077 | 27.696 |
+| 34 | `scikit-learn__scikit-learn-10949` | rejected (`unresolved`) | — | 0.027487 | 26.968 |
+| 35 | `sphinx-doc__sphinx-10325` | accepted | pending | 0.023618 | 21.736 |
+| 36 | `sympy__sympy-12171` | rejected (`unresolved`) | — | 0.050429 | 33.501 |
+| 37 | `matplotlib__matplotlib-24334` | rejected (`unresolved`) | — | 0.080065 | 26.040 |
+| 38 | `pytest-dev__pytest-5495` | accepted | passed | 0.044899 | 28.525 |
+| 39 | `scikit-learn__scikit-learn-11281` | accepted | pending | 0.030481 | 20.288 |
+| 40 | `sphinx-doc__sphinx-7975` | accepted | pending | 0.033199 | 28.339 |
 
 ### Selection and validation
 
-Pool status is **frozen**. 16 recordings meet both the independent grade and workflow requirements. Replay outcomes are 10 passed, 6 failed, 0 pending.
-C among accepted recordings ranges from 0.024627 to 0.059078, with median 0.031939.
-F among accepted recordings ranges from 18.431 to 33.290, with median 24.514.
+Pool status is **frozen**. 23 recordings meet both the independent grade and workflow requirements. Replay outcomes are 11 passed, 8 failed, 4 pending.
+C among accepted recordings ranges from 0.023618 to 0.059078, with median 0.033199.
+F among accepted recordings ranges from 18.431 to 33.290, with median 24.291.
 
 | Category | Ranked trajectories | Shortfall against five |
 | --- | --- | ---: |
-| Tool-intensive | `matplotlib__matplotlib-23987`, `astropy__astropy-6938`, `astropy__astropy-14995`, `sympy__sympy-18189`, `sympy__sympy-17655` | 0 |
-| Transition-intensive | `pytest-dev__pytest-5692`, `sphinx-doc__sphinx-8713`, `pytest-dev__pytest-9359`, `scikit-learn__scikit-learn-15535` | 1 |
+| Tool-intensive | `matplotlib__matplotlib-23987`, `pytest-dev__pytest-5495`, `astropy__astropy-6938`, `astropy__astropy-14995`, `sympy__sympy-18189` | 0 |
+| Transition-intensive | `scikit-learn__scikit-learn-13779`, `pytest-dev__pytest-5692`, `sphinx-doc__sphinx-8713`, `pytest-dev__pytest-9359`, `scikit-learn__scikit-learn-15535` | 0 |
 
 | Category | Selected | Median C (% of agent wall time) | C range (%) | Median F (transitions/min) | F range (transitions/min) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Tool-intensive | 5 | 3.863 | 3.353 – 5.515 | 27.444 | 18.431 – 33.290 |
-| Transition-intensive | 4 | 2.724 | 2.463 – 3.094 | 24.503 | 23.929 – 26.550 |
+| Tool-intensive | 5 | 3.946 | 3.576 – 5.515 | 28.525 | 18.431 – 33.290 |
+| Transition-intensive | 5 | 2.822 | 2.463 – 3.228 | 24.929 | 23.929 – 27.125 |
 
-The EEVDF observer measured 45.030 s of task overlap and 44.130 s of overlap between stream spans. It reported zero lost events.
+The EEVDF observer measured 40.516 s of task overlap and 39.023 s of overlap between stream spans. It reported zero lost events.
 
 | Concurrent instance | TCP-readable wakes | Post-tool wakes | TCP during overlap | Post-tool during overlap | Post-tool opportunities | Observed helper windows | Native patches |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `matplotlib__matplotlib-23987` | 3869 | 13 | 1445 | 9 | 13 | 13 | 1 |
-| `pytest-dev__pytest-5692` | 1696 | 10 | 1696 | 10 | 10 | 10 | 1 |
+| `matplotlib__matplotlib-23987` | 3822 | 13 | 1243 | 8 | 13 | 13 | 1 |
+| `scikit-learn__scikit-learn-13779` | 1511 | 9 | 1511 | 9 | 9 | 9 | 1 |
 
 ### Native CPU coverage
 
@@ -185,6 +205,16 @@ Every completed local action in these rows had a measured phase. The two CPU col
 | `scikit-learn__scikit-learn-10297` | 7 | 2 | 1.015920 | 0.405803 | 10.000 |
 | `sphinx-doc__sphinx-11445` | 10 | 1 | 1.321602 | 0.693774 | 10.000 |
 | `sympy__sympy-21627` | 15 | 2 | 3.286844 | 0.403807 | 10.000 |
+| `astropy__astropy-14182` | 12 | 2 | 2.585266 | 0.405817 | 10.000 |
+| `matplotlib__matplotlib-25332` | 8 | 1 | 1.861425 | 0.259559 | 10.000 |
+| `pytest-dev__pytest-5227` | 9 | 2 | 0.793160 | 0.878589 | 10.000 |
+| `scikit-learn__scikit-learn-10949` | 7 | 1 | 0.721614 | 0.256836 | 10.000 |
+| `sphinx-doc__sphinx-10325` | 14 | 1 | 1.289616 | 0.666239 | 10.000 |
+| `sympy__sympy-12171` | 9 | 3 | 1.640823 | 0.526759 | 10.000 |
+| `matplotlib__matplotlib-24334` | 7 | 2 | 2.884303 | 0.436338 | 10.000 |
+| `pytest-dev__pytest-5495` | 9 | 1 | 1.520268 | 0.368527 | 10.000 |
+| `scikit-learn__scikit-learn-11281` | 7 | 1 | 0.925272 | 0.517095 | 10.000 |
+| `sphinx-doc__sphinx-7975` | 9 | 1 | 1.008470 | 0.397334 | 10.000 |
 
 ### Recording inventory
 
@@ -208,6 +238,13 @@ The counts come from the independently graded recording. A passed replay matched
 | `pytest-dev__pytest-5692` | passed | 2 | 11 | 10 | 2049 | 0.091 / 0.647 | `3e2afcff33de7c86e1ea4aa0cd16e3417e4c7b83a2bba4f014f712ecbd9bcd6c` | `tasks/pytest-dev__pytest-5692/record-relay/tape.json` |
 | `scikit-learn__scikit-learn-10297` | failed | 1 | 10 | 9 | 2296 | — | `b284205740f800e8bf165e0bbebb4cb9c09470b7eb310693df9d0ade59418f46` | — |
 | `sphinx-doc__sphinx-11445` | failed | 1 | 12 | 11 | 2471 | — | `edd9df3b37fab997939395fd447eecdcba5cbae8facaf410b3a223ac455982c8` | — |
+| `astropy__astropy-14182` | failed | 1 | 15 | 14 | 3917 | — | `2d67db109694597a2c78e0dca7152ac46df110cb96fc66f4cb6365289d7fb93d` | — |
+| `matplotlib__matplotlib-25332` | failed | 1 | 10 | 9 | 2082 | — | `68a99cfb8816329f93181fe599ba82adab1b8e73f2e0b056b70547d809cb4c42` | — |
+| `pytest-dev__pytest-5227` | pending | 1 | 12 | 11 | 2227 | — | `fdcc439186c5dcd013343dc1d728b1d71b4e30d7282a68e3ec6abd98dfce93af` | — |
+| `sphinx-doc__sphinx-10325` | pending | 1 | 16 | 15 | 3789 | — | `0b3387caa2b39bd25843b62efa79676b69b66a9e01ddeb4180ba9a9e039a79e2` | — |
+| `pytest-dev__pytest-5495` | passed | 2 | 11 | 10 | 1927 | 0.098 / 0.596 | `5cf380d6261e34106a5997d530d46bcf54062183d250dc82a1aab7a2b057542f` | `tasks/pytest-dev__pytest-5495/record-relay/tape.json` |
+| `scikit-learn__scikit-learn-11281` | pending | 1 | 9 | 8 | 2655 | — | `8938ee73bd8c809d3080e04ef09abd747b2345aa739fd23460ffcdc6556c687f` | — |
+| `sphinx-doc__sphinx-7975` | pending | 1 | 11 | 10 | 1950 | — | `9aecf265e2be670cb3d53dadc05c4c7cb80b9033df5d1b49805ca9965d4a5448` | — |
 
 | Instance | Shell actions | Direct native patches | Intercepted native patches |
 | --- | ---: | ---: | ---: |
@@ -227,6 +264,13 @@ The counts come from the independently graded recording. A passed replay matched
 | `pytest-dev__pytest-5692` | 9 | 1 | 0 |
 | `scikit-learn__scikit-learn-10297` | 7 | 2 | 0 |
 | `sphinx-doc__sphinx-11445` | 10 | 1 | 0 |
+| `astropy__astropy-14182` | 12 | 2 | 0 |
+| `matplotlib__matplotlib-25332` | 8 | 1 | 0 |
+| `pytest-dev__pytest-5227` | 9 | 2 | 0 |
+| `sphinx-doc__sphinx-10325` | 14 | 1 | 0 |
+| `pytest-dev__pytest-5495` | 9 | 1 | 0 |
+| `scikit-learn__scikit-learn-11281` | 7 | 1 | 0 |
+| `sphinx-doc__sphinx-7975` | 9 | 1 | 0 |
 
 | Instance | Exact shell output digests | Listing actions verified | Changed display-time fields | Actions with verified /proc links | Changed /proc link-count fields |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -240,6 +284,7 @@ The counts come from the independently graded recording. A passed replay matched
 | `scikit-learn__scikit-learn-15535` | 8 | 0 | 0 | 0 | 0 |
 | `astropy__astropy-14995` | 9 | 1 | 5 | 0 | 0 |
 | `pytest-dev__pytest-5692` | 9 | 0 | 0 | 0 | 0 |
+| `pytest-dev__pytest-5495` | 9 | 0 | 0 | 0 | 0 |
 
 | Instance | Directory actions with full outputs matched outside time fields | Directory actions checked on model-visible output only |
 | --- | ---: | ---: |
@@ -247,8 +292,9 @@ The counts come from the independently graded recording. A passed replay matched
 | `astropy__astropy-6938` | 1 | 0 |
 | `pytest-dev__pytest-9359` | 1 | 0 |
 | `astropy__astropy-14995` | 1 | 0 |
+| `pytest-dev__pytest-5495` | 0 | 0 |
 
-The round ledger includes 1 direct probe and 465 native request reservations. Terminal usage receipts cover 464 native reservations. Unsettled reservations total 1. The combined cost at published rates is $3.5307881 to $12.9965481, including the $0.00007 probe once. The upper bound retains the full reservation for each missing receipt.
+The round ledger includes 1 direct probe and 581 native request reservations. Terminal usage receipts cover 580 native reservations. Unsettled reservations total 1. The combined cost at published rates is $4.4628783 to $13.9286383, including the $0.00007 probe once. The upper bound retains the full reservation for each missing receipt.
 
 ### Trial receipts
 
@@ -302,6 +348,16 @@ Each row reports one attempt. A replay-only retry can reuse an earlier recording
 | Current | `scikit-learn__scikit-learn-10297` | accepted | failed (`replay_relay_failed`) | 44.989 | 10 | 10 | 124397 | 2642 | 9 | accepted |
 | Current | `sphinx-doc__sphinx-11445` | accepted | failed (`replay_relay_failed`) | 65.458 | 12 | 12 | 183184 | 3547 | 11 | accepted |
 | Current | `sympy__sympy-21627` | rejected (`unresolved`) | — | 96.842 | 18 | 18 | 421232 | 5992 | 17 | unresolved |
+| Current | `astropy__astropy-14182` | accepted | failed (`replay_relay_failed`) | 82.309 | 15 | 15 | 283375 | 4837 | 14 | accepted |
+| Current | `matplotlib__matplotlib-25332` | accepted | failed (`replay_relay_failed`) | 49.233 | 10 | 10 | 142864 | 2762 | 9 | accepted |
+| Current | `pytest-dev__pytest-5227` | accepted | pending | 47.659 | 12 | 12 | 150552 | 2498 | 11 | accepted |
+| Current | `scikit-learn__scikit-learn-10949` | rejected (`unresolved`) | — | 35.597 | 9 | 9 | 111945 | 2064 | 8 | unresolved |
+| Current | `sphinx-doc__sphinx-10325` | accepted | pending | 82.811 | 16 | 16 | 306616 | 5231 | 15 | accepted |
+| Current | `sympy__sympy-12171` | rejected (`unresolved`) | — | 42.983 | 13 | 13 | 139808 | 2078 | 12 | unresolved |
+| Current | `matplotlib__matplotlib-24334` | rejected (`unresolved`) | — | 41.474 | 10 | 10 | 104420 | 2274 | 9 | unresolved |
+| Current | `pytest-dev__pytest-5495` | accepted | passed | 42.068 | 11 | 11 | 142198 | 2295 | 10 | accepted |
+| Current | `scikit-learn__scikit-learn-11281` | accepted | pending | 47.320 | 9 | 9 | 121509 | 3009 | 8 | accepted |
+| Current | `sphinx-doc__sphinx-7975` | accepted | pending | 42.345 | 11 | 11 | 146223 | 2279 | 10 | accepted |
 
 <!-- END measured benchmark results -->
 
@@ -359,7 +415,7 @@ python3 scripts/report_benchmark_workloads.py /var/lib/cse506-followup07/reports
 
 Use the project login on x86-64 Linux with CPython 3.14 and the native Codex binary identified above. The coordinator expects a rootless Docker socket at `/run/user/UID/cse506-followup07/docker.sock`. The observed environment used cgroup v2, a user systemd session, Ubuntu's `uidmap`, `rootlesskit` and `slirp4netns`, and `bpftrace` for the concurrent kernel observer. The private engine was assembled by downloading the distribution's signed-repository packages `docker.io=29.1.3-0ubuntu4.1`, `containerd=2.2.2-0ubuntu1.2` and `runc=1.4.0-0ubuntu1`, verifying their repository digests and using `dpkg-deb --extract` under `~/.local/share/cse506-followup07/docker/distribution`. The private engine directory has mode 0700. Rootless mappings must cover the largest owner IDs in the pins. The Matplotlib archive required container UID 197609 and GID 197121 on this host. [Host setup evidence](evidence/followup07-host.json) · [Daemon launcher](../scripts/start_benchmark_docker.sh)
 
-Create the durable harness and virtual environment under the login's cache. The grader checks the harness commit and pulls linux/amd64 images by digest. The preflight confirmed all 74 locked dependency versions, the three cached pilot images, and the official test expectations for all 30 candidates. [Hashed Python dependencies](../requirements/followup07-grader-linux-cp314.txt) · [Dataset and image pins](evidence/followup07-grader-pins.json)
+Create the durable harness and virtual environment under the login's cache. The grader checks the harness commit and pulls linux/amd64 images by digest. The preflight confirmed all 74 locked dependency versions, the three cached pilot images, and the official test expectations for all 30 candidates. [Hashed Python dependencies](../requirements/followup07-grader-linux-cp314.txt) · [Initial grading pins](evidence/followup07-grader-pins.json) · [Reserve grading pins](evidence/followup07-reserve-grader-pins.json)
 
 ```sh
 grader_dir="$HOME/.cache/cse506-followup07/grader"
@@ -370,6 +426,7 @@ python3.14 -m venv "$grader_dir/venv"
 "$grader_dir/venv/bin/python" -m pip install --only-binary=:all: --require-hashes \
   -r requirements/followup07-grader-linux-cp314.txt
 python3 scripts/prepare_benchmark_sources.py --first 1 --last 30
+python3 scripts/prepare_benchmark_sources.py --reserve-through 40 --first 31 --last 40
 ```
 
 Reproduce the public sample from the pinned dataset and compare it with the published inventory. The sampler's offline alternative accepts `--parquet PATH`, verifies its SHA-256 and requires PyArrow. On a fresh host, configure the root-only project key once with `sudo /usr/bin/python3 -I scripts/configure_api_key.py`; the launcher then hands it only to the recording relay. Start the initial cohort with `benchmark_round` as defined above. [Source preparation](../scripts/prepare_benchmark_sources.py) · [Credential setup](../scripts/configure_api_key.py)
@@ -377,4 +434,6 @@ Reproduce the public sample from the pinned dataset and compare it with the publ
 ```sh
 python3 scripts/sample_benchmark_candidates.py --count 30 --output /tmp/followup07-candidates.json
 cmp docs/evidence/followup07-candidates.json /tmp/followup07-candidates.json
+python3 scripts/sample_benchmark_candidates.py --count 50 --output /tmp/followup07-reserve-candidates.json
+cmp docs/evidence/followup07-reserve-candidates.json /tmp/followup07-reserve-candidates.json
 ```

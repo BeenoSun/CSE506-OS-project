@@ -3172,6 +3172,817 @@
       },
       "reason": "unresolved",
       "diagnostic_recording": "tasks/sympy__sympy-21627/record-relay/tape.json"
+    },
+    {
+      "instance_id": "astropy__astropy-14182",
+      "screening": "accepted",
+      "replay": "failed",
+      "stage": "done",
+      "client_cpu": 0,
+      "relay_cpu": 2,
+      "phase": "screening",
+      "tool_cpu_ns": 2991083433,
+      "wall_ns": 82308755664,
+      "llm_to_tool": 14,
+      "tool_to_llm": 14,
+      "C": 0.036339796524323266,
+      "F": 20.410951258430874,
+      "model_requests": 15,
+      "tool_calls": 14,
+      "workflow_profile": "native-tools-v3",
+      "native_home_layout": "stable-private-tmp-v1",
+      "method": "native_tree_phase_cpu_v1",
+      "accounting": "Linux native process tree CPU across verified local action phases",
+      "measured_actions": 14,
+      "shell_actions": 12,
+      "patch_actions": 2,
+      "shell_cpu_ns": 2585266466,
+      "patch_cpu_ns": 405816967,
+      "cpu_resolution_ns": 10000000,
+      "execution_elapsed_ns": 82308755664,
+      "recorded_usage": {
+        "settled_receipts": 15,
+        "outbound_post_attempts": 15,
+        "response_models": [
+          "gpt-6.2-sol"
+        ],
+        "complete_recording": true,
+        "input_tokens": 283375,
+        "output_tokens": 4837,
+        "lower_cost_nanousd": 144957800,
+        "upper_cost_nanousd": 144957800
+      },
+      "independent_grade": "accepted",
+      "independent_tests": {
+        "FAIL_TO_PASS": {
+          "expected": 1,
+          "passed": 1,
+          "failed": 0
+        },
+        "PASS_TO_PASS": {
+          "expected": 9,
+          "passed": 9,
+          "failed": 0
+        }
+      },
+      "replay_reason": "replay_relay_failed",
+      "relay_diagnostics": {
+        "journal_status": "complete",
+        "exchange_count": 3,
+        "divergence_count": 1,
+        "categories": {
+          "signature_mismatch_fields": {
+            "input[10]": 1,
+            "tool_results": 1
+          },
+          "reason": {
+            "request_signature_mismatch": 1
+          }
+        },
+        "outbound_post_attempts": 0
+      },
+      "record_verification": {
+        "ok": true,
+        "instance_id": "astropy__astropy-14182",
+        "recording_sha256": "2d67db109694597a2c78e0dca7152ac46df110cb96fc66f4cb6365289d7fb93d",
+        "workflow_profile": "native-tools-v3",
+        "native_home_layout": "stable-private-tmp-v1",
+        "model_requests": 15,
+        "tool_calls": 14,
+        "shell_actions": 12,
+        "patch_actions": 2,
+        "direct_patch_actions": 2,
+        "intercepted_patch_actions": 0,
+        "nonexecuted_decisions": 0,
+        "frames": 3917,
+        "usage": {
+          "input_tokens": 283375,
+          "output_tokens": 4837,
+          "lower_cost_nanousd": 144957800,
+          "upper_cost_nanousd": 144957800,
+          "response_models": [
+            "gpt-6.2-sol"
+          ]
+        }
+      },
+      "diagnostic_recording": "tasks/astropy__astropy-14182/record-relay/tape.json"
+    },
+    {
+      "instance_id": "matplotlib__matplotlib-25332",
+      "screening": "accepted",
+      "replay": "failed",
+      "stage": "done",
+      "client_cpu": 4,
+      "relay_cpu": 6,
+      "phase": "screening",
+      "tool_cpu_ns": 2120983456,
+      "wall_ns": 49232592243,
+      "llm_to_tool": 9,
+      "tool_to_llm": 9,
+      "C": 0.04308088116773023,
+      "F": 21.93668768586031,
+      "model_requests": 10,
+      "tool_calls": 9,
+      "workflow_profile": "native-tools-v3",
+      "native_home_layout": "stable-private-tmp-v1",
+      "method": "native_tree_phase_cpu_v1",
+      "accounting": "Linux native process tree CPU across verified local action phases",
+      "measured_actions": 9,
+      "shell_actions": 8,
+      "patch_actions": 1,
+      "shell_cpu_ns": 1861424909,
+      "patch_cpu_ns": 259558547,
+      "cpu_resolution_ns": 10000000,
+      "execution_elapsed_ns": 49232592243,
+      "recorded_usage": {
+        "settled_receipts": 10,
+        "outbound_post_attempts": 10,
+        "response_models": [
+          "gpt-6.2-sol"
+        ],
+        "complete_recording": true,
+        "input_tokens": 142864,
+        "output_tokens": 2762,
+        "lower_cost_nanousd": 89524200,
+        "upper_cost_nanousd": 89524200
+      },
+      "independent_grade": "accepted",
+      "independent_tests": {
+        "FAIL_TO_PASS": {
+          "expected": 1,
+          "passed": 1,
+          "failed": 0
+        },
+        "PASS_TO_PASS": {
+          "expected": 181,
+          "passed": 181,
+          "failed": 0
+        }
+      },
+      "replay_reason": "replay_relay_failed",
+      "relay_diagnostics": {
+        "journal_status": "complete",
+        "exchange_count": 4,
+        "divergence_count": 1,
+        "categories": {
+          "signature_mismatch_fields": {
+            "input[12]": 1,
+            "tool_results": 1
+          },
+          "reason": {
+            "request_signature_mismatch": 1
+          }
+        },
+        "outbound_post_attempts": 0
+      },
+      "record_verification": {
+        "ok": true,
+        "instance_id": "matplotlib__matplotlib-25332",
+        "recording_sha256": "68a99cfb8816329f93181fe599ba82adab1b8e73f2e0b056b70547d809cb4c42",
+        "workflow_profile": "native-tools-v3",
+        "native_home_layout": "stable-private-tmp-v1",
+        "model_requests": 10,
+        "tool_calls": 9,
+        "shell_actions": 8,
+        "patch_actions": 1,
+        "direct_patch_actions": 1,
+        "intercepted_patch_actions": 0,
+        "nonexecuted_decisions": 0,
+        "frames": 2082,
+        "usage": {
+          "input_tokens": 142864,
+          "output_tokens": 2762,
+          "lower_cost_nanousd": 89524200,
+          "upper_cost_nanousd": 89524200,
+          "response_models": [
+            "gpt-6.2-sol"
+          ]
+        }
+      },
+      "diagnostic_recording": "tasks/matplotlib__matplotlib-25332/record-relay/tape.json"
+    },
+    {
+      "instance_id": "pytest-dev__pytest-5227",
+      "screening": "accepted",
+      "replay": "pending",
+      "stage": "graded",
+      "client_cpu": 8,
+      "relay_cpu": 10,
+      "phase": "screening",
+      "tool_cpu_ns": 1671748474,
+      "wall_ns": 47659453116,
+      "llm_to_tool": 11,
+      "tool_to_llm": 11,
+      "C": 0.03507695461655998,
+      "F": 27.696499092996433,
+      "model_requests": 12,
+      "tool_calls": 11,
+      "workflow_profile": "native-tools-v3",
+      "native_home_layout": "stable-private-tmp-v1",
+      "method": "native_tree_phase_cpu_v1",
+      "accounting": "Linux native process tree CPU across verified local action phases",
+      "measured_actions": 11,
+      "shell_actions": 9,
+      "patch_actions": 2,
+      "shell_cpu_ns": 793159722,
+      "patch_cpu_ns": 878588752,
+      "cpu_resolution_ns": 10000000,
+      "execution_elapsed_ns": 47659453116,
+      "recorded_usage": {
+        "settled_receipts": 12,
+        "outbound_post_attempts": 12,
+        "response_models": [
+          "gpt-6.2-sol"
+        ],
+        "complete_recording": true,
+        "input_tokens": 150552,
+        "output_tokens": 2498,
+        "lower_cost_nanousd": 82612400,
+        "upper_cost_nanousd": 82612400
+      },
+      "independent_grade": "accepted",
+      "independent_tests": {
+        "FAIL_TO_PASS": {
+          "expected": 3,
+          "passed": 3,
+          "failed": 0
+        },
+        "PASS_TO_PASS": {
+          "expected": 34,
+          "passed": 34,
+          "failed": 0
+        }
+      },
+      "record_verification": {
+        "ok": true,
+        "instance_id": "pytest-dev__pytest-5227",
+        "recording_sha256": "fdcc439186c5dcd013343dc1d728b1d71b4e30d7282a68e3ec6abd98dfce93af",
+        "workflow_profile": "native-tools-v3",
+        "native_home_layout": "stable-private-tmp-v1",
+        "model_requests": 12,
+        "tool_calls": 11,
+        "shell_actions": 9,
+        "patch_actions": 2,
+        "direct_patch_actions": 2,
+        "intercepted_patch_actions": 0,
+        "nonexecuted_decisions": 0,
+        "frames": 2227,
+        "usage": {
+          "input_tokens": 150552,
+          "output_tokens": 2498,
+          "lower_cost_nanousd": 82612400,
+          "upper_cost_nanousd": 82612400,
+          "response_models": [
+            "gpt-6.2-sol"
+          ]
+        }
+      },
+      "diagnostic_recording": "tasks/pytest-dev__pytest-5227/record-relay/tape.json"
+    },
+    {
+      "instance_id": "scikit-learn__scikit-learn-10949",
+      "screening": "rejected",
+      "replay": "pending",
+      "stage": "done",
+      "client_cpu": 0,
+      "relay_cpu": 2,
+      "phase": "screening",
+      "tool_cpu_ns": 978449774,
+      "wall_ns": 35597364294,
+      "llm_to_tool": 8,
+      "tool_to_llm": 8,
+      "C": 0.027486579228702037,
+      "F": 26.96828877754328,
+      "model_requests": 9,
+      "tool_calls": 8,
+      "workflow_profile": "native-tools-v3",
+      "native_home_layout": "stable-private-tmp-v1",
+      "method": "native_tree_phase_cpu_v1",
+      "accounting": "Linux native process tree CPU across verified local action phases",
+      "measured_actions": 8,
+      "shell_actions": 7,
+      "patch_actions": 1,
+      "shell_cpu_ns": 721613640,
+      "patch_cpu_ns": 256836134,
+      "cpu_resolution_ns": 10000000,
+      "execution_elapsed_ns": 35597364294,
+      "recorded_usage": {
+        "settled_receipts": 9,
+        "outbound_post_attempts": 9,
+        "response_models": [
+          "gpt-6.2-sol"
+        ],
+        "complete_recording": true,
+        "input_tokens": 111945,
+        "output_tokens": 2064,
+        "lower_cost_nanousd": 71231400,
+        "upper_cost_nanousd": 71231400
+      },
+      "independent_grade": "unresolved",
+      "independent_tests": {
+        "FAIL_TO_PASS": {
+          "expected": 1,
+          "passed": 0,
+          "failed": 1
+        },
+        "PASS_TO_PASS": {
+          "expected": 42,
+          "passed": 42,
+          "failed": 0
+        }
+      },
+      "reason": "unresolved",
+      "diagnostic_recording": "tasks/scikit-learn__scikit-learn-10949/record-relay/tape.json"
+    },
+    {
+      "instance_id": "sphinx-doc__sphinx-10325",
+      "screening": "accepted",
+      "replay": "pending",
+      "stage": "graded",
+      "client_cpu": 4,
+      "relay_cpu": 6,
+      "phase": "screening",
+      "tool_cpu_ns": 1955855152,
+      "wall_ns": 82811426603,
+      "llm_to_tool": 15,
+      "tool_to_llm": 15,
+      "C": 0.02361817966711789,
+      "F": 21.736130795442566,
+      "model_requests": 16,
+      "tool_calls": 15,
+      "workflow_profile": "native-tools-v3",
+      "native_home_layout": "stable-private-tmp-v1",
+      "method": "native_tree_phase_cpu_v1",
+      "accounting": "Linux native process tree CPU across verified local action phases",
+      "measured_actions": 15,
+      "shell_actions": 14,
+      "patch_actions": 1,
+      "shell_cpu_ns": 1289616222,
+      "patch_cpu_ns": 666238930,
+      "cpu_resolution_ns": 10000000,
+      "execution_elapsed_ns": 82811426603,
+      "recorded_usage": {
+        "settled_receipts": 16,
+        "outbound_post_attempts": 16,
+        "response_models": [
+          "gpt-6.2-sol"
+        ],
+        "complete_recording": true,
+        "input_tokens": 306616,
+        "output_tokens": 5231,
+        "lower_cost_nanousd": 153620400,
+        "upper_cost_nanousd": 153620400
+      },
+      "independent_grade": "accepted",
+      "independent_tests": {
+        "FAIL_TO_PASS": {
+          "expected": 1,
+          "passed": 1,
+          "failed": 0
+        },
+        "PASS_TO_PASS": {
+          "expected": 5,
+          "passed": 5,
+          "failed": 0
+        }
+      },
+      "record_verification": {
+        "ok": true,
+        "instance_id": "sphinx-doc__sphinx-10325",
+        "recording_sha256": "0b3387caa2b39bd25843b62efa79676b69b66a9e01ddeb4180ba9a9e039a79e2",
+        "workflow_profile": "native-tools-v3",
+        "native_home_layout": "stable-private-tmp-v1",
+        "model_requests": 16,
+        "tool_calls": 15,
+        "shell_actions": 14,
+        "patch_actions": 1,
+        "direct_patch_actions": 1,
+        "intercepted_patch_actions": 0,
+        "nonexecuted_decisions": 0,
+        "frames": 3789,
+        "usage": {
+          "input_tokens": 306616,
+          "output_tokens": 5231,
+          "lower_cost_nanousd": 153620400,
+          "upper_cost_nanousd": 153620400,
+          "response_models": [
+            "gpt-6.2-sol"
+          ]
+        }
+      },
+      "diagnostic_recording": "tasks/sphinx-doc__sphinx-10325/record-relay/tape.json"
+    },
+    {
+      "instance_id": "sympy__sympy-12171",
+      "screening": "rejected",
+      "replay": "pending",
+      "stage": "done",
+      "client_cpu": 8,
+      "relay_cpu": 10,
+      "phase": "screening",
+      "tool_cpu_ns": 2167582314,
+      "wall_ns": 42983174266,
+      "llm_to_tool": 12,
+      "tool_to_llm": 12,
+      "C": 0.05042862354897258,
+      "F": 33.50148109324374,
+      "model_requests": 13,
+      "tool_calls": 12,
+      "workflow_profile": "native-tools-v3",
+      "native_home_layout": "stable-private-tmp-v1",
+      "method": "native_tree_phase_cpu_v1",
+      "accounting": "Linux native process tree CPU across verified local action phases",
+      "measured_actions": 12,
+      "shell_actions": 9,
+      "patch_actions": 3,
+      "shell_cpu_ns": 1640823102,
+      "patch_cpu_ns": 526759212,
+      "cpu_resolution_ns": 10000000,
+      "execution_elapsed_ns": 42983174266,
+      "recorded_usage": {
+        "settled_receipts": 13,
+        "outbound_post_attempts": 13,
+        "response_models": [
+          "gpt-6.2-sol"
+        ],
+        "complete_recording": true,
+        "input_tokens": 139808,
+        "output_tokens": 2078,
+        "lower_cost_nanousd": 68406100,
+        "upper_cost_nanousd": 68406100
+      },
+      "independent_grade": "unresolved",
+      "independent_tests": {
+        "FAIL_TO_PASS": {
+          "expected": 1,
+          "passed": 0,
+          "failed": 1
+        },
+        "PASS_TO_PASS": {
+          "expected": 8,
+          "passed": 8,
+          "failed": 0
+        }
+      },
+      "reason": "unresolved",
+      "diagnostic_recording": "tasks/sympy__sympy-12171/record-relay/tape.json"
+    },
+    {
+      "instance_id": "matplotlib__matplotlib-24334",
+      "screening": "rejected",
+      "replay": "pending",
+      "stage": "done",
+      "client_cpu": 0,
+      "relay_cpu": 2,
+      "phase": "screening",
+      "tool_cpu_ns": 3320641120,
+      "wall_ns": 41474325151,
+      "llm_to_tool": 9,
+      "tool_to_llm": 9,
+      "C": 0.08006498256234881,
+      "F": 26.040206707834997,
+      "model_requests": 10,
+      "tool_calls": 9,
+      "workflow_profile": "native-tools-v3",
+      "native_home_layout": "stable-private-tmp-v1",
+      "method": "native_tree_phase_cpu_v1",
+      "accounting": "Linux native process tree CPU across verified local action phases",
+      "measured_actions": 9,
+      "shell_actions": 7,
+      "patch_actions": 2,
+      "shell_cpu_ns": 2884303237,
+      "patch_cpu_ns": 436337883,
+      "cpu_resolution_ns": 10000000,
+      "execution_elapsed_ns": 41474325151,
+      "recorded_usage": {
+        "settled_receipts": 10,
+        "outbound_post_attempts": 10,
+        "response_models": [
+          "gpt-6.2-sol"
+        ],
+        "complete_recording": true,
+        "input_tokens": 104420,
+        "output_tokens": 2274,
+        "lower_cost_nanousd": 65809400,
+        "upper_cost_nanousd": 65809400
+      },
+      "independent_grade": "unresolved",
+      "independent_tests": {
+        "FAIL_TO_PASS": {
+          "expected": 1,
+          "passed": 1,
+          "failed": 0
+        },
+        "PASS_TO_PASS": {
+          "expected": 770,
+          "passed": 702,
+          "failed": 68
+        }
+      },
+      "reason": "unresolved",
+      "diagnostic_recording": "tasks/matplotlib__matplotlib-24334/record-relay/tape.json"
+    },
+    {
+      "instance_id": "pytest-dev__pytest-5495",
+      "screening": "accepted",
+      "replay": "passed",
+      "stage": "done",
+      "client_cpu": 4,
+      "relay_cpu": 6,
+      "phase": "screening",
+      "tool_cpu_ns": 1888794129,
+      "wall_ns": 42068075380,
+      "llm_to_tool": 10,
+      "tool_to_llm": 10,
+      "C": 0.044898515369162104,
+      "F": 28.525193728508526,
+      "model_requests": 11,
+      "tool_calls": 10,
+      "workflow_profile": "native-tools-v3",
+      "native_home_layout": "stable-private-tmp-v1",
+      "method": "native_tree_phase_cpu_v1",
+      "accounting": "Linux native process tree CPU across verified local action phases",
+      "measured_actions": 10,
+      "shell_actions": 9,
+      "patch_actions": 1,
+      "shell_cpu_ns": 1520267518,
+      "patch_cpu_ns": 368526611,
+      "cpu_resolution_ns": 10000000,
+      "execution_elapsed_ns": 42068075380,
+      "recorded_usage": {
+        "settled_receipts": 11,
+        "outbound_post_attempts": 11,
+        "response_models": [
+          "gpt-6.2-sol"
+        ],
+        "complete_recording": true,
+        "input_tokens": 142198,
+        "output_tokens": 2295,
+        "lower_cost_nanousd": 81846100,
+        "upper_cost_nanousd": 81846100
+      },
+      "independent_grade": "accepted",
+      "independent_tests": {
+        "FAIL_TO_PASS": {
+          "expected": 2,
+          "passed": 2,
+          "failed": 0
+        },
+        "PASS_TO_PASS": {
+          "expected": 86,
+          "passed": 86,
+          "failed": 0
+        }
+      },
+      "record_verification": {
+        "ok": true,
+        "instance_id": "pytest-dev__pytest-5495",
+        "recording_sha256": "5cf380d6261e34106a5997d530d46bcf54062183d250dc82a1aab7a2b057542f",
+        "workflow_profile": "native-tools-v3",
+        "native_home_layout": "stable-private-tmp-v1",
+        "model_requests": 11,
+        "tool_calls": 10,
+        "shell_actions": 9,
+        "patch_actions": 1,
+        "direct_patch_actions": 1,
+        "intercepted_patch_actions": 0,
+        "nonexecuted_decisions": 0,
+        "frames": 1927,
+        "usage": {
+          "input_tokens": 142198,
+          "output_tokens": 2295,
+          "lower_cost_nanousd": 81846100,
+          "upper_cost_nanousd": 81846100,
+          "response_models": [
+            "gpt-6.2-sol"
+          ]
+        }
+      },
+      "replay_verification": {
+        "ok": true,
+        "instance_id": "pytest-dev__pytest-5495",
+        "recording_sha256": "5cf380d6261e34106a5997d530d46bcf54062183d250dc82a1aab7a2b057542f",
+        "workflow_profile": "native-tools-v3",
+        "native_home_layout": "stable-private-tmp-v1",
+        "matching_model_requests": 11,
+        "matching_tool_calls": 10,
+        "matching_action_statuses": 10,
+        "matching_exit_codes": 9,
+        "matching_shell_actions": 9,
+        "matching_patch_actions": 1,
+        "matching_direct_patch_actions": 1,
+        "matching_intercepted_patch_actions": 0,
+        "matching_nonexecuted_decisions": 0,
+        "matching_raw_output_digests": 9,
+        "matching_patch": true,
+        "independent_grades": 2,
+        "replay_outbound_requests": 0,
+        "usage": {
+          "input_tokens": 142198,
+          "output_tokens": 2295,
+          "lower_cost_nanousd": 81846100,
+          "upper_cost_nanousd": 81846100,
+          "response_models": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "frames": 1927,
+        "bytes": 554529,
+        "record_frame_lateness_ns": {
+          "n": 1927,
+          "p50": 43752,
+          "p95": 98136,
+          "max": 12296737
+        },
+        "replay_frame_lateness_ns": {
+          "n": 1927,
+          "p50": 278297,
+          "p95": 595956,
+          "max": 1484303
+        },
+        "replay_gap_abs_error_ns": {
+          "n": 1916,
+          "p50": 94709.0,
+          "p95": 407910,
+          "max": 1362142
+        },
+        "first_frame_abs_delay_change_ns": {
+          "n": 11,
+          "p50": 147820,
+          "p95": 389485,
+          "max": 389485
+        },
+        "last_frame_abs_delay_change_ns": {
+          "n": 11,
+          "p50": 11751365,
+          "p95": 12139540,
+          "max": 12139540
+        },
+        "verified_listing_timestamp_actions": 0,
+        "verified_listing_timestamp_fields": 0,
+        "verified_listing_proc_link_actions": 0,
+        "verified_listing_proc_link_fields": 0,
+        "verified_directory_full_output_actions": 0,
+        "verified_directory_model_visible_only_actions": 0,
+        "verified_equal_model_visible_clipped_actions": 0
+      },
+      "private_recording": "tasks/pytest-dev__pytest-5495/record-relay/tape.json"
+    },
+    {
+      "instance_id": "scikit-learn__scikit-learn-11281",
+      "screening": "accepted",
+      "replay": "pending",
+      "stage": "graded",
+      "client_cpu": 8,
+      "relay_cpu": 10,
+      "phase": "screening",
+      "tool_cpu_ns": 1442367829,
+      "wall_ns": 47319671814,
+      "llm_to_tool": 8,
+      "tool_to_llm": 8,
+      "C": 0.03048135740817334,
+      "F": 20.28754560626463,
+      "model_requests": 9,
+      "tool_calls": 8,
+      "workflow_profile": "native-tools-v3",
+      "native_home_layout": "stable-private-tmp-v1",
+      "method": "native_tree_phase_cpu_v1",
+      "accounting": "Linux native process tree CPU across verified local action phases",
+      "measured_actions": 8,
+      "shell_actions": 7,
+      "patch_actions": 1,
+      "shell_cpu_ns": 925272498,
+      "patch_cpu_ns": 517095331,
+      "cpu_resolution_ns": 10000000,
+      "execution_elapsed_ns": 47319671814,
+      "recorded_usage": {
+        "settled_receipts": 9,
+        "outbound_post_attempts": 9,
+        "response_models": [
+          "gpt-6.2-sol"
+        ],
+        "complete_recording": true,
+        "input_tokens": 121509,
+        "output_tokens": 3009,
+        "lower_cost_nanousd": 89272200,
+        "upper_cost_nanousd": 89272200
+      },
+      "independent_grade": "accepted",
+      "independent_tests": {
+        "FAIL_TO_PASS": {
+          "expected": 2,
+          "passed": 2,
+          "failed": 0
+        },
+        "PASS_TO_PASS": {
+          "expected": 43,
+          "passed": 43,
+          "failed": 0
+        }
+      },
+      "record_verification": {
+        "ok": true,
+        "instance_id": "scikit-learn__scikit-learn-11281",
+        "recording_sha256": "8938ee73bd8c809d3080e04ef09abd747b2345aa739fd23460ffcdc6556c687f",
+        "workflow_profile": "native-tools-v3",
+        "native_home_layout": "stable-private-tmp-v1",
+        "model_requests": 9,
+        "tool_calls": 8,
+        "shell_actions": 7,
+        "patch_actions": 1,
+        "direct_patch_actions": 1,
+        "intercepted_patch_actions": 0,
+        "nonexecuted_decisions": 0,
+        "frames": 2655,
+        "usage": {
+          "input_tokens": 121509,
+          "output_tokens": 3009,
+          "lower_cost_nanousd": 89272200,
+          "upper_cost_nanousd": 89272200,
+          "response_models": [
+            "gpt-6.2-sol"
+          ]
+        }
+      },
+      "diagnostic_recording": "tasks/scikit-learn__scikit-learn-11281/record-relay/tape.json"
+    },
+    {
+      "instance_id": "sphinx-doc__sphinx-7975",
+      "screening": "accepted",
+      "replay": "pending",
+      "stage": "graded",
+      "client_cpu": 0,
+      "relay_cpu": 2,
+      "phase": "screening",
+      "tool_cpu_ns": 1405803992,
+      "wall_ns": 42345194314,
+      "llm_to_tool": 10,
+      "tool_to_llm": 10,
+      "C": 0.03319866669109176,
+      "F": 28.33851678898214,
+      "model_requests": 11,
+      "tool_calls": 10,
+      "workflow_profile": "native-tools-v3",
+      "native_home_layout": "stable-private-tmp-v1",
+      "method": "native_tree_phase_cpu_v1",
+      "accounting": "Linux native process tree CPU across verified local action phases",
+      "measured_actions": 10,
+      "shell_actions": 9,
+      "patch_actions": 1,
+      "shell_cpu_ns": 1008469768,
+      "patch_cpu_ns": 397334224,
+      "cpu_resolution_ns": 10000000,
+      "execution_elapsed_ns": 42345194314,
+      "recorded_usage": {
+        "settled_receipts": 11,
+        "outbound_post_attempts": 11,
+        "response_models": [
+          "gpt-6.2-sol"
+        ],
+        "complete_recording": true,
+        "input_tokens": 146223,
+        "output_tokens": 2279,
+        "lower_cost_nanousd": 84810200,
+        "upper_cost_nanousd": 84810200
+      },
+      "independent_grade": "accepted",
+      "independent_tests": {
+        "FAIL_TO_PASS": {
+          "expected": 1,
+          "passed": 1,
+          "failed": 0
+        },
+        "PASS_TO_PASS": {
+          "expected": 7,
+          "passed": 7,
+          "failed": 0
+        }
+      },
+      "record_verification": {
+        "ok": true,
+        "instance_id": "sphinx-doc__sphinx-7975",
+        "recording_sha256": "9aecf265e2be670cb3d53dadc05c4c7cb80b9033df5d1b49805ca9965d4a5448",
+        "workflow_profile": "native-tools-v3",
+        "native_home_layout": "stable-private-tmp-v1",
+        "model_requests": 11,
+        "tool_calls": 10,
+        "shell_actions": 9,
+        "patch_actions": 1,
+        "direct_patch_actions": 1,
+        "intercepted_patch_actions": 0,
+        "nonexecuted_decisions": 0,
+        "frames": 1950,
+        "usage": {
+          "input_tokens": 146223,
+          "output_tokens": 2279,
+          "lower_cost_nanousd": 84810200,
+          "upper_cost_nanousd": 84810200,
+          "response_models": [
+            "gpt-6.2-sol"
+          ]
+        }
+      },
+      "diagnostic_recording": "tasks/sphinx-doc__sphinx-7975/record-relay/tape.json"
     }
   ],
   "budget": {
@@ -3186,16 +3997,48 @@
     "output_token_limit": 16384,
     "capability_probe_attempts": 1,
     "capability_probe_cost_nanousd": 70000,
-    "total_provider_attempts": 466,
-    "reserved_attempts": 465,
-    "settled_attempts": 464,
+    "total_provider_attempts": 582,
+    "reserved_attempts": 581,
+    "settled_attempts": 580,
     "unsettled_attempts": 1,
-    "lower_cost_nanousd": 3530788100,
-    "upper_cost_nanousd": 12996548100
+    "lower_cost_nanousd": 4462878300,
+    "upper_cost_nanousd": 13928638300
   },
   "protocol_profile": "native-tools-v3-stable-home",
   "characterization_scope": "current_protocol_only",
   "resource_usage_scope": "all_followup07_protocols_including_direct_probe",
+  "reserve_admissions": [
+    {
+      "schema": 1,
+      "from_count": 30,
+      "through_count": 40,
+      "protocol_profile": "native-tools-v3-stable-home",
+      "workflow_profile": "native-tools-v3",
+      "initial_inventory_sha256": "8a1edb5265bb4a2867856609fa028a6c30c839e10f91a827dab6ab8d13f613ae",
+      "reserve_draw_sha256": "d11d13d9f0509e26e7169c97b2596aac4654ee0c56ace59ae9e619567337957f",
+      "prior_inventory_sha256": "8a1edb5265bb4a2867856609fa028a6c30c839e10f91a827dab6ab8d13f613ae",
+      "inventory_sha256": "0a9ec15bb9bcd64d4894d8235eb5f99193502cdef2bcd96cc0750c3d5537dd4c",
+      "prior_shortfall": {
+        "tool_intensive": 0,
+        "transition_intensive": 1
+      },
+      "prior_median_C": "2118997581939987431/66344133774127340376",
+      "cpu_lanes": [
+        [
+          0,
+          2
+        ],
+        [
+          4,
+          6
+        ],
+        [
+          8,
+          10
+        ]
+      ]
+    }
+  ],
   "previous_profile_attempts": [
     {
       "instance_id": "astropy__astropy-7746",
@@ -3498,28 +4341,29 @@
   },
   "selection": {
     "status": "frozen",
-    "eligible_count": 16,
-    "median_C": "2118997581939987431/66344133774127340376",
+    "eligible_count": 23,
+    "median_C": "702901996/21172597157",
     "distributions": {
       "C": {
-        "min": "2354797/95619925",
-        "median": "2118997581939987431/66344133774127340376",
+        "min": "1955855152/82811426603",
+        "median": "702901996/21172597157",
         "max": "3152489843/53361247752"
       },
       "F": {
         "min": "1560000000000/84638238017",
-        "median": "168285470810000000000/6864885811932941247",
+        "median": "75000000000/3087582589",
         "max": "1680000000000/50464905859"
       }
     },
     "tool_intensive": [
       "matplotlib__matplotlib-23987",
+      "pytest-dev__pytest-5495",
       "astropy__astropy-6938",
       "astropy__astropy-14995",
-      "sympy__sympy-18189",
-      "sympy__sympy-17655"
+      "sympy__sympy-18189"
     ],
     "transition_intensive": [
+      "scikit-learn__scikit-learn-13779",
       "pytest-dev__pytest-5692",
       "sphinx-doc__sphinx-8713",
       "pytest-dev__pytest-9359",
@@ -3527,7 +4371,7 @@
     ],
     "shortfall": {
       "tool_intensive": 0,
-      "transition_intensive": 1
+      "transition_intensive": 0
     },
     "candidates": [
       {
@@ -3540,6 +4384,19 @@
         "wall_ns": 36629446150,
         "llm_to_tool": 8,
         "tool_to_llm": 8,
+        "replay_reason": "replay_relay_failed",
+        "decision": "replay_failed"
+      },
+      {
+        "instance_id": "astropy__astropy-14182",
+        "screening": "accepted",
+        "replay": "failed",
+        "C": "997027811/27436251888",
+        "F": "35000000000/1714765743",
+        "tool_cpu_ns": 2991083433,
+        "wall_ns": 82308755664,
+        "llm_to_tool": 14,
+        "tool_to_llm": 14,
         "replay_reason": "replay_relay_failed",
         "decision": "replay_failed"
       },
@@ -3628,6 +4485,19 @@
         "decision": "tool_intensive"
       },
       {
+        "instance_id": "matplotlib__matplotlib-24334",
+        "screening": "rejected",
+        "replay": "pending",
+        "C": "3320641120/41474325151",
+        "F": "1080000000000/41474325151",
+        "tool_cpu_ns": 3320641120,
+        "wall_ns": 41474325151,
+        "llm_to_tool": 9,
+        "tool_to_llm": 9,
+        "reason": "unresolved",
+        "decision": "screening_rejected"
+      },
+      {
         "instance_id": "matplotlib__matplotlib-24970",
         "screening": "rejected",
         "replay": "pending",
@@ -3639,6 +4509,19 @@
         "tool_to_llm": 7,
         "reason": "unresolved",
         "decision": "screening_rejected"
+      },
+      {
+        "instance_id": "matplotlib__matplotlib-25332",
+        "screening": "accepted",
+        "replay": "failed",
+        "C": "2120983456/49232592243",
+        "F": "120000000000/5470288027",
+        "tool_cpu_ns": 2120983456,
+        "wall_ns": 49232592243,
+        "llm_to_tool": 9,
+        "tool_to_llm": 9,
+        "replay_reason": "replay_relay_failed",
+        "decision": "replay_failed"
       },
       {
         "instance_id": "matplotlib__matplotlib-25433",
@@ -3678,6 +4561,30 @@
         "tool_to_llm": 10,
         "reason": "unresolved",
         "decision": "screening_rejected"
+      },
+      {
+        "instance_id": "pytest-dev__pytest-5227",
+        "screening": "accepted",
+        "replay": "pending",
+        "C": "75988567/2166338778",
+        "F": "10000000000/361056463",
+        "tool_cpu_ns": 1671748474,
+        "wall_ns": 47659453116,
+        "llm_to_tool": 11,
+        "tool_to_llm": 11,
+        "decision": "outside_tool_quota_and_above_or_at_median"
+      },
+      {
+        "instance_id": "pytest-dev__pytest-5495",
+        "screening": "accepted",
+        "replay": "passed",
+        "C": "1888794129/42068075380",
+        "F": "60000000000/2103403769",
+        "tool_cpu_ns": 1888794129,
+        "wall_ns": 42068075380,
+        "llm_to_tool": 10,
+        "tool_to_llm": 10,
+        "decision": "tool_intensive"
       },
       {
         "instance_id": "pytest-dev__pytest-5692",
@@ -3730,6 +4637,31 @@
         "decision": "replay_failed"
       },
       {
+        "instance_id": "scikit-learn__scikit-learn-10949",
+        "screening": "rejected",
+        "replay": "pending",
+        "C": "489224887/17798682147",
+        "F": "160000000000/5932894049",
+        "tool_cpu_ns": 978449774,
+        "wall_ns": 35597364294,
+        "llm_to_tool": 8,
+        "tool_to_llm": 8,
+        "reason": "unresolved",
+        "decision": "screening_rejected"
+      },
+      {
+        "instance_id": "scikit-learn__scikit-learn-11281",
+        "screening": "accepted",
+        "replay": "pending",
+        "C": "1442367829/47319671814",
+        "F": "160000000000/7886611969",
+        "tool_cpu_ns": 1442367829,
+        "wall_ns": 47319671814,
+        "llm_to_tool": 8,
+        "tool_to_llm": 8,
+        "decision": "outside_transition_quota"
+      },
+      {
         "instance_id": "scikit-learn__scikit-learn-13241",
         "screening": "accepted",
         "replay": "failed",
@@ -3752,7 +4684,7 @@
         "wall_ns": 39816238014,
         "llm_to_tool": 9,
         "tool_to_llm": 9,
-        "decision": "outside_tool_quota_and_above_or_at_median"
+        "decision": "transition_intensive"
       },
       {
         "instance_id": "scikit-learn__scikit-learn-14983",
@@ -3780,6 +4712,18 @@
         "decision": "transition_intensive"
       },
       {
+        "instance_id": "sphinx-doc__sphinx-10325",
+        "screening": "accepted",
+        "replay": "pending",
+        "C": "1955855152/82811426603",
+        "F": "1800000000000/82811426603",
+        "tool_cpu_ns": 1955855152,
+        "wall_ns": 82811426603,
+        "llm_to_tool": 15,
+        "tool_to_llm": 15,
+        "decision": "outside_transition_quota"
+      },
+      {
         "instance_id": "sphinx-doc__sphinx-11445",
         "screening": "accepted",
         "replay": "failed",
@@ -3800,6 +4744,18 @@
         "F": null,
         "reason": "invalid_native_workflow",
         "decision": "screening_rejected"
+      },
+      {
+        "instance_id": "sphinx-doc__sphinx-7975",
+        "screening": "accepted",
+        "replay": "pending",
+        "C": "702901996/21172597157",
+        "F": "600000000000/21172597157",
+        "tool_cpu_ns": 1405803992,
+        "wall_ns": 42345194314,
+        "llm_to_tool": 10,
+        "tool_to_llm": 10,
+        "decision": "outside_tool_quota_and_above_or_at_median"
       },
       {
         "instance_id": "sphinx-doc__sphinx-8273",
@@ -3853,6 +4809,19 @@
         "decision": "screening_rejected"
       },
       {
+        "instance_id": "sympy__sympy-12171",
+        "screening": "rejected",
+        "replay": "pending",
+        "C": "1083791157/21491587133",
+        "F": "720000000000/21491587133",
+        "tool_cpu_ns": 2167582314,
+        "wall_ns": 42983174266,
+        "llm_to_tool": 12,
+        "tool_to_llm": 12,
+        "reason": "unresolved",
+        "decision": "screening_rejected"
+      },
+      {
         "instance_id": "sympy__sympy-16106",
         "screening": "rejected",
         "replay": "pending",
@@ -3875,7 +4844,7 @@
         "wall_ns": 74101982136,
         "llm_to_tool": 15,
         "tool_to_llm": 15,
-        "decision": "tool_intensive"
+        "decision": "outside_tool_quota_and_above_or_at_median"
       },
       {
         "instance_id": "sympy__sympy-18189",
@@ -3906,31 +4875,31 @@
   },
   "concurrent": {
     "ok": true,
-    "concurrent_task_overlap_ns": 45030282096,
-    "concurrent_stream_span_overlap_ns": 44129569708,
+    "concurrent_task_overlap_ns": 40516324462,
+    "concurrent_stream_span_overlap_ns": 39022901544,
     "lost_events": 0,
     "agents": [
       {
         "instance_id": "matplotlib__matplotlib-23987",
-        "tcp_readable_wakes": 3869,
+        "tcp_readable_wakes": 3822,
         "post_tool_wakes": 13,
-        "tcp_readable_wakes_during_overlap": 1445,
-        "post_tool_wakes_during_overlap": 9,
+        "tcp_readable_wakes_during_overlap": 1243,
+        "post_tool_wakes_during_overlap": 8,
         "native_patch_actions": 1,
         "post_tool_opportunities": 13,
         "post_tool_helper_windows": 13,
         "recording_sha256": "f0db3efb1982a5d70cd50ef9db1615c47615d958a9d60f778e148a234a77b25a"
       },
       {
-        "instance_id": "pytest-dev__pytest-5692",
-        "tcp_readable_wakes": 1696,
-        "post_tool_wakes": 10,
-        "tcp_readable_wakes_during_overlap": 1696,
-        "post_tool_wakes_during_overlap": 10,
+        "instance_id": "scikit-learn__scikit-learn-13779",
+        "tcp_readable_wakes": 1511,
+        "post_tool_wakes": 9,
+        "tcp_readable_wakes_during_overlap": 1511,
+        "post_tool_wakes_during_overlap": 9,
         "native_patch_actions": 1,
-        "post_tool_opportunities": 10,
-        "post_tool_helper_windows": 10,
-        "recording_sha256": "3e2afcff33de7c86e1ea4aa0cd16e3417e4c7b83a2bba4f014f712ecbd9bcd6c"
+        "post_tool_opportunities": 9,
+        "post_tool_helper_windows": 9,
+        "recording_sha256": "38caafe118314e52a67109e8add73bbe3f96c0a266d74df1e9ce93fc06f8e619"
       }
     ],
     "selected_recordings": {
@@ -3938,6 +4907,10 @@
         {
           "instance_id": "matplotlib__matplotlib-23987",
           "recording_sha256": "f0db3efb1982a5d70cd50ef9db1615c47615d958a9d60f778e148a234a77b25a"
+        },
+        {
+          "instance_id": "pytest-dev__pytest-5495",
+          "recording_sha256": "5cf380d6261e34106a5997d530d46bcf54062183d250dc82a1aab7a2b057542f"
         },
         {
           "instance_id": "astropy__astropy-6938",
@@ -3950,13 +4923,13 @@
         {
           "instance_id": "sympy__sympy-18189",
           "recording_sha256": "122d6729804af9499849697743d73d4c76739f6a2d61dfc0e46494599b25540b"
-        },
-        {
-          "instance_id": "sympy__sympy-17655",
-          "recording_sha256": "94fbd2fe813e9eb1f7803f99f49f94bd2e64145879437e4e51f1c16127cdcdeb"
         }
       ],
       "transition_intensive": [
+        {
+          "instance_id": "scikit-learn__scikit-learn-13779",
+          "recording_sha256": "38caafe118314e52a67109e8add73bbe3f96c0a266d74df1e9ce93fc06f8e619"
+        },
         {
           "instance_id": "pytest-dev__pytest-5692",
           "recording_sha256": "3e2afcff33de7c86e1ea4aa0cd16e3417e4c7b83a2bba4f014f712ecbd9bcd6c"
