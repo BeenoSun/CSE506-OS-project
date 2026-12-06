@@ -42,6 +42,34 @@ def capture(mode, starts):
 
 
 class ReplayFidelityTests(unittest.TestCase):
+    def test_projected_public_api_carrier_binds_its_private_message_metadata(self):
+        from replay_private_controls import message_metadata_frame_digest
+
+        tape, rows = capture('record', [1_000])
+        tape.update(version=2, visibility='private_provider_controls')
+        rows[0]['source'] = 'openai_responses_api'
+        item = {'type': 'message', 'role': 'assistant', 'metadata': {'content_token_count': 8}}
+        event = {'type': 'response.completed', 'response': {'output': [item]}}
+        saved = ('data: ' + json.dumps(event) + '\n\n').encode()
+        observed = rows[1]['frames'][0]
+        tape['exchanges'][0]['frames'][0]['data'] = saved.decode()
+        observed.update(sha256=digest(saved), wire_sha256=digest(b'live with echo'), wire_bytes=len(saved) + 50,
+                        private_message_metadata_sha256=message_metadata_frame_digest(saved))
+        self.assertEqual(verify_stream(tape, rows, 'record', private_controls=True)['projected_frame_count'], 1)
+        for change in ('missing', 'altered', 'wrong_source', 'public', 'replay'):
+            bad = deepcopy(rows)
+            if change == 'missing':
+                del bad[1]['frames'][0]['private_message_metadata_sha256']
+            elif change == 'altered':
+                bad[1]['frames'][0]['private_message_metadata_sha256'] = '0' * 64
+            elif change == 'wrong_source':
+                bad[0]['source'] = 'chatgpt_responses'
+            elif change == 'replay':
+                for row in bad:
+                    row['mode'] = 'replay'
+            with self.subTest(change=change), self.assertRaises(EvidenceError):
+                verify_stream(tape, bad, bad[0]['mode'], private_controls=change != 'public')
+
     def test_early_second_request_advances_first_and_last_response_frame(self):
         tape, live_log = capture("record", [1_000, 6_000])
         _, replay_log = capture("replay", [20_000, 23_000])

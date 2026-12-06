@@ -93,6 +93,7 @@ class Batch:
     stages: dict
     journals: dict
     private_frames: int
+    message_metadata_frames: int = 0
 
 
 def read_batch(directory, imported):
@@ -147,7 +148,8 @@ def read_batch(directory, imported):
         require(read_json(directory / name / 'result.json').get('state_after') == 'disabled', 'scheduler did not detach')
         reports[mode], journals[mode] = trial, journal
     require(path.read_bytes() == raw, 'batch manifest changed during verification')
-    return Batch(manifest, sha256(raw).hexdigest(), tape, reports, journals, audit['counts']['private_control_frames'])
+    return Batch(manifest, sha256(raw).hexdigest(), tape, reports, journals, audit['counts']['private_control_frames'],
+                 audit['counts'].get('private_message_metadata_frames', 0))
 
 
 def trial_counts(trial):
@@ -192,6 +194,7 @@ def compare_pair(original, replay, same_batch):
             'matching_requests': local['same_model_requests'], 'matching_tools': local['same_tool_calls'],
             'matching_tool_outcomes': local['same_cli_tool_outcomes'], 'matching_final_files': True,
             'private_control_frames_in_tape': original.private_frames,
+            'private_message_metadata_frames_in_tape': original.message_metadata_frames,
             'first_frame_abs_delay_change_ns': timing_stats([abs(x['first_delay_change_ns']) for x in clocks]),
             'last_frame_abs_delay_change_ns': timing_stats([abs(x['last_delay_change_ns']) for x in clocks]),
             'runs': [trial_counts(first), trial_counts(second)]}
@@ -205,7 +208,9 @@ def verify_api_recording(directory):
     usage = verify_record_usage(batch.tape, batch.journals['record'], model=batch.manifest['model'],
                                 max_requests=batch.manifest['max_model_attempts_per_agent'])
     return {'ok': True, 'record_only': True, 'response_source': API_SOURCE, 'api_origin': API_ORIGIN,
-            'archive_publication': 'withheld', 'api_usage': usage, 'runs': [trial_counts(batch.stages['record'])]}
+            'archive_publication': 'withheld', 'api_usage': usage,
+            'private_message_metadata_frames_in_tape': batch.message_metadata_frames,
+            'runs': [trial_counts(batch.stages['record'])]}
 
 
 def imported_replay(original, directory):
