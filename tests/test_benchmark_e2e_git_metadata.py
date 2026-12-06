@@ -85,6 +85,17 @@ class GitEnrichmentTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             verify_initial_git(bad, exchange["request"], ROOT, HEAD)
 
+    def test_tool_inventory_is_an_exact_signed_setting(self):
+        inventory = {"functions": {"name": "functions", "functions": {
+            "view_image": {"name": "view_image", "source": {"kind": "harness"}, "direct": True,
+                           "code_mode_name": None, "deferred": False}}}}
+        old = request(False, {"tool_namespaces_info": inventory})
+        new = request(True, {"tool_namespaces_info": inventory})
+        self.assertIsNotNone(compare(old, new)[0])
+        changed = copy.deepcopy(inventory)
+        changed["functions"]["functions"]["view_image"]["direct"] = False
+        self.assertIsNone(compare(old, request(True, {"tool_namespaces_info": changed}))[0])
+
     def test_duplicate_nested_keys_and_malformed_workspace_refused(self):
         same = request(True)
         duplicate = same["client_metadata"][TURN][:-1] + ',"auto_review_enabled":false}'

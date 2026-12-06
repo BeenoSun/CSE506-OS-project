@@ -14,7 +14,8 @@ ENUMS = {"sandbox": {"seccomp", "none"}, "sandbox_mode": {"workspace-write", "re
          "reasoning_effort": {"medium"}}
 BOOLS = {"auto_review_enabled", "node_repl_auto_review_required", "node_repl_disabled",
          "history_ingest_requested", "analytics_enabled"}
-FUNCTIONS = {"exec_command", "write_stdin", "apply_patch", "update_plan"}
+FUNCTIONS = {"exec_command", "write_stdin", "apply_patch", "update_plan", "view_image",
+             "request_user_input", "request_permissions"}
 
 
 def _public_tools(namespaces):
