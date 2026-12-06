@@ -236,3 +236,45 @@ Write concise results, reproduction instructions, usage/cost and any remaining b
 - Demonstrate a successful hosted-model recording and replay using an existing task. Check comparable local execution, both readiness signals, representative streaming behavior and repeatability. Briefly document material differences from live execution rather than requiring exact fidelity.
 
 Keep the investigation focused and within the existing API pilot budget and authorization. Update `docs/API_REPLAY_RESULTS.md` with the outcome, limitations and any remaining blockers. Do not expand to benchmark acquisition until feasibility is established.
+
+---
+
+## Follow-up 07 — Benchmark Workload Selection and Trace Acquisition (2026-12-06)
+
+### Goal
+
+[Follow-up 06](API_REPLAY_RESULTS.md) validated hosted-model recording and offline replay with native Codex. Prepare a fixed, diverse pool of real-world coding-agent workloads for the final scheduler comparison. Select workloads based on measured execution characteristics, not scheduler speedups.
+
+### Candidate screening and selection
+
+Use established benchmark instances from [SWE-bench Lite](https://www.swebench.com/lite.html) and/or [SWE-bench Multilingual](https://www.swebench.com/multilingual). Start with 30 distinct candidate tasks selected through a reproducible sampling procedure across suitable repositories. Reuse benchmark environments and prioritize practical setup, while allowing sufficient diversity in local tool execution. Expand toward 50 candidates if needed.
+
+Run native Codex with a capable hosted OpenAI API model, recording its response streams during screening for subsequent replay. Use EEVDF and consistent model, reasoning, workload restrictions and CPU allocation settings for characterization. Parallel screening is acceptable on separate CPU resources so that uncontrolled contention does not determine the workload categories. Choose the model and specific measurement methods freely; keep the screening configuration consistent across candidates.
+
+Compute two metrics for each candidate execution:
+
+- **Tool CPU intensity (C):** cumulative CPU time consumed by local tools and their descendants divided by agent task wall-clock time. Count actual CPU service, not tool elapsed time; exclude recorder and independent acceptance-test work.
+- **Transition frequency (F):** number of application-level LLM-to-tool and tool-to-LLM transitions divided by agent task wall-clock time in minutes. Count actual workflow transitions, not individual TCP readiness signals.
+
+Use the agent execution interval for both denominators, excluding environment preparation and independent benchmark grading. Classify recorded execution trajectories rather than assuming the task itself always exhibits a particular workload type.
+
+Among valid, independently accepted candidate recordings, select:
+
+- **Tool-intensive:** the five tasks with the highest C.
+- **Transition-intensive:** the five tasks with the highest F among those with C below the eligible pool's median, excluding any already selected tool-intensive tasks.
+
+Use a reproducible tie-breaking rule. Report the distributions of C and F, candidate identities, screening outcomes and exclusion reasons. If the initial pool lacks enough valid or meaningfully contrasting workloads, expand screening or report the shortfall. Avoid choosing tasks based on the comparative performance of our scheduler.
+
+### Replay validation and deliverables
+
+Validate each selected trajectory through a fresh native Codex replay from its original workspace, checking comparable model decisions, actual tool execution, representative streaming timing and independent benchmark acceptance. Use Follow-up 06's practical fidelity requirements; preserve all applicable provider safety, approval and tool-permission controls. Keep credentials and sensitive raw traces private.
+
+Demonstrate concurrent replay of selected workloads with independent workspaces and sessions, and verify that both readiness classifiers work on actual kernel events. A small feasibility run is sufficient. If a selected workload fails replay validation, record the failure and use the next eligible candidate under the same ranking rule. Freeze the final workload pool before comparative evaluation.
+
+Write concise findings to `docs/BENCHMARK_WORKLOAD_RESULTS.md`, including the characterization table for all candidates, the final selection and its justification, recording/replay validation, usage and cost, limitations and reproduction instructions. Provide reproducible benchmark environments and a workload inventory referencing the validated private recordings. Update implementation and progress documentation as appropriate.
+
+### Resource budget and scope
+
+Aim for four hours of elapsed time and $60 of API usage, with approximately three parallel screening runs and a 20-minute per-task timeout as initial settings. These are planning guidelines rather than strict experimental cutoffs. Reasonable overruns, including total API spending of $80–90 for this round, are acceptable if needed to obtain a sufficiently diverse and validated pool. Monitor consumption and avoid unnecessary runs; seek approval before materially exceeding the agreed budget.
+
+The target is ten distinct workloads (five of each type). Prioritize course-project completion and report a smaller validated pool if necessary. This is workload preparation, not the final EEVDF comparison. Leave specific concurrent workload mixes, CPU allocations, repetition counts and presentation of comparative results to the final evaluation plan.
