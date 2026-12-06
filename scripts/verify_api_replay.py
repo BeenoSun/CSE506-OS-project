@@ -46,6 +46,15 @@ def check_manifest(manifest, imported):
     require(manifest.get('model') == DEFAULT_MODEL and type(manifest.get('max_model_attempts_per_agent')) is int
             and 2 <= manifest['max_model_attempts_per_agent'] <= MAX_REQUESTS,
             'unexpected model or request limit for budgeted API pilot')
+    if 'authorized_extension' in manifest or 'fixture_profile' in manifest:
+        from restricted_workloads import API_INTERVALS_PROFILE
+        from verify_api_usage import GRANT_MAX_REQUESTS
+        require(manifest.get('fixture_profile') == API_INTERVALS_PROFILE
+                and manifest['max_model_attempts_per_agent'] <= GRANT_MAX_REQUESTS
+                and ((imported and 'authorized_extension' not in manifest) or
+                     (not imported and manifest.get('record_only') is True
+                      and manifest.get('authorized_extension') is True)),
+                'clarified fixture or recording grant is inconsistent with the acquisition mode')
     require(all(manifest.get(key, {}).get('state') == 'disabled' for key in ('state_before', 'state_after')),
             'scheduler active at a batch boundary')
     tapes = manifest.get('tapes')
@@ -78,10 +87,13 @@ def check_endpoint(manifest, run, rows, mode):
     if mode == 'record':
         require(start.get('source') == API_SOURCE and start.get('api_origin') == API_ORIGIN
                 and start.get('api_model') == manifest['model'], 'recording did not use the fixed public API')
+        require(('authorized_extension' not in start and 'authorized_extension' not in manifest) or
+                (manifest.get('authorized_extension') is True and start.get('authorized_extension') is True),
+                'endpoint recording grant does not match the manifest')
     else:
         require(mode == 'replay' and start.get('source') == 'tape'
                 and all(not any(key in row for key in ('api_origin', 'api_model', 'api_budget', 'api_usage', 'api_request',
-                                                      'outbound_post_attempts')) for row in rows),
+                                                      'outbound_post_attempts', 'authorized_extension')) for row in rows),
                 'offline replay contains an upstream or inference receipt')
 
 
@@ -146,8 +158,9 @@ def read_batch(directory, imported):
         bind_manifest(manifest, trial, {'intervals': digest})
         check_acquisition(directory, name, manifest)
         workload = trial['workloads']['intervals']
-        require(workload['local']['fixture_profile'] is None and any(c['shell_command_digest_checked']
-                for c in workload['model_to_tool']), 'expected original fixture and a model-issued real shell command')
+        require(workload['local']['fixture_profile'] == manifest.get('fixture_profile') and
+                any(c['shell_command_digest_checked'] for c in workload['model_to_tool']),
+                'expected the declared intervals fixture and a model-issued real shell command')
         require(read_json(directory / name / 'result.json').get('state_after') == 'disabled', 'scheduler did not detach')
         reports[mode], journals[mode] = trial, journal
     require(path.read_bytes() == raw, 'batch manifest changed during verification')
@@ -190,7 +203,8 @@ def compare_pair(original, replay, same_batch):
     local = compare_local(recorded['local'], replayed['local'])
     clocks = compare_stream_clocks(recorded['stream'], replayed['stream'])
     budget = verify_usage(original.tape, original.journals['record'], replay.journals['replay'],
-                          model=original.manifest['model'], max_requests=original.manifest['max_model_attempts_per_agent'])
+                          model=original.manifest['model'], max_requests=original.manifest['max_model_attempts_per_agent'],
+                          authorized_extension=original.manifest.get('authorized_extension', False))
     return {'ok': True, 'response_source': API_SOURCE, 'api_origin': API_ORIGIN,
             'archive_publication': 'withheld', 'native_codex_version': first['codex_version'],
             'requested_model': original.manifest['model'], 'api_usage': budget,
@@ -210,7 +224,8 @@ def verify_api_recording(directory):
     batch = read_batch(directory, imported=False)
     require(batch.manifest.get('record_only') is True, 'expected a completed dedicated recording')
     usage = verify_record_usage(batch.tape, batch.journals['record'], model=batch.manifest['model'],
-                                max_requests=batch.manifest['max_model_attempts_per_agent'])
+                                max_requests=batch.manifest['max_model_attempts_per_agent'],
+                                authorized_extension=batch.manifest.get('authorized_extension', False))
     return {'ok': True, 'record_only': True, 'response_source': API_SOURCE, 'api_origin': API_ORIGIN,
             'archive_publication': 'withheld', 'api_usage': usage,
             'private_message_metadata_frames_in_tape': batch.message_metadata_frames,
@@ -221,6 +236,7 @@ def verify_api_recording(directory):
 def imported_replay(original, directory):
     replay = read_batch(directory, imported=True)
     require(replay.manifest.get('reference_manifest_sha256') == original.manifest_sha256
+            and replay.manifest.get('fixture_profile') == original.manifest.get('fixture_profile')
             and all(replay.manifest[key] == original.manifest[key]
                     for key in ('tapes', 'model', 'max_model_attempts_per_agent', 'acquisition_sha256',
                                 'cpu', 'server_cpu')),

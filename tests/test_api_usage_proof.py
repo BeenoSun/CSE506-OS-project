@@ -59,6 +59,63 @@ class ApiUsageProofTests(unittest.TestCase):
         with self.assertRaises(EvidenceError):
             verify_record_usage(tape, record, model=DEFAULT_MODEL, max_requests=2)
 
+    def test_extension_binds_preexisting_debt_and_only_prices_one_new_run(self):
+        tape, record, replay = fixture()
+        record[0]['authorized_extension'] = True
+        baseline = 1_294_307_250
+        accounting = record[-1]['api_budget']
+        accounting.update(authorized_extension=True, ledger_request_limit=20,
+                          ledger_ceiling_nanousd=3_821_184_000, ledger_opening_upper_nanousd=baseline,
+                          ledger_reserved_attempts=13, ledger_upper_cost_nanousd=baseline + 986250)
+        def verify():
+            return verify_usage(tape, record, replay, model=DEFAULT_MODEL, max_requests=2, authorized_extension=True)
+        self.assertEqual(verify()['ledger_upper_cost_nanousd'], baseline + 986250)
+        for field, wrong in (('ledger_request_limit', 21), ('ledger_reserved_attempts', 14),
+                             ('ledger_upper_cost_nanousd', 986250), ('ledger_opening_upper_nanousd', 0),
+                             ('ledger_ceiling_nanousd', API_BUDGET_NANOUSD), ('authorized_extension', 1)):
+            value = accounting[field]
+            accounting[field] = wrong
+            with self.subTest(field=field), self.assertRaises(EvidenceError):
+                verify()
+            accounting[field] = value
+        del record[0]['authorized_extension']
+        with self.assertRaises(EvidenceError):
+            verify()
+        with self.assertRaises(EvidenceError):
+            self.verify(tape, record, replay)
+        record[0]['authorized_extension'] = True
+        replay[0]['authorized_extension'] = True
+        with self.assertRaises(EvidenceError):
+            verify()
+
+    def test_extension_must_fit_full_reservation_even_when_last_actual_charge_would_fit(self):
+        tape, record, _ = fixture()
+        template = tape['exchanges'][0]
+        response = json.loads(''.join(f['data'] for f in template['frames']).split('data: ')[1])['response']
+        capacity = {'input_tokens': INPUT_TOKEN_LIMIT, 'output_tokens': MAX_OUTPUT_TOKENS,
+                    'total_tokens': INPUT_TOKEN_LIMIT + MAX_OUTPUT_TOKENS}
+        response['usage'] = capacity
+        expensive = {**template, 'frames': [{'offset_ns': 1, 'data': 'data: ' + json.dumps(
+            {'type': 'response.completed', 'response': response}) + '\n\n'}]}
+        full_receipt = {**record[1]['api_usage'], **capacity, 'cached_input_tokens': 0, 'reasoning_tokens': 0,
+                        'cost_nanousd': 318_432_000}
+        rows = [{**record[0], 'authorized_extension': True}]
+        for i in range(7):
+            rows.append({**record[1], 'index': i, 'api_usage': full_receipt})
+        rows.append({**record[1], 'index': 7})
+        counts = {k: sum(row['api_usage'][k] for row in rows[1:])
+                  for k in ('input_tokens', 'output_tokens', 'cached_input_tokens', 'reasoning_tokens', 'total_tokens')}
+        cost = 7 * 318_432_000 + 986250
+        ledger = {**record[-1]['api_budget'], **counts, 'request_limit': 8, 'reserved_attempts': 8,
+                  'completed_requests': 8, 'known_cost_nanousd': cost, 'upper_cost_nanousd': cost,
+                  'ledger_upper_cost_nanousd': 1_294_307_250 + cost, 'ledger_reserved_attempts': 20,
+                  'authorized_extension': True, 'ledger_request_limit': 20, 'ledger_ceiling_nanousd': 3_821_184_000,
+                  'ledger_opening_upper_nanousd': 1_294_307_250}
+        rows.append({**record[-1], 'outbound_post_attempts': 8, 'api_budget': ledger})
+        with self.assertRaisesRegex(EvidenceError, 'full pre-dispatch reservation'):
+            verify_record_usage({'exchanges': [expensive] * 7 + [template]}, rows, model=DEFAULT_MODEL,
+                                max_requests=8, authorized_extension=True)
+
     def test_cannot_replace_receipt_or_ledger_numbers_or_invent_prior_spending(self):
         mutations = [(1, "api_usage", "input_tokens", 1001), (1, "api_usage", "model", DEFAULT_MODEL),
                      (2, "api_budget", "unsettled_attempts", False), (2, "api_budget", "known_cost_nanousd", 3),

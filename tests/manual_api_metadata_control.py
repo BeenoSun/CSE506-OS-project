@@ -125,16 +125,15 @@ def run(codex, root, item_type):
             "codex_version": subprocess.check_output([str(codex), "--version"], text=True).strip(),
             "external_api_requests": 0, "billed_usd": 0, "scheduler_attached": False,
             "fresh_native_clients": 2, "requests_per_client": 3, "streamed_frames_per_client": 18,
-            "synthetic_message_metadata": {"content_token_count": 13},
-            "placement": "first exchange assistant commentary before both shell calls",
+            f"synthetic_{item_type}_metadata": {"content_token_count": 13},
+            "placement": ("first exchange assistant commentary before both shell calls" if item_type == "message"
+                          else "both shell calls at output item added, done and response completion"),
             "subsequent_requests_per_client_containing_commentary": 2, "generic_metadata_echoes": 0,
             "same_normalized_request_sequences": True, "same_shell_command_hash_sequences": True,
             "shell_exit_codes_per_client": local[0][0][0], "held_out_checks_per_client": local[0][0][1],
             "same_final_source_hashes": True, "tool_guard_violations": 0}
     if item_type == "function_call":
-        result["synthetic_function_call_metadata"] = result.pop("synthetic_message_metadata")
-        result.update(placement="both shell calls at output item added, done and response completion",
-                      tool_names_plaintext_arguments_and_call_result_associations_checked=True,
+        result.update(tool_names_plaintext_arguments_and_call_result_associations_checked=True,
                       tool_read_private_canary_denied_per_client=True)
     return result
 

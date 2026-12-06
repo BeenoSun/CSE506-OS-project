@@ -193,6 +193,29 @@ class ApiPilotTests(unittest.TestCase):
         self.assertFalse(self.output.exists())
         self.assertEqual(self.stages, [])
 
+    def test_extension_is_one_recording_and_replay_inherits_only_the_fixture(self):
+        original = self.output
+        self.assertTrue(self.mock_stages(record_only=True, authorized_extension=True))
+        manifest = json.loads((original / "batch.json").read_text())
+        self.assertIs(manifest["authorized_extension"], True)
+        self.assertEqual(manifest["fixture_profile"], api.API_INTERVALS_PROFILE)
+        self.assertEqual(manifest["max_model_attempts_per_agent"], 8)
+        self.assertTrue(self.stages[0][3]["authorized_extension"])
+        self.output = self.root / "offline"
+        self.assertTrue(self.mock_stages(reference=original))
+        replay = json.loads((self.output / "batch.json").read_text())
+        self.assertEqual(replay["fixture_profile"], manifest["fixture_profile"])
+        self.assertNotIn("authorized_extension", replay)
+        self.assertTrue(self.stages[-1][3]["clarified_intervals"])
+        self.assertNotIn("authorized_extension", self.stages[-1][3])
+
+    def test_extension_rejects_implicit_recording_excess_and_replay_before_launch(self):
+        for options in ({}, {"record_only": True, "max_requests": 9}, {"reference": self.root}):
+            with self.subTest(options=options), self.assertRaises(ValueError):
+                self.mock_stages(authorized_extension=True, **options)
+        self.assertFalse(self.stages)
+        self.assertFalse(self.output.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

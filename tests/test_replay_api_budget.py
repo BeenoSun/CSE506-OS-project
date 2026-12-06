@@ -11,8 +11,8 @@ import unittest
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPTS))
-from replay_api_budget import (API_BUDGET_NANOUSD, DEFAULT_MODEL, INPUT_TOKEN_LIMIT,
-                               MAX_OUTPUT_TOKENS, MAX_REQUESTS, ApiBudget, BudgetError,
+from replay_api_budget import (API_BUDGET_NANOUSD, DEFAULT_MODEL, EXTENSION_REQUESTS, INPUT_TOKEN_LIMIT,
+                               MAX_OUTPUT_TOKENS, MAX_POST_COST, MAX_REQUESTS, PILOT_CEILING_NANOUSD, ApiBudget, BudgetError,
                                normalize_usage, prepare_api_request, usage_cost_nanousd)
 
 
@@ -226,6 +226,72 @@ print(accepted)
         self.assertEqual(self.budget().summary()["ledger_reserved_attempts"], MAX_REQUESTS)
         with self.assertRaises(BudgetError):
             self.budget().reserve(request())
+
+    def seed_full_ledger(self, unresolved=0):
+        for index in range(MAX_REQUESTS):
+            run = self.budget()
+            run.reserve(request())
+            if index >= unresolved:
+                run.complete(completed())
+
+    def extension(self):
+        return ApiBudget(max_requests=EXTENSION_REQUESTS, ledger=self.ledger, authorized_extension=True)
+
+    def test_single_extension_preserves_prior_spend_and_closes_on_process_restart(self):
+        with self.assertRaisesRegex(BudgetError, "api_extension_unavailable"):
+            self.extension()
+        self.seed_full_ledger(unresolved=4)
+        original = self.ledger.read_bytes()
+        extension = self.extension()
+        # Reopening a recording cannot reuse a grant, even before the first POST.
+        with self.assertRaisesRegex(BudgetError, "api_extension_unavailable"):
+            self.extension()
+        with self.assertRaises(BudgetError):
+            self.budget().reserve(request())
+        for _ in range(EXTENSION_REQUESTS):
+            extension.reserve(request())
+            extension.complete(completed())
+        with self.assertRaisesRegex(BudgetError, "api_request_limit"):
+            extension.reserve(request())
+        summary = extension.summary()
+        self.assertTrue(self.ledger.read_bytes().startswith(original))
+        self.assertTrue(summary["authorized_extension"])
+        self.assertEqual(summary["ledger_request_limit"], 20)
+        self.assertEqual(summary["ledger_reserved_attempts"], 20)
+        self.assertEqual(summary["ledger_ceiling_nanousd"], 3_821_184_000)
+        self.assertEqual(summary["ledger_opening_upper_nanousd"], 4 * MAX_POST_COST + 8 * 986_250)
+        self.assertEqual(summary["ledger_upper_cost_nanousd"],
+                         summary["ledger_opening_upper_nanousd"] + summary["known_cost_nanousd"])
+
+    def test_extension_checks_tighter_dollar_ceiling_for_every_dispatch(self):
+        self.seed_full_ledger(unresolved=10)
+        run = self.extension()
+        run.reserve(request())
+        run.complete({"model": DEFAULT_MODEL, "usage": {"input_tokens": INPUT_TOKEN_LIMIT,
+                      "output_tokens": MAX_OUTPUT_TOKENS, "total_tokens": INPUT_TOKEN_LIMIT + MAX_OUTPUT_TOKENS}})
+        with self.assertRaisesRegex(BudgetError, "api_pilot_budget_exhausted"):
+            run.reserve(request())
+        self.assertLessEqual(run.summary()["ledger_upper_cost_nanousd"], PILOT_CEILING_NANOUSD)
+        self.assertEqual(run.summary()["ledger_reserved_attempts"], 13)
+
+    def test_extension_claim_is_exclusive_across_concurrent_recorders(self):
+        self.seed_full_ledger()
+        code = """
+import sys
+sys.path.insert(0, sys.argv[1])
+from replay_api_budget import ApiBudget, BudgetError
+sys.stdin.buffer.read(1)
+try:
+    ApiBudget(ledger=sys.argv[2], max_requests=8, authorized_extension=True)
+except BudgetError:
+    sys.exit(1)
+"""
+        cmd = [sys.executable, "-c", code, str(SCRIPTS), str(self.ledger)]
+        with subprocess.Popen(cmd, stdin=subprocess.PIPE) as a, subprocess.Popen(cmd, stdin=subprocess.PIPE) as b:
+            for child in (a, b):
+                child.stdin.write(b"x")
+                child.stdin.flush()
+            self.assertEqual(sorted(c.wait(timeout=10) for c in (a, b)), [0, 1])
 
 
 if __name__ == "__main__":

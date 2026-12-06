@@ -154,14 +154,16 @@ class ReplayTrialTests(unittest.TestCase):
 
         cases = [("local", "record", upstream, False), ("offline", "replay", upstream, False),
                  ("remote", "record", None, True), ("api", "record", None, False),
-                 ("api-offline", "replay", None, False)]
+                 ("api-offline", "replay", None, False), ("extension", "record", None, False),
+                 ("extension-offline", "replay", None, False)]
         for name, mode, source, authenticated in cases:
             with self.subTest(name=name):
                 directory = self.root / name
                 (directory / "tapes").mkdir(parents=True)
                 scratch = directory / "scratch"
                 scratch.mkdir()
-                public_api = name in {"api", "api-offline"}
+                clarified = name.startswith("extension")
+                public_api = name in {"api", "api-offline"} or clarified
                 model = "gpt-5.4-mini" if public_api else "local-coder"
                 bounded = authenticated or public_api
                 with patch.object(api_replay_fds, "relay_fds", side_effect=fixture_fds) as acquire_key, \
@@ -171,13 +173,17 @@ class ReplayTrialTests(unittest.TestCase):
                      patch.object(batch.subprocess, "run", side_effect=client) as launch_client:
                     batch.run_trial(name, mode, ("intervals",), directory, account, self.codex, 0, 10,
                                     scratch, local_upstream=source, model=model,
-                                    max_requests=8 if bounded else None, public_api=public_api)
+                                    max_requests=8 if bounded else None, public_api=public_api,
+                                    authorized_extension=name == "extension", clarified_intervals=clarified)
                 server_cmd = launch_server.call_args.args[0]
                 client_cmd = launch_client.call_args.args[0]
                 self.assertEqual("--record-model" in client_cmd, authenticated)
                 self.assertEqual("--public-api" in client_cmd, public_api)
-                self.assertEqual(acquire_key.call_count, int(name == "api"))
-                self.assertEqual(bool(launch_server.call_args.kwargs.get("pass_fds")), name == "api")
+                self.assertEqual(acquire_key.call_count, int(public_api and mode == "record"))
+                self.assertEqual(bool(launch_server.call_args.kwargs.get("pass_fds")), public_api and mode == "record")
+                self.assertEqual("--authorized-extension" in server_cmd, name == "extension")
+                self.assertNotIn("--authorized-extension", client_cmd)
+                self.assertEqual("--clarified-intervals" in client_cmd, clarified)
                 if public_api:
                     self.assertEqual(set(launch_server.call_args.kwargs["env"]), {"HOME", "PATH", "LANG"})
                     self.assertEqual(set(launch_client.call_args.kwargs["env"]), {"PATH", "LANG"})
@@ -195,7 +201,7 @@ class ReplayTrialTests(unittest.TestCase):
                     self.assertEqual(server_cmd[server_cmd.index("--local-upstream") + 1], upstream)
                 else:
                     self.assertNotIn(upstream, server_cmd)
-        self.assertEqual(relay_key_reads, [canary])
+        self.assertEqual(relay_key_reads, [canary, canary])
 
     def test_replay_failure_stops_before_further_workloads(self):
         def fail(name):

@@ -30,7 +30,7 @@ from replay_tape import load_tape
 from restricted_hook import EVENTS
 from restricted_config import (config_arguments, hosted_tool_settings, public_client_environment,
                                restrict_client_tcp_port)
-from restricted_workloads import prepare, validate
+from restricted_workloads import API_INTERVALS_PROFILE, prepare, validate
 from run_restricted_demo import model_endpoint, provider_arguments, workspace_source_hashes
 from verify_api_usage import verify_usage
 from verify_real_demo import read_jsonl
@@ -144,13 +144,13 @@ def native(codex, project, endpoint, prompt, environment, state_path, hook_log):
     return completed
 
 
-def phase(root, mode, codex):
+def phase(root, mode, codex, *, profile=None):
     home, project = root / "home", root / "project"
     (home / ".codex").mkdir(mode=0o700, parents=True)
     project.mkdir(mode=0o700)
     environment = public_client_environment(pwd.getpwuid(os.geteuid()))
     environment.update(HOME=str(home), CODEX_HOME=str(home / ".codex"))
-    fixture = prepare("intervals", project)
+    fixture = prepare("intervals", project, profile=profile)
     require(workspace_source_hashes(project) == fixture["source_sha256"], "initial_fixture_mismatch")
     with relay(root, mode, project, environment) as endpoint:
         guard_state, hook_log = root / "guard-state.json", root / "guarded-hooks.jsonl"
@@ -168,7 +168,7 @@ def phase(root, mode, codex):
     return exits, len(acceptance["checks"]), hashes
 
 
-def run(codex, root):
+def run(codex, root, *, profile=None):
     require(sys.platform == "linux" and os.getuid() != 0 and os.geteuid() == os.getuid(),
             "ordinary_linux_user_required")
     (root / "tapes").mkdir(mode=0o700)
@@ -176,7 +176,7 @@ def run(codex, root):
     tape = root / "tapes/intervals.json"
     streams, journals, outcomes = [], [], []
     for mode in ("record", "replay"):
-        outcomes.append(phase(root, mode, codex))
+        outcomes.append(phase(root, mode, codex, profile=profile))
         streams.append(stream_report(tape, root / (mode + ".jsonl"), mode=mode, private_controls=True))
         journals.append(read_jsonl(root / (mode + ".jsonl")))
         require(len(json.loads((root / "posts.json").read_bytes())) == 3, mode + "_mock_post_count")
@@ -187,6 +187,7 @@ def run(codex, root):
     require(usage["recorded_api_requests"] == 3 and usage["replay_api_requests"] == 0 and
             usage["total_tokens"] == 360 and usage["recorded_cost_nanousd"] == 495000, "synthetic_usage_mismatch")
     return {"ok": True, "kind": "synthetic_native_control", "external_api_requests": 0,
+            **({"fixture_profile": profile} if profile else {}),
             "mock_posts": 3, "replay_mock_posts": 0, "billed_usd": 0,
             "native_shell_exit_codes_per_run": outcomes[0][0],
             "native_guarded_pre_tool_hooks_per_run": 2, "native_guarded_post_tool_hooks_per_run": 2,
@@ -198,12 +199,13 @@ def run(codex, root):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--codex", required=True, type=Path, help="installed native Codex executable")
+    parser.add_argument("--fixture-profile", choices=(API_INTERVALS_PROFILE,), help="intervals fixture shared by both clients")
     args = parser.parse_args()
     os.umask(0o077)
     try:
         codex = args.codex.resolve(strict=True)
         with tempfile.TemporaryDirectory(prefix="cse506-native-control-") as directory:
-            result = run(codex, Path(directory))
+            result = run(codex, Path(directory), profile=args.fixture_profile)
     except (ControlError, OSError, ValueError, TypeError, KeyError, RuntimeError, subprocess.SubprocessError) as exc:
         print(json.dumps({"ok": False, "error": str(exc) if isinstance(exc, ControlError) else type(exc).__name__}))
         return 1

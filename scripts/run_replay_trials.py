@@ -2,6 +2,7 @@
 """Record two public fixtures, then replay real agents with the Follow-up 03 scheduler."""
 import argparse
 from contextlib import ExitStack
+from collections import Counter
 import hashlib
 import json
 import os
@@ -77,6 +78,51 @@ def copy_artifact(source, destination, uid, *, private=False):
             shutil.copyfileobj(incoming, outgoing)
 
 
+def retain_rejected_recording(output, stage, private, journal, account, model, max_requests, *, authorized_extension=False):
+    """Keep a screened diagnostic for a completed client whose independent intervals test failed."""
+    from audit_replay_artifacts import inspect_tape
+    from replay_tape import PUBLIC_API_SIGNATURE, load_tape
+    from verify_api_usage import verify_record_usage
+    from verify_real_demo import read_jsonl
+
+    result = json.loads((output / stage / "result.json").read_text())
+    tasks = result.get("tasks", [])
+    if (result.get("ok") is not False or result.get("state_after") != "disabled" or len(tasks) != 1
+            or tasks[0].get("workload") != "intervals" or tasks[0].get("task_completed") is not True
+            or tasks[0].get("acceptance_ok") is not False):
+        return False
+    acceptance = json.loads((output / stage / "agents/1/acceptance.json").read_text())
+    if (acceptance.get("ok") is not False or acceptance.get("uid") != account.pw_uid
+            or acceptance.get("euid") != account.pw_uid or not any(
+                check.get("kind") == "acceptance" and check.get("returncode") == 1
+                for check in acceptance.get("checks", []))):
+        return False
+    # Evaluate the exact immutable copy. A hostile replacement under the relay
+    # directory must never turn a privileged read into an unrelated file copy.
+    with tempfile.TemporaryDirectory(dir=output) as temporary:
+        stable = Path(temporary) / "intervals.json"
+        copy_artifact(private / "tape.json", stable, account.pw_uid, private=True)
+        tape = load_tape(stable, private_controls=True)
+        rows = read_jsonl(journal)
+        if (not rows or rows[-1].get("ok") is not True or rows[-1].get("errors") != 0
+                or rows[-1].get("requests") != len(tape["exchanges"]) or rows[-1].get("expected") != len(tape["exchanges"])
+                or any(e["request"].get("normalization") != PUBLIC_API_SIGNATURE for e in tape["exchanges"])):
+            return False
+        verify_record_usage(tape, rows, model=model, max_requests=max_requests, authorized_extension=authorized_extension)
+        findings = set()
+        inspect_tape(stable, findings, Counter(), private_controls=True)
+        if findings:
+            return False
+        # This wrapper deliberately cannot be loaded as a tape. Expose it only
+        # after the completed file has the intended ownership and permissions.
+        with tempfile.NamedTemporaryFile(dir=temporary, mode="w") as wrapped:
+            json.dump({"disposition": "independent_acceptance_failed", "recording": tape}, wrapped)
+            wrapped.flush()
+            os.fchown(wrapped.fileno(), account.pw_uid, account.pw_gid)
+            os.link(wrapped.name, output / "rejected-intervals.json")
+        return True
+
+
 def stop_server(process):
     if process.poll() is None:
         process.send_signal(signal.SIGTERM)
@@ -111,9 +157,12 @@ def ready_info(path, process, account, cpu):
 
 def run_trial(name, mode, workloads, output, account, codex, cpu, server_cpu, scratch, *,
               local_upstream=None, model=None, task_timeout=None, hosted_tool_scope=False, max_requests=None,
-              private_controls=False, public_api=False):
+              private_controls=False, public_api=False, retain_failed_candidate=False,
+              authorized_extension=False, clarified_intervals=False):
     from run_restricted_demo import replay_project_path
 
+    if authorized_extension and (mode != "record" or not public_api or not clarified_intervals):
+        raise ValueError("the authorized extension requires a clarified public API recording")
     journals = output / "streams" / name
     journals.mkdir(parents=True)
     endpoints, servers = [], []
@@ -150,6 +199,8 @@ def run_trial(name, mode, workloads, output, account, codex, cpu, server_cpu, sc
                             raise BatchFailure(str(exc)) from None
                         command.extend(["--public-api", "--api-model", model, "--api-key-fd", str(key_fd),
                                         "--api-budget-ledger-fd", str(ledger_fd)])
+                        if authorized_extension:
+                            command.append("--authorized-extension")
                         launch["pass_fds"] = (key_fd, ledger_fd)
                 process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL, user=account.pw_uid, group=account.pw_gid, extra_groups=[],
@@ -174,6 +225,8 @@ def run_trial(name, mode, workloads, output, account, codex, cpu, server_cpu, sc
         # The account-backed provider is used only for explicit remote recording.
         if public_api:
             command.append("--public-api")
+            if clarified_intervals:
+                command.append("--clarified-intervals")
         elif mode == "record" and local_upstream is None:
             command.append("--record-model")
         # The existing runner bounds lifetimes of agents, their children, ordinary
@@ -188,6 +241,11 @@ def run_trial(name, mode, workloads, output, account, codex, cpu, server_cpu, sc
     for directory in (journals, journals.parent):
         os.chown(directory, account.pw_uid, account.pw_gid)
     if completed.returncode:
+        if (retain_failed_candidate and public_api and private_controls and mode == "record"
+                and tuple(workloads) == ("intervals",) and servers[0][2].returncode == 0):
+            if retain_rejected_recording(output, name, servers[0][1], journals / "intervals.jsonl",
+                                         account, model, max_requests, authorized_extension=authorized_extension):
+                raise BatchFailure("independent_acceptance_failed_private_candidate_retained")
         raise BatchFailure("restricted_workload_failed")
     if any(process.returncode for _, _, process, _ in servers):
         raise BatchFailure("endpoint_rejected_or_incomplete")
@@ -230,7 +288,8 @@ def local_model_identity(pid, port, uid, cpu, server_cpu):
 
 def run_batch(output, uid, codex, cpu, server_cpu, tapes_from=None, *, local_upstream=None,
               model=None, local_model_pid=None, task_timeout=None, trials=TRIALS, expected_tapes=None,
-              hosted_tool_scope=False, max_requests=None, private_controls=False, public_api=False):
+              hosted_tool_scope=False, max_requests=None, private_controls=False, public_api=False,
+              authorized_extension=False, clarified_intervals=False):
     if local_upstream is not None and tapes_from is not None:
         raise ValueError("offline tape replay does not accept an upstream")
     if local_model_pid is not None and (local_upstream is None or local_model_pid <= 0):
@@ -241,6 +300,14 @@ def run_batch(output, uid, codex, cpu, server_cpu, tapes_from=None, *, local_ups
                        or any(workloads != ("intervals",) for _, _, workloads in trials)):
         raise ValueError("public API pilot requires isolated intervals trials, a model, and a request ceiling")
     port = validate_local_upstream(local_upstream) if local_upstream is not None else None
+    if clarified_intervals and not public_api:
+        raise ValueError("the clarified fixture requires the public API pilot")
+    if authorized_extension:
+        from replay_api_budget import EXTENSION_REQUESTS
+        if (not clarified_intervals or tapes_from is not None or len(trials) != 1
+                or trials[0][1] != "record" or type(max_requests) is not int
+                or not 2 <= max_requests <= EXTENSION_REQUESTS):
+            raise ValueError("the authorized extension requires one bounded live intervals recording")
     if tapes_from is not None and (tapes_from.parent / "batch.json").is_file():
         reference = json.loads((tapes_from.parent / "batch.json").read_text())
         if model is None:
@@ -274,6 +341,11 @@ def run_batch(output, uid, codex, cpu, server_cpu, tapes_from=None, *, local_ups
     report["model"] = model or REPLAY_MODEL
     if public_api:
         report.update(public_api=True, api_origin="https://api.openai.com/v1/responses")
+    if clarified_intervals:
+        from restricted_workloads import API_INTERVALS_PROFILE
+        report["fixture_profile"] = API_INTERVALS_PROFILE
+    if authorized_extension:
+        report["authorized_extension"] = True
     if private_controls:
         report.update(private_controls=True, publication_status="withheld")
     report["task_timeout_seconds"] = task_timeout or 180
@@ -325,6 +397,12 @@ def run_batch(output, uid, codex, cpu, server_cpu, tapes_from=None, *, local_ups
                     transport["private_controls"] = True
                 if public_api:
                     transport["public_api"] = True
+                if authorized_extension:
+                    transport["authorized_extension"] = True
+                if clarified_intervals:
+                    transport["clarified_intervals"] = True
+                if public_api and len(trials) == 1 and mode == "record":
+                    transport["retain_failed_candidate"] = True
                 # Replays have no upstream even when their tape came from a local model.
                 if local_upstream is not None and mode == "record":
                     transport["local_upstream"] = local_upstream

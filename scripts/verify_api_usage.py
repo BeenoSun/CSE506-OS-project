@@ -10,6 +10,14 @@ from verify_real_demo import EvidenceError, integer, require
 
 
 TOKEN_FIELDS = ("input_tokens", "cached_input_tokens", "output_tokens", "reasoning_tokens", "total_tokens")
+# The last pre-grant receipt priced eight requests at 20,579,250 nanodollars;
+# the four earlier attempts still reserve their full 318,432,000 each.
+GRANT_OPENING_UPPER = 1_294_307_250
+GRANT_OPENING_REQUESTS = 12
+GRANT_MAX_REQUESTS = 8
+GRANT_COST_CEILING = 3_821_184_000
+GRANT_FIELDS = {"authorized_extension", "ledger_request_limit", "ledger_ceiling_nanousd",
+                "ledger_opening_upper_nanousd"}
 
 
 def digest(value):
@@ -89,7 +97,7 @@ def check_dispatch(exchange, row, model):
     return dispatch["max_output_tokens"]
 
 
-def verify_record_usage(tape, record_rows, *, model, max_requests):
+def verify_record_usage(tape, record_rows, *, model, max_requests, authorized_extension=False):
     """Reconstruct the recording charge from the provider and the relay independently."""
     require(model == DEFAULT_MODEL and integer(max_requests, 1) and max_requests <= MAX_REQUESTS,
             "unsupported API pilot model or request limit")
@@ -109,6 +117,9 @@ def verify_record_usage(tape, record_rows, *, model, max_requests):
             "outbound API attempts differ from completed exchanges")
     accounting = end.get("api_budget")
     require(isinstance(accounting, dict), "API budget summary is missing")
+    require(("authorized_extension" not in record_rows[0] and not authorized_extension) or
+            (record_rows[0].get("authorized_extension") is True and authorized_extension),
+            "recording endpoint grant differs from its manifest")
     tokens = {k: sum(r[k] for r in receipts) for k in TOKEN_FIELDS}
     cost = sum(r["cost_nanousd"] for r in receipts)
     expected = {"model": model, "request_limit": max_requests, "input_token_limit": INPUT_TOKEN_LIMIT,
@@ -118,22 +129,41 @@ def verify_record_usage(tape, record_rows, *, model, max_requests):
     require(all(digest(accounting.get(k)) == digest(v) for k, v in expected.items()),
             "recorded budget totals differ from completed API responses")
     attempts, ceiling = (accounting.get(k) for k in ("ledger_reserved_attempts", "ledger_upper_cost_nanousd"))
-    require(integer(attempts, n) and attempts <= MAX_REQUESTS and integer(ceiling, cost) and ceiling <= API_BUDGET_NANOUSD
-            and ceiling - cost <= (attempts - n) * (INPUT_TOKEN_LIMIT * 750 + MAX_OUTPUT_TOKENS * 4500),
-            "invalid cumulative API budget or unresolved reservation")
+    grant = {}
+    if authorized_extension:
+        grant = {"authorized_extension": True, "ledger_request_limit": GRANT_OPENING_REQUESTS + GRANT_MAX_REQUESTS,
+                 "ledger_ceiling_nanousd": GRANT_COST_CEILING, "ledger_opening_upper_nanousd": GRANT_OPENING_UPPER}
+        require(max_requests <= GRANT_MAX_REQUESTS and all(digest(accounting.get(k)) == digest(v)
+                for k, v in grant.items()) and integer(attempts) and attempts == GRANT_OPENING_REQUESTS + n
+                and integer(ceiling) and ceiling == GRANT_OPENING_UPPER + cost <= GRANT_COST_CEILING,
+                "one-time grant ledger does not reconcile with the prior reservations and current receipts")
+        # The conservative reservation must fit *before* each POST, including the last.
+        before = GRANT_OPENING_UPPER
+        for receipt in receipts:
+            require(before + INPUT_TOKEN_LIMIT * 750 + MAX_OUTPUT_TOKENS * 4500 <= GRANT_COST_CEILING,
+                    "a full pre-dispatch reservation would exceed the authorized ceiling")
+            before += receipt["cost_nanousd"]
+    else:
+        require(GRANT_FIELDS.isdisjoint(accounting) and integer(attempts, n) and attempts <= MAX_REQUESTS
+                and integer(ceiling, cost) and ceiling <= API_BUDGET_NANOUSD
+                and ceiling - cost <= (attempts - n) * (INPUT_TOKEN_LIMIT * 750 + MAX_OUTPUT_TOKENS * 4500),
+                "invalid cumulative API budget or unresolved reservation")
     return {"requested_model": model, "returned_models": sorted({r["model"] for r in receipts}), **tokens,
             "recorded_api_requests": n, "recorded_cost_nanousd": cost,
-            "ledger_reserved_attempts": attempts, "ledger_upper_cost_nanousd": ceiling, "budget_nanousd": API_BUDGET_NANOUSD}
+            "ledger_reserved_attempts": attempts, "ledger_upper_cost_nanousd": ceiling, "budget_nanousd": API_BUDGET_NANOUSD,
+            **grant}
 
 
-def verify_usage(tape, record_rows, replay_rows, *, model, max_requests):
-    report = verify_record_usage(tape, record_rows, model=model, max_requests=max_requests)
+def verify_usage(tape, record_rows, replay_rows, *, model, max_requests, authorized_extension=False):
+    report = verify_record_usage(tape, record_rows, model=model, max_requests=max_requests,
+                                 authorized_extension=authorized_extension)
     require(len(replay_rows) == len(record_rows) and replay_rows[0].get("source") == "tape",
             "offline replay source or exchange count differs")
     for i, row in enumerate(replay_rows[1:-1]):
         require(row.get("type") == "exchange" and integer(row.get("index")) and row["index"] == i,
                 "replay does not identify its exchange")
-    require(all(not {"api_budget", "api_request", "api_usage", "api_origin", "api_model"}.intersection(row)
+    forbidden = {"api_budget", "api_request", "api_usage", "api_origin", "api_model"} | GRANT_FIELDS
+    require(all(forbidden.isdisjoint(row)
                 and integer(row.get("outbound_post_attempts", 0)) and row.get("outbound_post_attempts", 0) == 0
                 for row in replay_rows), "offline replay contains a billed dispatch or accounting state")
     return {**report, "replay_api_requests": 0, "replay_cost_nanousd": 0}

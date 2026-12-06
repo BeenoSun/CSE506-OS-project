@@ -28,7 +28,7 @@ from urllib.parse import urlsplit
 
 from restricted_config import (config_arguments, hosted_tool_settings, public_client_environment,
                                restrictions_manifest)
-from restricted_workloads import REPLAY_FIXTURE_PROFILES, WORKLOAD_NAMES, prepare
+from restricted_workloads import API_INTERVALS_PROFILE, REPLAY_FIXTURE_PROFILES, WORKLOAD_NAMES, prepare
 from run_real_demo import (ROOT, emit, finish_background, process_ids, run_task,
                            state, stop_group, user_environment, write_json)
 from restricted_processes import cleanup_sampled, snapshot_tree
@@ -212,6 +212,8 @@ def launch_agent(index, name, args, account, env, directory, runtime_socket, dea
     project.mkdir(mode=0o700)
     local_qwen = args.endpoint_model in LOCAL_QWEN_MODELS and args.model_endpoints and not args.record_model
     profile = REPLAY_FIXTURE_PROFILES.get(name) if local_qwen else None
+    if getattr(args, "clarified_intervals", False):
+        profile = API_INTERVALS_PROFILE
     fixture = prepare(name, project, profile=profile)
     if args.model_endpoints:
         observed = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in project.iterdir()}
@@ -318,6 +320,8 @@ def main():
                         help=f"model slug requested from the local endpoint (default {REPLAY_MODEL})")
     parser.add_argument("--public-api", action="store_true",
                         help="use an anonymous native client for the credential-isolated public API pilot")
+    parser.add_argument("--clarified-intervals", action="store_true",
+                        help="use the public API fixture that illustrates disjoint closed intervals")
     parser.add_argument("--record-model", action="store_true",
                         help="use native Codex login with the local live-recording transport")
     parser.add_argument("--hosted-tool-scope", action="store_true",
@@ -336,6 +340,8 @@ def main():
     parser.add_argument("--queue-depths", action="store_true",
                         help="sample preferred and ordinary queue depths for an explicit real policy")
     args = parser.parse_args()
+    if args.clarified_intervals and not args.public_api:
+        parser.error("--clarified-intervals requires the public API intervals client")
     if args.public_api:
         from replay_api_budget import DEFAULT_MODEL
 
@@ -415,6 +421,8 @@ def main():
             client_digest = hashlib.file_digest(binary, "sha256").hexdigest()
         metadata.update(public_api=True, codex_executable_sha256=client_digest,
                         api_client_tcp_port=urlsplit(args.model_endpoints[0]).port)
+        if args.clarified_intervals:
+            metadata["fixture_profiles"] = {"intervals": API_INTERVALS_PROFILE}
     if args.model_endpoints:
         # Endpoint paths are per-server capabilities; keep them out of evidence.
         metadata.update(model_transport="local-responses-http", record_model=args.record_model,

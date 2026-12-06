@@ -78,6 +78,32 @@ class ReplayFixtureProfileTests(unittest.TestCase):
                     else:
                         self.assertEqual(run.returncode, 0, run.stderr)
 
+    def test_api_intervals_profile_exercises_shared_endpoint_and_one_unit_gap(self):
+        profile = workloads.API_INTERVALS_PROFILE
+        self.assertEqual(profile, "api-intervals-closed-endpoints-v1")
+        with self.assertRaises(ValueError):
+            workloads.fixture_files("ledger", profile)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "record"
+            fixture = workloads.prepare("intervals", root, profile)
+            self.assertEqual(fixture, workloads.prepare("intervals", Path(directory) / "replay", profile))
+            self.assertEqual(fixture["profile"], profile)
+            self.assertIn("A gap of one", (root / "README.md").read_text())
+            self.assertEqual((root / "intervals.py").read_text(), workloads.FILES["intervals"]["intervals.py"])
+            self.assertEqual((root / "test_intervals.py").read_text(), workloads.FILES["intervals"]["test_intervals.py"])
+            command = [sys.executable, "-B", "-m", "unittest", "test_replay_contract"]
+            repair = REPAIRS["intervals"]
+            for bound, failing_case in (("< result[-1][1]", "test_shared_endpoint"),
+                                        ("<= result[-1][1] + 1", "test_one_unit_gap"), ("<= result[-1][1]", None)):
+                (root / "intervals.py").write_text(repair.replace("<= result[-1][1]", bound))
+                run = subprocess.run(command, cwd=root, capture_output=True, text=True, timeout=10)
+                with self.subTest(predicate=bound):
+                    if failing_case:
+                        self.assertNotEqual(run.returncode, 0)
+                        self.assertIn("FAIL: " + failing_case, run.stderr)
+                    else:
+                        self.assertEqual(run.returncode, 0, run.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -10,6 +10,8 @@ import stat
 DEFAULT_MODEL = "gpt-5.4-mini"
 SUPPORTED_RESPONSE_MODELS = frozenset((DEFAULT_MODEL, "gpt-5.4-mini-2026-03-17"))
 MAX_REQUESTS = 12
+EXTENSION_REQUESTS = 8
+EXTENDED_MAX_REQUESTS = MAX_REQUESTS + EXTENSION_REQUESTS
 MAX_OUTPUT_TOKENS = 4096
 INPUT_TOKEN_LIMIT = 400_000
 MAX_REQUEST_BYTES = 256 * 1024
@@ -20,6 +22,8 @@ INPUT_RATE = 750
 CACHED_RATE = 75
 OUTPUT_RATE = 4500
 MAX_POST_COST = INPUT_TOKEN_LIMIT * INPUT_RATE + MAX_OUTPUT_TOKENS * OUTPUT_RATE
+PILOT_CEILING_NANOUSD = MAX_REQUESTS * MAX_POST_COST
+EXTENSION_MARKER = {"grant": "followup06_additional_recording"}
 TOKEN_FIELDS = ("input_tokens", "cached_input_tokens", "output_tokens", "reasoning_tokens", "total_tokens")
 
 
@@ -162,22 +166,29 @@ def _ledger_file(ledger):
             if len(data) > 64 * 1024 or (data and not data.endswith(b"\n")):
                 raise BudgetError("invalid_api_ledger")
             charges = []
+            extension = False
             for line in data.splitlines():
                 try:
                     entry = json.loads(line)
                 except (ValueError, RecursionError):
                     raise BudgetError("invalid_api_ledger") from None
+                if entry == EXTENSION_MARKER:
+                    if extension or len(charges) != MAX_REQUESTS:
+                        raise BudgetError("invalid_api_ledger")
+                    extension = True
+                    continue
                 if not isinstance(entry, dict) or type(entry.get("attempt")) is not int:
                     raise BudgetError("invalid_api_ledger")
                 index = entry["attempt"]
-                if set(entry) == {"attempt"} and index == len(charges) + 1 and index <= MAX_REQUESTS:
+                limit = EXTENDED_MAX_REQUESTS if extension else MAX_REQUESTS
+                if set(entry) == {"attempt"} and index == len(charges) + 1 and index <= limit:
                     charges.append(None)
                 elif (set(entry) == {"attempt", "cost_nanousd"} and 1 <= index <= len(charges)
                       and charges[index - 1] is None and _integer(entry["cost_nanousd"], MAX_POST_COST)):
                     charges[index - 1] = entry["cost_nanousd"]
                 else:
                     raise BudgetError("invalid_api_ledger")
-            yield stream, charges
+            yield stream, charges, extension
         finally:
             fcntl.flock(fd, fcntl.LOCK_UN)
 
@@ -196,8 +207,10 @@ def _upper(charges):
 
 class ApiBudget:
     """Reserve before dispatch. Missing or invalid receipts leave the whole reservation charged."""
-    def __init__(self, model=DEFAULT_MODEL, max_requests=MAX_REQUESTS, *, ledger):
-        if model != DEFAULT_MODEL or not _integer(max_requests, MAX_REQUESTS, minimum=1):
+    def __init__(self, model=DEFAULT_MODEL, max_requests=MAX_REQUESTS, *, ledger, authorized_extension=False):
+        limit = EXTENSION_REQUESTS if authorized_extension else MAX_REQUESTS
+        if (type(authorized_extension) is not bool or model != DEFAULT_MODEL
+                or not _integer(max_requests, limit, minimum=1)):
             raise BudgetError("invalid_api_pilot_limits")
         self.model = model
         self.max_requests = max_requests
@@ -205,6 +218,17 @@ class ApiBudget:
         self.attempts = 0
         self.completed = []
         self.pending = None
+        self.authorized_extension = authorized_extension
+        if authorized_extension:
+            with _ledger_file(ledger) as (stream, charges, claimed):
+                if claimed or len(charges) != MAX_REQUESTS:
+                    raise BudgetError("api_extension_unavailable")
+                self.opening_upper = _upper(charges)
+                if self.opening_upper + MAX_POST_COST > PILOT_CEILING_NANOUSD:
+                    raise BudgetError("api_pilot_budget_exhausted")
+                # Consume the single-run grant even if the relay exits before its first POST.
+                _append(stream, EXTENSION_MARKER)
+            self.grant_pid = os.getpid()
 
     def reserve(self, request):
         prepared = prepare_api_request(request, self.model)
@@ -212,8 +236,12 @@ class ApiBudget:
             raise BudgetError("unsettled_api_request")
         if self.attempts >= self.max_requests:
             raise BudgetError("api_request_limit")
-        with _ledger_file(self.ledger) as (stream, charges):
-            if len(charges) >= MAX_REQUESTS or _upper(charges) + MAX_POST_COST > API_BUDGET_NANOUSD:
+        with _ledger_file(self.ledger) as (stream, charges, claimed):
+            if self.authorized_extension and (not claimed or self.grant_pid != os.getpid()
+                                               or len(charges) != MAX_REQUESTS + self.attempts):
+                raise BudgetError("api_extension_unavailable")
+            limit = EXTENDED_MAX_REQUESTS if self.authorized_extension else MAX_REQUESTS
+            if len(charges) >= limit or _upper(charges) + MAX_POST_COST > PILOT_CEILING_NANOUSD:
                 raise BudgetError("api_pilot_budget_exhausted")
             number = len(charges) + 1
             _append(stream, {"attempt": number})
@@ -226,7 +254,7 @@ class ApiBudget:
             raise BudgetError("no_pending_api_request")
         number, cap = self.pending
         receipt = normalize_usage(response, cap)
-        with _ledger_file(self.ledger) as (stream, charges):
+        with _ledger_file(self.ledger) as (stream, charges, _):
             if len(charges) < number or charges[number - 1] is not None:
                 raise BudgetError("invalid_api_ledger")
             _append(stream, {"attempt": number, "cost_nanousd": receipt["cost_nanousd"]})
@@ -237,8 +265,11 @@ class ApiBudget:
     def summary(self):
         known = sum(r["cost_nanousd"] for r in self.completed)
         unsettled = self.attempts - len(self.completed)
-        with _ledger_file(self.ledger) as (_, charges):
-            return {"model": self.model, "request_limit": self.max_requests,
+        with _ledger_file(self.ledger) as (_, charges, _claimed):
+            extension = ({"authorized_extension": True, "ledger_request_limit": EXTENDED_MAX_REQUESTS,
+                          "ledger_ceiling_nanousd": PILOT_CEILING_NANOUSD,
+                          "ledger_opening_upper_nanousd": self.opening_upper} if self.authorized_extension else {})
+            return {**extension, "model": self.model, "request_limit": self.max_requests,
                     "output_token_limit": MAX_OUTPUT_TOKENS, "input_token_limit": INPUT_TOKEN_LIMIT,
                     "budget_nanousd": API_BUDGET_NANOUSD, "reserved_attempts": self.attempts,
                     "completed_requests": len(self.completed), "unsettled_attempts": unsettled,

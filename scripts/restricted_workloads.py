@@ -204,6 +204,7 @@ PUBLIC_COMMANDS = {"intervals": "python3 -m unittest -v", "ledger": "python3 -m 
 
 REPLAY_CONTRACT_PROFILE = "replay-public-contract-v1"
 REPLAY_LEDGER_PROFILE = "replay-ledger-json-object-v2"
+API_INTERVALS_PROFILE = "api-intervals-closed-endpoints-v1"
 REPLAY_FIXTURE_PROFILES = {"intervals": REPLAY_CONTRACT_PROFILE, "ledger": REPLAY_LEDGER_PROFILE}
 
 REPLAY_PUBLIC_TESTS = {
@@ -266,6 +267,25 @@ def fixture_files(name, profile=None):
         raise ValueError("unknown workload")
     if profile is None:
         return FILES[name].copy()
+    if name == "intervals" and profile == API_INTERVALS_PROFILE:
+        readme = FILES[name]["README.md"] + "\n" + source('''
+            Two closed intervals touch when they share an endpoint. For example,
+            [(10, 12), (12, 15)] merges to [(10, 15)]. A gap of one still
+            separates [(10, 12), (13, 15)], so return those two intervals.
+        ''')
+        test = source('''
+            import unittest
+            from intervals import merge_intervals
+
+
+            class PublicEndpointContract(unittest.TestCase):
+                def test_shared_endpoint(self):
+                    self.assertEqual(merge_intervals([(10, 12), (12, 15)]), [(10, 15)])
+
+                def test_one_unit_gap(self):
+                    self.assertEqual(merge_intervals([(10, 12), (13, 15)]), [(10, 12), (13, 15)])
+        ''')
+        return {**FILES[name], "README.md": readme, "test_replay_contract.py": test}
     if name == "ledger" and profile in _LEDGER_CLI_CHECKS:
         test = REPLAY_PUBLIC_TESTS[name] + textwrap.indent(_LEDGER_CLI_CHECKS[profile], "        ")
     elif name == "intervals" and profile == REPLAY_CONTRACT_PROFILE:
@@ -364,6 +384,9 @@ def prepare(name, workspace, profile=None):
               "No subagents, web/MCP/network tools or detached/background commands. Run one "
               "foreground tool at a time, waiting for its result before the next. Finish with a "
               "brief description of the change and test result.")
+    if profile == API_INTERVALS_PROFILE:
+        prompt += (" You can inspect the fixture files and run the initial public tests in one "
+                   "foreground shell call. Put new regression cases in a separate test file.")
     fixture = {"name": name, "prompt": prompt, "public_test_command": PUBLIC_COMMANDS[name],
             "implementation_files": list(IMPLEMENTATIONS[name]),
             "source_sha256": {filename: hashlib.sha256(content.encode()).hexdigest()

@@ -174,19 +174,23 @@ class Session:
         self.private_controls = getattr(args, 'private_controls', False)
         self.local_upstream = getattr(args, 'local_upstream', None)
         self.public_api = getattr(args, 'public_api', False)
+        self.authorized_extension = getattr(args, 'authorized_extension', False)
         self.api_budget = self.api_key = None
         key_fd = getattr(args, 'api_key_fd', None)
         ledger_fd = getattr(args, 'api_budget_ledger_fd', None)
         self.api_model = getattr(args, 'api_model', None)
+        if self.mode == 'record' and args.tape.exists():
+            raise ValueError('recording requires a fresh tape path')
         if self.public_api:
             if (self.mode != 'record' or self.local_upstream is not None or not self.private_controls
                     or not self.api_model or type(key_fd) is not int or type(ledger_fd) is not int
                     or min(key_fd, ledger_fd) < 3 or key_fd == ledger_fd
                     or type(self.max_requests) is not int or not 1 <= self.max_requests <= MAX_REQUESTS):
                 raise ValueError('public API recording requires a private tape, bounded requests and distinct relay descriptors')
-            self.api_budget = ApiBudget(model=self.api_model, max_requests=self.max_requests, ledger=ledger_fd)
             self.api_key = read_api_key(key_fd)
-        elif any(value is not None for value in (key_fd, ledger_fd, self.api_model)):
+            self.api_budget = ApiBudget(model=self.api_model, max_requests=self.max_requests, ledger=ledger_fd,
+                                        authorized_extension=self.authorized_extension)
+        elif self.authorized_extension or any(value is not None for value in (key_fd, ledger_fd, self.api_model)):
             raise ValueError('API credentials and budget are exclusive to public API recording')
         if self.local_upstream is not None:
             if self.private_controls:
@@ -203,10 +207,7 @@ class Session:
         self.count = 0
         self.prior_local_calls = []
         self.exchanges = []
-        if self.mode == 'record':
-            if args.tape.exists():
-                raise ValueError('recording requires a fresh tape path')
-        else:
+        if self.mode != 'record':
             tape = load_tape(args.tape, private_controls=self.private_controls)
             if self.workload != tape['workload']:
                 raise ValueError('tape workload does not match selected fixture')
@@ -571,6 +572,8 @@ def main(argv=None):
                         help='record from a credential-free local Responses server at http://127.0.0.1:PORT/v1/responses')
     parser.add_argument('--public-api', action='store_true',
                         help='record a pilot through the fixed public OpenAI Responses endpoint')
+    parser.add_argument('--authorized-extension', action='store_true',
+                        help='consume the owner-approved one-time public recording grant')
     parser.add_argument('--api-key-fd', type=int, help='inherited credential pipe for the public recorder')
     parser.add_argument('--api-budget-ledger-fd', type=int, help='inherited persistent budget ledger for this pilot')
     parser.add_argument('--api-model', help='allowed public API model for this pilot')
@@ -611,6 +614,8 @@ def main(argv=None):
             if session.public_api:
                 source = 'openai_responses_api'
                 api = {'api_model': session.api_model, 'api_origin': 'https://api.openai.com/v1/responses'}
+                if session.authorized_extension:
+                    api['authorized_extension'] = True
             session.log('server_start', source=source, **identity, **limit, **private, **api)
             ready = {'base_url': f'http://127.0.0.1:{server.server_port}{private_path}',
                      **identity, 'cpu': args.cpu}

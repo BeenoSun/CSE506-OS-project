@@ -117,6 +117,29 @@ class ApiEvidenceTests(unittest.TestCase):
         with self.assertRaises(EvidenceError):
             api.check_manifest({**manifest(True), 'record_only': True}, True)
 
+    def test_one_time_recording_grant_is_bound_to_the_clarified_fixture_and_never_to_replay(self):
+        profile = 'api-intervals-closed-endpoints-v1'
+        good = manifest()
+        good.update(record_only=True, runs=good['runs'][:1], fixture_profile=profile, authorized_extension=True)
+        good['acquisition_sha256']['scripts/replay_api_annotations.py'] = 'a' * 64
+        self.assertEqual(api.check_manifest(good, False), api.STAGES[:1])
+        for changes in ({'record_only': False}, {'authorized_extension': False}, {'max_model_attempts_per_agent': 9},
+                        {'fixture_profile': None}):
+            with self.subTest(changes=changes), self.assertRaises(EvidenceError):
+                api.check_manifest({**good, **changes}, False)
+        self.assertEqual(api.check_manifest({**manifest(True), 'fixture_profile': profile}, True), api.STAGES[1:])
+        with self.assertRaises(EvidenceError):
+            api.check_manifest({**manifest(True), 'fixture_profile': profile, 'authorized_extension': True}, True)
+        rows = journal('record')
+        with self.assertRaises(EvidenceError):
+            api.check_endpoint(good, native_run(), rows, 'record')
+        rows[0]['authorized_extension'] = True
+        api.check_endpoint(good, native_run(), rows, 'record')
+        rows = journal('replay')
+        rows[0]['authorized_extension'] = True
+        with self.assertRaises(EvidenceError):
+            api.check_endpoint(manifest(True), native_run(), rows, 'replay')
+
     def test_repeat_proof_requires_two_client_and_endpoint_lifetimes(self):
         prior = Path(__file__).resolve().parents[1] / 'docs/evidence/followup04-verification.json'
         first, second = json.loads(prior.read_text())['runs'][1:3]
