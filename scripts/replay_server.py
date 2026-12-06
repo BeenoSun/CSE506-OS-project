@@ -2,22 +2,26 @@
 """Serve one Codex Responses recording or replay session over loopback TCP."""
 import argparse
 from collections import Counter
+import ctypes
 import hashlib
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
 import os
 import re
+import resource
+import stat
 from pathlib import Path
 import secrets
 import signal
 import sys
 import time
 
-from replay_record import (MEDIA_FAMILIES, UpstreamError, has_auth_headers, local_schema_evidence, upstream_local_response,
-                           upstream_response, validate_local_upstream)
+from replay_record import (API_ERROR_CLASSES, API_ERROR_PARAMETERS, MEDIA_FAMILIES, UpstreamError, has_auth_headers, local_schema_evidence, upstream_local_response,
+                           upstream_api_response, upstream_response, validate_local_upstream)
+from replay_api_budget import ApiBudget, BudgetError, MAX_REQUESTS, normalize_usage
 from replay_http_treatment import ENABLED, FASTER_MODEL, TREATMENT_ISSUES, treatment_digest, validate_treatment
 from replay_tool_diagnostics import completed_tools, previous_results
-from replay_tape import (HOSTED_SIGNATURE, MAX_STREAM_BYTES, TapeError, frame_bytes, load_tape, make_exchange, request_signature,
+from replay_tape import (HOSTED_SIGNATURE, PUBLIC_API_SIGNATURE, MAX_STREAM_BYTES, TapeError, frame_bytes, load_tape, make_exchange, request_signature,
                          signature_differences, write_tape)
 
 
@@ -27,10 +31,19 @@ MAX_REQUEST_BYTES = 16 * 1024 * 1024
 # can carry response bodies or account data and must never enter a journal.
 SAFE_UPSTREAM_ERRORS = {
     'upstream_auth_missing', 'upstream_request_compressed', 'upstream_invalid_event',
+    'upstream_api_client_auth_forbidden', 'upstream_api_invalid_credential', 'upstream_api_missing_accounting',
+    'upstream_api_invalid_receipt', 'upstream_api_missing_terminal',
     'upstream_incomplete_event', 'upstream_event_too_large', 'upstream_not_event_stream',
     'upstream_unrecognized_sse', 'upstream_access_challenge', 'upstream_invalid_completion',
     'upstream_unsupported_http_safety_treatment', 'upstream_terminal_failure', 'upstream_unsupported_control_envelope',
     'upstream_response_compressed', 'upstream_invalid_local_url', 'upstream_local_auth_forbidden', 'upstream_local_exec_schema',
+}
+SAFE_BUDGET_ERRORS = {
+    'unsupported_api_pilot_request', 'unsupported_api_billing_mode', 'unsupported_api_input_or_tool',
+    'invalid_api_output_limit', 'api_request_size_limit', 'unexpected_api_usage_model_or_tier',
+    'missing_api_usage', 'invalid_api_usage', 'unsafe_api_ledger_directory', 'unsafe_api_ledger_file',
+    'invalid_api_ledger', 'incomplete_api_ledger_write', 'invalid_api_pilot_limits', 'api_request_limit',
+    'api_pilot_budget_exhausted', 'no_pending_api_request', 'missing_api_terminal_usage',
 }
 SAFE_TRANSPORT_ERRORS = {
     'TimeoutError', 'ConnectionResetError', 'ConnectionRefusedError', 'BrokenPipeError',
@@ -42,6 +55,9 @@ SAFE_TRANSPORT_ERRORS = {
 # Enumerate local exception messages and protocol event names. Unknown strings can
 # contain model text or account data and must never become public diagnostic keys.
 _TAPE_REASONS = frozenset((
+    "public API response refused", "invalid public API event", "unsupported public API content part",
+    "unsupported public API output item", "unsupported public API response envelope",
+    "unsupported public API response control", "unsupported public API event",
     "unsupported opaque reasoning field", "unsupported raw reasoning content",
     "unsupported encrypted function arguments", "invalid SSE event", "unsupported streamed private response field",
     "unsupported provider guardian metadata", "unsupported provider verification metadata",
@@ -108,6 +124,35 @@ def process_info():
             'process_cpu_ns': time.process_time_ns(), 'monotonic_ns': time.monotonic_ns()}
 
 
+def protect_api_relay():
+    # Codex starts after the ready file. Make this process inaccessible to
+    # ordinary same-UID ptrace/proc readers before touching either capability.
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    if ctypes.CDLL(None, use_errno=True).prctl(4, 0, 0, 0, 0) != 0:  # PR_SET_DUMPABLE
+        raise RuntimeError('cannot protect public API recorder')
+
+
+def read_api_key(fd):
+    # The privileged supervisor reads its protected store and fills this pipe.
+    # Neither the file path nor an authentication header comes from Codex.
+    with os.fdopen(fd, 'rb') as pipe:
+        if (not stat.S_ISFIFO(os.fstat(pipe.fileno()).st_mode)
+                or not re.fullmatch(r'pipe:\[\d+\]', os.readlink(f'/proc/self/fd/{pipe.fileno()}'))):
+            raise ValueError('expected a dedicated API credential pipe')
+        raw = pipe.read(4097)
+    if len(raw) > 4096:
+        raise ValueError('invalid credential pipe data')
+    key = raw.removesuffix(b'\n').removesuffix(b'\r')
+    if not key or any(byte < 33 or byte > 126 for byte in key):
+        raise ValueError('invalid credential pipe data')
+    return key.decode('ascii')
+
+
+def encoded_request(body):
+    return json.dumps(body, sort_keys=True, separators=(',', ':'), ensure_ascii=False,
+                      allow_nan=False).encode()
+
+
 def sleep_until(deadline_ns):
     remaining = deadline_ns - time.monotonic_ns()
     if remaining > 0:
@@ -120,6 +165,21 @@ class Session:
         self.max_requests = getattr(args, 'max_requests', None)
         self.private_controls = getattr(args, 'private_controls', False)
         self.local_upstream = getattr(args, 'local_upstream', None)
+        self.public_api = getattr(args, 'public_api', False)
+        self.api_budget = self.api_key = None
+        key_fd = getattr(args, 'api_key_fd', None)
+        ledger_fd = getattr(args, 'api_budget_ledger_fd', None)
+        self.api_model = getattr(args, 'api_model', None)
+        if self.public_api:
+            if (self.mode != 'record' or self.local_upstream is not None or not self.private_controls
+                    or not self.api_model or type(key_fd) is not int or type(ledger_fd) is not int
+                    or min(key_fd, ledger_fd) < 3 or key_fd == ledger_fd
+                    or type(self.max_requests) is not int or not 1 <= self.max_requests <= MAX_REQUESTS):
+                raise ValueError('public API recording requires a private tape, bounded requests and distinct relay descriptors')
+            self.api_budget = ApiBudget(model=self.api_model, max_requests=self.max_requests, ledger=ledger_fd)
+            self.api_key = read_api_key(key_fd)
+        elif any(value is not None for value in (key_fd, ledger_fd, self.api_model)):
+            raise ValueError('API credentials and budget are exclusive to public API recording')
         if self.local_upstream is not None:
             if self.private_controls:
                 raise ValueError('--private-controls cannot be combined with --local-upstream')
@@ -157,6 +217,12 @@ class Session:
         expected = len(self.exchanges)
         ok = self.errors == 0 and self.count > 0 and self.count == expected
         hosted = {'outbound_post_attempts': self.hosted_post_attempts} if self.mode == 'record' and not self.local_upstream else {}
+        if self.public_api:
+            try:
+                hosted['api_budget'] = self.api_budget.summary()
+            except (BudgetError, OSError):
+                self.reject('api_budget_summary_unavailable')
+                ok = False
         if ok and self.mode == 'record':
             try:
                 write_tape(self.path, self.workload, self.exchanges, private_controls=self.private_controls)
@@ -220,6 +286,7 @@ class Handler(BaseHTTPRequestHandler):
         self.media_observation = {}
         self.http_safety_treatment = None
         self.hosted_frames = []
+        self.api_request = self.api_usage = self.api_observed_usage = None
         if session.errors:
             self.reply(409)
             return
@@ -227,7 +294,7 @@ class Handler(BaseHTTPRequestHandler):
             session.reject('request_limit_reached')
             self.reply(429)
             return
-        if session.mode == 'replay' and has_auth_headers(self.headers):
+        if (session.mode == 'replay' or session.public_api) and has_auth_headers(self.headers):
             session.reject('unexpected_auth_headers')
             self.reply(400)
             return
@@ -253,15 +320,18 @@ class Handler(BaseHTTPRequestHandler):
             if session.local_upstream and session.prior_local_calls:
                 session.log('local_tool_results', index=session.count,
                             results=previous_results(request, session.prior_local_calls))
-            hosted = session.mode == 'record' and session.local_upstream is None
+            public_api_signature = session.public_api
+            hosted = session.mode == 'record' and session.local_upstream is None and not session.public_api
             if session.mode == 'replay':
                 if session.count == len(session.exchanges):
                     session.reject('unexpected_extra_request')
                     self.reply(409)
                     return
                 exchange = session.exchanges[session.count]
-                hosted = exchange['request'].get('normalization') == HOSTED_SIGNATURE
-            signature = request_signature(request, session.workspace, hosted=hosted)
+                marker = exchange['request'].get('normalization')
+                hosted = marker == HOSTED_SIGNATURE
+                public_api_signature = marker == PUBLIC_API_SIGNATURE
+            signature = request_signature(request, session.workspace, hosted=hosted, public_api=public_api_signature)
             if session.mode == 'replay':
                 if signature != exchange['request']:
                     session.reject('request_signature_mismatch',
@@ -270,7 +340,23 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 headers_ns, frames = self.replay(exchange, start)
             else:
-                headers_ns, frames, exchange = self.record(body, signature, start)
+                if session.public_api:
+                    native_bytes = encoded_request(request)
+                    effective = session.api_budget.reserve(request)
+                    body = encoded_request(effective)
+                    self.api_request = {field: effective[field] for field in
+                                        ('model', 'max_output_tokens', 'store', 'service_tier')}
+                    effective_signature = request_signature(effective, session.workspace, public_api=True)
+                    self.api_request.update(native_sha256=hashlib.sha256(native_bytes).hexdigest(),
+                                            effective_sha256=hashlib.sha256(body).hexdigest(),
+                                            effective_signature_sha256=effective_signature['sha256'])
+                try:
+                    headers_ns, frames, exchange = self.record(body, signature, start)
+                finally:
+                    # A terminal receipt can precede a failed delivery or tape export.
+                    self.capture_api_usage()
+                if session.public_api and self.api_usage is None:
+                    raise BudgetError('missing_api_terminal_usage')
 
             self.wfile.write(b'0\r\n\r\n')
             self.wfile.flush()
@@ -278,6 +364,8 @@ class Handler(BaseHTTPRequestHandler):
             digest = hashlib.sha256(json.dumps(signature, sort_keys=True,
                                                separators=(',', ':')).encode()).hexdigest()
             diagnostics = {}
+            if session.public_api:
+                diagnostics.update(api_request=self.api_request, api_usage=self.api_usage)
             if self.http_safety_treatment is not None:
                 diagnostics["http_safety_treatment_sha256"] = treatment_digest(self.http_safety_treatment)
             media = self.media_observation.get("upstream_media_family")
@@ -299,6 +387,20 @@ class Handler(BaseHTTPRequestHandler):
             # Exceptions may contain request content or upstream headers. Keep only type
             # and reviewed diagnostic categories, and leave failed streams visibly incomplete.
             details = {'error_type': type(exc).__name__}
+            if self.api_request is not None:
+                details['api_request'] = self.api_request
+            if self.api_usage is not None:
+                details['api_usage'] = self.api_usage
+            if self.api_observed_usage is not None:
+                details['api_observed_usage'] = self.api_observed_usage
+            if session.public_api:
+                for field, choices in (('api_error_class', API_ERROR_CLASSES),
+                                       ('api_error_parameter', API_ERROR_PARAMETERS)):
+                    value = self.media_observation.get(field)
+                    if isinstance(value, str) and value in choices:
+                        details[field] = value
+                if type(exc) is BudgetError and str(exc) in SAFE_BUDGET_ERRORS:
+                    details['budget_reason'] = str(exc)
             if type(exc) is UpstreamError:
                 if type(exc.status) is int and 100 <= exc.status <= 599:
                     details["upstream_status"] = exc.status
@@ -332,12 +434,31 @@ class Handler(BaseHTTPRequestHandler):
                 session.hosted_post_attempts += 1
             self.hosted_frames = []
 
+    def capture_api_usage(self):
+        response = self.media_observation.pop('api_response_receipt', None)
+        if response is not None and self.server.session.public_api:
+            try:
+                self.api_usage = self.server.session.api_budget.complete(response)
+            except (OSError, BudgetError):
+                # Keep a validated provider report available for a failed run if
+                # local settlement failed. The persistent reserve remains binding.
+                try:
+                    self.api_observed_usage = normalize_usage(response, self.api_request['max_output_tokens'])
+                except BudgetError:
+                    pass
+                raise
+
     def record(self, body, signature, start):
         frames = []
         observations = []
         total = 0
-        local = self.server.session.local_upstream
-        if local is None:
+        session = self.server.session
+        local = session.local_upstream
+        if session.public_api:
+            self.hosted_frames = frames
+            provider = upstream_api_response(body, self.headers, session.api_key, self.media_observation,
+                                             private_controls=session.private_controls)
+        elif local is None:
             self.hosted_frames = frames
             provider = upstream_response(body, self.headers, self.media_observation,
                                          private_controls=self.server.session.private_controls)
@@ -354,6 +475,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not data or total > MAX_STREAM_BYTES:
                     raise ValueError('invalid upstream stream size')
                 emitted = self.send_frame(data) - start
+                self.capture_api_usage()
                 frames.append((offset, data))
                 observations.append({'target_ns': offset, 'actual_ns': emitted,
                                      'sha256': hashlib.sha256(data).hexdigest()})
@@ -405,11 +527,18 @@ def main(argv=None):
     parser.add_argument('--journal', type=Path, required=True)
     parser.add_argument('--local-upstream', metavar='URL',
                         help='record from a credential-free local Responses server at http://127.0.0.1:PORT/v1/responses')
+    parser.add_argument('--public-api', action='store_true',
+                        help='record a pilot through the fixed public OpenAI Responses endpoint')
+    parser.add_argument('--api-key-fd', type=int, help='inherited credential pipe for the public recorder')
+    parser.add_argument('--api-budget-ledger-fd', type=int, help='inherited persistent budget ledger for this pilot')
+    parser.add_argument('--api-model', help='allowed public API model for this pilot')
     parser.add_argument('--workspace', type=Path)
     parser.add_argument('--workload', required=True)
     parser.add_argument('--cpu', type=int)
     parser.add_argument('--port', type=int, default=0)
     args = parser.parse_args(argv)
+    if args.public_api:
+        protect_api_relay()
     if args.cpu is not None:
         os.sched_setaffinity(0, {args.cpu})
     os.umask(0o077)
@@ -436,7 +565,11 @@ def main(argv=None):
                 source = 'local_responses' if session.local_upstream else 'chatgpt_responses'
             limit = {} if session.max_requests is None else {'max_requests': session.max_requests}
             private = {'private_controls': True} if session.private_controls else {}
-            session.log('server_start', source=source, **identity, **limit, **private)
+            api = {}
+            if session.public_api:
+                source = 'openai_responses_api'
+                api = {'api_model': session.api_model, 'api_origin': 'https://api.openai.com/v1/responses'}
+            session.log('server_start', source=source, **identity, **limit, **private, **api)
             ready = {'base_url': f'http://127.0.0.1:{server.server_port}{private_path}',
                      **identity, 'cpu': args.cpu}
             temp = args.ready.with_name(args.ready.name + '.tmp')

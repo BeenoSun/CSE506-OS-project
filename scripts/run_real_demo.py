@@ -165,12 +165,15 @@ def classify_stderr(chunk):
 def run_task(args, account, environment, project, runtime_socket, private_dir,
              task_index, stream, overall_deadline, *, command_override=None,
              prompt_hash=None, max_requests=0, sample_descendants=False, sample_sockets=False,
-             record_tool_status=False):
+             record_tool_status=False, api_client_tcp_port=None):
     task_id = task_index + 1
     command = command_override or codex_command(args.codex, project, args.output / "hooks.jsonl", runtime_socket, task_index)
     launch_read, launch_write = os.pipe()
     wrapper = [sys.executable, str(ROOT / "scripts/codex_exec_child.py"), "--cpu", str(args.cpu),
-               "--start-fd", str(launch_read), "--task-id", str(task_id), "--", *command]
+               "--start-fd", str(launch_read), "--task-id", str(task_id)]
+    if api_client_tcp_port is not None:
+        wrapper.extend(["--api-client-tcp-port", str(api_client_tcp_port)])
+    wrapper.extend(["--", *command])
     started = time.monotonic_ns()
     process = subprocess.Popen(wrapper, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                stderr=subprocess.PIPE, cwd=project, env=environment,

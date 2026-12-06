@@ -122,6 +122,7 @@ TURN_CONTEXT_FIELDS = {'installation_id', 'session_id', 'thread_id', 'turn_id', 
 REASONING_MARKER = 'cse506-replay-sha256:'
 OPAQUE_REASONING_FIELDS = {'encrypted_content', 'reasoning_signature'}
 HOSTED_SIGNATURE = 'hosted-provider-items-v1'
+PUBLIC_API_SIGNATURE = 'openai-responses-api-v1'
 ITEM_METADATA = 'internal_chat_message_metadata_passthrough'
 CONTROL_ITEM_ID = re.compile(r'[A-Za-z0-9_.:-]{1,256}\Z')
 MODEL_HEADER = re.compile(r'(?:gpt-[a-z0-9][a-z0-9.-]*|o[1-9](?:-[a-z0-9.-]+)?)\Z')
@@ -129,6 +130,110 @@ RESPONSE_ECHO_FIELDS = {'instructions', 'input', 'metadata', 'tools', 'user', 's
                         'prompt_cache_key', 'prompt', 'client_metadata', 'conversation', 'conversation_id',
                         'thread_id', 'session_id', 'account_id', 'organization_id', 'project_id',
                         'previous_response_id'}
+
+
+# Only the public Responses event families used by the synchronous text/local-tool
+# pilot. In particular, the pinned Codex client ignores response.refusal.delta.
+API_LIFECYCLE = {'response.created': 'in_progress', 'response.in_progress': 'in_progress',
+                 'response.queued': 'queued', 'response.completed': 'completed'}
+API_STREAM_FIELDS = {
+    'output_item': {'item'}, 'content_part': {'content_index', 'part'},
+    'output_text': {'content_index', 'text', 'delta', 'logprobs'},
+    'function_call_arguments': {'name', 'arguments', 'delta'},
+    'custom_tool_call_input': {'input', 'delta'},
+    'reasoning_summary_part': {'summary_index', 'part'},
+    'reasoning_summary_text': {'summary_index', 'text', 'delta'},
+    'reasoning_text': {'content_index', 'text', 'delta'},
+}
+API_RESPONSE_FIELDS = set("""
+    id object created_at completed_at error incomplete_details instructions metadata model output
+    parallel_tool_calls temperature tool_choice tools top_p background conversation max_output_tokens
+    max_tool_calls previous_response_id prompt prompt_cache_key prompt_cache_retention reasoning
+    safety_identifier service_tier status store text tool_usage top_logprobs truncation usage user
+    access_programs input_transformations moderation image prompt_cache_diagnostics prompt_cache_options
+""".split())
+API_ITEM_FIELDS = {
+    'message': {'content', 'role', 'phase'},
+    'reasoning': {'content', 'summary', 'encrypted_content'},
+    'function_call': {'call_id', 'name', 'arguments', 'namespace', 'caller', 'async'},
+    'custom_tool_call': {'call_id', 'name', 'input', 'namespace', 'caller', 'async'},
+}
+
+
+def _api_part(part, expected):
+    if isinstance(part, dict) and part.get('type') == 'refusal':
+        raise TapeError('public API response refused')
+    if not isinstance(part, dict) or part.get('type') != expected or not isinstance(part.get('text'), str):
+        raise TapeError('unsupported public API content part')
+    allowed = {'type', 'text', 'annotations', 'logprobs'} if expected == 'output_text' else {'type', 'text'}
+    if set(part) - allowed or part.get('annotations') or part.get('logprobs'):
+        raise TapeError('unsupported public API content part')
+    if expected == 'reasoning_text' and part['text']:
+        raise TapeError('unsupported raw reasoning content')
+
+
+def _api_item(item):
+    kind = item.get('type') if isinstance(item, dict) else None
+    if not isinstance(kind, str) or kind not in API_ITEM_FIELDS:
+        raise TapeError('unsupported public API output item')
+    if (set(item) - (API_ITEM_FIELDS[kind] | {'type', 'id', 'status'})
+            or item.get('status') not in (None, 'completed', 'in_progress')
+            or item.get('caller') not in (None, {'type': 'direct'})
+            or item.get('async') not in (None, False)):
+        raise TapeError('unsupported public API output item')
+    for field, expected in (('content', 'output_text' if kind == 'message' else 'reasoning_text'),
+                            ('summary', 'summary_text')):
+        parts = item.get(field)
+        if parts is not None:
+            if not isinstance(parts, list):
+                raise TapeError('unsupported public API content part')
+            for part in parts:
+                _api_part(part, expected)
+
+
+def validate_public_api_event(event):
+    """Reject unsupported controls before delivery, projection, or acceptance as a successful trace."""
+    kind = event.get('type') if isinstance(event, dict) else None
+    if not isinstance(kind, str):
+        raise TapeError('invalid public API event')
+    if kind.startswith('response.refusal.'):
+        raise TapeError('public API response refused')
+    if kind in ('error', 'response.failed', 'response.incomplete', 'response.canceled', 'response.cancelled'):
+        raise TapeError('unsuccessful model response')
+    common = {'type', 'sequence_number'}
+    if kind in API_LIFECYCLE:
+        response = event.get('response')
+        if set(event) - (common | {'response'}) or not isinstance(response, dict) or set(response) - API_RESPONSE_FIELDS:
+            raise TapeError('unsupported public API response envelope')
+        # The SDK declares status optional. The named lifecycle event and its
+        # response ID identify completion; a supplied contradictory status vetoes it.
+        if (not isinstance(response.get('id'), str) or not response['id']
+                or response.get('status') not in (None, API_LIFECYCLE[kind]) or response.get('error') is not None
+                or response.get('incomplete_details') is not None):
+            raise TapeError('unsuccessful model response')
+        if any(response.get(key) not in (None, {}, []) for key in
+               ('moderation', 'access_programs', 'input_transformations', 'metadata')):
+            raise TapeError('unsupported public API response control')
+        output = response.get('output', [])
+        if not isinstance(output, list):
+            raise TapeError('unsupported public API output item')
+        for item in output:
+            _api_item(item)
+        return
+    segments = kind.split('.')
+    if len(segments) != 3 or segments[0] != 'response' or segments[1] not in API_STREAM_FIELDS:
+        raise TapeError('unsupported public API event')
+    _, family, verb = segments
+    first_verb = 'added' if family in ('output_item', 'content_part', 'reasoning_summary_part') else 'delta'
+    fields = common | {'item_id', 'output_index', 'obfuscation'} | API_STREAM_FIELDS[family]
+    if verb not in (first_verb, 'done') or set(event) - fields or event.get('logprobs'):
+        raise TapeError('unsupported public API event')
+    if family == 'output_item':
+        _api_item(event.get('item'))
+    elif family in ('content_part', 'reasoning_summary_part'):
+        _api_part(event.get('part'), 'summary_text' if family == 'reasoning_summary_part' else 'output_text')
+    elif family == 'reasoning_text' and (event.get('text') or event.get('delta')):
+        raise TapeError('unsupported raw reasoning content')
 
 
 def _client_metadata(metadata):
@@ -290,7 +395,7 @@ def _private_pairs(pairs):
     return result
 
 
-def project_frame(frame, *, private_controls=False):
+def project_frame(frame, *, private_controls=False, public_api=False):
     """Preserve each frame's bytes unless parsed SSE data includes private envelope fields.
 
     A multipart SSE event can contain several data lines. The SSE consumer joins
@@ -311,9 +416,11 @@ def project_frame(frame, *, private_controls=False):
             continue
         payload = '\n'.join(fields[i][5:].removeprefix(' ') for i in positions)
         try:
-            event = json.loads(payload, object_pairs_hook=_private_pairs if private_controls else None)
+            event = json.loads(payload, object_pairs_hook=_private_pairs if private_controls or public_api else None)
         except ValueError:
             continue  # Includes [DONE] and frames that split the JSON payload.
+        if public_api:
+            validate_public_api_event(event)
         reason = private_archive_rejection(event) if private_controls else None
         if private_controls and reason is None:
             # Preserve this native event exactly. Never pass extra SSE fields or comments
@@ -341,10 +448,11 @@ def project_frame(frame, *, private_controls=False):
     return ''.join(blocks).encode() if changed else frame
 
 
-def request_signature(body, workspace=None, *, hosted=False):
+def request_signature(body, workspace=None, *, hosted=False, public_api=False):
     """Fingerprint the ordered input, tool associations and all semantic request fields."""
     if not isinstance(body, dict) or not isinstance(body.get('input'), (str, list)):
         raise TapeError('expected a Responses request with input')
+    hosted = hosted or public_api
     fields = {}
     extra_fields = {}
     for key, value in body.items():
@@ -399,7 +507,7 @@ def request_signature(body, workspace=None, *, hosted=False):
         input_type = 'items'
     parts = {'fields': fields, 'input': inputs, 'input_type': input_type}
     if hosted:
-        parts['normalization'] = HOSTED_SIGNATURE
+        parts['normalization'] = PUBLIC_API_SIGNATURE if public_api else HOSTED_SIGNATURE
     return {**parts, 'sha256': _digest(parts)}
 
 
@@ -421,7 +529,8 @@ def _validate_signature(sig):
     if not isinstance(sig, dict):
         raise TapeError('invalid request signature')
     keys = {'sha256', 'fields', 'input', 'input_type'}
-    if set(sig) != keys and (set(sig) != keys | {'normalization'} or sig['normalization'] != HOSTED_SIGNATURE):
+    if set(sig) != keys and (set(sig) != keys | {'normalization'} or
+                             sig['normalization'] not in (HOSTED_SIGNATURE, PUBLIC_API_SIGNATURE)):
         raise TapeError('invalid request signature')
     if (not isinstance(sig['fields'], dict) or set(sig['fields']) - (KNOWN_FIELDS | {'other_fields','prompt_cache_key'})
             or not isinstance(sig['input'], list) or sig['input_type'] not in ('text', 'items')):
@@ -451,7 +560,7 @@ def _valid_offset(n):
     return type(n) is int and 0 <= n <= MAX_REQUEST_NS
 
 
-def _validate_stream(data, *, private_controls=False, archive=False):
+def _validate_stream(data, *, private_controls=False, archive=False, public_api=False):
     try:
         sse = data.decode('utf-8').replace('\r\n','\n').replace('\r','\n')
     except UnicodeError as exc:
@@ -460,6 +569,7 @@ def _validate_stream(data, *, private_controls=False, archive=False):
         raise TapeError('incomplete SSE frame')
     private_level = 0  # 0 = public, 1 = private executable, 2 = private audit only
     presentation_response_ids = set()
+    api_response_id = None
     started = completed = done = False
     guardian_bindings = set()
     action_items = set()
@@ -477,11 +587,20 @@ def _validate_stream(data, *, private_controls=False, archive=False):
         if completed or done:
             raise TapeError('event after completed stream')
         try:
-            event = json.loads(payload, object_pairs_hook=_private_pairs if private_controls else None)
+            event = json.loads(payload, object_pairs_hook=_private_pairs if private_controls or public_api else None)
         except ValueError as exc:
             raise TapeError('invalid SSE event JSON') from exc
         if not isinstance(event, dict):
             raise TapeError('invalid SSE event')
+        if public_api:
+            validate_public_api_event(event)
+            if any(line[6:].strip() != event['type'] for line in lines if line.startswith('event:')):
+                raise TapeError('invalid public API event')
+            if event['type'] in API_LIFECYCLE:
+                response_id = event['response']['id']
+                if api_response_id is not None and response_id != api_response_id:
+                    raise TapeError('unsupported public API response envelope')
+                api_response_id = response_id
         if private_controls and is_archivable_control_event(event):
             if any(line and not line.startswith('data:') and line not in ('event: response.metadata', 'event:response.metadata')
                    for line in lines):
@@ -554,15 +673,19 @@ def _validate_exchange(exchange, *, private_controls=False, archive=False):
         stream.extend(frame)
     if hashlib.sha256(stream).hexdigest() != exchange['response_sha256']:
         raise TapeError('response content digest mismatch')
-    return max(treatment_level, _validate_stream(stream, private_controls=private_controls, archive=archive))
+    public_api = exchange['request'].get('normalization') == PUBLIC_API_SIGNATURE
+    return max(treatment_level, _validate_stream(stream, private_controls=private_controls, archive=archive,
+                                                 public_api=public_api))
 
 
 def make_exchange(signature, frames, headers_ns=0, *, private_controls=False, http_safety_treatment=None):
+    _validate_signature(signature)
+    public_api = signature.get('normalization') == PUBLIC_API_SIGNATURE
     encoded = []
     digest = hashlib.sha256()
     total = 0
     for offset, payload in frames:
-        payload = project_frame(payload, private_controls=private_controls)
+        payload = project_frame(payload, private_controls=private_controls, public_api=public_api)
         total += len(payload)
         if total > MAX_STREAM_BYTES:
             raise TapeError('response exceeds tape limit')

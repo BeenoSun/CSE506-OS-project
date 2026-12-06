@@ -1,8 +1,7 @@
-"""Read genuine Responses SSE streams from a configured model for recording.
+"""Record Responses from literal loopback, the Codex backend or the public OpenAI API.
 
-The anonymous transport only contacts the literal IPv4 loopback address.
-The separate authenticated transport forwards native Codex credentials in
-memory exclusively to the official HTTPS endpoint. Neither follows redirects.
+The two TLS destinations are fixed. Public API authentication is supplied by
+the relay itself and never forwarded from a Codex client. No transport redirects.
 """
 import hashlib
 import http.client
@@ -15,6 +14,8 @@ from replay_http_treatment import UnsupportedTreatment, read_treatment
 
 _UPSTREAM_HOST = "chatgpt.com"
 _UPSTREAM_PATH = "/backend-api/codex/responses"
+_PUBLIC_API_HOST = "api.openai.com"
+_PUBLIC_API_PATH = "/v1/responses"
 _QWEN_ALIASES = {"qwen3-4b-local", "qwen3.5-4b-local"}
 _LOCAL_URL = re.compile(r"http://127\.0\.0\.1:([1-9][0-9]{0,4})/v1/responses")
 _SSE_HEADERS = {"Content-Type": "application/json", "Accept": "text/event-stream",
@@ -22,6 +23,20 @@ _SSE_HEADERS = {"Content-Type": "application/json", "Accept": "text/event-stream
 _MAX_EVENT_BYTES = 4 * 1024 * 1024
 _MAX_SSE_PROBE_BYTES = 256 * 1024
 MEDIA_FAMILIES = frozenset(("event_stream", "missing", "octet_stream", "html", "json", "other"))
+_API_ERROR_CODES = {
+    "invalid_api_key": "invalid_api_key", "insufficient_quota": "insufficient_quota",
+    "rate_limit_exceeded": "rate_limit_exceeded", "model_not_found": "model_not_found",
+    "unsupported_parameter": "unsupported_parameter", "unknown_parameter": "unsupported_parameter",
+    "unsupported_value": "unsupported_value", "invalid_value": "invalid_value",
+    "content_policy_violation": "provider_restriction", "account_deactivated": "provider_restriction",
+    "unsupported_country_region_territory": "provider_restriction",
+}
+API_ERROR_CLASSES = frozenset(_API_ERROR_CODES.values())
+API_ERROR_PARAMETERS = frozenset((
+    "model", "input", "tools", "client_metadata", "stream_options", "stream_options.reasoning_summary_delivery",
+    "access_programs", "prompt_cache_options", "max_output_tokens", "service_tier", "include", "reasoning",
+    "text", "store",
+))
 
 # Forward only provider parameters and the client's model/session identity.
 # Neither these headers nor upstream response headers enter the recording.
@@ -62,7 +77,43 @@ def _upstream_headers(headers):
     return outbound
 
 
-def _model_frame(lines, blank, require_created=False, hosted=False):
+def _api_receipt(response):
+    """Extract only the documented billing fields, independently of tape export."""
+    from replay_api_budget import BudgetError, normalize_usage
+
+    if not isinstance(response, dict):
+        return None
+    # A refused/incomplete response can consume billable tokens. Its native
+    # disposition is checked separately before delivery and tape validation.
+    billing = {key: response[key] for key in ("model", "usage", "service_tier") if key in response}
+    try:
+        valid = normalize_usage(billing)
+    except BudgetError:
+        return None
+    usage = response["usage"]
+    counts = {field: valid[field] for field in ("input_tokens", "output_tokens", "total_tokens")}
+    for group, field, key in (("input_tokens_details", "cached_tokens", "cached_input_tokens"),
+                              ("output_tokens_details", "reasoning_tokens", "reasoning_tokens")):
+        if isinstance(usage.get(group), dict) and field in usage[group]:
+            counts[group] = {field: valid[key]}
+    receipt = {"model": valid["model"], "usage": counts}
+    if response.get("service_tier") == "default":
+        receipt["service_tier"] = "default"
+    return receipt
+
+
+def _api_json_object(pairs):
+    parsed = dict(pairs)
+    if len(parsed) != len(pairs):
+        raise ValueError("ambiguous API event")
+    return parsed
+
+
+def _invalid_json_constant(_):
+    raise ValueError("nonstandard JSON number")
+
+
+def _model_frame(lines, blank, require_created=False, hosted=False, api_observation=None):
     """Discard account control events and keepalives before client delivery."""
     names = []
     data = []
@@ -79,7 +130,11 @@ def _model_frame(lines, blank, require_created=False, hosted=False):
     parsed = None
     if payload.strip() != b"[DONE]":
         try:
-            parsed = json.loads(payload)
+            if api_observation is None:
+                parsed = json.loads(payload)
+            else:
+                parsed = json.loads(payload, object_pairs_hook=_api_json_object,
+                                    parse_constant=_invalid_json_constant)
         except (ValueError, RecursionError):
             raise UpstreamError("upstream_invalid_event") from None
         if not isinstance(parsed, dict):
@@ -87,6 +142,19 @@ def _model_frame(lines, blank, require_created=False, hosted=False):
         if isinstance(parsed.get("type"), str):
             names.append(parsed["type"])
     kind = parsed.get("type") if isinstance(parsed, dict) else None
+    if api_observation is not None:
+        from replay_tape import validate_public_api_event
+
+        if isinstance(kind, str) and kind in ("response.completed", "response.failed", "response.incomplete",
+                                              "response.canceled", "response.cancelled"):
+            receipt = _api_receipt(parsed.get("response"))
+            if receipt is not None:
+                api_observation["api_response_receipt"] = receipt
+            elif kind == "response.completed":
+                raise UpstreamError("upstream_api_invalid_receipt")
+        if not isinstance(kind, str) or any(name != kind for name in names):
+            raise UpstreamError("upstream_invalid_event")
+        validate_public_api_event(parsed)
     if isinstance(kind, str) and kind.startswith(("codex.", "account.", "rate_limits.")):
         # Codex interprets the JSON type; an optional SSE "event" label must
         # never cause a real response.metadata / completion / failure to vanish.
@@ -109,7 +177,7 @@ def _model_frame(lines, blank, require_created=False, hosted=False):
     return b"".join(line for line in lines if line.startswith((b"event:", b"data:"))) + blank, terminal
 
 
-def _events(response, probe=False, hosted=False):
+def _events(response, probe=False, hosted=False, api_observation=None):
     lines, length = [], 0
     pending = probe
     probe_bytes = 0
@@ -126,6 +194,8 @@ def _events(response, probe=False, hosted=False):
                 raise UpstreamError("upstream_unrecognized_sse")
             if lines:
                 raise UpstreamError("upstream_incomplete_event")
+            if api_observation is not None:
+                raise UpstreamError("upstream_api_missing_terminal")
             return
         if pending:
             probe_bytes += len(line)
@@ -141,7 +211,8 @@ def _events(response, probe=False, hosted=False):
             lines.append(line)
             continue
         try:
-            frame, terminal = _model_frame(lines, line, require_created=pending, hosted=hosted)
+            frame, terminal = _model_frame(lines, line, require_created=pending, hosted=hosted,
+                                           api_observation=api_observation)
         except UnicodeError:
             raise UpstreamError("upstream_invalid_event") from None
         if frame is not None:
@@ -262,6 +333,24 @@ def upstream_response(request_bytes, headers, media_observation=None, *, private
                             media_observation=media_observation, private_controls=private_controls)
 
 
+def upstream_api_response(request_bytes, client_headers, api_key, media_observation, *, private_controls=False):
+    """Post the budget-approved body exactly once using the relay's in-memory credential."""
+    if has_auth_headers(client_headers):
+        raise UpstreamError("upstream_api_client_auth_forbidden")
+    incoming = {k.lower(): v for k, v in client_headers.items()}
+    if incoming.get("content-encoding", "identity").lower() != "identity":
+        raise UpstreamError("upstream_request_compressed")
+    if not isinstance(api_key, str) or not re.fullmatch(r"[!-~]{1,4096}", api_key):
+        raise UpstreamError("upstream_api_invalid_credential")
+    if not isinstance(media_observation, dict):
+        raise UpstreamError("upstream_api_missing_accounting")
+    outbound = {**_SSE_HEADERS, "Authorization": "Bearer " + api_key}
+    connection = http.client.HTTPSConnection(_PUBLIC_API_HOST, timeout=45)
+    return _response_stream(connection, _PUBLIC_API_PATH, request_bytes, outbound, hosted=True,
+                            public_api=True, media_observation=media_observation,
+                            private_controls=private_controls)
+
+
 def _media_family(response):
     media = response.getheader("Content-Type", "").split(";", 1)[0].strip().lower()
     if media.endswith("+json") or media == "application/json":
@@ -270,9 +359,33 @@ def _media_family(response):
             "text/html": "html", "application/xhtml+xml": "html"}.get(media, "other")
 
 
+def _observe_api_error(response, family, observation):
+    """Retain only known API codes and parameter names; provider messages can contain secrets."""
+    if (family != "json" or response.status not in (400, 401, 403, 404, 429)
+            or response.getheader("Content-Encoding", "identity").strip().lower() != "identity"):
+        return
+    try:
+        raw = response.read(8193)
+        if len(raw) > 8192:
+            return
+        body = json.loads(raw, object_pairs_hook=_api_json_object, parse_constant=_invalid_json_constant)
+    except (OSError, http.client.HTTPException, UnicodeError, ValueError, RecursionError):
+        return
+    error = body.get("error") if isinstance(body, dict) else None
+    if not isinstance(error, dict):
+        return
+    code, param = error.get("code"), error.get("param")
+    if isinstance(code, str) and code in _API_ERROR_CODES:
+        category = _API_ERROR_CODES[code]
+        observation["api_error_class"] = category
+        if (category in ("unsupported_parameter", "unsupported_value", "invalid_value") and
+                isinstance(param, str) and param in API_ERROR_PARAMETERS):
+            observation["api_error_parameter"] = param
+
+
 @contextmanager
 def _response_stream(connection, path, request_bytes, outbound, *, hosted=False, media_observation=None,
-                     private_controls=False):
+                     private_controls=False, public_api=False):
     try:
         try:
             if hosted and media_observation is not None:
@@ -285,8 +398,10 @@ def _response_stream(connection, path, request_bytes, outbound, *, hosted=False,
         if response.getheader("CF-Mitigated", "").strip().lower() == "challenge":
             raise UpstreamError("upstream_access_challenge", response.status, family)
         if response.status != 200:
+            if public_api:
+                _observe_api_error(response, family, media_observation)
             raise UpstreamError(f"upstream_http_{response.status}", response.status, family)
-        probe = hosted and family in ("missing", "octet_stream")
+        probe = hosted and not public_api and family in ("missing", "octet_stream")
         if family != "event_stream" and not probe:
             raise UpstreamError("upstream_not_event_stream", response.status, family)
         if response.getheader("Content-Encoding", "identity").strip().lower() != "identity":
@@ -306,7 +421,8 @@ def _response_stream(connection, path, request_bytes, outbound, *, hosted=False,
                 media_observation["http_safety_treatment"] = treatment
         try:
             # Leave the body lazy: headers and each frame get distinct request-relative timestamps.
-            yield _events(response, probe=probe, hosted=hosted)
+            yield _events(response, probe=probe, hosted=hosted,
+                          api_observation=media_observation if public_api else None)
         except UpstreamError as error:
             error.media_family = family
             error.status = response.status

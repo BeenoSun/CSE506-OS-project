@@ -26,7 +26,8 @@ import time
 from types import SimpleNamespace
 from urllib.parse import urlsplit
 
-from restricted_config import config_arguments, hosted_tool_settings, restrictions_manifest
+from restricted_config import (config_arguments, hosted_tool_settings, public_client_environment,
+                               restrictions_manifest)
 from restricted_workloads import REPLAY_FIXTURE_PROFILES, WORKLOAD_NAMES, prepare
 from run_real_demo import (ROOT, emit, finish_background, process_ids, run_task,
                            state, stop_group, user_environment, write_json)
@@ -269,7 +270,9 @@ def launch_agent(index, name, args, account, env, directory, runtime_socket, dea
                           index, log, deadline, command_override=command,
                           prompt_hash=fixture["prompt_sha256"], max_requests=args.max_requests,
                           sample_descendants=True, sample_sockets=args.wake_paths,
-                          record_tool_status=bool(args.model_endpoints))
+                          record_tool_status=bool(args.model_endpoints),
+                          api_client_tcp_port=urlsplit(args.model_endpoints[index]).port
+                          if getattr(args, "public_api", False) else None)
     # Acceptance executes model-edited code only as the selected non-root user.
     # Its own process groups/timeouts bound generated code, and only fixed
     # public implementation filenames are copied into its independent test dir.
@@ -313,6 +316,8 @@ def main():
                         help="one loopback Responses API base URL per workload")
     parser.add_argument("--endpoint-model", type=endpoint_model,
                         help=f"model slug requested from the local endpoint (default {REPLAY_MODEL})")
+    parser.add_argument("--public-api", action="store_true",
+                        help="use an anonymous native client for the credential-isolated public API pilot")
     parser.add_argument("--record-model", action="store_true",
                         help="use native Codex login with the local live-recording transport")
     parser.add_argument("--hosted-tool-scope", action="store_true",
@@ -331,6 +336,13 @@ def main():
     parser.add_argument("--queue-depths", action="store_true",
                         help="sample preferred and ordinary queue depths for an explicit real policy")
     args = parser.parse_args()
+    if args.public_api:
+        from replay_api_budget import DEFAULT_MODEL
+
+        if (args.record_model or not args.hosted_tool_scope or not args.private_controls
+                or args.workloads != ["intervals"] or not args.model_endpoints or len(args.model_endpoints) != 1
+                or args.endpoint_model != DEFAULT_MODEL or urlsplit(args.model_endpoints[0]).port < 1024):
+            parser.error("public API requires an anonymous restricted intervals client, pinned model and loopback relay")
     if args.private_controls and not args.hosted_tool_scope:
         parser.error("private control replay requires hosted tool scope")
     if args.hosted_tool_scope and (not args.model_endpoints or len(args.workloads) != 1):
@@ -364,7 +376,7 @@ def main():
     args.cpu = min(allowed) if args.cpu is None else args.cpu
     if args.cpu not in allowed:
         parser.error("CPU outside allowed affinity")
-    env = user_environment(account)
+    env = public_client_environment(account) if args.public_api else user_environment(account)
     version_probe = subprocess.run([str(args.codex), "--version"], capture_output=True,
         text=True, timeout=10, stdin=subprocess.DEVNULL, env=env,
         user=account.pw_uid, group=account.pw_gid, extra_groups=[])
@@ -398,6 +410,11 @@ def main():
         # private endpoint paths into the evidence. launch_agent uses the actual paths.
         metadata["config_arguments"] = config_arguments(
             hosted_settings=hosted_tool_settings("<codex-executable>", "<fixture>"))
+    if args.public_api:
+        with args.codex.open("rb") as binary:
+            client_digest = hashlib.file_digest(binary, "sha256").hexdigest()
+        metadata.update(public_api=True, codex_executable_sha256=client_digest,
+                        api_client_tcp_port=urlsplit(args.model_endpoints[0]).port)
     if args.model_endpoints:
         # Endpoint paths are per-server capabilities; keep them out of evidence.
         metadata.update(model_transport="local-responses-http", record_model=args.record_model,

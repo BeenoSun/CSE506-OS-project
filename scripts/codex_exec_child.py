@@ -38,6 +38,7 @@ def main():
     parser.add_argument("--cpu", type=int, required=True)
     parser.add_argument("--start-fd", type=int)
     parser.add_argument("--task-id", type=int)
+    parser.add_argument("--api-client-tcp-port", type=int, help="limit the public API client to its relay TCP port")
     parser.add_argument("--background", action="store_true")
     parser.add_argument("--seconds", type=float, default=90)
     parser.add_argument("--local-replay-worker", action="store_true",
@@ -76,8 +77,14 @@ def main():
     command = args.command[1:] if args.command[:1] == ["--"] else args.command
     if not command or args.start_fd is None or args.task_id is None:
         parser.error("agent launch requires --start-fd, --task-id and a command")
-    print(json.dumps({"type": "task_start", "task_id": args.task_id,
-                      **identity(args.cpu), "ts_ns": time.monotonic_ns()}, sort_keys=True), flush=True)
+    start = {"type": "task_start", "task_id": args.task_id, **identity(args.cpu)}
+    if args.api_client_tcp_port is not None:
+        from restricted_config import restrict_client_tcp_port
+
+        restrict_client_tcp_port(args.api_client_tcp_port)
+        start["api_client_tcp_port"] = args.api_client_tcp_port
+    start["ts_ns"] = time.monotonic_ns()
+    print(json.dumps(start, sort_keys=True), flush=True)
     if os.read(args.start_fd, 1) != b"x":
         raise RuntimeError("observer did not release startup")
     os.close(args.start_fd)

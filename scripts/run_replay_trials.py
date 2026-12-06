@@ -111,7 +111,7 @@ def ready_info(path, process, account, cpu):
 
 def run_trial(name, mode, workloads, output, account, codex, cpu, server_cpu, scratch, *,
               local_upstream=None, model=None, task_timeout=None, hosted_tool_scope=False, max_requests=None,
-              private_controls=False):
+              private_controls=False, public_api=False):
     from run_restricted_demo import replay_project_path
 
     journals = output / "streams" / name
@@ -134,9 +134,26 @@ def run_trial(name, mode, workloads, output, account, codex, cpu, server_cpu, sc
                 command.extend(["--max-requests", str(max_requests)])
             if private_controls:
                 command.append("--private-controls")
-            process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL, user=account.pw_uid, group=account.pw_gid, extra_groups=[],
-                env=user_environment(account), start_new_session=True)
+            with ExitStack() as handoff:
+                env = user_environment(account)
+                launch = {}
+                if public_api:
+                    # Both endpoints have an empty HOME, no user site and a fixed system PATH.
+                    env = {"HOME": str(private), "PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"}
+                    command[1:1] = ["-E", "-s"]
+                    launch["cwd"] = private
+                    if mode == "record":
+                        from api_replay_fds import ApiCredentialError, relay_fds
+                        try:
+                            key_fd, ledger_fd = handoff.enter_context(relay_fds())
+                        except ApiCredentialError as exc:
+                            raise BatchFailure(str(exc)) from None
+                        command.extend(["--public-api", "--api-model", model, "--api-key-fd", str(key_fd),
+                                        "--api-budget-ledger-fd", str(ledger_fd)])
+                        launch["pass_fds"] = (key_fd, ledger_fd)
+                process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL, user=account.pw_uid, group=account.pw_gid, extra_groups=[],
+                    env=env, start_new_session=True, **launch)
             cleanup.callback(stop_server, process)
             url, identity = ready_info(private / "ready.json", process, account, server_cpu)
             endpoints.append(url)
@@ -155,11 +172,14 @@ def run_trial(name, mode, workloads, output, account, codex, cpu, server_cpu, sc
         if private_controls:
             command.append("--private-controls")
         # The account-backed provider is used only for explicit remote recording.
-        if mode == "record" and local_upstream is None:
+        if public_api:
+            command.append("--public-api")
+        elif mode == "record" and local_upstream is None:
             command.append("--record-model")
         # The existing runner bounds lifetimes of agents, their children, ordinary
         # workers and the scheduler attachment. Do not terminate its cleanup early.
-        completed = subprocess.run(command, stdin=subprocess.DEVNULL)
+        environment = {"env": {"PATH": "/usr/local/bin:/usr/bin:/bin", "LANG": "C.UTF-8"}} if public_api else {}
+        completed = subprocess.run(command, stdin=subprocess.DEVNULL, **environment)
     for workload, private, process, identity in servers:
         identity["returncode"] = process.returncode
         journal = journals / (workload + ".jsonl")
@@ -210,13 +230,16 @@ def local_model_identity(pid, port, uid, cpu, server_cpu):
 
 def run_batch(output, uid, codex, cpu, server_cpu, tapes_from=None, *, local_upstream=None,
               model=None, local_model_pid=None, task_timeout=None, trials=TRIALS, expected_tapes=None,
-              hosted_tool_scope=False, max_requests=None, private_controls=False):
+              hosted_tool_scope=False, max_requests=None, private_controls=False, public_api=False):
     if local_upstream is not None and tapes_from is not None:
         raise ValueError("offline tape replay does not accept an upstream")
     if local_model_pid is not None and (local_upstream is None or local_model_pid <= 0):
         raise ValueError("local model PID requires a local recording endpoint")
     if private_controls and (not hosted_tool_scope or local_upstream is not None):
         raise ValueError("private provider controls require the isolated hosted trial")
+    if public_api and (not private_controls or not model or max_requests is None
+                       or any(workloads != ("intervals",) for _, _, workloads in trials)):
+        raise ValueError("public API pilot requires isolated intervals trials, a model, and a request ceiling")
     port = validate_local_upstream(local_upstream) if local_upstream is not None else None
     if tapes_from is not None and (tapes_from.parent / "batch.json").is_file():
         reference = json.loads((tapes_from.parent / "batch.json").read_text())
@@ -242,17 +265,22 @@ def run_batch(output, uid, codex, cpu, server_cpu, tapes_from=None, *, local_ups
     tapes.chmod(0o700 if private_controls else 0o755)
     extra_sources = (("replay_http_treatment.py",) if hosted_tool_scope else ()) + (
         ("replay_private_controls.py", "replay_private_screen.py") if private_controls else ())
+    if public_api:
+        extra_sources += ("api_replay_fds.py", "replay_api_budget.py", "run_api_replay.py")
     report = {"schema": 1, "ok": False, "cpu": cpu, "server_cpu": server_cpu, "uid": uid,
               "real_policy": "refined", "imported_tapes": tapes_from is not None, "runs": [], "tapes": {},
               "state_before": state(), "loader_sha256": sha256(ROOT / "build/scx_agent"),
               "acquisition_sha256": script_hashes(*extra_sources)}
     report["model"] = model or REPLAY_MODEL
+    if public_api:
+        report.update(public_api=True, api_origin="https://api.openai.com/v1/responses")
     if private_controls:
         report.update(private_controls=True, publication_status="withheld")
     report["task_timeout_seconds"] = task_timeout or 180
     if max_requests is not None:
         report["max_model_attempts_per_agent"] = max_requests
     report["response_source"] = ("imported_tapes" if tapes_from is not None else
+                                 "openai_responses_api" if public_api else
                                  "local_model" if local_upstream is not None else "authenticated_model")
     if port is not None:
         report["local_upstream_port"] = port
@@ -295,6 +323,8 @@ def run_batch(output, uid, codex, cpu, server_cpu, tapes_from=None, *, local_ups
                     transport["hosted_tool_scope"] = True
                 if private_controls:
                     transport["private_controls"] = True
+                if public_api:
+                    transport["public_api"] = True
                 # Replays have no upstream even when their tape came from a local model.
                 if local_upstream is not None and mode == "record":
                     transport["local_upstream"] = local_upstream

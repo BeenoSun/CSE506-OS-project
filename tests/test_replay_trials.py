@@ -1,4 +1,5 @@
 """Exercise the replay acquisition batch without attaching a scheduler or calling a model."""
+from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
@@ -10,6 +11,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import run_replay_trials as batch
+import api_replay_fds
 from replay_tape import make_exchange, request_signature, write_tape
 
 
@@ -116,8 +118,24 @@ class ReplayTrialTests(unittest.TestCase):
         account = SimpleNamespace(pw_uid=os.getuid() or 1000, pw_gid=os.getgid(), pw_name="agent",
                                   pw_dir=str(self.root))
         upstream = "http://127.0.0.1:9999/v1/responses"
+        canary = b"fake-credential-for-this-test-only"
+        relay_key_reads = []
+
+        @contextmanager
+        def fixture_fds():
+            key_fd, writer = os.pipe()
+            with os.fdopen(key_fd, "rb") as key, tempfile.TemporaryFile() as ledger:
+                with os.fdopen(writer, "wb") as fixture:
+                    fixture.write(canary)
+                yield key.fileno(), ledger.fileno()
 
         def server(command, **kwargs):
+            fds = kwargs.get("pass_fds", ())
+            if fds:
+                self.assertEqual(len(fds), 2)
+                self.assertTrue(all(str(fd) in command for fd in fds))
+                relay_key_reads.append(os.read(fds[0], 128))
+                self.assertNotIn(canary.decode(), repr((command, kwargs["env"])))
             private = Path(command[command.index("--ready") + 1]).parent
             (private / "journal.jsonl").write_text("{}\n")
             if "record" == command[command.index("--mode") + 1]:
@@ -125,6 +143,8 @@ class ReplayTrialTests(unittest.TestCase):
             return SimpleNamespace(returncode=0, poll=lambda: 0, wait=lambda timeout: 0)
 
         def client(command, **kwargs):
+            self.assertFalse(kwargs.get("pass_fds"))
+            self.assertNotIn(canary.decode(), repr((command, kwargs.get("env"))))
             directory = Path(command[command.index("--output") + 1])
             directory.mkdir()
             accepted = {"workload": "intervals", "acceptance_ok": True, "task_completed": True}
@@ -133,35 +153,47 @@ class ReplayTrialTests(unittest.TestCase):
             return SimpleNamespace(returncode=0)
 
         cases = [("local", "record", upstream, False), ("offline", "replay", upstream, False),
-                 ("remote", "record", None, True)]
+                 ("remote", "record", None, True), ("api", "record", None, False),
+                 ("api-offline", "replay", None, False)]
         for name, mode, source, authenticated in cases:
             with self.subTest(name=name):
                 directory = self.root / name
                 (directory / "tapes").mkdir(parents=True)
                 scratch = directory / "scratch"
                 scratch.mkdir()
-                with patch.object(os, "chown"), \
+                public_api = name in {"api", "api-offline"}
+                model = "gpt-5.4-mini" if public_api else "local-coder"
+                bounded = authenticated or public_api
+                with patch.object(api_replay_fds, "relay_fds", side_effect=fixture_fds) as acquire_key, \
+                     patch.object(os, "chown"), \
                      patch.object(batch, "ready_info", return_value=("http://127.0.0.1:3000/test/v1", {})), \
                      patch.object(batch.subprocess, "Popen", side_effect=server) as launch_server, \
                      patch.object(batch.subprocess, "run", side_effect=client) as launch_client:
                     batch.run_trial(name, mode, ("intervals",), directory, account, self.codex, 0, 10,
-                                    scratch, local_upstream=source, model="local-coder",
-                                    max_requests=8 if authenticated else None)
+                                    scratch, local_upstream=source, model=model,
+                                    max_requests=8 if bounded else None, public_api=public_api)
                 server_cmd = launch_server.call_args.args[0]
                 client_cmd = launch_client.call_args.args[0]
                 self.assertEqual("--record-model" in client_cmd, authenticated)
-                self.assertEqual("--max-requests" in client_cmd, authenticated)
-                self.assertEqual("--max-requests" in server_cmd, authenticated)
-                if authenticated:
+                self.assertEqual("--public-api" in client_cmd, public_api)
+                self.assertEqual(acquire_key.call_count, int(name == "api"))
+                self.assertEqual(bool(launch_server.call_args.kwargs.get("pass_fds")), name == "api")
+                if public_api:
+                    self.assertEqual(set(launch_server.call_args.kwargs["env"]), {"HOME", "PATH", "LANG"})
+                    self.assertEqual(set(launch_client.call_args.kwargs["env"]), {"PATH", "LANG"})
+                self.assertEqual("--max-requests" in client_cmd, bounded)
+                self.assertEqual("--max-requests" in server_cmd, bounded)
+                if bounded:
                     self.assertEqual(client_cmd[client_cmd.index("--max-requests") + 1], "8")
                     self.assertEqual(server_cmd[server_cmd.index("--max-requests") + 1], "8")
-                self.assertEqual(client_cmd[client_cmd.index("--endpoint-model") + 1], "local-coder")
+                self.assertEqual(client_cmd[client_cmd.index("--endpoint-model") + 1], model)
                 self.assertNotIn(upstream, client_cmd)
                 self.assertEqual("--local-upstream" in server_cmd, name == "local")
                 if name == "local":
                     self.assertEqual(server_cmd[server_cmd.index("--local-upstream") + 1], upstream)
                 else:
                     self.assertNotIn(upstream, server_cmd)
+        self.assertEqual(relay_key_reads, [canary])
 
     def test_replay_failure_stops_before_further_workloads(self):
         def fail(name):

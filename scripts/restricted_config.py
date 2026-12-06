@@ -11,7 +11,10 @@ https://learn.chatgpt.com/docs/config-file/config-reference
 https://learn.chatgpt.com/docs/hooks
 """
 
+import ctypes
 import json
+import os
+import platform
 
 
 TESTED_CODEX_VERSIONS = ("0.167.1", "0.169.0")
@@ -42,6 +45,49 @@ _OVERRIDES = (
     "allow_login_shell=false",
     "mcp_servers={}",
 )
+
+
+def public_client_environment(account):
+    """Start the public API client, workers, and version probe with no inherited account settings."""
+    return {"PATH": "/usr/local/bin:/usr/bin:/bin", "LANG": "C.UTF-8", "HOME": "/nonexistent",
+            "CODEX_HOME": "/nonexistent/.codex", "USER": account.pw_name, "LOGNAME": account.pw_name}
+
+
+def restrict_client_tcp_port(port):
+    """Restrict this unprivileged process and descendants to connecting to the relay's TCP port.
+
+    The named provider supplies the loopback address. Landlock is port-based and
+    blocks a connection to a provider's ordinary HTTPS endpoint even on fallback.
+    The Unix-domain observation sockets and native tool filesystem profile are independent.
+    """
+    if type(port) is not int or not 1024 <= port <= 65535:
+        raise ValueError("expected an unprivileged relay port")
+    if platform.machine() not in {"x86_64", "aarch64"}:
+        raise RuntimeError("unsupported architecture for the Linux Landlock system calls")
+    # linux/landlock.h, ABI 4: the ruleset handles CONNECT_TCP (bit 1),
+    # and a NET_PORT rule allows that right only on the selected TCP port.
+    libc = ctypes.CDLL(None, use_errno=True)
+    libc.syscall.restype = ctypes.c_long
+
+    def checked(result):
+        if result == -1:
+            code = ctypes.get_errno()
+            raise OSError(code, os.strerror(code))
+        return result
+
+    if checked(libc.syscall(444, 0, 0, 1)) < 4:
+        raise RuntimeError("Landlock TCP restrictions require Linux ABI 4 or later")
+    connect_tcp = 1 << 1
+    pair = ctypes.c_uint64 * 2
+    attributes = pair(0, connect_tcp)
+    ruleset = checked(libc.syscall(444, ctypes.byref(attributes), ctypes.sizeof(attributes), 0))
+    try:
+        rule = pair(connect_tcp, port)
+        checked(libc.syscall(445, ruleset, 2, ctypes.byref(rule), 0))
+        checked(libc.prctl(38, 1, 0, 0, 0))  # PR_SET_NO_NEW_PRIVS
+        checked(libc.syscall(446, ruleset, 0))
+    finally:
+        os.close(ruleset)
 
 
 def hosted_tool_settings(codex, project, *, validation_script=None, scratch=None):
