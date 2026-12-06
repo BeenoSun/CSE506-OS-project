@@ -47,6 +47,8 @@ def recording_inventory_lines(candidates, profile=None):
     entries = []
     native_actions = []
     listing_rows = []
+    directory_scope_rows = []
+    clipped_rows = []
     omitted = 0
     for row in candidates:
         if row.get("screening") != "accepted":
@@ -101,6 +103,21 @@ def recording_inventory_lines(candidates, profile=None):
                     listing_row = listing_verification_row(instance, replay, shell_actions)
                     if listing_row:
                         listing_rows.append(listing_row)
+                    scope_keys = ("verified_directory_full_output_actions", "verified_directory_model_visible_only_actions")
+                    if any(k in replay for k in scope_keys):
+                        full, visible = [replay.get(k) for k in scope_keys]
+                        require(listing_row and integer(full) and integer(visible)
+                                and full + visible == replay["verified_listing_timestamp_actions"],
+                                "inconsistent directory output coverage")
+                        directory_scope_rows.append(f"| `{instance}` | {full} | {visible} |")
+                    if "verified_equal_model_visible_clipped_actions" in replay:
+                        clipped = replay["verified_equal_model_visible_clipped_actions"]
+                        exact = replay.get("matching_raw_output_digests")
+                        changed = replay.get("verified_listing_timestamp_actions", 0)
+                        require(integer(clipped) and integer(exact) and exact + changed + clipped <= shell_actions,
+                                "inconsistent clipped shell output coverage")
+                        if clipped:
+                            clipped_rows.append(f"| `{instance}` | {clipped} |")
                 require(replay.get("matching_patch") is True and all(
                     integer(replay.get(k)) and replay[k] == expected for k, expected in expected_counts.items()),
                     "inconsistent replay verification counts")
@@ -132,6 +149,12 @@ def recording_inventory_lines(candidates, profile=None):
             lines += ["", "| " + " | ".join(columns) + " |", "| --- |" + " ---: |" * (len(columns) - 1)]
             for listing in listing_rows:
                 lines.append("| " + " | ".join(listing + ["—"] * (len(columns) - len(listing))) + " |")
+        if directory_scope_rows:
+            lines += ["", "| Instance | Directory actions with full outputs matched outside time fields | "
+                      "Directory actions checked on model-visible output only |", "| --- | ---: | ---: |", *directory_scope_rows]
+        if clipped_rows:
+            lines += ["", "| Instance | Clipped shell actions with equal model-visible output and different native hashes |",
+                      "| --- | ---: |", *clipped_rows]
     else:
         lines.append("This snapshot contains no independently verified recording receipts.")
     if omitted:

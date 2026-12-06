@@ -88,13 +88,15 @@ def _ready(directory, process, uid, cpu):
 @contextmanager
 def running_relay(mode, candidate, workspace, private, tape, relay_uid, cpu, max_requests,
                   phase, ledger_path, *, scripts_dir=None, workflow_profile=None, retain_tool_results=False,
-                  listing_proof=None):
+                  listing_proof=None, compare_retained_directories=False):
     """Yield a live loopback endpoint. After exit the handle contains its final status.
 
     The supervisor supplies only descriptor numbers in recorder argv, closes its
     copies before starting Codex, and never opens the key or ledger for replay.
     """
     workspace, private, tape = map(Path, (workspace, private, tape))
+    if compare_retained_directories and (mode != "replay" or workflow_profile != NATIVE_PROFILE):
+        raise RelayProcessError("invalid_replay_directory_evidence")
     if listing_proof is not None and (mode != "replay" or workflow_profile != NATIVE_PROFILE
             or candidate != PILOTS[0] or Path(listing_proof).parent != tape.parent.parent
             or Path(listing_proof).name not in ("listing-proof.json", "listing-proof-2.json")):
@@ -153,6 +155,17 @@ def running_relay(mode, candidate, workspace, private, tape, relay_uid, cpu, max
                     raise RelayProcessError("invalid_replay_listing_proof")
                 descriptors = (fd,)
                 command += ["--listing-proof-fd", str(fd)]
+            if compare_retained_directories:
+                command.append("--compare-retained-directories")
+                for name, option in (("tool-results.json", "--tool-results-fd"), ("journal.jsonl", "--record-journal-fd")):
+                    fd = os.open(tape.parent / name, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
+                    launch.callback(os.close, fd)
+                    info = os.fstat(fd)
+                    if (not stat.S_ISREG(info.st_mode) or info.st_uid != relay_uid or info.st_nlink != 1
+                            or stat.S_IMODE(info.st_mode) != 0o600 or not 0 < info.st_size <= 64 * 1024 * 1024):
+                        raise RelayProcessError("invalid_replay_directory_evidence")
+                    descriptors += (fd,)
+                    command += [option, str(fd)]
             process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
                                        env={"HOME": str(private), "PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"},
                                        cwd=private, close_fds=True, pass_fds=descriptors,

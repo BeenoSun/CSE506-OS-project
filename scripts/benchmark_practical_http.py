@@ -149,18 +149,27 @@ def serve_practical(handler):
                 return
             exchange = session.exchanges[session.count]
             residual = {}
-            if (getattr(session, "listing_witnesses", None) and
-                    (signature != exchange["request"] or components != exchange["request_components"])):
-                from benchmark_listing_match import historical_request
-                projected = historical_request(request, session.workspace, session.listing_witnesses, session.count)
+            if signature != exchange["request"] or components != exchange["request_components"]:
+                projected = None
+                historical = getattr(session, "listing_witnesses", None)
+                retained = getattr(session, "sealed_directory_results", None)
+                if historical:
+                    from benchmark_listing_match import historical_request
+                    projected = historical_request(request, session.workspace, historical, session.count)
+                elif retained:
+                    from benchmark_practical_match import sealed_directory_request
+                    projected = sealed_directory_request(request, session.workspace, retained, session.count)
                 if (projected is not None and projected[0] == exchange["request"]
                         and projected[1] == exchange["request_components"]):
                     diagnostics["observed_request_sha256"] = hashlib.sha256(encode_request(signature)).hexdigest()
                     diagnostics["observed_request_signature"] = signature
                     diagnostics["observed_request_components"] = components
-                    diagnostics["historical_listing_raw"] = projected[2]
-                    diagnostics["historical_listing_observations"] = len(projected[2])
-                    diagnostics["historical_listing_call_ids"] = [row["call_id_sha256"] for row in projected[2]]
+                    if historical:
+                        diagnostics["historical_listing_raw"] = projected[2]
+                        diagnostics["historical_listing_observations"] = len(projected[2])
+                        diagnostics["historical_listing_call_ids"] = [row["call_id_sha256"] for row in projected[2]]
+                    else:
+                        diagnostics["sealed_directory_observations"] = projected[2]
                     signature, components = projected[:2]
                 elif projected is not None:
                     residual["residual_fields"] = (signature_differences(projected[0], exchange["request"])
@@ -188,6 +197,8 @@ def serve_practical(handler):
                     request_sha256=hashlib.sha256(encode_request(signature)).hexdigest(),
                     request_components=components, complete_ns=complete_ns, frames=frames,
                     serving_tid=os.getpid(), cpu_affinity=sorted(os.sched_getaffinity(0)), **diagnostics)
+        if "sealed_directory_observations" in diagnostics:
+            session.directory_projected_exchanges += 1
         if session.mode == "record":
             session.exchanges.append(exchange)
             if getattr(session, "result_evidence", None) is not None:

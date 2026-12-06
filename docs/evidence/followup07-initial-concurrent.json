@@ -1,0 +1,65 @@
+{
+  "source": "Original 30-instance strict replay validation, before listing-result revalidation or reserve screening.",
+  "protocol_profile": "native-tools-v3-stable-home",
+  "candidate_count": 30,
+  "selected_recordings": {
+    "tool_intensive": [
+      {
+        "instance_id": "matplotlib__matplotlib-23987",
+        "recording_sha256": "f0db3efb1982a5d70cd50ef9db1615c47615d958a9d60f778e148a234a77b25a"
+      },
+      {
+        "instance_id": "sympy__sympy-18189",
+        "recording_sha256": "122d6729804af9499849697743d73d4c76739f6a2d61dfc0e46494599b25540b"
+      },
+      {
+        "instance_id": "scikit-learn__scikit-learn-13779",
+        "recording_sha256": "38caafe118314e52a67109e8add73bbe3f96c0a266d74df1e9ce93fc06f8e619"
+      },
+      {
+        "instance_id": "sphinx-doc__sphinx-8713",
+        "recording_sha256": "1ea5105e39537d3328d70bc6bb024c925c2ab43f580773a86728eb5a8ce64e31"
+      },
+      {
+        "instance_id": "pytest-dev__pytest-5692",
+        "recording_sha256": "3e2afcff33de7c86e1ea4aa0cd16e3417e4c7b83a2bba4f014f712ecbd9bcd6c"
+      }
+    ],
+    "transition_intensive": [
+      {
+        "instance_id": "scikit-learn__scikit-learn-15535",
+        "recording_sha256": "729cc98ba55b5ec2ae3ad80fe3d01b84ec795094ca5761630cd23a1fff40dd50"
+      }
+    ]
+  },
+  "concurrent": {
+    "ok": true,
+    "concurrent_task_overlap_ns": 45621837948,
+    "concurrent_stream_span_overlap_ns": 44244181222,
+    "lost_events": 0,
+    "agents": [
+      {
+        "instance_id": "matplotlib__matplotlib-23987",
+        "tcp_readable_wakes": 3897,
+        "post_tool_wakes": 13,
+        "tcp_readable_wakes_during_overlap": 1389,
+        "post_tool_wakes_during_overlap": 9,
+        "native_patch_actions": 1,
+        "post_tool_opportunities": 13,
+        "post_tool_helper_windows": 13,
+        "recording_sha256": "f0db3efb1982a5d70cd50ef9db1615c47615d958a9d60f778e148a234a77b25a"
+      },
+      {
+        "instance_id": "scikit-learn__scikit-learn-15535",
+        "tcp_readable_wakes": 1496,
+        "post_tool_wakes": 9,
+        "tcp_readable_wakes_during_overlap": 1496,
+        "post_tool_wakes_during_overlap": 9,
+        "native_patch_actions": 1,
+        "post_tool_opportunities": 9,
+        "post_tool_helper_windows": 9,
+        "recording_sha256": "729cc98ba55b5ec2ae3ad80fe3d01b84ec795094ca5761630cd23a1fff40dd50"
+      }
+    ]
+  }
+}

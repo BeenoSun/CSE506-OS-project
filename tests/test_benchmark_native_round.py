@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import sys
 import tempfile
+import threading
 import unittest
 from unittest.mock import Mock, patch
 
@@ -156,6 +157,22 @@ class NativeRoundTests(unittest.TestCase):
         self.assertEqual(self.events.count(("replay", mpl)), 1)
         self.assertLess(self.events.index(("grade-replay", mpl)), self.events.index(("record", PILOTS[1])))
 
+    def test_official_suite_timeout_excludes_one_row_and_preserves_measurement(self):
+        original_grade = self.runner.grade.side_effect
+        def grade(paths, mode):
+            if paths.instance == self.extra:
+                return {"instance_id": self.extra, "status": "unresolved",
+                        "grade_reason": "official_test_timeout", "timeout_seconds": 600}
+            return original_grade(paths, mode)
+        self.runner.grade.side_effect = grade
+        self.assertEqual(self.run_round(), 0)
+        row = self.status(self.extra)
+        self.assertEqual((row["screening"], row["independent_grade"], row["reason"]),
+                         ("rejected", "unresolved", "official_test_timeout"))
+        self.assertEqual((row["grade_timeout_seconds"], row["grade_reason"]), (600, "official_test_timeout"))
+        self.assertIn("tool_cpu_ns", row)
+        self.assertNotIn("independent_tests", row)
+
     def test_named_retry_after_replay_grade_crash_neither_records_nor_replays_again(self):
         mpl = PILOTS[0]
         self.accepted = {mpl}
@@ -241,6 +258,39 @@ class NativeRoundTests(unittest.TestCase):
         self.assertEqual(self.status(self.extra)["stage"], "done")
         self.assertEqual(self.status(PILOTS[0]), stopped)
 
+    def test_offline_validation_finishes_both_native_replays_before_grading_on_disjoint_lanes(self):
+        lanes = [(0, 2), (4, 6)]
+        jobs = self.inventory[:2]
+        for row, lane in zip(jobs, lanes):
+            cohort.write(self.paths(row["instance_id"]).task / "status.json",
+                         dict(screening="accepted", stage="graded", client_cpu=lane[0], relay_cpu=lane[1]))
+        self.args.workers = 2
+        barrier = threading.Barrier(2)
+        events = []
+        def run(runner, row, lane, args):
+            self.assertTrue(args.offline_retry)
+            path = self.paths(row["instance_id"]).task / "status.json"
+            state = cohort.read(path)
+            self.assertEqual(lane, (state["client_cpu"], state["relay_cpu"]))
+            if getattr(args, "defer_replay_grade", False):
+                barrier.wait(timeout=2)
+                events.append("native")
+                state["stage"] = "replayed"
+            else:
+                self.assertEqual(state["stage"], "replayed")
+                events.append("grade")
+                state["stage"] = "done"
+            cohort.write(path, state)
+            return True
+        with patch.object(cohort, "cpu_lanes", return_value=lanes), patch.object(cohort, "process_candidate", side_effect=run):
+            self.assertTrue(cohort.validate_batch(self.runner, jobs, self.args))
+        self.assertEqual(events, ["native", "native", "grade", "grade"])
+
+    def test_offline_listing_switch_prevents_record_even_before_workspace_preparation(self):
+        self.runner.args = argparse.Namespace(revalidate_listings=True)
+        with self.assertRaisesRegex(cohort.TrialError, "offline_validation_may_not_record"):
+            cohort.PhaseRunner.session(self.runner, self.paths(PILOTS[0]), "record", (0, 2), "screening")
+
     def test_one_failed_native_replay_allows_a_different_pilot_to_qualify(self):
         self.accepted = {PILOTS[0], PILOTS[1]}
         self.failed_replay = PILOTS[0]
@@ -254,7 +304,7 @@ class NativeRoundTests(unittest.TestCase):
         ids = [row["instance_id"] for row in inventory]
         digests = {name: hashlib.sha256(name.encode()).hexdigest() for name in ids}
         for case in ("matching", "former_pair", "old_proof_digest", "missing_proof_digest",
-                     "changed_recording_receipt", "changed_replay_receipt"):
+                     "changed_recording_receipt", "changed_replay_receipt", "replaced_non_pair_member"):
             with self.subTest(case=case):
                 rows = []
                 for rank, name in enumerate(ids, 1):
@@ -276,8 +326,13 @@ class NativeRoundTests(unittest.TestCase):
                     rows[1]["record_verification"]["recording_sha256"] = "a" * 64
                 elif case == "changed_replay_receipt":
                     rows[1]["replay_verification"]["recording_sha256"] = "b" * 64
+                elif case == "replaced_non_pair_member":
+                    for key in ("record_verification", "replay_verification"):
+                        rows[0][key]["recording_sha256"] = "c" * 64
+                selected = [{"instance_id": name, "recording_sha256": digests[name]} for name in reversed(ids)]
                 cohort.write(self.root / "concurrent-verification.json",
                              {"ok": True, "agents": agents, "lost_events": 0, "concurrent_task_overlap_ns": 100,
+                              "selected_recordings": {"tool_intensive": selected, "transition_intensive": []},
                               "concurrent_stream_span_overlap_ns": 60})
                 with patch.object(cohort, "status_report", return_value={"candidates": rows}), \
                         patch.object(cohort, "phase_locked", return_value=0) as dispatch:
@@ -290,7 +345,7 @@ class NativeRoundTests(unittest.TestCase):
 
     def test_publication_withholds_previous_concurrent_proof_through_retry(self):
         rows, agents = [], []
-        for index, name in enumerate(PILOTS[:2], 1):
+        for index, name in enumerate(PILOTS, 1):
             digest = str(index) * 64
             verified = {"instance_id": name, "recording_sha256": digest, "ok": True}
             rows.append({"instance_id": name, "tool_cpu_ns": index, "wall_ns": 100,
@@ -300,7 +355,9 @@ class NativeRoundTests(unittest.TestCase):
                            "tcp_readable_wakes_during_overlap": 1, "post_tool_wakes": 1,
                            "post_tool_wakes_during_overlap": 0, "post_tool_opportunities": 2,
                            "post_tool_helper_windows": 1, "native_patch_actions": 1})
-        proof = {"ok": True, "agents": agents, "lost_events": 0, "concurrent_task_overlap_ns": 100,
+        selected = [{key: row[key] for key in ("instance_id", "recording_sha256")} for row in reversed(agents)]
+        proof = {"ok": True, "agents": agents[1:], "lost_events": 0, "concurrent_task_overlap_ns": 100,
+                 "selected_recordings": {"tool_intensive": selected, "transition_intensive": []},
                  "concurrent_stream_span_overlap_ns": 20}
         path = self.root / "concurrent-verification.json"
         cohort.write(path, proof)
@@ -328,7 +385,8 @@ class NativeRoundTests(unittest.TestCase):
                 rows[0][key]["recording_sha256"] = "a" * 64
             self.assertNotIn("concurrent", snapshot())
             proof.update(ok=False, reason="missing_readiness_signal")
-            agents[0].update(recording_sha256="a" * 64, post_tool_wakes=0)
+            selected[-1]["recording_sha256"] = "a" * 64
+            agents[1]["post_tool_wakes"] = 0
             cohort.write(path, proof)
             self.assertEqual(snapshot()["concurrent"], proof)
 

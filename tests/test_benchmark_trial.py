@@ -34,6 +34,25 @@ class BenchmarkTrialTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             grade_summary({"status": "accepted", "patch_bytes": 0, "patch_sha256": "0" * 64})
 
+    def test_unresolved_official_timeout_exposes_no_target_results(self):
+        report = {"status": "unresolved", "grade_reason": "official_test_timeout", "timeout_seconds": 600,
+                  "official_run_id": "pilot-" + "a" * 32, "patch_bytes": 108, "patch_sha256": "d" * 64,
+                  "note": "private output"}
+        self.assertEqual(grade_summary(report, expected_timeout=600),
+                         {"ok": False, "status": "unresolved", "grade_reason": "official_test_timeout",
+                          "timeout_seconds": 600, "patch_bytes": 108, "patch_sha256": "d" * 64})
+        with self.assertRaises(ValueError):
+            grade_summary(report, expected_timeout=300)
+        for change in ({"timeout_seconds": False}, {"timeout_seconds": 0}, {"timeout_seconds": 1201},
+                       {"timeout_seconds": "600"}, {"grade_reason": None}, {"grade_reason": "private"},
+                       {"status": "accepted"}, {"status": "grader_error"}, {"tests": {}}, {"patch_bytes": 0},
+                       {"official_run_id": "private"}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                grade_summary(dict(report, **change))
+        for key in ("grade_reason", "timeout_seconds"):
+            with self.subTest(missing=key), self.assertRaises(ValueError):
+                grade_summary({k: v for k, v in report.items() if k != key})
+
     def test_failed_client_retains_measured_settings_and_screened_workflow_counts(self):
         counts = dict.fromkeys(WORKFLOW_COUNTS, 0)
         result = dict(CONFIG, ok=False, timed_out=False, codex_sha256="a" * 64, workflow_profile=FOREGROUND_PROFILE,

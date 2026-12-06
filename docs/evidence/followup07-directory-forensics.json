@@ -1,0 +1,168 @@
+{
+  "kind": "sealed_directory_minute_exclusion_forensics",
+  "hosted_requests": 0,
+  "investigated": 9,
+  "exact_model_results": 9,
+  "exact_native_pairs": 7,
+  "changed_display_fields": 24,
+  "method": "Bounded substitution of independently observed trial minutes into original GNU long-format directory rows. Each result was checked against the sealed failed replay. Native hashes were checked separately for complete stdout.",
+  "cases": [
+    {
+      "instance": "astropy__astropy-12907",
+      "status": "matched",
+      "directory_rows": 2,
+      "candidate_minutes": 5,
+      "attempts": 1,
+      "changed_cells": 2,
+      "roles": {
+        "current_directory": 1,
+        "parent_directory": 1
+      },
+      "model_digest_verified": true,
+      "native_record_verified": false,
+      "native_replay_verified": false,
+      "clip": {
+        "original_tokens": 3711,
+        "line_count": 472,
+        "head_bytes": 5000,
+        "tail_bytes": 5000,
+        "omitted": 4841,
+        "unit": "chars",
+        "max_output_tokens": null
+      }
+    },
+    {
+      "instance": "astropy__astropy-14995",
+      "status": "matched",
+      "directory_rows": 5,
+      "candidate_minutes": 6,
+      "attempts": 1,
+      "changed_cells": 5,
+      "roles": {
+        "current_directory": 2,
+        "parent_directory": 2,
+        "other_directory": 1
+      },
+      "model_digest_verified": true,
+      "native_record_verified": true,
+      "native_replay_verified": true
+    },
+    {
+      "instance": "astropy__astropy-6938",
+      "status": "matched",
+      "directory_rows": 2,
+      "candidate_minutes": 5,
+      "attempts": 1,
+      "changed_cells": 2,
+      "roles": {
+        "current_directory": 1,
+        "parent_directory": 1
+      },
+      "model_digest_verified": true,
+      "native_record_verified": true,
+      "native_replay_verified": true
+    },
+    {
+      "instance": "matplotlib__matplotlib-25433",
+      "status": "matched",
+      "directory_rows": 2,
+      "candidate_minutes": 5,
+      "attempts": 1,
+      "changed_cells": 2,
+      "roles": {
+        "current_directory": 1,
+        "parent_directory": 1
+      },
+      "model_digest_verified": true,
+      "native_record_verified": false,
+      "native_replay_verified": false,
+      "clip": {
+        "original_tokens": 3691,
+        "line_count": 411,
+        "head_bytes": 5000,
+        "tail_bytes": 5000,
+        "omitted": 4764,
+        "unit": "chars",
+        "max_output_tokens": null
+      }
+    },
+    {
+      "instance": "pytest-dev__pytest-11148",
+      "status": "matched",
+      "directory_rows": 2,
+      "candidate_minutes": 5,
+      "attempts": 1,
+      "changed_cells": 2,
+      "roles": {
+        "current_directory": 1,
+        "parent_directory": 1
+      },
+      "model_digest_verified": true,
+      "native_record_verified": true,
+      "native_replay_verified": true
+    },
+    {
+      "instance": "pytest-dev__pytest-9359",
+      "status": "matched",
+      "directory_rows": 3,
+      "candidate_minutes": 5,
+      "attempts": 1,
+      "changed_cells": 3,
+      "roles": {
+        "current_directory": 1,
+        "parent_directory": 1,
+        "other_directory": 1
+      },
+      "model_digest_verified": true,
+      "native_record_verified": true,
+      "native_replay_verified": true
+    },
+    {
+      "instance": "scikit-learn__scikit-learn-10297",
+      "status": "matched",
+      "directory_rows": 2,
+      "candidate_minutes": 5,
+      "attempts": 1,
+      "changed_cells": 2,
+      "roles": {
+        "current_directory": 1,
+        "parent_directory": 1
+      },
+      "model_digest_verified": true,
+      "native_record_verified": true,
+      "native_replay_verified": true
+    },
+    {
+      "instance": "scikit-learn__scikit-learn-13241",
+      "status": "matched",
+      "directory_rows": 6,
+      "candidate_minutes": 6,
+      "attempts": 7,
+      "changed_cells": 3,
+      "roles": {
+        "current_directory": 1,
+        "parent_directory": 1,
+        "other_directory": 1
+      },
+      "model_digest_verified": true,
+      "native_record_verified": true,
+      "native_replay_verified": true
+    },
+    {
+      "instance": "sympy__sympy-17655",
+      "status": "matched",
+      "directory_rows": 3,
+      "candidate_minutes": 5,
+      "attempts": 1,
+      "changed_cells": 3,
+      "roles": {
+        "current_directory": 1,
+        "parent_directory": 1,
+        "other_directory": 1
+      },
+      "model_digest_verified": true,
+      "native_record_verified": true,
+      "native_replay_verified": true
+    }
+  ]
+}

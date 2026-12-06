@@ -1,5 +1,8 @@
+import json
+import os
 import re
 import sys
+import tempfile
 import unittest
 from decimal import Decimal
 from pathlib import Path
@@ -7,6 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from benchmark_protocol import (CURRENT_PROFILE, LEGACY_PROFILE, NATIVE_PROFILE, STABLE_HOME_PROFILE,
                                 STABLE_NATIVE_HOME_LAYOUT, previous_profile_attempts, report_scopes, workflow_profile)
+import benchmark_reserve as reserve
 from report_benchmark_workloads import render_results, render_snapshot
 
 
@@ -32,7 +36,87 @@ def profile_snapshot():
             "previous_profile_attempts": previous_profile_attempts(legacy_rows)}
 
 
+def reserve_snapshot(inventory):
+    rows = []
+    cpu_by_position = {1: 250, 31: 500, 41: 750}
+    for candidate in inventory["candidates"]:
+        row = {"instance_id": candidate["instance_id"], "screening": "rejected", "replay": "pending",
+               "workflow_profile": NATIVE_PROFILE, "native_home_layout": STABLE_NATIVE_HOME_LAYOUT,
+               "stage": "done", "client_cpu": 0, "relay_cpu": 2}
+        if candidate["position"] in cpu_by_position:
+            row.update(screening="accepted", replay="passed", wall_ns=1000,
+                       tool_cpu_ns=cpu_by_position[candidate["position"]], llm_to_tool=1, tool_to_llm=1)
+        rows.append(row)
+    return {**report_scopes(STABLE_HOME_PROFILE), "previous_profile_attempts": [], "candidates": rows, "budget": None}
+
+
 class BenchmarkWorkloadReportTests(unittest.TestCase):
+    def test_frozen_group_medians_and_ranges_use_only_the_selected_recordings(self):
+        rows = [{**accepted(), "instance_id": f"demo__pkg-{i}", "tool_cpu_ns": i * 600_000_000,
+                 "llm_to_tool": 14 - i, "tool_to_llm": 14 - i} for i in range(1, 13)]
+        # This unselected recording is above the cohort median C. Its F belongs to neither group.
+        rows[6].update(llm_to_tool=1000, tool_to_llm=1000)
+        inventory = {"candidates": [{"position": i, "instance_id": row["instance_id"]}
+                                    for i, row in enumerate(rows, 1)]}
+        header = ("| Category | Selected | Median C (% of agent wall time) | C range (%) | "
+                  "Median F (transitions/min) | F range (transitions/min) |")
+        report = render_results(inventory, rows)
+        self.assertIn(header, report)
+        self.assertIn("| Tool-intensive | 5 | 10.000 | 8.000 – 12.000 | 8.000 | 4.000 – 12.000 |", report)
+        self.assertIn("| Transition-intensive | 5 | 3.000 | 1.000 – 5.000 | 22.000 | 18.000 – 26.000 |", report)
+        rows[-1]["replay"] = "pending"
+        report = render_results(inventory, rows)
+        self.assertIn("Pool status is **provisional**", report)
+        self.assertNotIn(header, report)
+
+    def expanded_snapshot(self, *batches):
+        evidence = Path(__file__).resolve().parents[1] / "docs/evidence"
+        reports = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        inventory = reserve.draw(evidence, 30)
+        admissions = []
+        for through in batches:
+            inventory = reserve.admit(evidence, reports, STABLE_HOME_PROFILE, through, reserve_snapshot(inventory),
+                                      check_ready=lambda rows: None, group=os.getgid(), lanes=[(0, 2)])
+            admissions.append(json.loads((reports / f"reserve-{through}/admission.json").read_bytes()))
+        return inventory, {**reserve_snapshot(inventory), "reserve_admissions": admissions}
+
+    def test_reserve_admissions_preserve_draw_order_and_distinguish_each_prior_cohort(self):
+        for batches in ((40,), (40, 50), (50,)):
+            with self.subTest(batches=batches):
+                inventory, snapshot = self.expanded_snapshot(*batches)
+                report = render_snapshot(inventory, snapshot)
+                self.assertIn("| Prior draw | Expanded draw | Prior median C | Prior tool-intensive shortfall | "
+                              "Prior transition-intensive shortfall |", report)
+                self.assertIn(f"| 30 | {batches[0]} | 0.250000 | 4 | 5 |", report)
+                if batches == (40, 50):
+                    self.assertIn("| 40 | 50 | 0.375000 | 3 | 5 |", report)
+                if batches[-1] == 50:
+                    self.assertIn("with median 0.500000", report)
+                observed = re.findall(r"^\| (\d+) \| `([^`]+)` \|", report, re.MULTILINE)
+                self.assertEqual(observed, [(str(r["position"]), r["instance_id"]) for r in inventory["candidates"]])
+
+    def test_extended_draw_requires_matching_prior_and_active_admission_digests(self):
+        original, snapshot = self.expanded_snapshot()
+        del snapshot["reserve_admissions"]
+        self.assertIn("Of 30 sampled instances", render_snapshot(original, snapshot))
+        for through in (40, 50):
+            inventory, snapshot = self.expanded_snapshot(through)
+            for corrupt in (None, "prior_inventory_sha256", "inventory_sha256"):
+                with self.subTest(through=through, corrupt=corrupt), self.assertRaises(ValueError):
+                    changed = snapshot.copy()
+                    if corrupt is None:
+                        del changed["reserve_admissions"]
+                    else:
+                        receipt, = changed["reserve_admissions"]
+                        changed["reserve_admissions"] = [{**receipt, corrupt: "f" * 64}]
+                    render_snapshot(inventory, changed)
+            # A consistently reordered snapshot and inventory still differ from the fixed draw.
+            rows = inventory["candidates"].copy()
+            rows[-2], rows[-1] = dict(rows[-1], position=through - 1), dict(rows[-2], position=through)
+            altered = {**inventory, "candidates": rows}
+            with self.subTest(through=through, corrupt="draw_order"), self.assertRaises(ValueError):
+                render_snapshot(altered, {**reserve_snapshot(altered), "reserve_admissions": snapshot["reserve_admissions"]})
+
     def test_stable_home_ranks_its_own_native_execution_and_retains_three_prior_profiles(self):
         history = profile_snapshot()["previous_profile_attempts"]
         old = {"instance_id": FIRST, "screening": "accepted", "replay": "passed", "stage": "done",
@@ -142,6 +226,14 @@ class BenchmarkWorkloadReportTests(unittest.TestCase):
         self.assertIn("frozen", report.lower())
         self.assertGreaterEqual(report.count(FIRST), 2)
 
+    def test_official_timeout_is_distinct_from_completed_unresolved_tests(self):
+        row = {"instance_id": FIRST, "screening": "rejected", "reason": "official_test_timeout",
+               "independent_grade": "unresolved", "grade_reason": "official_test_timeout", "grade_timeout_seconds": 600}
+        self.assertIn("unresolved (recording suite timed out at 600 s)", render_results(INVENTORY, [row]))
+        del row["grade_timeout_seconds"]
+        with self.assertRaises(ValueError):
+            render_results(INVENTORY, [row])
+
     def test_archived_offline_replay_retains_its_own_grade_without_duplicating_paid_usage(self):
         offline = {"instance_id": FIRST, "screening": "accepted", "replay": "failed",
                    "replay_reason": "independent_replay_rejected", "attempt_scope": "offline_replay",
@@ -180,7 +272,7 @@ class BenchmarkWorkloadReportTests(unittest.TestCase):
         self.assertNotIn("### Trial receipts", report)
         placeholders[0]["stage"] = "recording"
         report = render_snapshot(INVENTORY, snapshot)
-        self.assertIn("1 have a screening status receipt", report)
+        self.assertIn("1 has a screening status receipt", report)
         self.assertIn(f"| Current | `{FIRST}`", report)
         self.assertNotIn(f"| Current | `{SECOND}`", report)
 

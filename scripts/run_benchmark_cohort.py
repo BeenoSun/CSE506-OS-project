@@ -228,6 +228,8 @@ class PhaseRunner:
             raise TrialError("benchmark_state_identity_mismatch")
 
     def session(self, paths, mode, cpu, phase, *, on_supervisor=None, start_gate_fd=None, trial_name=None):
+        if mode == "record" and getattr(self.args, "revalidate_listings", False):
+            raise TrialError("offline_validation_may_not_record")
         name = trial_name or mode
         if not name.replace("-", "").isalnum() or mode not in {"record", "replay"}:
             raise TrialError("invalid_session_name")
@@ -243,6 +245,9 @@ class PhaseRunner:
         relay_settings = {"workflow_profile": self.profile} if self.profile == NATIVE_PROFILE else {}
         if mode == "record" and self.profile == NATIVE_PROFILE and getattr(self.args, "retain_tool_results", False):
             relay_settings["retain_tool_results"] = True
+        if (mode == "replay" and getattr(self, "protocol", self.profile) == STABLE_HOME_PROFILE
+                and (paths.tape.parent / "tool-results.json").is_file()):
+            relay_settings["compare_retained_directories"] = True
         if mode == "replay" and getattr(self, "protocol", self.profile) == STABLE_HOME_PROFILE and paths.instance == PILOTS[0]:
             for file_name in ("listing-proof-2.json", "listing-proof.json"):
                 proof = paths.task / file_name
@@ -369,6 +374,16 @@ def check_response_models(rows):
     models = {model for row in rows for model in row.get("recorded_usage", {}).get("response_models", [])}
     if len(models) > 1:
         raise TrialError("provider_model_revision_changed")
+
+
+def note_grade_timeout(status, grade, *, replay=False):
+    if grade.get("grade_reason") == "official_test_timeout":
+        seconds = grade.get("timeout_seconds")
+        if grade.get("status") != "unresolved" or type(seconds) is not int or not 1 <= seconds <= 1200:
+            raise TrialError("invalid_grader_receipt")
+        prefix = "replay_grade_" if replay else "grade_"
+        status[prefix + "reason"] = "official_test_timeout"
+        status[prefix + "timeout_seconds"] = seconds
 
 
 def local_guard_evidence(paths, status):
@@ -521,6 +536,10 @@ def protocol_report(spool, inventory, profile):
     layout = protocol_layout(spool, profile)
     result = status_report(layout.root, inventory, ledger=layout.ledger)
     result.update(report_scopes(profile))
+    admissions = [layout.reports / f"reserve-{count}" / "admission.json"
+                  for count in (40, 50) if count <= len(inventory)]
+    if admissions:
+        result["reserve_admissions"] = [read(path) for path in admissions if path.is_file()]
     if profile != LEGACY_PROFILE:
         result["previous_profile_attempts"] = []
         for earlier in previous_profiles(profile):
@@ -626,6 +645,7 @@ def process_candidate(runner, row, lane, args):
             progress(runner, status)
         if status["stage"] == "unmeasured" and not args.record_only:
             grade = runner.grade(paths, "record")
+            note_grade_timeout(status, grade)
             status.update(stage="done", screening="rejected", independent_grade=grade["status"],
                           reason=status.pop("unmeasured_reason", status["reason"]))
             if "tests" in grade:
@@ -633,12 +653,13 @@ def process_candidate(runner, row, lane, args):
             progress(runner, status)
         if status["stage"] == "recorded" and not args.record_only:
             grade = runner.grade(paths, "record")
+            note_grade_timeout(status, grade)
             status.pop("reason", None)
             status["independent_grade"] = grade["status"]
             if "tests" in grade:
                 status["independent_tests"] = grade["tests"]
             if grade["status"] != "accepted":
-                status.update(screening="rejected", stage="done", reason=grade["status"])
+                status.update(screening="rejected", stage="done", reason=status.get("grade_reason", grade["status"]))
             else:
                 try:
                     verified = runner.verify(paths)
@@ -659,8 +680,9 @@ def process_candidate(runner, row, lane, args):
                 raise TrialError("native_replay_failed")
             status["stage"] = "replayed"
             progress(runner, status)
-        if status["stage"] == "replayed":
+        if status["stage"] == "replayed" and not getattr(args, "defer_replay_grade", False):
             grade = runner.grade(paths, "replay")
+            note_grade_timeout(status, grade, replay=True)
             status.pop("reason", None)
             if grade["status"] != "accepted":
                 raise TrialError("independent_replay_rejected")
@@ -732,6 +754,14 @@ def local_client_interrupted(paths, status):
 
 def native_round(runner, inventory, args):
     ordered = candidates_in_order(inventory, NATIVE_PROFILE)
+    if getattr(args, "revalidate_listings", False):
+        from benchmark_listing_revalidation import ListingRevalidationError, revalidate
+        try:
+            return revalidate(runner, ordered, args, read=read, write=write, archive_retry=archive_retry,
+                              process_candidate=process_candidate, finish_validation=finish_validation,
+                              validate_batch=validate_batch)
+        except ListingRevalidationError as error:
+            raise TrialError(str(error)) from error
     if args.retry:
         if args.record_only or args.retry not in {row["instance_id"] for row in ordered}:
             raise TrialError("unknown_native_offline_recovery")
@@ -779,6 +809,10 @@ def run(args):
     if args.phase == "status":
         profile = next((p for p in reversed(PROFILES) if protocol_layout(root, p).jobs.is_dir()
                         and (p != STABLE_HOME_PROFILE or stable_receipt.is_file())), LEGACY_PROFILE)
+        reports = protocol_layout(root, profile).reports
+        if any((reports / f"reserve-{n}").exists() for n in (40, 50)):
+            from benchmark_reserve import active_draw
+            inventory = active_draw(EVIDENCE, reports, profile)["candidates"]
         print(json.dumps(protocol_report(root, inventory, profile), sort_keys=True))
         return 0
     with (root / "batch.lock").open("a") as lock:
@@ -809,6 +843,19 @@ def run(args):
                 raise TrialError(str(error)) from None
             except (ValueError, OSError, KeyError) as error:
                 raise TrialError("native_recapture_evidence_unverified") from error
+        through = getattr(args, "reserve_through", None)
+        if args.phase == "native-round" and (through or any((runner.reports / f"reserve-{n}").exists()
+                                                              for n in (40, 50))):
+            from benchmark_reserve import ReserveError, coordinator_inventory
+            try:
+                inventory = coordinator_inventory(runner, EVIDENCE, through,
+                    lambda rows: protocol_report(root, rows, runner.protocol), cpu_lanes())
+            except ReserveError as error:
+                raise TrialError(str(error)) from None
+            except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
+                raise TrialError("reserve_admission_unverified") from error
+            args.inventory = inventory
+            args.commits = {row["instance_id"]: row["base_commit"] for row in inventory}
         runner.publish()
         if args.phase == "native-round":
             return native_round(runner, inventory, args)
@@ -849,6 +896,36 @@ def finish_recorded_screening(runner, inventory, args):
                 process_candidate(runner, candidate, (row["client_cpu"], row["relay_cpu"]), offline)
 
 
+def validate_batch(runner, rows, args):
+    """Replay on the recordings' original disjoint lanes, then grade after each native wave."""
+    if not rows:
+        return True
+    lanes = cpu_lanes()
+    workers = min(len(lanes), args.workers)
+    fixed = {}
+    for row in rows:
+        saved = read(runner.jobs / row["instance_id"] / "status.json")
+        lane = saved.get("client_cpu"), saved.get("relay_cpu")
+        if (saved.get("screening") != "accepted" or saved.get("stage") not in {"graded", "replayed", "done"}
+                or lane not in lanes):
+            raise TrialError("offline_validation_requires_accepted_recording")
+        fixed[row["instance_id"]] = lane
+    offline = argparse.Namespace(**vars(args))
+    offline.phase, offline.offline_retry, offline.record_only = "validate", True, False
+    native = argparse.Namespace(**vars(offline))
+    native.defer_replay_grade = True
+    for batch in candidate_batches(rows, workers, fixed):
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            runs = [pool.submit(process_candidate, runner, row, fixed[row["instance_id"]], native) for row in batch]
+            completed = all([run.result() for run in runs])
+            grades = [pool.submit(process_candidate, runner, row, fixed[row["instance_id"]], offline)
+                      for row in batch if read(runner.jobs / row["instance_id"] / "status.json")["stage"] == "replayed"]
+            graded = all([grade.result() for grade in grades])
+        if not completed or not graded:
+            return False
+    return True
+
+
 def phase_locked(args, inventory, runner):
     root = runner.root
     lanes = cpu_lanes()
@@ -887,10 +964,17 @@ def phase_locked(args, inventory, runner):
         if any(r["screening"] == "pending" for r in manifest):
             raise TrialError("screening_incomplete")
         if args.phase == "concurrent":
-            from benchmark_concurrent_replay import demonstrate
+            from benchmark_concurrent_replay import (demonstrate, matches_frozen_pool, replace_concurrent_proof,
+                                                     selected_recordings)
+            candidates = status_report(root, inventory)["candidates"]
+            bindings = selected_recordings(ranking, candidates)
             write(root / "selection.json", ranking)
             proof = demonstrate(runner, ranking)
-            write(root / "concurrent-verification.json", proof)
+            proof["selected_recordings"] = bindings
+            if not matches_frozen_pool(proof, ranking, candidates):
+                raise TrialError("concurrent_recordings_differ_from_frozen_pool")
+            replace_concurrent_proof(root / "concurrent-verification.json", proof, write)
+            runner.publish()
             print(json.dumps(proof, sort_keys=True))
             return 0 if proof.get("ok") is True else 1
         eligible = {k for k, s in status.items() if s["screening"] == "accepted" and s["replay"] == "pending"}
@@ -906,6 +990,8 @@ def phase_locked(args, inventory, runner):
     rows = rows[:args.count]
     if args.prepare_state is not None and len(rows) != 1:
         raise TrialError("prepared_single_state_requires_one_candidate")
+    if args.phase == "validate" and getattr(args, "profile", None) == NATIVE_PROFILE:
+        return 0 if validate_batch(runner, rows, args) else 1
     workers = min(len(lanes), args.workers) if args.phase == "screening" else 1
     fixed_lanes = {}
     if getattr(args, "profile", None) == NATIVE_PROFILE:
@@ -1043,7 +1129,7 @@ def remediate(legacy, inventory, args):
     return complete_round(runner, order, revised)
 
 
-def complete_round(runner, inventory, args):
+def finish_validation(runner, inventory, args):
     from benchmark_concurrent_replay import matches_frozen_pool
     from select_benchmark_trajectories import rank_candidates
     if args.retry or args.prepare_state:
@@ -1053,9 +1139,6 @@ def complete_round(runner, inventory, args):
         stage.phase, stage.count = name, len(inventory)
         return phase_locked(stage, inventory, runner)
 
-    for phase in ("feasibility", "screening"):
-        if execute(phase):
-            return 1
     for _ in range(len(inventory) + 1):
         candidates = status_report(runner.root, inventory)["candidates"]
         ranking = rank_candidates(candidates)
@@ -1080,6 +1163,17 @@ def complete_round(runner, inventory, args):
     raise TrialError("validation_did_not_converge")
 
 
+def complete_round(runner, inventory, args):
+    if args.retry or args.prepare_state:
+        raise TrialError("round_requires_default_prepared_inventory")
+    for name in ("feasibility", "screening"):
+        phase = argparse.Namespace(**vars(args))
+        phase.phase, phase.count = name, len(inventory)
+        if phase_locked(phase, inventory, runner):
+            return 1
+    return finish_validation(runner, inventory, args)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--phase", choices=("native-round", "round", "remediate", "diagnose-replay", "feasibility", "screening",
@@ -1087,6 +1181,8 @@ def main(argv=None):
     parser.add_argument("--retry", metavar="INSTANCE", help="preserve and retry this repaired failed local session")
     parser.add_argument("--recapture", choices=("matplotlib__matplotlib-23987",),
                         help="authorize one new native recording after proving unrecoverable helper-path drift")
+    parser.add_argument("--reserve-through", type=int, choices=(40, 50),
+                        help="admit a fixed prepared prefix after a completed native cohort has a shortfall")
     parser.add_argument("--count", type=int, default=1)
     parser.add_argument("--workers", type=int, default=3)
     parser.add_argument("--timeout", type=int, default=1200)
@@ -1099,9 +1195,17 @@ def main(argv=None):
     parser.add_argument("--record-only", action="store_true")
     parser.add_argument("--retain-tool-results", action="store_true",
                         help="save a bounded private tool-result sidecar for new native-round recordings")
+    parser.add_argument("--revalidate-listings", action="store_true",
+                        help="retry eligible directory-listing divergences from sealed recordings without new acquisition")
     parser.add_argument("--wait-for-batch", action="store_true",
                         help="let a full round wait up to one task timeout plus 90s for an active pilot")
     args = parser.parse_args(argv)
+    if args.revalidate_listings and (args.phase != "native-round" or args.retry or args.recapture
+            or args.prepare_state or args.record_only or args.reserve_through):
+        parser.error("offline listing revalidation requires a native round with the existing cohort and recordings")
+    if args.reserve_through and (args.phase != "native-round" or args.retry or args.recapture
+                                 or args.record_only or args.prepare_state):
+        parser.error("reserve admission requires a full native round without a named retry or recording")
     if args.retain_tool_results and args.phase != "native-round":
         parser.error("tool-result retention requires --phase native-round")
     if (os.geteuid() or not 1 <= args.workers <= 3 or not 1 <= args.count <= 50 or

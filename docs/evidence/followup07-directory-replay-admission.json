@@ -1,0 +1,75 @@
+{
+  "kind": "retained_directory_replay_preflight",
+  "following_equal_clipped_verification": {
+    "candidates": [
+      {
+        "category": "unsupported_listing",
+        "instance_id": "astropy__astropy-12907"
+      },
+      {
+        "category": "unsupported_listing",
+        "instance_id": "matplotlib__matplotlib-25433"
+      },
+      {
+        "capability": "single_directory_exit_zero",
+        "category": "eligible",
+        "instance_id": "pytest-dev__pytest-11148"
+      },
+      {
+        "category": "unsupported_listing",
+        "instance_id": "scikit-learn__scikit-learn-10297"
+      },
+      {
+        "category": "unsupported_listing",
+        "instance_id": "scikit-learn__scikit-learn-13241"
+      },
+      {
+        "category": "unsupported_listing",
+        "instance_id": "sphinx-doc__sphinx-11445"
+      }
+    ],
+    "eligible": 1,
+    "failed_recordings": 6
+  },
+  "matcher_version": 2,
+  "hosted_requests": 0,
+  "candidates": [
+    {
+      "category": "unsupported_listing",
+      "instance_id": "astropy__astropy-12907"
+    },
+    {
+      "category": "unsupported_listing",
+      "instance_id": "matplotlib__matplotlib-25433"
+    },
+    {
+      "category": "native_action_unverified",
+      "instance_id": "pytest-dev__pytest-11148"
+    },
+    {
+      "capability": "single_directory_exit_zero",
+      "category": "eligible",
+      "instance_id": "pytest-dev__pytest-9359"
+    },
+    {
+      "capability": "single_directory_exit_zero",
+      "category": "eligible",
+      "instance_id": "scikit-learn__scikit-learn-10297"
+    },
+    {
+      "category": "unsupported_listing",
+      "instance_id": "scikit-learn__scikit-learn-13241"
+    },
+    {
+      "category": "unsupported_listing",
+      "instance_id": "sphinx-doc__sphinx-11445"
+    },
+    {
+      "capability": "multiple_listings",
+      "category": "eligible",
+      "instance_id": "sympy__sympy-17655"
+    }
+  ],
+  "eligible": 3,
+  "failed_recordings": 8
+}

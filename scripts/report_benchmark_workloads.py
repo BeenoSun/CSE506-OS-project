@@ -7,16 +7,20 @@ from fractions import Fraction
 import json
 from pathlib import Path
 import re
+from statistics import median
 
+from benchmark_concurrent_replay import matches_frozen_pool
 from benchmark_protocol import (NATIVE_PROFILE, PROFILES, STABLE_HOME_PROFILE, STABLE_NATIVE_HOME_LAYOUT,
                                 previous_profiles, report_scopes, workflow_profile)
 from benchmark_recording_inventory import recording_inventory_lines
-from select_benchmark_trajectories import REPLAY, SCREENING, rank_candidates
+from benchmark_reserve import HASHES, INITIAL, RESERVE, digest, draw, encoded
+from select_benchmark_trajectories import REPLAY, SCREENING, TARGET, rank_candidates
 
 
 DOCS = Path(__file__).resolve().parents[1] / "docs"
 BEGIN = "<!-- BEGIN measured benchmark results -->"
 END = "<!-- END measured benchmark results -->"
+CATEGORIES = (("tool_intensive", "Tool-intensive"), ("transition_intensive", "Transition-intensive"))
 
 
 def number(measure, digits=3):
@@ -120,6 +124,13 @@ def trial_table(ids, batches):
             grade = receipt.get("independent_replay_grade" if offline else "independent_grade")
             if grade not in ("accepted", "unresolved", "empty_patch"):
                 grade = "accepted" if row["screening"] == "accepted" and not offline else "—"
+            for prefix in ("", "replay_"):
+                if receipt.get(prefix + "grade_reason") == "official_test_timeout":
+                    limit = receipt.get(prefix + "grade_timeout_seconds")
+                    if type(limit) is not int or limit < 1:
+                        raise ValueError("missing official grader timeout")
+                    subject = "replay suite" if prefix else "recording suite"
+                    grade += f" ({subject} timed out at {limit} s)"
             lines.append(f"| {attempt_label} | `{instance}` | {result_label(row, 'screening')} | {replay} | {wall} | "
                          f"{counts} | {counter(receipt, 'tool_calls')} | {grade} |")
     return lines
@@ -178,6 +189,40 @@ def earlier_profiles(ids, attempts, active_profile):
             for (index, n), batch in sorted(grouped.items())]
 
 
+def reserve_lines(inventory, snapshot):
+    admissions = snapshot.get("reserve_admissions", [])
+    size = len(inventory["candidates"])
+    if not admissions and size <= 30:
+        return []
+    evidence = DOCS / "evidence"
+    if size not in (40, 50) or not admissions or inventory != draw(evidence, size):
+        raise ValueError("reserve draw or admission missing")
+    lines = ["### Reserve admission", "",
+             "| Prior draw | Expanded draw | Prior median C | Prior tool-intensive shortfall | Prior transition-intensive shortfall |",
+             "| ---: | ---: | ---: | ---: | ---: |"]
+    prior = 30
+    for receipt in admissions:
+        through = receipt["through_count"]
+        shortfall = receipt["prior_shortfall"]
+        values = [shortfall[k] for k in ("tool_intensive", "transition_intensive")]
+        median = receipt["prior_median_C"]
+        if (type(through) is not int or not prior < through <= size or through not in (40, 50)
+                or receipt["from_count"] != prior or receipt["schema"] != 1
+                or receipt["protocol_profile"] != snapshot.get("protocol_profile")
+                or receipt["workflow_profile"] != NATIVE_PROFILE
+                or receipt["initial_inventory_sha256"] != HASHES[INITIAL] or receipt["reserve_draw_sha256"] != HASHES[RESERVE]
+                or receipt["prior_inventory_sha256"] != digest(encoded(draw(evidence, prior)))
+                or receipt["inventory_sha256"] != digest(encoded(draw(evidence, through)))
+                or any(type(v) is not int or not 0 <= v <= TARGET for v in values) or not any(values)
+                or not isinstance(median, str) or Fraction(median) < 0):
+            raise ValueError("inconsistent reserve admission receipt")
+        lines.append(f"| {prior} | {through} | {number(median, 6)} | {values[0]} | {values[1]} |")
+        prior = through
+    if prior != size:
+        raise ValueError("admissions do not reach the active draw")
+    return lines + [""]
+
+
 def render_snapshot(inventory, snapshot):
     """Read the exact screened aggregate emitted by PhaseRunner.publish."""
     candidates = snapshot["candidates"]
@@ -211,8 +256,9 @@ def render_snapshot(inventory, snapshot):
             additional_batches = earlier_profiles(ids, snapshot["previous_profile_attempts"], profile)
     elif "previous_profile_attempts" in snapshot:
         raise ValueError("missing current protocol identity")
-    return render_results(inventory, active, budget=snapshot.get("budget"), previous=prior,
-                          concurrent=snapshot.get("concurrent"), profile=profile, historical=additional_batches)
+    results = render_results(inventory, active, budget=snapshot.get("budget"), previous=prior,
+                             concurrent=snapshot.get("concurrent"), profile=profile, historical=additional_batches)
+    return "\n".join([*reserve_lines(inventory, snapshot), results])
 
 
 def concurrent_lines(concurrent, ranking, profile):
@@ -265,11 +311,16 @@ def concurrent_lines(concurrent, ranking, profile):
 def render_results(inventory, statuses, *, budget=None, previous=(), concurrent=None, profile=None, historical=()):
     wire = workflow_profile(profile) if profile is not None else None
     ids, current, ranking = ranked_rows(inventory, statuses)
+    if concurrent is not None and "selected_recordings" in concurrent and not matches_frozen_pool(
+            concurrent, ranking, statuses):
+        raise ValueError("concurrent proof belongs to a different frozen pool")
     rows = {row["instance_id"]: row for row in ranking["candidates"]}
     counts = Counter(row["screening"] for row in rows.values())
     replay = Counter(row["replay"] for row in rows.values() if row["screening"] == "accepted")
+    receipt_count = len(current)
+    verb = "has" if receipt_count == 1 else "have"
     lines = [
-        f"Of {len(ids)} sampled instances, {len(current)} have a screening status receipt. "
+        f"Of {len(ids)} sampled instances, {receipt_count} {verb} a screening status receipt. "
         f"Screening outcomes are {counts_text(counts, ('accepted', 'rejected', 'failed', 'skipped', 'pending'))}.",
         "",
         "| Draw | SWE-bench Lite instance | Screening | Replay | C | F |",
@@ -306,9 +357,22 @@ def render_results(inventory, statuses, *, budget=None, previous=(), concurrent=
         else:
             lines.append(f"{metric} has no eligible observations.")
     lines += ["", "| Category | Ranked trajectories | Shortfall against five |", "| --- | --- | ---: |"]
-    for category, label in (("tool_intensive", "Tool-intensive"), ("transition_intensive", "Transition-intensive")):
+    for category, label in CATEGORIES:
         selected = ", ".join(f"`{item}`" for item in ranking[category]) or "—"
         lines.append(f"| {label} | {selected} | {ranking['shortfall'][category]} |")
+    if ranking["status"] == "frozen":
+        lines += ["", "| Category | Selected | Median C (% of agent wall time) | C range (%) | "
+                  "Median F (transitions/min) | F range (transitions/min) |", "| --- | ---: | ---: | ---: | ---: | ---: |"]
+        for category, label in CATEGORIES:
+            instances = ranking[category]
+            cells = [label, str(len(instances))]
+            for metric, scale in (("C", 100), ("F", 1)):
+                values = [Fraction(rows[item][metric]) * scale for item in instances]
+                if values:
+                    cells.extend([number(median(values)), f"{number(min(values))} – {number(max(values))}"])
+                else:
+                    cells.extend(["—", "—"])
+            lines.append("| " + " | ".join(cells) + " |")
     lines.append("")
     lines.extend(concurrent_lines(concurrent, ranking, wire))
     if wire == NATIVE_PROFILE:
@@ -330,14 +394,18 @@ def render_results(inventory, statuses, *, budget=None, previous=(), concurrent=
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("snapshot", type=Path, help="screened aggregate JSON from the cohort status command")
-    parser.add_argument("--inventory", type=Path, default=DOCS / "evidence/followup07-candidates.json")
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("snapshot", nargs="?", type=Path, help="screened cohort status JSON")
+    source.add_argument("--snapshot", dest="snapshot_file", type=Path, help="screened cohort status JSON")
+    parser.add_argument("--inventory", type=Path, help="candidate manifest (defaults to the committed active draw)")
     parser.add_argument("--update", type=Path, help="replace only the marked results section in an existing report")
     args = parser.parse_args()
     def read(path):
         return json.loads(path.read_text(encoding="utf-8"))
     try:
-        rendered = render_snapshot(read(args.inventory), read(args.snapshot))
+        snapshot = read(args.snapshot_file or args.snapshot)
+        inventory = read(args.inventory) if args.inventory else draw(DOCS / "evidence", len(snapshot["candidates"]))
+        rendered = render_snapshot(inventory, snapshot)
         if args.update:
             original = args.update.read_text(encoding="utf-8")
             if original.count(BEGIN) != 1 or original.count(END) != 1:

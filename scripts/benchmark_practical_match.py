@@ -5,6 +5,7 @@ from pathlib import Path
 from benchmark_context import canonical_environment, environment_components
 from benchmark_result_match import canonical_tool_output, tool_result_evidence
 from replay_tape import HEX_DIGEST, TapeError, request_signature
+from restricted_hook import digest
 
 
 ENVIRONMENT_FIELDS = frozenset(("cwd", "shell", "date", "timezone", "workspace_roots", "permissions", "other"))
@@ -14,6 +15,7 @@ COMPONENT_LABELS = frozenset({"environment." + field for field in ENVIRONMENT_FI
                              | {"environment.count", "tool_results"})
 CALLS = {"function_call", "custom_tool_call"}
 RESULTS = {"function_call_output": "function_call", "custom_tool_call_output": "custom_tool_call"}
+DIRECTORY_MATCHER_VERSION = 2
 
 
 def _bootstrap_paths(item, workspace):
@@ -82,6 +84,48 @@ def practical_request(request, workspace):
     signature = request_signature({**request, "input": projected}, workspace, public_api=True)
     validate_components(components, signature)
     return signature, components
+
+
+def sealed_directory_request(request, workspace, entries, exchange_index):
+    """Project verified GNU listing clock cells for complete subsequent request comparisons."""
+    from benchmark_sealed_ls import compare_listing
+    from replay_tape import ITEM_METADATA
+
+    items = request.get("input")
+    if not isinstance(items, list):
+        return None
+    projected, calls, receipts = [], {}, []
+    for position, item in enumerate(items):
+        call_id = item.get("call_id")
+        if isinstance(call_id, str):
+            key = digest(call_id)
+            entry = entries.get(key)
+            if entry and entry.model_index < exchange_index and entry.exchange_index <= exchange_index:
+                if item.get("type") == "function_call" and all(
+                        item.get(k) == entry.call.get(k) for k in ("type", "name", "namespace", "call_id", "arguments")):
+                    calls[key] = entry
+                elif (key in calls and item.get("type") == "function_call_output" and
+                      set(item) <= {"type", "call_id", "id", "output", ITEM_METADATA}):
+                    result = compare_listing(entry.call, entry.output, item.get("output"), workspace)
+                    if result is not None:
+                        receipt = {"call_id_sha256": key, "input_index": position,
+                                   "item_shape": {k: v for k, v in item.items() if k != "output"},
+                                   "minute_spans": [list(span) for span in result.minute_spans],
+                                   "observed_minutes": list(result.observed_minutes),
+                                   "original_visible_sha256": result.original_stdout_sha256,
+                                   "current_visible_sha256": result.actual_stdout_sha256,
+                                   "model_visible_only": result.model_visible_only,
+                                   "changed_fields": result.changed_fields, "directory_role": result.directory_role}
+                        if not result.model_visible_only:
+                            receipt.update(original_raw_sha256=result.original_stdout_sha256,
+                                           current_raw_sha256=result.actual_stdout_sha256)
+                        receipts.append(receipt)
+                        item = {**item, "output": result.projected_output}
+        projected.append(item)
+    if not receipts:
+        return None
+    signature, components = practical_request({**request, "input": projected}, workspace)
+    return signature, components, receipts
 
 
 def _sha(value):

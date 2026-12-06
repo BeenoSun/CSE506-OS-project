@@ -14,7 +14,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from benchmark_relay import BenchmarkSession
 from benchmark_tape import read_tape
-from benchmark_tool_result_evidence import verify_sidecar
+from benchmark_tool_result_evidence import load_sealed_tool_results, recorded_tool_results, verify_sidecar
 from restricted_hook import digest
 from test_benchmark_relay import INSTANCE, REASONING, REQUEST, SNAPSHOT, post, rows
 from test_replay_api_transport import Response, frame, terminal
@@ -53,13 +53,20 @@ class ToolResultHTTPTests(unittest.TestCase):
             args.api_budget_ledger_fd = self.ledger_fd
         return BenchmarkSession(args, io.StringIO())
 
-    def run_record(self, *, retain=None):
+    def run_record(self, *, retain=None, journal=False):
         session = self.session("record", retain=retain)
+        if journal:
+            session.log("server_start", instance=INSTANCE, uid=os.geteuid(), source="openai_responses_api",
+                        workflow_profile="native-tools-v3")
         for request, expected in zip(self.requests, self.wire, strict=True):
             self.assertEqual(post(session, request), (200, expected))
             self.assertFalse(self.sidecar.exists())
         self.assertTrue(session.finish(), rows(session))
         self.assertEqual(self.provider.return_value.request.call_count, 2)
+        if journal:
+            journal_path = self.root / "journal.jsonl"
+            with os.fdopen(os.open(journal_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "w") as output:
+                output.write(session.journal.getvalue())
         summary = rows(session)[-1]
         self.assertEqual(summary["outbound_post_attempts"], 2)
         return summary
@@ -87,6 +94,33 @@ class ToolResultHTTPTests(unittest.TestCase):
         for private in (self.command, self.call["call_id"], REQUEST["instructions"], "repair the example"):
             self.assertNotIn(private.encode(), payload)
         self.assertNotIn("sample source", json.dumps(summary))
+
+    def test_read_only_handoff_binds_original_result_to_entire_recording_journal(self):
+        self.run_record(retain=True, journal=True)
+        journal = self.root / "journal.jsonl"
+        result = recorded_tool_results(self.tape, INSTANCE, self.root)[digest(self.call["call_id"])]
+        self.assertEqual(result.output, self.result)
+        self.assertEqual((result.model_index, result.exchange_index), (0, 1))
+        turns = read_tape(self.tape, INSTANCE, workflow_profile="native-tools-v3")
+        stamp = sha256(self.tape.read_bytes()).hexdigest()
+        with self.sidecar.open("rb") as raw, journal.open("rb") as log:
+            raw.seek(2)
+            log.seek(7)
+            self.assertEqual(load_sealed_tool_results(stamp, turns, INSTANCE, self.root,
+                                                     results_fd=raw.fileno(), journal_fd=log.fileno()),
+                             {digest(self.call["call_id"]): result})
+            self.assertEqual((raw.tell(), log.tell()), (2, 7))
+        with self.sidecar.open("r+b") as raw, journal.open("rb") as log, self.assertRaises(ValueError):
+            load_sealed_tool_results(stamp, turns, INSTANCE, self.root, results_fd=raw.fileno(), journal_fd=log.fileno())
+        original = journal.read_text()
+        for position, key, value in ((0, "instance", "different"), (1, "request_components", {}),
+                                     (1, "request_sha256", "0" * 64), (-1, "requests", 1), (-1, "ok", False),
+                                     (-1, "tool_result_evidence", {"ok": True, "sidecar_sha256": "0" * 64})):
+            altered = [json.loads(line) for line in original.splitlines()]
+            altered[position][key] = value
+            journal.write_text("\n".join(json.dumps(row) for row in altered) + "\n")
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                recorded_tool_results(self.tape, INSTANCE, self.root)
 
     def test_default_record_and_replay_never_create_or_require_the_sidecar(self):
         self.assertNotIn("tool_result_evidence", self.run_record())

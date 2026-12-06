@@ -206,7 +206,7 @@ def wait_for_start(fd):
         os.close(fd)
 
 
-def grade_summary(report):
+def grade_summary(report, *, expected_timeout=None):
     status = report["status"]
     if status not in GRADE_STATUSES:
         raise ValueError("invalid_grader_status")
@@ -218,6 +218,18 @@ def grade_summary(report):
         summary.update(patch_sha256=digest, patch_bytes=report["patch_bytes"])
     if status == "accepted" and not summary.get("patch_bytes"):
         raise ValueError("missing_accepted_patch")
+    if "grade_reason" in report or "timeout_seconds" in report:
+        if status != "unresolved" or report.get("grade_reason") != "official_test_timeout":
+            raise ValueError("invalid_grade_reason")
+        limit = report.get("timeout_seconds")
+        if type(limit) is not int or not 1 <= limit <= 1200 or (expected_timeout is not None and limit != expected_timeout):
+            raise ValueError("invalid_grade_timeout")
+        run_id = report.get("official_run_id")
+        if ("tests" in report or not summary.get("patch_bytes") or not isinstance(run_id, str)
+                or not re.fullmatch(r"pilot-[0-9a-f]{32}", run_id)):
+            raise ValueError("invalid_official_timeout_receipt")
+        summary.update(grade_reason="official_test_timeout", timeout_seconds=limit)
+        return summary
     for name in ("FAIL_TO_PASS", "PASS_TO_PASS"):
         suite = report.get("tests", {}).get(name)
         if suite is not None:
@@ -245,7 +257,7 @@ def grader_stage(args):
         if stage == "grade":
             receipt = args.output / "result.json"
             if receipt.is_file():
-                summary = grade_summary(json.loads(receipt.read_text(encoding="utf-8")))
+                summary = grade_summary(json.loads(receipt.read_text(encoding="utf-8")), expected_timeout=args.timeout)
                 expected_status = {"accepted": 0, "unresolved": 1, "empty_patch": 1, "grader_error": 2}
                 if status != expected_status[summary["status"]]:
                     raise ValueError("inconsistent_grader_exit")

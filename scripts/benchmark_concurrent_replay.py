@@ -1,6 +1,7 @@
 """Start two selected offline sessions behind a passive kernel observer on EEVDF."""
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, contextmanager
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -12,6 +13,9 @@ import time
 
 from benchmark_concurrent_evidence import summarize_concurrent
 from benchmark_recording_inventory import receipt_identity
+
+
+ORIGINAL_PROOF = Path(__file__).resolve().parents[1] / "docs/evidence/followup07-initial-concurrent.json"
 
 
 def selected_pair(ranking):
@@ -26,25 +30,70 @@ def selected_pair(ranking):
     return selected
 
 
+def selected_recordings(ranking, candidates):
+    """Bind every category and rank to its independently verified recording."""
+    if ranking["status"] != "frozen":
+        raise ValueError("expected a frozen selection")
+    current = {row["instance_id"]: row for row in candidates}
+    result = {}
+    seen = set()
+    for category in ("tool_intensive", "transition_intensive"):
+        result[category] = []
+        for instance in ranking[category]:
+            row = current[instance]
+            stamp = receipt_identity(instance, row["record_verification"])
+            if (instance in seen or row["screening"] != "accepted" or row["replay"] != "passed" or
+                    stamp != receipt_identity(instance, row["replay_verification"])):
+                raise ValueError("selected recording lacks matching independent receipts")
+            seen.add(instance)
+            result[category].append({"instance_id": instance, "recording_sha256": stamp})
+    return result
+
+
 def matches_frozen_pool(proof, ranking, candidates):
-    """Check both measured agents against current independent recording and replay receipts."""
+    """Check the complete ordered selection and the two observed agent lifetimes' recordings."""
     if not isinstance(proof, dict) or not isinstance(proof.get("agents"), list):
         return False
     try:
         pair = selected_pair(ranking)
+        expected = selected_recordings(ranking, candidates)
+        if "selected_recordings" in proof:
+            if proof["selected_recordings"] != expected:
+                return False
+        else:
+            # The one pair-only receipt with a contemporaneous full-pool witness.
+            if len(candidates) != 30:
+                return False
+            original = json.loads(ORIGINAL_PROOF.read_bytes())
+            if proof != original["concurrent"] or original["selected_recordings"] != expected:
+                return False
         measured = {row["instance_id"]: row["recording_sha256"] for row in proof["agents"]}
         if len(proof["agents"]) != 2 or set(measured) != set(pair):
             return False
-        current = {row["instance_id"]: row for row in candidates}
-        for instance in pair:
-            row = current[instance]
-            if (row["screening"] != "accepted" or row["replay"] != "passed" or
-                    measured[instance] != receipt_identity(instance, row["record_verification"]) or
-                    measured[instance] != receipt_identity(instance, row["replay_verification"])):
-                return False
-    except (KeyError, TypeError, ValueError):
+        digests = {row["instance_id"]: row["recording_sha256"] for group in expected.values() for row in group}
+        return all(measured[name] == digests[name] for name in pair)
+    except (OSError, KeyError, TypeError, ValueError):
         return False
-    return True
+
+
+def replace_concurrent_proof(path, proof, write):
+    """Keep the previous exact receipt across retries and atomically replace the active one."""
+    directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        if path.is_file():
+            previous = path.read_bytes()
+            digest = hashlib.sha256(previous).hexdigest()
+            archive = path.with_name(f"concurrent-verification-prior-{digest}.json")
+            try:
+                os.link(path, archive)
+            except FileExistsError:
+                if archive.read_bytes() != previous:
+                    raise ValueError("concurrent receipt archive differs")
+            os.fsync(directory)
+        write(path, proof)
+        os.fsync(directory)
+    finally:
+        os.close(directory)
 
 
 def _scheduler_sequence():

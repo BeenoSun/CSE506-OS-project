@@ -166,6 +166,44 @@ class RelayProcessTests(unittest.TestCase):
         credentials.assert_not_called()
         start.assert_not_called()
 
+    def test_native_directory_comparison_brokers_only_two_read_only_original_files(self):
+        record, replay = self.private / "record-relay", self.private / "replay-relay"
+        for folder in (record, replay):
+            folder.mkdir(mode=0o700)
+            if self.uid != os.getuid():
+                os.chown(folder, self.uid, -1)
+        for name in ("tape.json", "tool-results.json", "journal.jsonl"):
+            path = record / name
+            path.write_bytes(name.encode())
+            path.chmod(0o600)
+            if self.uid != os.getuid():
+                os.chown(path, self.uid, -1)
+        seen = []
+        def spawn(command, **options):
+            seen.extend(options["pass_fds"])
+            self.assertEqual(len(seen), 2)
+            self.assertIn("--compare-retained-directories", command)
+            self.assertNotIn("--api-key-fd", command)
+            self.assertNotIn("--api-budget-ledger-fd", command)
+            for name, flag, fd in zip(("tool-results.json", "journal.jsonl"), ("--tool-results-fd", "--record-journal-fd"), seen):
+                self.assertEqual(command[command.index(flag) + 1], str(fd))
+                self.assertEqual(fcntl.fcntl(fd, fcntl.F_GETFL) & os.O_ACCMODE, os.O_RDONLY)
+                self.assertEqual(os.pread(fd, 32, 0), name.encode())
+            return Mock(pid=1)
+        with patch.object(relay, "relay_fds") as credentials, patch.object(relay.subprocess, "Popen", side_effect=spawn), \
+                patch.object(relay, "_ready"), patch.object(relay, "_stop"), relay.running_relay(
+                    "replay", relay.PILOTS[1], self.private / "workspace", replay, record / "tape.json",
+                    self.uid, self.cpu, 8, "screening", None, workflow_profile=relay.NATIVE_PROFILE,
+                    compare_retained_directories=True):
+            for fd in seen:
+                with self.assertRaises(OSError):
+                    os.fstat(fd)
+        credentials.assert_not_called()
+        for mode, profile in (("record", relay.NATIVE_PROFILE), ("replay", None)):
+            with self.assertRaisesRegex(relay.RelayProcessError, "invalid_replay_directory_evidence"), \
+                    self.run_mode(mode, workflow_profile=profile, compare_retained_directories=True):
+                self.fail("unexpected retained output handoff")
+
     def test_native_profile_adds_one_identical_cli_setting_in_record_and_replay(self):
         for mode in ("record", "replay"):
             with self.subTest(mode=mode):

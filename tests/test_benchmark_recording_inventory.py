@@ -114,6 +114,60 @@ class RecordingInventoryTests(unittest.TestCase):
                             for line in lines))
         self.assertIn(f"| `{INSTANCE}` | 1 | 2 | 7 | 1 | 1 |", lines)
 
+    def test_directory_scope_separates_full_and_model_visible_output_checks(self):
+        row = mixed_action_status()
+        replay = row["replay_verification"]
+        replay.update(matching_raw_output_digests=0, verified_listing_timestamp_actions=3,
+                      verified_listing_timestamp_fields=7, verified_listing_proc_link_actions=0,
+                      verified_listing_proc_link_fields=0)
+        header = ("| Instance | Directory actions with full outputs matched outside time fields | "
+                  "Directory actions checked on model-visible output only |")
+        self.assertNotIn(header, recording_inventory_lines([row]))
+        replay.update(verified_directory_full_output_actions=1, verified_directory_model_visible_only_actions=2)
+        lines = recording_inventory_lines([row])
+        self.assertIn(header, lines)
+        self.assertIn(f"| `{INSTANCE}` | 1 | 2 |", lines)
+        self.assertIn(f"| `{INSTANCE}` | 0 | 3 | 7 | 0 | 0 |", lines)
+
+    def test_directory_scope_requires_both_counts_within_verified_actions(self):
+        for full, visible, timestamps in ((-1, 2, 3), (1, -1, 3), (None, 2, 3), (1, None, 3),
+                                          (1, 2, 2), (2, 2, 3)):
+            with self.subTest(full=full, visible=visible, timestamps=timestamps), self.assertRaises(ValueError):
+                row = mixed_action_status()
+                replay = row["replay_verification"]
+                replay.update(matching_raw_output_digests=0, verified_listing_timestamp_actions=timestamps,
+                              verified_listing_timestamp_fields=7, verified_listing_proc_link_actions=0,
+                              verified_listing_proc_link_fields=0)
+                if full is not None:
+                    replay["verified_directory_full_output_actions"] = full
+                if visible is not None:
+                    replay["verified_directory_model_visible_only_actions"] = visible
+                recording_inventory_lines([row])
+
+    def test_equal_clipped_outputs_count_only_shells_outside_raw_matches_and_directory_changes(self):
+        row = mixed_action_status()  # Three shell actions and four native patches.
+        replay = row["replay_verification"]
+        header = "| Instance | Clipped shell actions with equal model-visible output and different native hashes |"
+        self.assertNotIn(header, recording_inventory_lines([row]))
+        replay.update(matching_raw_output_digests=2, verified_equal_model_visible_clipped_actions=1)
+        lines = recording_inventory_lines([row])
+        self.assertIn(header, lines)
+        self.assertIn(f"| `{INSTANCE}` | 1 |", lines)
+        replay["verified_equal_model_visible_clipped_actions"] = 2
+        with self.assertRaises(ValueError):
+            recording_inventory_lines([row])
+
+        # One exact output, one verified changed directory clock, and one equal clipped output.
+        replay.update(matching_raw_output_digests=1, verified_equal_model_visible_clipped_actions=1,
+                      verified_listing_timestamp_actions=1, verified_listing_timestamp_fields=2,
+                      verified_directory_full_output_actions=1, verified_directory_model_visible_only_actions=0)
+        lines = recording_inventory_lines([row])
+        self.assertIn(f"| `{INSTANCE}` | 1 |", lines)
+        self.assertIn(f"| `{INSTANCE}` | 1 | 0 |", lines)
+        replay["verified_equal_model_visible_clipped_actions"] = 2
+        with self.assertRaises(ValueError):
+            recording_inventory_lines([row])
+
     def test_expanded_listing_counts_reject_impossible_category_or_raw_matches(self):
         for raw, time_actions, times, proc_actions, links in (
                 (1, 0, 2, 0, 0), (0, 2, 1, 0, 0), (0, 0, 0, 0, 1), (0, 0, 0, 2, 1),

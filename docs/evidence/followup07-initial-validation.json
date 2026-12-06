@@ -1,0 +1,62 @@
+{
+  "protocol_profile": "native-tools-v3-stable-home",
+  "candidate_count": 30,
+  "screening_outcomes": {
+    "rejected": 14,
+    "accepted": 16
+  },
+  "accepted_replay_outcomes": {
+    "passed": 6,
+    "failed": 10
+  },
+  "prior_selection": {
+    "status": "frozen",
+    "eligible_count": 16,
+    "median_C": "2118997581939987431/66344133774127340376",
+    "distributions": {
+      "C": {
+        "min": "2354797/95619925",
+        "median": "2118997581939987431/66344133774127340376",
+        "max": "3152489843/53361247752"
+      },
+      "F": {
+        "min": "1560000000000/84638238017",
+        "median": "168285470810000000000/6864885811932941247",
+        "max": "1680000000000/50464905859"
+      }
+    },
+    "tool_intensive": [
+      "matplotlib__matplotlib-23987",
+      "sympy__sympy-18189",
+      "scikit-learn__scikit-learn-13779",
+      "sphinx-doc__sphinx-8713",
+      "pytest-dev__pytest-5692"
+    ],
+    "transition_intensive": [
+      "scikit-learn__scikit-learn-15535"
+    ],
+    "shortfall": {
+      "tool_intensive": 0,
+      "transition_intensive": 4
+    }
+  },
+  "common_budget_at_checkpoint": {
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "medium",
+    "reasoning_mode": "standard",
+    "feasibility_limit_nanousd": 60000000000,
+    "screening_limit_nanousd": 60000000000,
+    "round_target_nanousd": 60000000000,
+    "authorized_max_nanousd": 90000000000,
+    "request_byte_limit": 245760,
+    "output_token_limit": 16384,
+    "capability_probe_attempts": 1,
+    "capability_probe_cost_nanousd": 70000,
+    "total_provider_attempts": 466,
+    "reserved_attempts": 465,
+    "settled_attempts": 464,
+    "unsettled_attempts": 1,
+    "lower_cost_nanousd": 3530788100,
+    "upper_cost_nanousd": 12996548100
+  }
+}

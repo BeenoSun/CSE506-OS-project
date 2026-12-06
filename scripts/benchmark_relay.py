@@ -87,6 +87,9 @@ class BenchmarkSession(Session):
         self.count = self.errors = self.hosted_post_attempts = 0
         self.exchanges = []
         self.listing_witnesses = {}
+        self.sealed_directory_results = {}
+        self.sealed_directory_enabled = getattr(args, "compare_retained_directories", False)
+        self.directory_projected_exchanges = 0
         self.retain_results = getattr(args, "retain_tool_results", False)
         self.result_evidence = None
         if self.retain_results:
@@ -109,6 +112,11 @@ class BenchmarkSession(Session):
                 if self.workflow_profile != PRACTICAL_PROFILE or self.workload != "matplotlib__matplotlib-23987":
                     raise ValueError("unsupported historical listing proof")
                 self.listing_witnesses = load_listing_proof(fd, tape_hash, self.exchanges)
+            elif self.sealed_directory_enabled:
+                from benchmark_tool_result_evidence import load_sealed_tool_results
+                self.sealed_directory_results = load_sealed_tool_results(
+                    tape_hash, self.exchanges, self.workload, self.workspace,
+                    results_fd=args.tool_results_fd, journal_fd=args.record_journal_fd)
 
     def reject(self, reason, **details):
         if self.last_error_parameter in API_ERROR_PARAMETERS:
@@ -126,6 +134,8 @@ class BenchmarkSession(Session):
                 self.reject("final_tape_invalid", error_type=type(exc).__name__)
                 ok = False
         fields = {}
+        if self.sealed_directory_enabled:
+            fields["sealed_directory_projected_exchanges"] = self.directory_projected_exchanges
         if self.retain_results:
             fields["tool_result_evidence"] = {"ok": False}
             if ok and self.result_evidence is not None:
@@ -210,11 +220,21 @@ def main(argv=None):
     parser.add_argument("--api-key-fd", type=int)
     parser.add_argument("--api-budget-ledger-fd", type=int)
     parser.add_argument("--listing-proof-fd", type=int)
+    parser.add_argument("--compare-retained-directories", action="store_true")
+    parser.add_argument("--tool-results-fd", type=int)
+    parser.add_argument("--record-journal-fd", type=int)
     parser.add_argument("--phase", choices=("feasibility", "screening"), default="feasibility")
     parser.add_argument("--workflow-profile", choices=("legacy", PRACTICAL_PROFILE), default="legacy")
     parser.add_argument("--retain-tool-results", action="store_true",
                         help="retain bounded local tool-result evidence in this recording directory")
     args = parser.parse_args(argv)
+    comparison_fds = (args.tool_results_fd, args.record_journal_fd)
+    if args.compare_retained_directories:
+        if (args.mode != "replay" or args.workflow_profile != PRACTICAL_PROFILE or args.listing_proof_fd is not None
+                or any(fd is None or fd < 3 for fd in comparison_fds) or len(set(comparison_fds)) != 2):
+            parser.error("retained directory comparison requires an original native replay and separate evidence descriptors")
+    elif any(fd is not None for fd in comparison_fds):
+        parser.error("evidence descriptors require an enabled replay comparison")
     if args.listing_proof_fd is not None and (args.mode != "replay" or args.listing_proof_fd < 3
             or args.workflow_profile != PRACTICAL_PROFILE or args.instance != "matplotlib__matplotlib-23987"):
         parser.error("historical listing proof needs its original native benchmark replay")
@@ -252,6 +272,11 @@ def main(argv=None):
     signal.signal(signal.SIGINT, stop)
     with args.journal.open("x", encoding="utf-8") as journal:
         session = BenchmarkSession(args, journal)
+        directory_mode = {}
+        if session.sealed_directory_enabled:
+            from benchmark_practical_match import DIRECTORY_MATCHER_VERSION
+            directory_mode = {"sealed_directory_comparison": True,
+                              "sealed_directory_matcher_version": DIRECTORY_MATCHER_VERSION}
         with HTTPServer(("127.0.0.1", 0), BenchmarkHandler) as server:
             server.session = session
             prefix = "/" + secrets.token_hex(16) + "/v1"
@@ -261,7 +286,8 @@ def main(argv=None):
             session.log("server_start", source="openai_responses_api" if session.public_api else "tape",
                         instance=args.instance, model=MODEL, effort="medium", reasoning_mode="standard",
                         max_requests=args.max_requests, **({"workflow_profile": PRACTICAL_PROFILE}
-                        if args.workflow_profile == PRACTICAL_PROFILE else {}), **identity)
+                        if args.workflow_profile == PRACTICAL_PROFILE else {}),
+                        **directory_mode, **identity)
             tmp = args.ready.with_suffix(args.ready.suffix + ".tmp")
             with tmp.open("x", encoding="utf-8") as f:
                 json.dump({"base_url": f"http://127.0.0.1:{server.server_port}{prefix}",

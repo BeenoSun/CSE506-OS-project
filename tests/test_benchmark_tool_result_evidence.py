@@ -11,8 +11,8 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import benchmark_tool_result_evidence as sidecars
-from benchmark_tape import save_tape
-from benchmark_tool_result_evidence import ToolResultEvidence, verify_sidecar
+from benchmark_tape import read_tape, save_tape
+from benchmark_tool_result_evidence import ToolResultEvidence, read_sealed_tool_results, verify_sidecar
 from restricted_hook import digest
 from test_benchmark_native_fidelity import direct_call, exchange, shell_call
 from test_benchmark_relay import INSTANCE
@@ -58,6 +58,58 @@ class ToolResultEvidenceTests(unittest.TestCase):
 
     def verify(self, **kwargs):
         return verify_sidecar(self.tape, INSTANCE, WORKSPACE, **kwargs)
+
+    def test_private_accessor_binds_exact_envelopes_to_issuing_and_receiving_turns(self):
+        shell_output = [{"type": "input_text", "text": SHELL_RESULT}]
+        seal = self.capture(shell_output)["sidecar_sha256"]
+        values = read_sealed_tool_results(self.tape, INSTANCE, WORKSPACE, expected_sha256=seal)
+        turns = read_tape(self.tape, INSTANCE, workflow_profile=PROFILE)
+        shell = shell_call("call_private_shell_identifier", COMMAND)
+        patch = direct_call("call_private_patch_identifier", PATCH)
+        self.assertEqual(set(values), {digest(shell["call_id"]), digest(patch["call_id"])})
+        for call, output, issued, received in ((shell, shell_output, 0, 1), (patch, PATCH_RESULT, 1, 2)):
+            with self.subTest(tool=call["name"]):
+                result = values[digest(call["call_id"])]
+                self.assertEqual(result.model_index, issued)
+                self.assertEqual(result.exchange_index, received)
+                self.assertEqual(result.request_sha256, turns[received]["request"]["sha256"])
+                self.assertEqual(result.raw_sha256, digest(output))
+                self.assertEqual(result.output, output)
+                self.assertEqual(result.call, {k: v for k, v in call.items() if k != "id"})
+        for private in ("example stdout", "M example.py", "0.71 seconds", COMMAND,
+                        "patch-operand-marker", shell["call_id"], patch["call_id"]):
+            self.assertNotIn(private, repr(values))
+
+    def test_private_accessor_rejects_missing_wrong_and_stale_journal_seals(self):
+        seal = self.capture()["sidecar_sha256"]
+        args = (self.tape, INSTANCE, WORKSPACE)
+        with self.assertRaises(TypeError):
+            read_sealed_tool_results(*args)
+        for unexpected in (None, "", "0" * 63, "X" * 64, "0" * 64):
+            with self.subTest(seal=unexpected), self.assertRaises(ValueError):
+                read_sealed_tool_results(*args, expected_sha256=unexpected)
+        content = self.sidecar.read_bytes()
+        self.sidecar.write_bytes(content + b"\n")
+        with self.assertRaises(ValueError):
+            read_sealed_tool_results(*args, expected_sha256=seal)
+        data = json.loads(content)
+        row = next(row for row in data["entries"] if row["output"] == SHELL_RESULT)
+        row["output"] = SHELL_RESULT.replace("example stdout", "changed stdout")
+        row["raw_sha256"] = digest(row["output"])
+        altered = json.dumps(data).encode()
+        self.sidecar.write_bytes(altered)
+        with self.assertRaises(ValueError):
+            read_sealed_tool_results(*args, expected_sha256=sha256(altered).hexdigest())
+
+    def test_private_accessor_returns_only_retained_calls_under_partial_coverage(self):
+        summary = self.capture(SHELL_RESULT + "\n" + INSTRUCTIONS)
+        self.assertEqual(summary["eligible_results"], 2)
+        self.assertIs(summary["complete"], False)
+        values = read_sealed_tool_results(self.tape, INSTANCE, WORKSPACE,
+                                          expected_sha256=summary["sidecar_sha256"])
+        patch_id = digest("call_private_patch_identifier")
+        self.assertEqual(set(values), {patch_id})
+        self.assertEqual(values[patch_id].output, PATCH_RESULT)
 
     def test_results_retain_original_envelopes_without_request_or_response_contents(self):
         saved = self.capture()

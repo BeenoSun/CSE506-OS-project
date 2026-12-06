@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 from urllib.parse import urlencode
@@ -14,6 +15,7 @@ from uuid import uuid4
 
 EVIDENCE = Path(__file__).resolve().parents[1] / "docs/evidence"
 MODEL = "gpt-6.2-sol"
+RESERVE_PINS = "followup07-reserve-grader-pins.json"
 
 
 def load(path):
@@ -40,25 +42,64 @@ def git(*args, cwd=None, index=None, objects=None, alternates=None):
         ["git", "-c", "core.hooksPath=/dev/null", *args], env=env, cwd=cwd)
 
 
-def candidate_row(instance):
-    inventory = load(EVIDENCE / "followup07-candidates.json")
+def candidate_inventory(reserve_through=None, *, evidence=None):
+    evidence = EVIDENCE if evidence is None else evidence
+    if reserve_through is None:
+        return load(evidence / "followup07-candidates.json")
+    from benchmark_reserve import draw
+    return draw(evidence, reserve_through)
+
+
+def candidate_row(instance, reserve_through=None):
+    inventory = candidate_inventory(reserve_through)
     candidates = {item["instance_id"]: item for item in inventory["candidates"]}
     if instance not in candidates:
+        if reserve_through is None and (EVIDENCE / RESERVE_PINS).is_file():
+            inventory, candidate = candidate_row(instance, 50)
+            grading_pins(inventory, candidate)
+            return inventory, candidate
         raise ValueError("instance is not in the pinned candidate inventory")
     return inventory, candidates[instance]
 
 
-def grading_pins(inventory, row):
-    pins = load(EVIDENCE / "followup07-grader-pins.json")
-    images = {item["instance_id"]: item for item in pins["instances"]}
-    if row["instance_id"] not in images:
-        raise ValueError("instance lacks a pinned grading image")
-    image = images[row["instance_id"]]
-    if (row["base_commit"] != image["base_commit"] or
+def validate_image(row, image):
+    digests = (image["platform_manifest_digest"], image["index_digest"])
+    if (image["instance_id"] != row["instance_id"] or image["base_commit"] != row["base_commit"] or
             row["image"] != image["repository"] + ":latest" or
-            inventory["revision"] != pins["dataset"]["revision"]):
+            not all(isinstance(d, str) and re.fullmatch(r"sha256:[a-f0-9]{64}", d) for d in digests) or
+            type(image["compressed_size_bytes"]) is not int or image["compressed_size_bytes"] <= 0):
         raise ValueError("candidate and grading pins disagree")
-    return image, pins["grader"]
+
+
+def reserve_images(evidence, primary):
+    overlay = load(evidence / RESERVE_PINS)
+    if any(overlay[key] != primary[key] for key in ("dataset", "grader", "platform")):
+        raise ValueError("reserve and original grading environments disagree")
+    images = overlay["instances"]
+    if len(images) not in (10, 20):
+        raise ValueError("reserve image pins require a complete 10- or 20-instance prefix")
+    rows = candidate_inventory(30 + len(images), evidence=evidence)["candidates"][30:]
+    for row, image in zip(rows, images, strict=True):
+        validate_image(row, image)
+    return images
+
+
+def grading_pins(inventory, row, *, evidence=None):
+    evidence = EVIDENCE if evidence is None else evidence
+    primary = load(evidence / "followup07-grader-pins.json")
+    expected = dict(repository=inventory["dataset"], revision=inventory["revision"], split=inventory["split"])
+    if primary["dataset"] != expected:
+        raise ValueError("candidate and grading dataset revisions disagree")
+    images = primary["instances"]
+    if row["position"] > 30:
+        if not (evidence / RESERVE_PINS).is_file():
+            raise ValueError("instance lacks a pinned reserve grading image")
+        images = reserve_images(evidence, primary)
+    matching = [image for image in images if image["instance_id"] == row["instance_id"]]
+    if len(matching) != 1:
+        raise ValueError("instance lacks a unique pinned grading image")
+    validate_image(row, matching[0])
+    return matching[0], primary["grader"]
 
 
 def fetch_row(inventory, candidate):
@@ -103,7 +144,7 @@ def make_checkout(state, workspace):
 
 def prepare(args):
     separate(args.state, args.workspace)
-    inventory, candidate = candidate_row(args.instance)
+    inventory, candidate = candidate_row(args.instance, getattr(args, "reserve_through", None))
     statement, row = fetch_row(inventory, candidate)
     args.state.mkdir(mode=0o700)
     write(args.state / "dataset.json", [row])
@@ -146,6 +187,72 @@ def pin_image(image, log):
     return tag
 
 
+def official_test_timeout(summary, logdir, instance, timeout):
+    """Recognize the pinned harness's test-stage deadline, independently of candidate output."""
+    expected = {"submitted_ids": [instance], "error_ids": [instance], "completed_ids": [],
+                "resolved_ids": [], "unresolved_ids": [], "empty_patch_ids": []}
+    if (not isinstance(summary, dict) or any(summary.get(key) != value for key, value in expected.items())
+            or (logdir / "report.json").exists()):
+        return False
+    footer = f"\n\nTimeout error: {timeout} seconds exceeded.".encode()
+    try:
+        with (logdir / "test_output.txt").open("rb") as output:
+            length = output.seek(0, os.SEEK_END)
+            output.seek(max(0, length - len(footer)))
+            if output.read() != footer:
+                return False
+        pattern = re.compile(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,\d{3} - INFO - Test runtime: ([\d_]+\.\d\d) seconds")
+        exception = f"swebench.harness.utils.EvaluationError: {instance}: Test timed out after {timeout} seconds."
+        runtimes, found_exception = [], False
+        # EvaluationError.__str__ can log many recursive tracebacks before cleanup.
+        # Read each host-log line so the earlier elapsed-time record survives this output.
+        with (logdir / "run_instance.log").open(encoding="utf-8", errors="replace") as log:
+            for line in log:
+                line = line.rstrip("\r\n")
+                if match := pattern.fullmatch(line):
+                    runtimes.append(float(match[1].replace("_", "")))
+                if line == exception:
+                    found_exception = True
+    except FileNotFoundError:
+        return False
+    return len(runtimes) == 1 and runtimes[0] >= timeout and found_exception
+
+
+def timeout_result(run_id, timeout):
+    return dict(status="unresolved", grade_reason="official_test_timeout", timeout_seconds=timeout,
+                official_run_id=run_id)
+
+
+def archived_timeout(output, identity, patch, timeout):
+    # The coordinator keeps closed attempts adjacent to the new private output path.
+    for archived in sorted(output.parent.glob(output.name + "-*"), reverse=True):
+        if not re.fullmatch(re.escape(output.name) + r"-(failed|incomplete)-\d+", archived.name):
+            continue
+        receipt = archived / "result.json"
+        if not receipt.is_file() or not (archived / "model.patch").is_file():
+            continue
+        try:
+            old = load(receipt)
+            if not isinstance(old, dict) or any(old.get(key) != value for key, value in identity.items()):
+                continue
+            if (archived / "model.patch").read_bytes() != patch:
+                continue
+            summaries = list(archived.glob(f"{MODEL}.pilot-*.json"))
+            if len(summaries) != 1:
+                continue
+            run_id = summaries[0].name.removeprefix(MODEL + ".").removesuffix(".json")
+            if not re.fullmatch(r"pilot-[a-f0-9]{32}", run_id):
+                continue
+            instance = identity["instance_id"]
+            logdir = archived / "logs/run_evaluation" / run_id / MODEL / instance
+            if (logdir / "patch.diff").read_bytes() == patch and official_test_timeout(
+                    load(summaries[0]), logdir, instance, timeout):
+                return timeout_result(run_id, timeout)
+        except (FileNotFoundError, ValueError):
+            continue
+    return None
+
+
 def evaluate(args, row, image, grader, patch, log):
     source = args.harness_source
     if (git("-C", source, "rev-parse", "HEAD").decode().strip() != grader["commit"]
@@ -165,9 +272,12 @@ def evaluate(args, row, image, grader, patch, log):
                "--max_workers", "1", "--timeout", str(args.timeout), "--run_id", run_id]
     subprocess.run(command, check=True, cwd=args.output, env=env, stdout=log, stderr=subprocess.STDOUT)
     summary = load(args.output / f"{MODEL}.{run_id}.json")
+    logdir = args.output / "logs/run_evaluation" / run_id / MODEL / instance
+    if official_test_timeout(summary, logdir, instance, args.timeout):
+        return timeout_result(run_id, args.timeout)
     if summary["submitted_ids"] != [instance] or summary["completed_ids"] != [instance]:
         raise ValueError("official harness did not complete the submitted instance")
-    details = load(args.output / "logs/run_evaluation" / run_id / MODEL / instance / "report.json")
+    details = load(logdir / "report.json")
     detail = details[instance]
     resolved = summary["resolved_ids"] == [instance]
     if resolved != detail["resolved"]:
@@ -205,7 +315,8 @@ def grade(args):
             (args.output / "model.patch").write_bytes(patch)
             result.update(patch_sha256=digest(patch), patch_bytes=len(patch))
             if patch:
-                result.update(evaluate(args, row, image, grader, patch, log))
+                previous = archived_timeout(args.output, result, patch, args.timeout)
+                result.update(previous or evaluate(args, row, image, grader, patch, log))
             else:
                 result["status"] = "empty_patch"
         except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
@@ -224,6 +335,7 @@ def main():
         sub.add_argument("--workspace", type=Path, required=True)
         if action == "prepare":
             sub.add_argument("--instance", required=True)
+            sub.add_argument("--reserve-through", type=int, choices=(40, 50))
         if action == "grade":
             sub.add_argument("--output", type=Path, required=True)
             sub.add_argument("--harness-source", type=Path, required=True)

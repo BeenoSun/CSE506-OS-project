@@ -245,7 +245,7 @@ def verify_record(instance, tape_path, *, record_journal, record_client, record_
 
 def verify_pair(instance, tape_path, *, record_journal, replay_journal, record_client, replay_client,
                 record_hooks, replay_hooks, record_grade, replay_grade):
-    from benchmark_listing_fidelity import listing_receipt
+    from benchmark_directory_fidelity import directory_or_historical_receipt
     exchanges, stamp = read_tape_with_digest(tape_path, instance, workflow_profile=NATIVE_PROFILE)
     counts, original, recorded, usage = _stage(instance, exchanges, "record", record_journal, record_client,
                                                record_hooks, record_grade)
@@ -277,4 +277,5 @@ def verify_pair(instance, tape_path, *, record_journal, replay_journal, record_c
             "matching_nonexecuted_decisions": counts["nonexecuted_decisions"],
             "matching_raw_output_digests": same_outputs, "matching_patch": True, "independent_grades": 2,
             "replay_outbound_requests": 0, "usage": usage, **verify_stream_pair(recorded, replayed),
-            **listing_receipt(tape_path, stamp, exchanges, replay_journal, original, repeated)}
+            **directory_or_historical_receipt(instance, tape_path, stamp, exchanges, replay_journal, original, repeated,
+                                              Path(record_hooks).parent.parent / "workspace")}
