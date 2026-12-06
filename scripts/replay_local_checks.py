@@ -5,7 +5,7 @@ from pathlib import Path
 
 from replay_tape import frame_bytes, load_tape
 from restricted_hook import TOOL_NAMES, digest
-from restricted_workloads import FILES, IMPLEMENTATIONS, PUBLIC_COMMANDS
+from restricted_workloads import IMPLEMENTATIONS, PUBLIC_COMMANDS, REPLAY_CONTRACT_PROFILE, fixture_files
 from verify_real_demo import integer, only, read_jsonl, require
 from verify_restricted_demo import SHA256, verify_acceptance
 
@@ -93,7 +93,14 @@ def local_agent(trial_dir, agent_id):
             'local tool or model hook belongs to a different coordinator')
     accepted = verify_acceptance({'acceptance': acceptance, 'fixture': fixture}, uid)
     name = accepted['workload']
-    expected = {path: hashlib.sha256(source.encode()).hexdigest() for path, source in FILES[name].items()}
+    profile = fixture.get('profile')
+    run = json.loads((Path(trial_dir) / 'run.json').read_text())
+    profiles = run.get('fixture_profiles', {})
+    require(isinstance(profiles, dict) and profiles.get(name) == profile,
+            'declared run profile differs from initial fixture profile')
+    require(profile in (None, REPLAY_CONTRACT_PROFILE), 'unknown initial fixture profile')
+    files = fixture_files(name, profile)
+    expected = {path: hashlib.sha256(source.encode()).hexdigest() for path, source in files.items()}
     require(fixture['source_sha256'] == fixture.get('observed_initial_sha256') == expected and
             fixture['implementation_files'] == list(IMPLEMENTATIONS[name]) and
             fixture['public_test_command'] == PUBLIC_COMMANDS[name], 'initial workspace differs from public fixture')
@@ -108,13 +115,19 @@ def local_agent(trial_dir, agent_id):
             isinstance(value, str) and SHA256.fullmatch(value) for path, value in final_workspace.items()) and
             all(final_workspace.get(path) == value for path, value in acceptance['implementation_sha256'].items()),
             'workspace hashes differ from accepted implementation')
+    if profile is not None:
+        require(final_workspace.get('test_replay_contract.py') == expected['test_replay_contract.py'],
+                'public contract test changed during execution')
+    regression_changes = sorted(path for path, value in final_workspace.items() if
+                                path.startswith('test') and path.endswith('.py') and expected.get(path) != value)
     started, finished = finish['started_ns'], finish['finished_ns']
     require(integer(started, 1) and integer(finished, 1) and started <= start['ts_ns'] < finished,
             'invalid task execution interval')
     events, tools, models, tool_spans = _hook_sequence(hooks, started, finished)
     return {'workload': name, 'cpu': start['cpu'], 'uid': uid, 'pid': pid,
             'started_ns': started, 'finished_ns': finished, 'wall_ns': finished - started,
-            'prompt_sha256': fixture['prompt_sha256'], 'initial_sha256': expected,
+            'prompt_sha256': fixture['prompt_sha256'], 'initial_sha256': expected, 'fixture_profile': profile,
+            'regression_test_changes': regression_changes,
             'final_sha256': acceptance['implementation_sha256'], 'final_workspace_sha256': final_workspace,
             'acceptance': accepted,
             'acceptance_outcomes': [{'kind': c['kind'], 'code': c['returncode']} for c in acceptance['checks']],
@@ -124,7 +137,7 @@ def local_agent(trial_dir, agent_id):
 
 
 def compare_local(recorded, replayed):
-    for key in ('workload', 'cpu', 'uid', 'prompt_sha256', 'initial_sha256', 'final_sha256',
+    for key in ('workload', 'cpu', 'uid', 'fixture_profile', 'prompt_sha256', 'initial_sha256', 'final_sha256',
                 'final_workspace_sha256', 'acceptance', 'acceptance_outcomes', 'hook_sequence', 'tool_calls', 'cli_tool_outcomes',
                 'model_requests'):
         require(recorded[key] == replayed[key], f'local execution diverged: {key}')

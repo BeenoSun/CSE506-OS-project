@@ -19,6 +19,7 @@ class LocalReplayTests(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
+        (self.root / 'run.json').write_text('{}')
         project = self.root / 'project'
         fixture = prepare('intervals', project)
         fixture['prompt_sha256'] = hashlib.sha256(fixture.pop('prompt').encode()).hexdigest()
@@ -156,3 +157,29 @@ class LocalReplayTests(unittest.TestCase):
                                                           'test_added.py': 'e' * 64}})
         with self.assertRaisesRegex(EvidenceError, 'final_workspace'):
             compare_local(live, local_agent(self.root, 1))
+
+    def test_verified_public_profile_rejects_changed_contract_test(self):
+        from restricted_workloads import REPLAY_CONTRACT_PROFILE, fixture_files
+        fixture = json.loads((self.directory / 'fixture.json').read_text())
+        fixture['profile'] = REPLAY_CONTRACT_PROFILE
+        (self.root / 'run.json').write_text(json.dumps({'fixture_profiles': {'intervals': REPLAY_CONTRACT_PROFILE}}))
+        fixture['source_sha256'] = {p: hashlib.sha256(text.encode()).hexdigest() for p, text in
+                                    fixture_files('intervals', REPLAY_CONTRACT_PROFILE).items()}
+        fixture['observed_initial_sha256'] = dict(fixture['source_sha256'])
+        self.save('fixture.json', fixture)
+        final = json.loads((self.directory / 'workspace.json').read_text())
+        final['final_source_sha256']['test_replay_contract.py'] = fixture['source_sha256']['test_replay_contract.py']
+        final['final_source_sha256']['test_regression.py'] = 'd' * 64
+        self.save('workspace.json', final)
+        local = local_agent(self.root, 1)
+        self.assertEqual(local['fixture_profile'], REPLAY_CONTRACT_PROFILE)
+        self.assertEqual(local['regression_test_changes'], ['test_regression.py'])
+        final['final_source_sha256']['test_replay_contract.py'] = 'f' * 64
+        self.save('workspace.json', final)
+        with self.assertRaisesRegex(EvidenceError, 'contract test changed'):
+            local_agent(self.root, 1)
+
+    def test_declared_profile_requires_matching_fixture(self):
+        (self.root / 'run.json').write_text('{"fixture_profiles":{"intervals":"replay-public-contract-v1"}}')
+        with self.assertRaisesRegex(EvidenceError, 'declared run profile'):
+            local_agent(self.root, 1)

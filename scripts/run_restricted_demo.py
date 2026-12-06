@@ -27,7 +27,7 @@ from types import SimpleNamespace
 from urllib.parse import urlsplit
 
 from restricted_config import config_arguments, restrictions_manifest
-from restricted_workloads import WORKLOAD_NAMES, prepare
+from restricted_workloads import REPLAY_CONTRACT_PROFILE, WORKLOAD_NAMES, prepare
 from run_real_demo import (ROOT, emit, finish_background, process_ids, run_task,
                            state, stop_group, user_environment, write_json)
 from restricted_processes import cleanup_sampled, snapshot_tree
@@ -206,7 +206,9 @@ def launch_agent(index, name, args, account, env, directory, runtime_socket, dea
     evidence.mkdir(parents=True)
     project = project or directory / f"project-{index + 1}"
     project.mkdir(mode=0o700)
-    fixture = prepare(name, project)
+    local_qwen = args.endpoint_model in LOCAL_QWEN_MODELS and args.model_endpoints and not args.record_model
+    profile = REPLAY_CONTRACT_PROFILE if local_qwen and name in ("intervals", "ledger") else None
+    fixture = prepare(name, project, profile=profile)
     if args.model_endpoints:
         observed = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in project.iterdir()}
         # A foreground listing of the pristine fixture should see the same
@@ -225,7 +227,7 @@ def launch_agent(index, name, args, account, env, directory, runtime_socket, dea
                "You may use parallel compilation within a single foreground build. "
                "First inspect the code and run the existing tests; then repair it, add "
                "regression coverage, and run the tests again. Keep the final response short.")
-    if args.endpoint_model in LOCAL_QWEN_MODELS and args.model_endpoints and not args.record_model:
+    if local_qwen:
         names = shlex.join(sorted(fixture["source_sha256"]))
         test = fixture["public_test_command"]
         prompt += (
@@ -233,9 +235,10 @@ def launch_agent(index, name, args, account, env, directory, runtime_socket, dea
             "Omit all optional arguments. The workspace, shell and permissions are already configured.\n"
             f"1. Use exec_command once to run `cat {names} && {test}`. This reads the full fixture "
             "and runs its baseline tests. Use that output to choose the repair.\n"
-            "2. Make the next command write the implementation change and a regression test to disk. "
+            "2. Make the next command write the implementation change and a new, independent regression test to disk. "
             "Use a quoted shell heredoc or a Python editing script on stdin.\n"
-            f"3. Run `{test}` on the changed files. If needed, correct the failing code and test again. "
+            f"3. Check each documented README property, then run the whole public suite with `{test}`. "
+            "Keep the supplied tests intact. If a test fails, correct the code and rerun the whole suite. "
             "Finish when the tests pass."
         )
     fixture["prompt_sha256"] = hashlib.sha256(prompt.encode()).hexdigest()
@@ -363,6 +366,8 @@ def main():
         metadata.update(model_transport="local-responses-http", record_model=args.record_model,
                         model=args.endpoint_model or REPLAY_MODEL, model_server_ports=[urlsplit(e).port for e in args.model_endpoints])
         if args.endpoint_model in LOCAL_QWEN_MODELS and not args.record_model:
+            metadata["fixture_profiles"] = {name: REPLAY_CONTRACT_PROFILE for name in args.workloads
+                                            if name in ("intervals", "ledger")}
             metadata["model_instructions_sha256"] = hashlib.sha256(LOCAL_MODEL_INSTRUCTIONS.read_bytes()).hexdigest()
     if args.real_policy is not None:
         metadata.update(policy_info)

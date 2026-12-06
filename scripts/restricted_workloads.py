@@ -202,6 +202,60 @@ IMPLEMENTATIONS = {"intervals": ("intervals.py",), "ledger": ("ledger.py",),
 PUBLIC_COMMANDS = {"intervals": "python3 -m unittest -v", "ledger": "python3 -m unittest -v",
                    "ringbuffer": "make test"}
 
+REPLAY_CONTRACT_PROFILE = "replay-public-contract-v1"
+REPLAY_PUBLIC_TESTS = {
+    "intervals": source('''
+        import unittest
+        from intervals import merge_intervals
+
+
+        class PublicContract(unittest.TestCase):
+            def test_preserves_original_order(self):
+                data = [(23, 27), (-16, -12), (9, 11)]
+                before = data.copy()
+                self.assertEqual(merge_intervals(data), [(-16, -12), (9, 11), (23, 27)])
+                self.assertEqual(data, before)
+
+            def test_contained_ranges_preserve_outer_endpoint(self):
+                self.assertEqual(merge_intervals([(-15, 17), (-4, 7), (12, 15)]), [(-15, 17)])
+    '''),
+    "ledger": source('''
+        import json
+        import subprocess
+        import sys
+        import unittest
+        from ledger import summarize
+
+
+        CSV = 'zinc,8\\n"red,blue",2.01\\n\\nzinc,-8.00\\n"red,blue",-0.4\\n'
+
+
+        class PublicContract(unittest.TestCase):
+            def test_signed_cents_quoted_account_and_zero(self):
+                totals = summarize(CSV)
+                self.assertEqual(totals, {"zinc": 0, "red,blue": 161})
+                self.assertTrue(all(type(v) is int for v in totals.values()))
+
+            def test_cli_sorts_accounts_and_retains_zero(self):
+                run = subprocess.run([sys.executable, "ledger.py"], input=CSV, text=True,
+                                     capture_output=True, timeout=3, check=True)
+                pairs = json.loads(run.stdout, object_pairs_hook=list)
+                self.assertEqual(pairs, [("red,blue", 161), ("zinc", 0)])
+    '''),
+}
+
+
+def fixture_files(name, profile=None):
+    """Return all files visible to an agent at the start of the selected workload."""
+    if name not in FILES:
+        raise ValueError("unknown workload")
+    if profile is None:
+        return FILES[name].copy()
+    if profile != REPLAY_CONTRACT_PROFILE or name not in REPLAY_PUBLIC_TESTS:
+        raise ValueError("unknown fixture profile for workload")
+    return {**FILES[name], "test_replay_contract.py": REPLAY_PUBLIC_TESTS[name]}
+
+
 # These independent acceptance programs are written only into a separate
 # temporary validation directory after the agent process finishes.
 ACCEPTANCE = {
@@ -275,15 +329,14 @@ ACCEPTANCE = {
 }
 
 
-def prepare(name, workspace):
+def prepare(name, workspace, profile=None):
     """Create a fresh fixture; callers handle ownership for their target UID."""
-    if name not in WORKLOAD_NAMES:
-        raise ValueError("unknown workload")
+    files = fixture_files(name, profile)
     workspace = Path(workspace)
     workspace.mkdir(parents=True, exist_ok=True)
     if any(workspace.iterdir()):
         raise ValueError("workspace must be empty")
-    for filename, content in FILES[name].items():
+    for filename, content in files.items():
         (workspace / filename).write_text(content)
     prompt = (f"Work only in this disposable {name} project. Read README.md, run the existing "
               f"tests before changing code, fix the implementation, add focused regression tests, "
@@ -292,10 +345,13 @@ def prepare(name, workspace):
               "No subagents, web/MCP/network tools or detached/background commands. Run one "
               "foreground tool at a time, waiting for its result before the next. Finish with a "
               "brief description of the change and test result.")
-    return {"name": name, "prompt": prompt, "public_test_command": PUBLIC_COMMANDS[name],
+    fixture = {"name": name, "prompt": prompt, "public_test_command": PUBLIC_COMMANDS[name],
             "implementation_files": list(IMPLEMENTATIONS[name]),
             "source_sha256": {filename: hashlib.sha256(content.encode()).hexdigest()
-                              for filename, content in sorted(FILES[name].items())}}
+                              for filename, content in sorted(files.items())}}
+    if profile:
+        fixture["profile"] = profile
+    return fixture
 
 
 def bounded_run(command, directory, timeout=10):

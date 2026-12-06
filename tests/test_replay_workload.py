@@ -85,7 +85,7 @@ class ReplayWorkloadTests(unittest.TestCase):
                 self.assertEqual(command[command.index("--model") + 1], model)
                 self.assertEqual("supply exactly one argument called `cmd`" in command[-1], expected)
                 self.assertEqual("Make the next command write" in command[-1], expected)
-                self.assertEqual("cat README.md intervals.py test_intervals.py && python3 -m unittest -v" in command[-1],
+                self.assertEqual("cat README.md intervals.py test_intervals.py test_replay_contract.py && python3 -m unittest -v" in command[-1],
                                  expected)
                 self.assertIn("do not create subagents", command[-1])
 
