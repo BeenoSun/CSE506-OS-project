@@ -147,6 +147,21 @@ class ReplayServerTests(unittest.TestCase):
         self.assertFalse(rows[-1]["ok"])
         self.assertFalse(any(row["type"] == "exchange" for row in rows))
 
+    def test_replay_rejects_auth_on_matching_request_without_consuming_the_tape(self):
+        self.launch()
+        response = self.post(self.requests[0], {"cHaTgPt-AcCoUnT-iD": "private-account-marker"})
+        self.assertEqual(response.status, 400)
+        self.assertNotIn(b"private-account-marker", response.read())
+        followup = self.post(self.requests[0])
+        self.assertEqual(followup.status, 409)
+        followup.read()
+        self.assertNotEqual(self.stop(), 0)
+        rows = self.journal_rows()
+        self.assertEqual(rows[-1]["requests"], 0)
+        self.assertEqual([r["reason"] for r in rows if r["type"] == "divergence"], ["unexpected_auth_headers"])
+        self.assertFalse(any(r["type"] == "exchange" for r in rows))
+        self.assertNotIn("private-account-marker", self.journal.read_text())
+
     def record_turn(self, directory, upstream):
         tape_path = directory / "recording.json"
         journal_path = directory / "recording.jsonl"
@@ -178,7 +193,8 @@ class ReplayServerTests(unittest.TestCase):
         wire_event = b"data: " + json.dumps(private_response).encode() + b"\n\n"
 
         @contextmanager
-        def upstream(body, headers):
+        def upstream(body, headers, media):
+            media["upstream_media_family"] = "missing"
             seen.append((json.loads(body), headers.get("X-Fixture")))
             yield iter([public_event, wire_event])
 
@@ -189,6 +205,7 @@ class ReplayServerTests(unittest.TestCase):
         self.assertEqual(seen, [(self.requests[0], "private-header-marker")])
         self.assertTrue(rows[-1]["ok"])
         self.assertEqual(rows[-1]["requests"], 1)
+        self.assertEqual(rows[0].get("upstream_media_family"), "missing")
         self.assertNotIn("local_tools", rows[0])
         self.assertFalse(any(row["type"] == "local_tool_results" for row in rows))
         exchange, = load_tape(path)["exchanges"]
@@ -211,10 +228,11 @@ class ReplayServerTests(unittest.TestCase):
 
     def test_recording_errors_keep_only_reviewed_diagnostics(self):
         for error, expected_reason in ((UpstreamError("upstream_http_403", status=403), "upstream_http_403"),
-                                       (UpstreamError("upstream_unreviewed_private_marker"), None),
+                                       (UpstreamError("upstream_unrecognized_sse", 200, "octet_stream"), "upstream_unrecognized_sse"),
+                                       (UpstreamError("upstream_unreviewed_private_marker", 9999, "private_marker"), None),
                                        (ValueError("sensitive request payload"), None)):
             with self.subTest(error=type(error).__name__), tempfile.TemporaryDirectory() as temporary:
-                def upstream(body, headers):
+                def upstream(body, headers, media):
                     raise error
 
                 path, rows, status, data, ok = self.record_turn(Path(temporary), upstream)
@@ -223,6 +241,9 @@ class ReplayServerTests(unittest.TestCase):
                 self.assertEqual(status, 502)
                 self.assertEqual(rows[0]["reason"], "stream_error")
                 self.assertEqual(rows[0].get("upstream_reason"), expected_reason)
+                if expected_reason == "upstream_unrecognized_sse":
+                    self.assertEqual(rows[0]["upstream_media_family"], "octet_stream")
+                    self.assertEqual(rows[0]["upstream_status"], 200)
                 retained = json.dumps(rows) + data.decode()
                 for marker in ("private_marker", "sensitive request payload", "private-header-marker"):
                     self.assertNotIn(marker, retained)

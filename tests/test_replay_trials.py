@@ -145,10 +145,16 @@ class ReplayTrialTests(unittest.TestCase):
                      patch.object(batch.subprocess, "Popen", side_effect=server) as launch_server, \
                      patch.object(batch.subprocess, "run", side_effect=client) as launch_client:
                     batch.run_trial(name, mode, ("intervals",), directory, account, self.codex, 0, 10,
-                                    scratch, local_upstream=source, model="local-coder")
+                                    scratch, local_upstream=source, model="local-coder",
+                                    max_requests=8 if authenticated else None)
                 server_cmd = launch_server.call_args.args[0]
                 client_cmd = launch_client.call_args.args[0]
                 self.assertEqual("--record-model" in client_cmd, authenticated)
+                self.assertEqual("--max-requests" in client_cmd, authenticated)
+                self.assertEqual("--max-requests" in server_cmd, authenticated)
+                if authenticated:
+                    self.assertEqual(client_cmd[client_cmd.index("--max-requests") + 1], "8")
+                    self.assertEqual(server_cmd[server_cmd.index("--max-requests") + 1], "8")
                 self.assertEqual(client_cmd[client_cmd.index("--endpoint-model") + 1], "local-coder")
                 self.assertNotIn(upstream, client_cmd)
                 self.assertEqual("--local-upstream" in server_cmd, name == "local")
@@ -265,6 +271,19 @@ class ReplayTrialTests(unittest.TestCase):
             self.assertEqual(copied.read_bytes(), content)
             self.assertFalse(copied.samefile(source / name))
             self.assertEqual((source / name).read_bytes(), content)
+
+    def test_single_fixture_study_imports_only_its_tape_and_never_records(self):
+        source = self.root / "tapes"
+        source.mkdir()
+        recorded = source / "intervals.json"
+        self.fixture_tape(recorded, "intervals")
+        (self.root / "batch.json").write_text(json.dumps({"model": "gpt-6.2-sol"}))
+        success, report = self.run_mock_batch(imported=source, trials=batch.TRIALS[:2])
+        self.assertTrue(success, report)
+        self.assertEqual(self.calls, [("replay-intervals-1", "replay", ("intervals",), 0, 10)])
+        self.assertEqual(self.transport, [{"model": "gpt-6.2-sol"}])
+        self.assertEqual(report["tapes"], {"intervals": batch.sha256(recorded)})
+        self.assertEqual(sorted(p.name for p in (self.output / "tapes").iterdir()), ["intervals.json"])
 
 
 if __name__ == "__main__":

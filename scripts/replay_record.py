@@ -18,6 +18,8 @@ _LOCAL_URL = re.compile(r"http://127\.0\.0\.1:([1-9][0-9]{0,4})/v1/responses")
 _SSE_HEADERS = {"Content-Type": "application/json", "Accept": "text/event-stream",
                 "Accept-Encoding": "identity"}
 _MAX_EVENT_BYTES = 4 * 1024 * 1024
+_MAX_SSE_PROBE_BYTES = 256 * 1024
+MEDIA_FAMILIES = frozenset(("event_stream", "missing", "octet_stream", "html", "json", "other"))
 
 # Forward only provider parameters and the client's model/session identity.
 # Neither these headers nor upstream response headers enter the recording.
@@ -28,13 +30,21 @@ _CLIENT_HEADERS = (
     "x-codex-window-id", "x-codex-beta-features", "x-openai-internal-codex-responses-lite",
 )
 
+_AUTH_HEADERS = frozenset(("authorization", "proxy-authorization", "cookie", "chatgpt-account-id",
+                           "x-api-key", "api-key", "openai-organization", "openai-project"))
+
+
+def has_auth_headers(headers):
+    return not _AUTH_HEADERS.isdisjoint(name.lower() for name in headers)
+
 
 class UpstreamError(RuntimeError):
     """A recording failure safe to persist as a short diagnostic."""
 
-    def __init__(self, reason, status=None):
+    def __init__(self, reason, status=None, media_family=None):
         super().__init__(reason)
         self.status = status
+        self.media_family = media_family
 
 
 def _upstream_headers(headers):
@@ -49,7 +59,7 @@ def _upstream_headers(headers):
     return outbound
 
 
-def _model_frame(lines, blank):
+def _model_frame(lines, blank, require_created=False):
     """Discard account control events and keepalives before client delivery."""
     names = []
     data = []
@@ -63,6 +73,7 @@ def _model_frame(lines, blank):
     if not data:
         return None
     payload = b"\n".join(data)
+    parsed = None
     if payload.strip() != b"[DONE]":
         try:
             parsed = json.loads(payload)
@@ -74,22 +85,40 @@ def _model_frame(lines, blank):
             names.append(parsed["type"])
     if any(name.startswith(("codex.", "account.", "rate_limits.")) for name in names):
         return None
+    if require_created and (not isinstance(parsed, dict) or parsed.get("type") != "response.created" or
+                            not isinstance(parsed.get("response"), dict) or
+                            any(name != "response.created" for name in names)):
+        raise UpstreamError("upstream_unrecognized_sse")
     # Strip optional comments, IDs, or retry hints. The model event and data
     # fields, including multiline content, remain byte-for-byte intact.
     return b"".join(line for line in lines if line.startswith((b"event:", b"data:"))) + blank
 
 
-def _events(response):
+def _events(response, probe=False):
     lines, length = [], 0
+    pending = probe
+    probe_bytes = 0
     while True:
         try:
-            line = response.readline(_MAX_EVENT_BYTES - length + 1)
+            remaining = _MAX_EVENT_BYTES - length
+            if pending:
+                remaining = min(remaining, _MAX_SSE_PROBE_BYTES - probe_bytes)
+            line = response.readline(remaining + 1)
         except (OSError, http.client.HTTPException) as error:
             raise UpstreamError("upstream_transport_" + type(error).__name__) from None
         if not line:
+            if pending:
+                raise UpstreamError("upstream_unrecognized_sse")
             if lines:
                 raise UpstreamError("upstream_incomplete_event")
             return
+        if pending:
+            probe_bytes += len(line)
+            if probe_bytes > _MAX_SSE_PROBE_BYTES:
+                raise UpstreamError("upstream_unrecognized_sse")
+        if (probe and line not in (b"\n", b"\r\n") and
+                not line.startswith((b"event:", b"data:", b":", b"id:", b"retry:"))):
+            raise UpstreamError("upstream_unrecognized_sse")
         length += len(line)
         if length > _MAX_EVENT_BYTES:
             raise UpstreamError("upstream_event_too_large")
@@ -97,10 +126,11 @@ def _events(response):
             lines.append(line)
             continue
         try:
-            frame = _model_frame(lines, line)
+            frame = _model_frame(lines, line, require_created=pending)
         except UnicodeError:
             raise UpstreamError("upstream_invalid_event") from None
         if frame is not None:
+            pending = False
             yield frame
         lines, length = [], 0
 
@@ -193,8 +223,7 @@ def upstream_local_response(request_bytes, headers, local_url):
     """Send the local model the original history with its supported tool declaration."""
     port = validate_local_upstream(local_url)
     incoming = {name.lower(): value for name, value in headers.items()}
-    if any(name in incoming for name in ("authorization", "proxy-authorization", "cookie",
-                                         "chatgpt-account-id", "x-api-key", "api-key")):
+    if has_auth_headers(incoming):
         raise UpstreamError("upstream_local_auth_forbidden")
     if incoming.get("content-encoding", "identity").lower() != "identity":
         raise UpstreamError("upstream_request_compressed")
@@ -206,29 +235,48 @@ def upstream_local_response(request_bytes, headers, local_url):
     return _response_stream(connection, "/v1/responses", request_bytes, _SSE_HEADERS)
 
 
-def upstream_response(request_bytes, headers):
+def upstream_response(request_bytes, headers, media_observation=None):
     """Send this request to the fixed, authenticated Codex HTTPS endpoint."""
     outbound = _upstream_headers(headers)
     connection = http.client.HTTPSConnection(_UPSTREAM_HOST, timeout=45)
-    return _response_stream(connection, _UPSTREAM_PATH, request_bytes, outbound)
+    return _response_stream(connection, _UPSTREAM_PATH, request_bytes, outbound, hosted=True,
+                            media_observation=media_observation)
+
+
+def _media_family(response):
+    media = response.getheader("Content-Type", "").split(";", 1)[0].strip().lower()
+    if media.endswith("+json") or media == "application/json":
+        return "json"
+    return {"": "missing", "text/event-stream": "event_stream", "application/octet-stream": "octet_stream",
+            "text/html": "html", "application/xhtml+xml": "html"}.get(media, "other")
 
 
 @contextmanager
-def _response_stream(connection, path, request_bytes, outbound):
+def _response_stream(connection, path, request_bytes, outbound, *, hosted=False, media_observation=None):
     try:
         try:
             connection.request("POST", path, body=request_bytes, headers=outbound)
             response = connection.getresponse()
         except (OSError, ValueError, http.client.HTTPException) as error:
             raise UpstreamError("upstream_transport_" + type(error).__name__) from None
+        family = _media_family(response)
+        if response.getheader("CF-Mitigated", "").strip().lower() == "challenge":
+            raise UpstreamError("upstream_access_challenge", response.status, family)
         if response.status != 200:
-            # Provider errors may contain request content or account details.
-            raise UpstreamError(f"upstream_http_{response.status}", status=response.status)
-        media_type = response.getheader("Content-Type", "").split(";", 1)[0].strip().lower()
-        if media_type != "text/event-stream":
-            raise UpstreamError("upstream_not_event_stream")
+            raise UpstreamError(f"upstream_http_{response.status}", response.status, family)
+        probe = hosted and family in ("missing", "octet_stream")
+        if family != "event_stream" and not probe:
+            raise UpstreamError("upstream_not_event_stream", response.status, family)
         if response.getheader("Content-Encoding", "identity").strip().lower() != "identity":
-            raise UpstreamError("upstream_response_compressed")
-        yield _events(response)
+            raise UpstreamError("upstream_response_compressed", response.status, family)
+        if media_observation is not None:
+            media_observation["upstream_media_family"] = family
+        try:
+            # Leave the body lazy: headers and each frame get distinct request-relative timestamps.
+            yield _events(response, probe=probe)
+        except UpstreamError as error:
+            error.media_family = family
+            error.status = response.status
+            raise
     finally:
         connection.close()

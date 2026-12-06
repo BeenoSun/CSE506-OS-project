@@ -109,7 +109,7 @@ def ready_info(path, process, account, cpu):
 
 
 def run_trial(name, mode, workloads, output, account, codex, cpu, server_cpu, scratch, *,
-              local_upstream=None, model=None, task_timeout=None):
+              local_upstream=None, model=None, task_timeout=None, hosted_tool_scope=False, max_requests=None):
     from run_restricted_demo import replay_project_path
 
     journals = output / "streams" / name
@@ -128,6 +128,8 @@ def run_trial(name, mode, workloads, output, account, codex, cpu, server_cpu, sc
                        "--workspace", str(replay_project_path(account.pw_uid, workload)), "--cpu", str(server_cpu)]
             if local_upstream is not None and mode == "record":
                 command.extend(["--local-upstream", local_upstream])
+            if max_requests is not None:
+                command.extend(["--max-requests", str(max_requests)])
             process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL, user=account.pw_uid, group=account.pw_gid, extra_groups=[],
                 env=user_environment(account), start_new_session=True)
@@ -142,6 +144,10 @@ def run_trial(name, mode, workloads, output, account, codex, cpu, server_cpu, sc
             command.extend(["--endpoint-model", model])
         if task_timeout is not None:
             command.extend(["--task-timeout", str(task_timeout)])
+        if max_requests is not None:
+            command.extend(["--max-requests", str(max_requests)])
+        if hosted_tool_scope:
+            command.append("--hosted-tool-scope")
         # The account-backed provider is used only for explicit remote recording.
         if mode == "record" and local_upstream is None:
             command.append("--record-model")
@@ -196,7 +202,8 @@ def local_model_identity(pid, port, uid, cpu, server_cpu):
 
 
 def run_batch(output, uid, codex, cpu, server_cpu, tapes_from=None, *, local_upstream=None,
-              model=None, local_model_pid=None, task_timeout=None):
+              model=None, local_model_pid=None, task_timeout=None, trials=TRIALS, expected_tapes=None,
+              hosted_tool_scope=False, max_requests=None):
     if local_upstream is not None and tapes_from is not None:
         raise ValueError("offline tape replay does not accept an upstream")
     if local_model_pid is not None and (local_upstream is None or local_model_pid <= 0):
@@ -226,6 +233,8 @@ def run_batch(output, uid, codex, cpu, server_cpu, tapes_from=None, *, local_ups
               "acquisition_sha256": script_hashes()}
     report["model"] = model or REPLAY_MODEL
     report["task_timeout_seconds"] = task_timeout or 180
+    if max_requests is not None:
+        report["max_model_attempts_per_agent"] = max_requests
     report["response_source"] = ("imported_tapes" if tapes_from is not None else
                                  "local_model" if local_upstream is not None else "authenticated_model")
     if port is not None:
@@ -237,17 +246,19 @@ def run_batch(output, uid, codex, cpu, server_cpu, tapes_from=None, *, local_ups
         if report["state_before"]["state"] != "disabled":
             raise BatchFailure("scheduler_active_before_batch")
         if tapes_from is not None:
-            for fixture in ("intervals", "ledger"):
+            for fixture in dict.fromkeys(w for _, _, workloads in trials for w in workloads):
                 tape = tapes / (fixture + ".json")
                 copy_artifact(tapes_from / tape.name, tape, uid)
                 report["tapes"][fixture] = sha256(tape)
                 os.chown(tape, uid, account.pw_gid)
+            if expected_tapes is not None and report["tapes"] != expected_tapes:
+                raise BatchFailure("reference_tape_changed")
         with tempfile.TemporaryDirectory(prefix="cse506-streams-") as temp:
             scratch = Path(temp)
             # The parent owns the directory; unprivileged servers can reach only
             # their private children. Private ready documents never enter evidence.
             scratch.chmod(0o711)
-            for name, mode, workloads in TRIALS:
+            for name, mode, workloads in trials:
                 if tapes_from is not None and mode == "record":
                     continue
                 if state()["state"] != "disabled":
@@ -261,6 +272,10 @@ def run_batch(output, uid, codex, cpu, server_cpu, tapes_from=None, *, local_ups
                     transport["model"] = model
                 if task_timeout is not None:
                     transport["task_timeout"] = task_timeout
+                if max_requests is not None:
+                    transport["max_requests"] = max_requests
+                if hosted_tool_scope:
+                    transport["hosted_tool_scope"] = True
                 # Replays have no upstream even when their tape came from a local model.
                 if local_upstream is not None and mode == "record":
                     transport["local_upstream"] = local_upstream

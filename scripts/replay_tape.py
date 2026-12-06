@@ -117,8 +117,14 @@ CLIENT_CONTEXT_FIELDS = {'root_turn_id', 'session_id', 'thread_id', 'turn_id', '
 TURN_CONTEXT_FIELDS = {'installation_id', 'session_id', 'thread_id', 'turn_id', 'root_turn_id',
                        'window_id', 'context_window_id', 'turn_started_at_unix_ms'}
 REASONING_MARKER = 'cse506-replay-sha256:'
+OPAQUE_REASONING_FIELDS = {'encrypted_content', 'reasoning_signature'}
+MODEL_HEADER = re.compile(r'(?:gpt-[a-z0-9][a-z0-9.-]*|o[1-9](?:-[a-z0-9.-]+)?)\Z')
+CONTROL_METADATA = {'openai_verification_recommendation', 'openai_chatgpt_moderation_metadata',
+                    'guardian_assessment', 'safety_buffering'}
 RESPONSE_ECHO_FIELDS = {'instructions', 'input', 'metadata', 'tools', 'user', 'safety_identifier',
-                        'prompt_cache_key', 'prompt'}
+                        'prompt_cache_key', 'prompt', 'client_metadata', 'conversation', 'conversation_id',
+                        'thread_id', 'session_id', 'account_id', 'organization_id', 'project_id',
+                        'previous_response_id'}
 
 
 def _client_metadata(metadata):
@@ -138,8 +144,10 @@ def _client_metadata(metadata):
 
 
 def _reasoning_marker(value):
-    if not isinstance(value, str) or not value:
+    if value is None or value == '':
         return value
+    if not isinstance(value, str):
+        raise TapeError('unsupported opaque reasoning field')
     if value.startswith(REASONING_MARKER) and HEX_DIGEST.fullmatch(value[len(REASONING_MARKER):]):
         return value
     return REASONING_MARKER + hashlib.sha256(value.encode()).hexdigest()
@@ -151,23 +159,57 @@ def _public_objects(value):
         return [_public_objects(child) for child in value]
     if not isinstance(value, dict):
         return value
-    return {key: (_reasoning_marker(child) if key == 'encrypted_content' else _public_objects(child))
+    if value.get('type') == 'reasoning_text' or (value.get('type') == 'reasoning' and value.get('content')):
+        raise TapeError('unsupported raw reasoning content')
+    if value.get('encrypted_function_args'):
+        raise TapeError('unsupported encrypted function arguments')
+    return {key: (_reasoning_marker(child) if key in OPAQUE_REASONING_FIELDS else _public_objects(child))
             for key, child in value.items()}
+
+
+def public_model_headers(headers):
+    """Keep only the model-name fields the native client consumes from SSE JSON headers."""
+    if not isinstance(headers, dict):
+        return {}
+    result = {}
+    for key, value in headers.items():
+        if key.lower() in ('openai-model', 'x-openai-model'):
+            model = value[0] if isinstance(value, list) and len(value) == 1 else value
+            if isinstance(model, str) and len(model) <= 96 and MODEL_HEADER.fullmatch(model):
+                result[key] = value
+    return result
 
 
 def _public_event(event):
     if not isinstance(event, dict):
         raise TapeError('invalid SSE event')
     kind = event.get('type', '')
-    if not isinstance(kind, str) or 'encrypted' in kind:
+    if (not isinstance(kind, str) or 'encrypted' in kind or 'reasoning_signature' in kind
+            or kind.startswith('response.reasoning_text.')):
         raise TapeError('unsupported streamed private response field')
+    metadata = event.get('metadata')
+    if (event.get('safety_buffering') or isinstance(metadata, dict) and
+            (metadata.get('type') == 'safety_buffering' or any(metadata.get(key) for key in CONTROL_METADATA))):
+        # The live CLI has already received this event. Do not publish a replay
+        # that discards an intervention or exports its account-specific reasons.
+        raise TapeError('unsupported provider control metadata')
     output = _public_objects(event)
-    if kind in ('response.created', 'response.in_progress', 'response.completed'):
-        response = output.get('response')
-        if isinstance(response, dict):
-            for field in RESPONSE_ECHO_FIELDS:
-                if response.get(field):
-                    del response[field]
+    if 'headers' in output:
+        output['headers'] = public_model_headers(output['headers'])
+    if kind in ('response.metadata', 'response.headers'):
+        # Native control envelopes can carry arbitrary top-level account/routing
+        # values. They do not carry model text, call arguments or tool results.
+        nested_headers = output.get('response')
+        output = {k: v for k, v in output.items() if k in ('type', 'sequence_number', 'response_id', 'headers')}
+        if isinstance(nested_headers, dict) and 'headers' in nested_headers:
+            output['response'] = {'headers': public_model_headers(nested_headers['headers'])}
+    response = output.get('response')
+    if isinstance(response, dict):
+        if 'headers' in response:
+            response['headers'] = public_model_headers(response['headers'])
+        for field in RESPONSE_ECHO_FIELDS:
+            if response.get(field):
+                del response[field]
     return output
 
 

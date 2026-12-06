@@ -14,7 +14,7 @@ import sys
 from verify_real_demo import (ANCESTOR_FIELDS, BRIDGE_FIELDS, COUNTERS, ENABLED_REAL_POLICIES, HOOK_FIELDS, REAL_POLICIES,
                               EvidenceError, integer, only, read_jsonl, require,
                               verify_real_accounting, verify_tasks)
-from restricted_config import config_arguments
+from restricted_config import config_arguments, hosted_tool_settings
 
 SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 PHASES = ("model", "tool", "continuation", "overlap")
@@ -517,11 +517,25 @@ def verify_process_samples(tasks, target, uid):
             "coverage": "point-in-time ancestry samples; short-lived or reparented descendants may be missed"}
 
 
+def verify_configuration(run):
+    require(isinstance(run, dict), "invalid restricted run metadata")
+    hosted_settings = ()
+    if "hosted_tool_scope" in run:
+        require(run["hosted_tool_scope"] == "native-fixture-v1"
+                and run.get("model_transport") == "local-responses-http"
+                and isinstance(run.get("workloads"), list) and len(run["workloads"]) == 1
+                and type(run.get("record_model")) is bool
+                and run.get("sandbox") == "native named fixture profile; command network disabled",
+                "unrecognized or inapplicable native tool permissions")
+        hosted_settings = hosted_tool_settings("<codex-executable>", "<fixture>")
+    require(run.get("config_arguments") == config_arguments(hosted_settings=hosted_settings),
+            "run does not record the tested restriction configuration")
+
+
 def verify_records(scheduler, workers, agents, run, result):
     require(isinstance(result, dict) and result.get("ok") is True and result.get("state_after") == "disabled",
             "restricted trial failed or did not clean up")
-    require(isinstance(run, dict) and run.get("config_arguments") == config_arguments(),
-            "run does not record the tested restriction configuration")
+    verify_configuration(run)
     if run.get("model_transport") == "local-responses-http":
         workloads = run.get("workloads")
         require(isinstance(workloads, list) and len(workloads) == len(agents) in (1, 2),

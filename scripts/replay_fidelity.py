@@ -4,7 +4,8 @@ from hashlib import sha256
 import json
 from statistics import median
 
-from replay_tape import HEX_DIGEST, REASONING_MARKER, frame_bytes, load_tape
+from replay_tape import (HEX_DIGEST, OPAQUE_REASONING_FIELDS, REASONING_MARKER, frame_bytes,
+                         load_tape, public_model_headers)
 from verify_real_demo import integer, read_jsonl, require
 
 
@@ -25,6 +26,10 @@ def permitted_projection(data):
         return False
     if not isinstance(event, dict):
         return False
+    if event.get("type") in ("response.metadata", "response.headers"):
+        return True  # Account and routing control fields are omitted from these envelopes.
+    if isinstance(event.get("headers"), dict) and event["headers"] == public_model_headers(event["headers"]):
+        return True
     if event.get("type") in ("response.created", "response.in_progress", "response.completed"):
         if isinstance(event.get("response"), dict):
             return True  # The public envelope omits echoed private request fields.
@@ -32,9 +37,10 @@ def permitted_projection(data):
     while pending:
         item = pending.pop()
         if isinstance(item, dict):
-            marker = item.get("encrypted_content")
-            if isinstance(marker, str) and marker.startswith(REASONING_MARKER) and HEX_DIGEST.fullmatch(marker[len(REASONING_MARKER):]):
-                return True
+            for field in OPAQUE_REASONING_FIELDS:
+                marker = item.get(field)
+                if isinstance(marker, str) and marker.startswith(REASONING_MARKER) and HEX_DIGEST.fullmatch(marker[len(REASONING_MARKER):]):
+                    return True
             pending.extend(item.values())
         elif isinstance(item, list):
             pending.extend(item)

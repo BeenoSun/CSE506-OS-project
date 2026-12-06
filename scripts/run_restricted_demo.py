@@ -26,7 +26,7 @@ import time
 from types import SimpleNamespace
 from urllib.parse import urlsplit
 
-from restricted_config import config_arguments, restrictions_manifest
+from restricted_config import config_arguments, hosted_tool_settings, restrictions_manifest
 from restricted_workloads import REPLAY_FIXTURE_PROFILES, WORKLOAD_NAMES, prepare
 from run_real_demo import (ROOT, emit, finish_background, process_ids, run_task,
                            state, stop_group, user_environment, write_json)
@@ -133,7 +133,8 @@ def provider_arguments(endpoint, record, model=REPLAY_MODEL):
 
 
 def command_for(codex, project, log, guard_state, runtime_socket, prompt, *,
-                classify_wakes=False, process_policy=False, endpoint=None, record=False, model=REPLAY_MODEL):
+                classify_wakes=False, process_policy=False, endpoint=None, record=False, model=REPLAY_MODEL,
+                hosted_tool_scope=False):
     hook_args = [sys.executable, str(ROOT / "scripts/restricted_hook.py"),
                  "--output", str(log), "--state", str(guard_state), "--socket", runtime_socket]
     if classify_wakes:
@@ -141,10 +142,12 @@ def command_for(codex, project, log, guard_state, runtime_socket, prompt, *,
     if process_policy:
         hook_args.append("--process-policy")
     hook = shlex.join(hook_args)
+    scoped = hosted_tool_settings(Path(codex).resolve(strict=True), project.resolve(strict=True)) if hosted_tool_scope else ()
+    sandbox = [] if scoped else ["--sandbox", "workspace-write"]
     command = [str(codex), "--no-daemon", "-a", "never", "exec", "--ignore-user-config",
-               "--ephemeral", "--skip-git-repo-check", "--sandbox", "workspace-write",
+               "--ephemeral", "--skip-git-repo-check", *sandbox,
                "--json", "--dangerously-bypass-hook-trust", "--enable", "hooks",
-               "-C", str(project), *config_arguments()]
+               "-C", str(project), *config_arguments(hosted_settings=scoped)]
     if endpoint is not None:
         command.extend(provider_arguments(endpoint, record, model))
     for event in ("PreModelRequest", "PostModelRequest", "PreToolUse", "PostToolUse",
@@ -257,7 +260,8 @@ def launch_agent(index, name, args, account, env, directory, runtime_socket, dea
                           runtime_socket, prompt, classify_wakes=args.classify_wakes,
                           process_policy=args.real_policy is not None,
                           endpoint=args.model_endpoints[index] if args.model_endpoints else None,
-                          record=args.record_model, model=args.endpoint_model or REPLAY_MODEL)
+                          record=args.record_model, model=args.endpoint_model or REPLAY_MODEL,
+                          hosted_tool_scope=getattr(args, "hosted_tool_scope", False))
     child_args = SimpleNamespace(codex=args.codex, cpu=args.cpu, output=evidence,
                                  task_timeout=args.task_timeout)
     with open(evidence / "tasks.jsonl", "w") as log:
@@ -271,6 +275,19 @@ def launch_agent(index, name, args, account, env, directory, runtime_socket, dea
     # public implementation filenames are copied into its independent test dir.
     acceptance_command = [sys.executable, str(ROOT / "scripts/restricted_workloads.py"),
                           "validate", name, str(project)]
+    if getattr(args, "hosted_tool_scope", False):
+        # The independent tests import the generated implementation. Keep it
+        # inside the same native boundary after the model session ends.
+        scratch = directory / f"validation-{index + 1}"
+        scratch.mkdir(mode=0o700)
+        os.chown(scratch, account.pw_uid, account.pw_gid)
+        validator = ROOT / "scripts/restricted_workloads.py"
+        settings = hosted_tool_settings(Path(args.codex).resolve(strict=True), project.resolve(strict=True),
+                                        validation_script=validator, scratch=scratch)
+        arguments = [part for setting in settings for part in ("-c", setting)]
+        acceptance_command = [str(args.codex), "sandbox", "-P", "fixture", "-C", str(project),
+                              *arguments, "--", *acceptance_command]
+        env = dict(env, TMPDIR=str(scratch))
     acceptance = run_acceptance(acceptance_command, project, env, account)
     write_json(evidence / "acceptance.json", acceptance)
     if args.model_endpoints:
@@ -298,6 +315,8 @@ def main():
                         help=f"model slug requested from the local endpoint (default {REPLAY_MODEL})")
     parser.add_argument("--record-model", action="store_true",
                         help="use native Codex login with the local live-recording transport")
+    parser.add_argument("--hosted-tool-scope", action="store_true",
+                        help="use a fixture-scoped native tool filesystem for hosted record and replay")
     parser.add_argument("--task-timeout", type=float, default=180)
     parser.add_argument("--max-requests", type=int, default=16)
     parser.add_argument("--cpu", type=int)
@@ -310,6 +329,8 @@ def main():
     parser.add_argument("--queue-depths", action="store_true",
                         help="sample preferred and ordinary queue depths for an explicit real policy")
     args = parser.parse_args()
+    if args.hosted_tool_scope and (not args.model_endpoints or len(args.workloads) != 1):
+        parser.error("hosted tool scope requires one fixture and its explicit model endpoint")
     if args.model_endpoints:
         if (len(args.workloads) not in (1, 2) or len(args.model_endpoints) != len(args.workloads)
                 or len(set(args.model_endpoints)) != len(args.model_endpoints)):
@@ -364,6 +385,13 @@ def main():
                 "restrictions": restrictions_manifest(version.group(1)), "config_arguments": config_arguments(),
                 "sandbox": "workspace-write; command network disabled",
                 "hook_trust": "reviewed inline commands for this invocation only"}
+    if args.hosted_tool_scope:
+        metadata["hosted_tool_scope"] = "native-fixture-v1"
+        metadata["sandbox"] = "native named fixture profile; command network disabled"
+        # These flags describe the effective profile without putting host or
+        # private endpoint paths into the evidence. launch_agent uses the actual paths.
+        metadata["config_arguments"] = config_arguments(
+            hosted_settings=hosted_tool_settings("<codex-executable>", "<fixture>"))
     if args.model_endpoints:
         # Endpoint paths are per-server capabilities; keep them out of evidence.
         metadata.update(model_transport="local-responses-http", record_model=args.record_model,
@@ -376,7 +404,7 @@ def main():
         metadata.update(policy_info)
     inputs = [ROOT / "Makefile", *ROOT.glob("src/*"), *ROOT.glob("scripts/*.py"),
               *ROOT.glob("tests/*.py"), *ROOT.glob("tests/*.c"), ROOT / "build/scx_agent"]
-    if "model_instructions_sha256" in metadata:
+    if args.model_endpoints:
         inputs.append(LOCAL_MODEL_INSTRUCTIONS)
     write_json(args.output / "source-sha256.json", {
         str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest()

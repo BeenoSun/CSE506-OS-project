@@ -219,6 +219,24 @@ class RestrictedVerificationTests(unittest.TestCase):
         self.data[3]["config_arguments"].remove("sandbox_workspace_write.network_access=false")
         with self.assertRaises(verifier.EvidenceError): self.verify()
 
+    def test_scoped_native_fixture_permissions_are_exact(self):
+        settings = verifier.hosted_tool_settings("<codex-executable>", "<fixture>")
+        run = {"config_arguments": verifier.config_arguments(hosted_settings=settings),
+               "hosted_tool_scope": "native-fixture-v1", "model_transport": "local-responses-http",
+               "workloads": ["intervals"], "record_model": True,
+               "sandbox": "native named fixture profile; command network disabled"}
+        verifier.verify_configuration(run)
+        verifier.verify_configuration({**run, "record_model": False})
+        for change in ({"hosted_tool_scope": "unrecognized"}, {"sandbox": "full"},
+                       {"config_arguments": verifier.config_arguments()}, {"model_transport": "other"},
+                       {"config_arguments": ["permissions.fixture.network.enabled=true"]},
+                       {"workloads": ["intervals", "ledger"]}):
+            with self.subTest(change=change), self.assertRaises(verifier.EvidenceError):
+                verifier.verify_configuration({**run, **change})
+        del run["hosted_tool_scope"]
+        with self.assertRaises(verifier.EvidenceError):
+            verifier.verify_configuration(run)
+
     def test_denied_attempt_does_not_count_as_executed_tool(self):
         hooks = self.data[2][0]["hooks"]
         rejected = copy.deepcopy(hooks[4])

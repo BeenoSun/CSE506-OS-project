@@ -11,6 +11,9 @@ https://learn.chatgpt.com/docs/config-file/config-reference
 https://learn.chatgpt.com/docs/hooks
 """
 
+import json
+
+
 TESTED_CODEX_VERSIONS = ("0.167.1", "0.169.0")
 
 # `unified_exec=false` is intentionally absent: this version ignores user
@@ -41,10 +44,32 @@ _OVERRIDES = (
 )
 
 
-def config_arguments():
-    """Return CLI overrides; no model/provider/authentication setting is changed."""
+def hosted_tool_settings(codex, project, *, validation_script=None, scratch=None):
+    """Bound native shell reads to the OS runtime, Codex helper, and public project."""
+    # A file grant lets bubblewrap re-exec the real helper without exposing
+    # the surrounding user's Codex package, config, history or native login.
+    grants = {":minimal": "read", str(codex): "read", str(project): "write"}
+    if validation_script is not None:
+        if scratch is None:
+            raise ValueError("validation requires private scratch space")
+        grants[str(project)] = "read"
+        grants[str(validation_script)] = "read"
+        grants[str(scratch)] = "write"
+    table = ", ".join(f"{json.dumps(path)}={json.dumps(mode)}" for path, mode in grants.items())
+    return ('default_permissions="fixture"', "permissions.fixture.filesystem={ " + table + " }",
+            'permissions.fixture.network.enabled=false')
+
+
+
+def config_arguments(*, hosted_settings=()):
+    """Return invocation-local overrides, leaving model/provider settings to the caller."""
     result = ["--strict-config"]
     for setting in _OVERRIDES:
+        # Legacy sandbox settings and named permission profiles are exclusive.
+        if hosted_settings and setting.startswith(("sandbox_mode=", "sandbox_workspace_write.")):
+            continue
+        result.extend(("-c", setting))
+    for setting in hosted_settings:
         result.extend(("-c", setting))
     return result
 

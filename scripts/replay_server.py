@@ -12,7 +12,7 @@ import signal
 import sys
 import time
 
-from replay_record import (UpstreamError, local_schema_evidence, upstream_local_response,
+from replay_record import (MEDIA_FAMILIES, UpstreamError, has_auth_headers, local_schema_evidence, upstream_local_response,
                            upstream_response, validate_local_upstream)
 from replay_tool_diagnostics import completed_tools, previous_results
 from replay_tape import (MAX_STREAM_BYTES, frame_bytes, load_tape, make_exchange, request_signature,
@@ -26,6 +26,7 @@ MAX_REQUEST_BYTES = 16 * 1024 * 1024
 SAFE_UPSTREAM_ERRORS = {
     'upstream_auth_missing', 'upstream_request_compressed', 'upstream_invalid_event',
     'upstream_incomplete_event', 'upstream_event_too_large', 'upstream_not_event_stream',
+    'upstream_unrecognized_sse', 'upstream_access_challenge',
     'upstream_response_compressed', 'upstream_invalid_local_url', 'upstream_local_auth_forbidden', 'upstream_local_exec_schema',
 }
 SAFE_TRANSPORT_ERRORS = {
@@ -53,6 +54,7 @@ def sleep_until(deadline_ns):
 class Session:
     def __init__(self, args, journal):
         self.mode = args.mode
+        self.max_requests = getattr(args, 'max_requests', None)
         self.local_upstream = getattr(args, 'local_upstream', None)
         if self.local_upstream is not None:
             if self.mode != 'record':
@@ -135,8 +137,17 @@ class Handler(BaseHTTPRequestHandler):
             return
         session = self.server.session
         self.streaming = False
+        self.media_observation = {}
         if session.errors:
             self.reply(409)
+            return
+        if session.max_requests is not None and session.count >= session.max_requests:
+            session.reject('request_limit_reached')
+            self.reply(429)
+            return
+        if session.mode == 'replay' and has_auth_headers(self.headers):
+            session.reject('unexpected_auth_headers')
+            self.reply(400)
             return
         try:
             if self.headers.get('Transfer-Encoding') or self.headers.get('Content-Encoding', 'identity') != 'identity':
@@ -182,6 +193,9 @@ class Handler(BaseHTTPRequestHandler):
             digest = hashlib.sha256(json.dumps(signature, sort_keys=True,
                                                separators=(',', ':')).encode()).hexdigest()
             diagnostics = {}
+            media = self.media_observation.get("upstream_media_family")
+            if media in MEDIA_FAMILIES:
+                diagnostics["upstream_media_family"] = media
             if session.local_upstream:
                 tools, session.prior_local_calls = completed_tools(frame_bytes(exchange), session.workspace)
                 diagnostics['local_tools'] = tools
@@ -199,6 +213,10 @@ class Handler(BaseHTTPRequestHandler):
             # and reviewed diagnostic categories, and leave failed streams visibly incomplete.
             details = {'error_type': type(exc).__name__}
             if type(exc) is UpstreamError:
+                if type(exc.status) is int and 100 <= exc.status <= 599:
+                    details["upstream_status"] = exc.status
+                if exc.media_family in MEDIA_FAMILIES:
+                    details["upstream_media_family"] = exc.media_family
                 reason = str(exc)
                 if (reason in SAFE_UPSTREAM_ERRORS or re.fullmatch(r'upstream_http_[1-5][0-9]{2}', reason)
                     or reason.removeprefix('upstream_transport_') in SAFE_TRANSPORT_ERRORS and
@@ -217,7 +235,7 @@ class Handler(BaseHTTPRequestHandler):
         observations = []
         total = 0
         local = self.server.session.local_upstream
-        provider = upstream_local_response(body, self.headers, local) if local is not None else upstream_response(body, self.headers)
+        provider = upstream_local_response(body, self.headers, local) if local is not None else upstream_response(body, self.headers, self.media_observation)
         with provider as events:
             target_headers = time.monotonic_ns() - start
             self.start_stream()
@@ -259,6 +277,8 @@ class Handler(BaseHTTPRequestHandler):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--max-requests', type=int, choices=range(2, 17),
+                        help='reject excess POSTs before reading or forwarding the request')
     parser.add_argument('--mode', choices=('record', 'replay'), required=True)
     parser.add_argument('--tape', type=Path, required=True)
     parser.add_argument('--ready', type=Path, required=True)
@@ -294,7 +314,8 @@ def main(argv=None):
             source = 'tape'
             if args.mode == 'record':
                 source = 'local_responses' if session.local_upstream else 'chatgpt_responses'
-            session.log('server_start', source=source, **identity)
+            limit = {} if session.max_requests is None else {'max_requests': session.max_requests}
+            session.log('server_start', source=source, **identity, **limit)
             ready = {'base_url': f'http://127.0.0.1:{server.server_port}{private_path}',
                      **identity, 'cpu': args.cpu}
             temp = args.ready.with_name(args.ready.name + '.tmp')

@@ -7,7 +7,8 @@ from pathlib import Path
 import re
 import sys
 
-from replay_tape import frame_bytes, load_tape
+from replay_tape import (OPAQUE_REASONING_FIELDS, RESPONSE_ECHO_FIELDS, frame_bytes, load_tape,
+                         public_model_headers)
 from restricted_workloads import IMPLEMENTATIONS
 
 
@@ -23,6 +24,8 @@ PRIVATE_PATH = re.compile(r"(?:/home/[^/\s]+/|/(?:root|Users)/|(?:\A|[\s/])\.(?:
 SECRET_KEYS = {"authorization", "cookie", "set-cookie", "access_token", "refresh_token", "id_token",
                "api_key", "client_secret", "chatgpt-account-id", "account_id", "organization_id",
                "project_id", "email", "user_id"}
+STREAM_IDENTITY_KEYS = {"session_id", "thread_id", "conversation_id", "client_metadata",
+                        "installation_id", "safety_identifier", "prompt_cache_key"}
 PRIVATE_NAMES = {"auth.json", "config.toml", ".env", "ready.json", "token", "credentials",
                  "state.json", ".git", ".codex", "sessions"}
 TAPE_FILES = {name + ".json" for name in IMPLEMENTATIONS}
@@ -54,9 +57,9 @@ def collect_fields(value, findings, counts, stream=False):
         findings.add("raw_model_request_or_echo")
     for key, item in value.items():
         if item:
-            if key.lower() in SECRET_KEYS:
+            if key.lower() in SECRET_KEYS or (stream and key.lower() in STREAM_IDENTITY_KEYS):
                 findings.add("sensitive_field")
-            if stream and key in {"encrypted_content", "reasoning_signature"}:
+            if stream and key in OPAQUE_REASONING_FIELDS:
                 if isinstance(item, str) and PROJECTED.fullmatch(item):
                     counts["projected_reasoning_fields"] += 1
                 else:
@@ -85,25 +88,38 @@ def inspect_tape(path, findings, counts):
             if not block:
                 continue
             lines = block.splitlines()
-            if any(not line.startswith(("data:", "event:")) for line in lines):
+            if any(line != ":" and not line.startswith(("data:", "event:")) for line in lines):
                 findings.add("unexpected_sse_field")
             payload = "\n".join(line[5:].removeprefix(" ") for line in lines if line.startswith("data:"))
             if payload in ("", "[DONE]"):
                 continue
             event = json.loads(payload)
             kind = event.get("type", "")
-            if not kind.startswith("response."):
+            labels = [line[6:].strip() for line in lines if line.startswith("event:")]
+            if (not isinstance(kind, str) or not kind.startswith("response.")
+                    or any(label not in (kind, "message") for label in labels)):
                 findings.add("non_model_sse_event")
             envelope = event.get("response")
-            if isinstance(envelope, dict) and any(envelope.get(key) for key in ("input", "instructions", "metadata", "user")):
+            for container in (event, envelope):
+                if isinstance(container, dict) and "headers" in container:
+                    if container["headers"] != public_model_headers(container["headers"]):
+                        findings.add("unreviewed_sse_headers")
+            if isinstance(envelope, dict) and any(envelope.get(key) for key in RESPONSE_ECHO_FIELDS):
                 findings.add("unreviewed_request_envelope")
             collect_fields(event, findings, counts, stream=True)
             if isinstance(event.get("delta"), str):
                 identity = (kind, event.get("item_id"), event.get("output_index"), event.get("content_index"))
                 deltas[identity].append(event["delta"])
         # A credential or path can span multiple individually harmless tokens.
-        for pieces in deltas.values():
-            collect_fields("".join(pieces), findings, counts, stream=True)
+        for identity, pieces in deltas.items():
+            full = "".join(pieces)
+            collect_fields(full, findings, counts, stream=True)
+            if identity[0] == "response.function_call_arguments.delta":
+                try:
+                    arguments = json.loads(full)
+                except ValueError:
+                    continue
+                collect_fields(arguments, findings, counts, stream=True)
     return {"sha256": hashlib.sha256(path.read_bytes()).hexdigest(), "requests": len(tape["exchanges"]),
             **totals}
 
@@ -170,7 +186,7 @@ def audit_archive(directory):
                             if line.strip():
                                 collect_fields(json.loads(line), issues, counts)
                     else:
-                        collect_fields(body, issues, counts)
+                        collect_fields(body, issues, counts, stream="implementation" in relative.parts)
                 else:
                     issues.add("unexpected_file_type")
             except (ValueError, KeyError, TypeError, UnicodeError, RecursionError, OSError):
