@@ -1,0 +1,261 @@
+{
+  "scope": "Public image pins for the prospective SWE-bench Lite sample",
+  "checked_at_utc": "2026-12-06T17:32:51Z",
+  "dataset": {
+    "repository": "SWE-bench/SWE-bench_Lite",
+    "revision": "b0dde1093fe417d83b7184254edf8199c1f0dff5",
+    "split": "test"
+  },
+  "grader": {
+    "repository": "https://github.com/SWE-bench/SWE-bench.git",
+    "tag": "v4.1.0",
+    "commit": "726c5461e2ef52d83cf1ea2107870a8bb3328d57",
+    "module": "swebench.harness.run_evaluation"
+  },
+  "source": "https://hub.docker.com/v2/repositories/{repository}/tags/latest",
+  "platform": "linux/amd64",
+  "registry_requests": "Public tag metadata only",
+  "layers_pulled_by_this_check": 0,
+  "instances": [
+    {
+      "instance_id": "astropy__astropy-7746",
+      "base_commit": "d5bd3f68bb6d5ce3a61bdce9883ee750d1afade5",
+      "repository": "swebench/sweb.eval.x86_64.astropy_1776_astropy-7746",
+      "index_digest": "sha256:8b0a5d3e7a868fb494f1bf1f4d82f7ecca662a5fe9094de4950de921163138fb",
+      "platform_manifest_digest": "sha256:eb09bc366b912d0d6092512376469f1451cdf692066110f30c5ff8fc38ab5c31",
+      "compressed_size_bytes": 1114835549
+    },
+    {
+      "instance_id": "matplotlib__matplotlib-23987",
+      "base_commit": "e98d8d085e8f53ec0467422b326f7738a2dd695e",
+      "repository": "swebench/sweb.eval.x86_64.matplotlib_1776_matplotlib-23987",
+      "index_digest": "sha256:a0f064917dac3bcb3a9e34d4e7e2a0eaf5b5b6cfe91fc9048a6a5de06dd7aa5f",
+      "platform_manifest_digest": "sha256:608310149a0642551344bf5a5c9b1fee32c127547e5aec24a248da5cfb206b9a",
+      "compressed_size_bytes": 3125944945
+    },
+    {
+      "instance_id": "pytest-dev__pytest-5221",
+      "base_commit": "4a2fdce62b73944030cff9b3e52862868ca9584d",
+      "repository": "swebench/sweb.eval.x86_64.pytest-dev_1776_pytest-5221",
+      "index_digest": "sha256:547472f1933751a67623599dae697188232c9712a46ab66fb69330f88b911e5a",
+      "platform_manifest_digest": "sha256:c190b1e0539cef0e292e5c6e6219734f298d1bdee17189e497c5b116d8c0ca7f",
+      "compressed_size_bytes": 1025500530
+    },
+    {
+      "instance_id": "scikit-learn__scikit-learn-14983",
+      "base_commit": "06632c0d185128a53c57ccc73b25b6408e90bb89",
+      "repository": "swebench/sweb.eval.x86_64.scikit-learn_1776_scikit-learn-14983",
+      "index_digest": "sha256:96e1896b74d100457d8d82f3683ea4c6f807235755f89cc61862f0da7f5f5836",
+      "platform_manifest_digest": "sha256:671ab629659e48085e86b54f3d83f6aba03b6183f3d569ff9c417c67dd64f343",
+      "compressed_size_bytes": 1496740547
+    },
+    {
+      "instance_id": "sphinx-doc__sphinx-7738",
+      "base_commit": "c087d717f6ed183dd422359bf91210dc59689d63",
+      "repository": "swebench/sweb.eval.x86_64.sphinx-doc_1776_sphinx-7738",
+      "index_digest": "sha256:908d80e3f2cb27da3fa10152c4da53d3be5389d39468339aad5563fda8f8e65d",
+      "platform_manifest_digest": "sha256:0df692a53066cd84630a1bab754f4b35c10d2c994049c90fbba54aae791e7cf3",
+      "compressed_size_bytes": 1097969576
+    },
+    {
+      "instance_id": "sympy__sympy-17655",
+      "base_commit": "f5e965947af2410ded92cfad987aaf45262ea434",
+      "repository": "swebench/sweb.eval.x86_64.sympy_1776_sympy-17655",
+      "index_digest": "sha256:2c0112dbc185b0d0da1030ceffdb92b7730208caadb2cfbaac8af6ed9fcbddcf",
+      "platform_manifest_digest": "sha256:01af1e0f248307413b8c1a599b23ece96be0067f407aa1fb5e917f180f5e2ced",
+      "compressed_size_bytes": 1081574141
+    },
+    {
+      "instance_id": "astropy__astropy-6938",
+      "base_commit": "c76af9ed6bb89bfba45b9f5bc1e635188278e2fa",
+      "repository": "swebench/sweb.eval.x86_64.astropy_1776_astropy-6938",
+      "index_digest": "sha256:00cb659e4042696f82d4ab703cf6966e33c7d539689df572e1278d38a7ba7bbb",
+      "platform_manifest_digest": "sha256:e71ac0096dd19e742e2e70d088e970ee10471347847409c89cd40dbf32f4715e",
+      "compressed_size_bytes": 1112551560
+    },
+    {
+      "instance_id": "matplotlib__matplotlib-24970",
+      "base_commit": "a3011dfd1aaa2487cce8aa7369475533133ef777",
+      "repository": "swebench/sweb.eval.x86_64.matplotlib_1776_matplotlib-24970",
+      "index_digest": "sha256:c5d99048ceeb6b0c3157dde39bb122174e494b557fb7dd3c6d4bd8dba70a1bfa",
+      "platform_manifest_digest": "sha256:a38f22a0f44eab9328d76624c27667b807bb7b0e994dd537f7a2b5919b4e8800",
+      "compressed_size_bytes": 3140267215
+    },
+    {
+      "instance_id": "pytest-dev__pytest-7220",
+      "base_commit": "56bf819c2f4eaf8b36bd8c42c06bb59d5a3bfc0f",
+      "repository": "swebench/sweb.eval.x86_64.pytest-dev_1776_pytest-7220",
+      "index_digest": "sha256:3a9400e85df17442bbeec61d93aa3290b700c3ae26c15c8b069ef994b660a3ed",
+      "platform_manifest_digest": "sha256:621f748a26ba81df290176435e76ab85f3875b72bb09d4a3542c222df7b2cf73",
+      "compressed_size_bytes": 1026450872
+    },
+    {
+      "instance_id": "scikit-learn__scikit-learn-13241",
+      "base_commit": "f8b108d0c6f2f82b2dc4e32a6793f9d9ac9cf2f4",
+      "repository": "swebench/sweb.eval.x86_64.scikit-learn_1776_scikit-learn-13241",
+      "index_digest": "sha256:c0642266b18a43d23c5264936b3bd775e43d12a781709b2f2e834d96b3ac544c",
+      "platform_manifest_digest": "sha256:3c92649ef30d764776d10a2186ba79d0b751d4a203dadd25fb2a9da497850eaa",
+      "compressed_size_bytes": 1481874459
+    },
+    {
+      "instance_id": "sphinx-doc__sphinx-8713",
+      "base_commit": "3ed7590ed411bd93b26098faab4f23619cdb2267",
+      "repository": "swebench/sweb.eval.x86_64.sphinx-doc_1776_sphinx-8713",
+      "index_digest": "sha256:7ba9df7ec272f679584db9aede948951ff220b69c55076f0ca54e2777cd80f8e",
+      "platform_manifest_digest": "sha256:b303df10b29dfb38a39a00251ed7f2a764993ba3cba78cb66adff4e0ec35b70f",
+      "compressed_size_bytes": 1098003260
+    },
+    {
+      "instance_id": "sympy__sympy-18189",
+      "base_commit": "1923822ddf8265199dbd9ef9ce09641d3fd042b9",
+      "repository": "swebench/sweb.eval.x86_64.sympy_1776_sympy-18189",
+      "index_digest": "sha256:7f3118533e22d47a19b9784ab86c7b0251cd6fec0acc71f7fe8805809f052724",
+      "platform_manifest_digest": "sha256:5d4dcec6309087223683586740b4fd96e27c0ef1678bccc872a0dd4eba1743b9",
+      "compressed_size_bytes": 1083390933
+    },
+    {
+      "instance_id": "astropy__astropy-12907",
+      "base_commit": "d16bfe05a744909de4b27f5875fe0d4ed41ce607",
+      "repository": "swebench/sweb.eval.x86_64.astropy_1776_astropy-12907",
+      "index_digest": "sha256:e082963099ed7d5a5f75a0be46e338be36faae33b2cba5289a9ddbd505997f1f",
+      "platform_manifest_digest": "sha256:7485c1e3c8861efd0c6a4a78b952857592e541031039000d25e9481f045dc4a3",
+      "compressed_size_bytes": 1133596395
+    },
+    {
+      "instance_id": "matplotlib__matplotlib-18869",
+      "base_commit": "b7d05919865fc0c37a0164cf467d5d5513bd0ede",
+      "repository": "swebench/sweb.eval.x86_64.matplotlib_1776_matplotlib-18869",
+      "index_digest": "sha256:b336640dcab0603d825bae6c20f7acbd6cd37f4aa5c88cc47d126b8756303754",
+      "platform_manifest_digest": "sha256:5a237c238da682b5203cd965183e00dd6fdbe9a0844c492f503a42f12a25f1ca",
+      "compressed_size_bytes": 2193745559
+    },
+    {
+      "instance_id": "pytest-dev__pytest-11148",
+      "base_commit": "2f7415cfbc4b6ca62f9013f1abd27136f46b9653",
+      "repository": "swebench/sweb.eval.x86_64.pytest-dev_1776_pytest-11148",
+      "index_digest": "sha256:b8eef9af40c714067a5455e8d88620439b536a5455fed96c5646b4ed37028442",
+      "platform_manifest_digest": "sha256:93bf5010b568841bb0560ab8b15f5774a71f4ceb7ea51bb038da3b2c62f23a1f",
+      "compressed_size_bytes": 1029660698
+    },
+    {
+      "instance_id": "scikit-learn__scikit-learn-13779",
+      "base_commit": "b34751b7ed02b2cfcc36037fb729d4360480a299",
+      "repository": "swebench/sweb.eval.x86_64.scikit-learn_1776_scikit-learn-13779",
+      "index_digest": "sha256:f7188477fd1e48e0e9bb1efa8a47068979127e1995fbab4c9eb3b04eaadf0618",
+      "platform_manifest_digest": "sha256:4de8b61aed8a3c6c8bbc1e8d69f5060928a9b7ac0d29d808f696fc3cbf01b521",
+      "compressed_size_bytes": 1495401940
+    },
+    {
+      "instance_id": "sphinx-doc__sphinx-8273",
+      "base_commit": "88b81a06eb635a1596617f8971fa97a84c069e93",
+      "repository": "swebench/sweb.eval.x86_64.sphinx-doc_1776_sphinx-8273",
+      "index_digest": "sha256:1a24d35093ca84da7e202e76c38859438281b3808936ad87d78404ad9114c739",
+      "platform_manifest_digest": "sha256:11f6809c7e3d3bfcd53ed280f0885d0b0950836391a84e732fc5f2ea9e096038",
+      "compressed_size_bytes": 1098809607
+    },
+    {
+      "instance_id": "sympy__sympy-11870",
+      "base_commit": "5c2e1f96a7ff562d4a778f4ca9ffc9c81557197e",
+      "repository": "swebench/sweb.eval.x86_64.sympy_1776_sympy-11870",
+      "index_digest": "sha256:fbab7ed8fd0f31af2f041edaba8ddbc0f5571f7d021e789b8bc0057d165ccfd6",
+      "platform_manifest_digest": "sha256:afd9ece9fc059d9aab557f2f72c29c90706a26d26af2da1987b72e8c3e4c96d1",
+      "compressed_size_bytes": 1067973573
+    },
+    {
+      "instance_id": "astropy__astropy-14365",
+      "base_commit": "7269fa3e33e8d02485a647da91a5a2a60a06af61",
+      "repository": "swebench/sweb.eval.x86_64.astropy_1776_astropy-14365",
+      "index_digest": "sha256:70da5c0d4fcbbc2cbc46bbccf8d9ac2dfd4453cf7a19f9fa150b30bb7346f2f4",
+      "platform_manifest_digest": "sha256:52047c9299800168ed38a1b98b518a62c32f407f8269362c9f381d93c4e69dfe",
+      "compressed_size_bytes": 1138622054
+    },
+    {
+      "instance_id": "matplotlib__matplotlib-25433",
+      "base_commit": "7eafdd8af3c523c1c77b027d378fb337dd489f18",
+      "repository": "swebench/sweb.eval.x86_64.matplotlib_1776_matplotlib-25433",
+      "index_digest": "sha256:5feb21fe4c80bd1045f6a0605abde486bd54fc041976fe05123ba2e19da97dcd",
+      "platform_manifest_digest": "sha256:ad36745296668efe59d12e2bcae94cd5d26d1455b8a75b1042c965aac753d5bd",
+      "compressed_size_bytes": 3146210931
+    },
+    {
+      "instance_id": "pytest-dev__pytest-9359",
+      "base_commit": "e2ee3144ed6e241dea8d96215fcdca18b3892551",
+      "repository": "swebench/sweb.eval.x86_64.pytest-dev_1776_pytest-9359",
+      "index_digest": "sha256:2e02a2ef0319324258f44b86e78e1a6a3da4ecc939449dc35b025ce8c6629c39",
+      "platform_manifest_digest": "sha256:05b6b341a6dd4a1ac65c2e2e2bf01f908cd0f6e1865c4a57e3f473be5bf5ba5c",
+      "compressed_size_bytes": 1028842920
+    },
+    {
+      "instance_id": "scikit-learn__scikit-learn-15535",
+      "base_commit": "70b0ddea992c01df1a41588fa9e2d130fb6b13f8",
+      "repository": "swebench/sweb.eval.x86_64.scikit-learn_1776_scikit-learn-15535",
+      "index_digest": "sha256:65cf79c7c9e89c316c11acdda5f276285fb67970f0ff865e1e783f801eec7e53",
+      "platform_manifest_digest": "sha256:305029797eab68d9a14e94e517fc2dfbeccec74e79754560441e3902a0e56b9b",
+      "compressed_size_bytes": 1499171732
+    },
+    {
+      "instance_id": "sphinx-doc__sphinx-8282",
+      "base_commit": "2c2335bbb8af99fa132e1573bbf45dc91584d5a2",
+      "repository": "swebench/sweb.eval.x86_64.sphinx-doc_1776_sphinx-8282",
+      "index_digest": "sha256:ed33c4edb0f6e40c6ddc450cfacfd216e74ca2076ed17425df4786c89c09dd7b",
+      "platform_manifest_digest": "sha256:c292a3f24171537cb5db03d06124d292bb6eea88f18850f8b347e436467e6b10",
+      "compressed_size_bytes": 1098909381
+    },
+    {
+      "instance_id": "sympy__sympy-16106",
+      "base_commit": "0e987498b00167fdd4a08a41c852a97cb70ce8f2",
+      "repository": "swebench/sweb.eval.x86_64.sympy_1776_sympy-16106",
+      "index_digest": "sha256:1e22b088a32a673ddbecc61b629eff6c26cdd31a51d259e12149f7fd1cd7b4f0",
+      "platform_manifest_digest": "sha256:5ede13f919ff6b38c2c4d772630b642d960614597ab3f7d1a93b5e3ef79ed176",
+      "compressed_size_bytes": 1076721714
+    },
+    {
+      "instance_id": "astropy__astropy-14995",
+      "base_commit": "b16c7d12ccbc7b2d20364b89fb44285bcbfede54",
+      "repository": "swebench/sweb.eval.x86_64.astropy_1776_astropy-14995",
+      "index_digest": "sha256:e1c746371f8f7132c29768bea9cc1380871c87f6e4404a2282d8d3c582786874",
+      "platform_manifest_digest": "sha256:6a204c3d4002b221144205ad13a0f414ea335170ae8327d3af2c5946b19b387d",
+      "compressed_size_bytes": 1139254995
+    },
+    {
+      "instance_id": "matplotlib__matplotlib-22835",
+      "base_commit": "c33557d120eefe3148ebfcf2e758ff2357966000",
+      "repository": "swebench/sweb.eval.x86_64.matplotlib_1776_matplotlib-22835",
+      "index_digest": "sha256:ffe240330bab2ef382e4aba3e09fd624dccef459312defe3c815a58c4a0edd47",
+      "platform_manifest_digest": "sha256:a36e1ca96747f88a50eada6faa6814af66e1cc9cc6d6d9d080105dbbef4ba7ef",
+      "compressed_size_bytes": 3071534983
+    },
+    {
+      "instance_id": "pytest-dev__pytest-5692",
+      "base_commit": "29e336bd9bf87eaef8e2683196ee1975f1ad4088",
+      "repository": "swebench/sweb.eval.x86_64.pytest-dev_1776_pytest-5692",
+      "index_digest": "sha256:5b0e6b914a49855cc4e4de597800c95e40c7991fb76313862a7b2b4ca6ec9a00",
+      "platform_manifest_digest": "sha256:0ca6254432397205ac9cdcaf100d7dbcb4cba7e38027aa1e85217fb652b61263",
+      "compressed_size_bytes": 1024588786
+    },
+    {
+      "instance_id": "scikit-learn__scikit-learn-10297",
+      "base_commit": "b90661d6a46aa3619d3eec94d5281f5888add501",
+      "repository": "swebench/sweb.eval.x86_64.scikit-learn_1776_scikit-learn-10297",
+      "index_digest": "sha256:58b80e9100f9d107291b5ea37c76583ed4851d8e18ec07aef197f1803a290986",
+      "platform_manifest_digest": "sha256:c48ade7195b167b2562f90f3a3a60ebb410276e7583bd1212e324c16157d7eb0",
+      "compressed_size_bytes": 1474363300
+    },
+    {
+      "instance_id": "sphinx-doc__sphinx-11445",
+      "base_commit": "71db08c05197545944949d5aa76cd340e7143627",
+      "repository": "swebench/sweb.eval.x86_64.sphinx-doc_1776_sphinx-11445",
+      "index_digest": "sha256:fec58c84a7ccc38fdceb65528bfb6fb923f038cb1dc95de1f79c0a85e2dde4f2",
+      "platform_manifest_digest": "sha256:f9c01b658d690b91efb4903cecd777d3a306a6e9efbfb71806de89f401348fe0",
+      "compressed_size_bytes": 1107557479
+    },
+    {
+      "instance_id": "sympy__sympy-21627",
+      "base_commit": "126f80578140e752ad5135aac77b8ff887eede3e",
+      "repository": "swebench/sweb.eval.x86_64.sympy_1776_sympy-21627",
+      "index_digest": "sha256:0bad099620683e7874598d3cb8ccf648d99baca443564175cec30c875baefd41",
+      "platform_manifest_digest": "sha256:dc3ec517c2ec3e59371284c5ca861338f95bf438b0dd4a3068628fcef80b43f1",
+      "compressed_size_bytes": 1091227914
+    }
+  ]
+}

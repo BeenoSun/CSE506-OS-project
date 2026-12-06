@@ -1,0 +1,44 @@
+{
+  "codex": "codex-cli 0.169.0",
+  "transport": "anonymous loopback HTTP 400, no model inference",
+  "cases": {
+    "explicit_standard_mode": {
+      "native_exit": 1,
+      "requests": [],
+      "unknown_mode_key": true,
+      "observed_loopback_error": false
+    },
+    "medium_without_mode_override": {
+      "native_exit": 1,
+      "requests": [
+        {
+          "model": "gpt-6.2-sol",
+          "reasoning_present": true,
+          "effort": "medium",
+          "mode_present": false,
+          "mode": null,
+          "top_level_fields": [
+            "client_metadata",
+            "include",
+            "input",
+            "model",
+            "parallel_tool_calls",
+            "prompt_cache_key",
+            "reasoning",
+            "store",
+            "stream",
+            "tool_choice",
+            "tools"
+          ],
+          "reasoning_fields": [
+            "effort",
+            "summary"
+          ],
+          "content_encoding": "identity"
+        }
+      ],
+      "unknown_mode_key": false,
+      "observed_loopback_error": true
+    }
+  }
+}

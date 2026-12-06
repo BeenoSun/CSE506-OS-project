@@ -422,3 +422,11 @@ on this host. Genuine response-specific or critical-continuation preference rema
 unproven; concurrency restrictions simplify the experiment but do not eliminate
 asynchronous threads, helper effects or streaming ambiguity. No full benchmark,
 latency guarantee or real-agent speedup is claimed.
+
+## Follow-up 07 — benchmark preflight, 2026-12-06
+
+Sampled 30 SWE-bench Lite instances across six repositories and pinned all 30 official grading images. Native Codex 0.169.0 sent the requested model and medium effort to an anonymous loopback endpoint. A separate authenticated model lookup returned HTTP 200. One direct Responses API call completed with nine events and confirmed standard reasoning, medium effort and the default service tier. Its 10 input and 5 output tokens cost $0.000070 at the model's published rates. [Round results](BENCHMARK_WORKLOAD_RESULTS.md) · [API preflight](evidence/followup07-api-preflight.json) · [Native preflight](evidence/followup07-native-preflight.json)
+
+The independent Astropy grader classified an empty diff, rejected a README-only patch with 0/1 target and 56/56 maintenance tests passing, and accepted the published reference patch with all 57 tests passing in a separate workspace. Two fresh native Codex clients each executed a real shell command between two synthetic model responses. Their request signatures and shell results matched. These controls used zero external model requests. [Grader controls](evidence/followup07-grader-control.json) · [Native control](evidence/followup07-native-control.json)
+
+At the infrastructure checkpoint, the full Linux suite (`make test`) passed **688 tests in 6.616 seconds**. The round was waiting for local OS administrator authentication before its first hosted benchmark recording. All 30 candidates remained pending, with zero benchmark executions, grades, selections and replays. The one authenticated round command, private tape destination and screened progress path are documented in the results. [Round status and command](BENCHMARK_WORKLOAD_RESULTS.md#reproduction)

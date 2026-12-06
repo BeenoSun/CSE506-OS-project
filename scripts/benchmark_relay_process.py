@@ -1,0 +1,144 @@
+"""Start one unprivileged benchmark relay and authenticate its private readiness receipt."""
+from contextlib import ExitStack, contextmanager
+from dataclasses import dataclass
+import json
+import os
+from pathlib import Path
+import pwd
+import re
+import signal
+import stat
+import subprocess
+import time
+from urllib.parse import urlsplit
+
+from api_replay_fds import LEDGER_PATH
+from benchmark_relay_fds import relay_fds
+from benchmark_tape import INSTANCE, MAX_EXCHANGES
+from replay_private_controls import private_tape_location
+
+
+RELAY = Path(__file__).resolve().with_name("benchmark_relay.py")
+PYTHON = "/usr/bin/python3"
+
+
+class RelayProcessError(RuntimeError):
+    """A screened supervisor error safe to include in a public trial summary."""
+
+
+@dataclass
+class RelayProcess:
+    endpoint: str
+    journal: Path
+    pid: int
+    returncode: int | None = None
+
+
+def _stop(process):
+    if process.poll() is None:
+        process.send_signal(signal.SIGTERM)
+    try:
+        return process.wait(timeout=12)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        return process.wait(timeout=3)
+
+
+def _ready(directory, process, uid, cpu):
+    until = time.monotonic() + 12
+    while process.poll() is None and time.monotonic() < until:
+        try:
+            fd = os.open("ready.json", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
+        except FileNotFoundError:
+            time.sleep(0.03)
+            continue
+        with os.fdopen(fd, "rb") as f:
+            info = os.fstat(fd)
+            if info.st_nlink == 2:
+                # The relay installs readiness with link(2), then removes its temporary name.
+                time.sleep(0.01)
+                continue
+            if (not stat.S_ISREG(info.st_mode) or stat.S_IMODE(info.st_mode) != 0o600
+                    or info.st_uid != uid or info.st_nlink != 1 or not 1 <= info.st_size <= 4096):
+                raise RelayProcessError("invalid_relay_identity")
+            raw = f.read(4097)
+        try:
+            ready = json.loads(raw)
+            endpoint = ready["base_url"]
+            parsed = urlsplit(endpoint)
+            proc = Path("/proc") / str(process.pid)
+            uids = next(line for line in (proc / "status").read_text().splitlines()
+                        if line.startswith("Uid:")).split()[1:]
+            start_ticks = int((proc / "stat").read_text().rsplit(")", 1)[1].split()[19])
+            if (parsed.scheme != "http" or parsed.hostname != "127.0.0.1" or not parsed.port
+                    or parsed.username is not None or parsed.password is not None or parsed.query
+                    or parsed.fragment or not re.fullmatch(r"/[0-9a-f]{32}/v1", parsed.path)
+                    or ready["pid"] != process.pid or ready["uid"] != uid or uids != [str(uid)] * 4
+                    or ready["start_ticks"] != start_ticks or ready["cpu_affinity"] != [cpu]
+                    or os.sched_getaffinity(process.pid) != {cpu}
+                    or os.sched_getscheduler(process.pid) != os.SCHED_OTHER):
+                raise RelayProcessError("invalid_relay_identity")
+        except (KeyError, OSError, TypeError, ValueError, StopIteration) as exc:
+            raise RelayProcessError("invalid_relay_identity") from exc
+        return endpoint
+    raise RelayProcessError("endpoint_startup_failed")
+
+
+@contextmanager
+def running_relay(mode, candidate, workspace, private, tape, relay_uid, cpu, max_requests,
+                  phase, ledger_path, *, scripts_dir=None):
+    """Yield a live loopback endpoint. After exit the handle contains its final status.
+
+    The supervisor supplies only descriptor numbers in recorder argv, closes its
+    copies before starting Codex, and never opens the key or ledger for replay.
+    """
+    workspace, private, tape = map(Path, (workspace, private, tape))
+    if (mode not in ("record", "replay") or not INSTANCE.fullmatch(candidate)
+            or phase not in ("feasibility", "screening") or not 1 <= max_requests <= MAX_EXCHANGES
+            or type(relay_uid) is not int or relay_uid <= 0 or cpu not in os.sched_getaffinity(0)
+            or not all(path.is_absolute() for path in (workspace, private, tape))):
+        raise RelayProcessError("invalid_relay_configuration")
+    if mode == "record" and (not ledger_path or not Path(ledger_path).is_absolute()
+                             or Path(ledger_path).resolve() == LEDGER_PATH.resolve()):
+        raise RelayProcessError("invalid_benchmark_ledger")
+    if (not private_tape_location(private / "ready.json", reading=False)
+            or not private_tape_location(tape, reading=mode == "replay")
+            or private.stat().st_uid != relay_uid or tape.parent.stat().st_uid != relay_uid):
+        raise RelayProcessError("invalid_relay_directory")
+    try:
+        gid = pwd.getpwuid(relay_uid).pw_gid
+    except KeyError:
+        gid = relay_uid
+    if gid <= 0:
+        raise RelayProcessError("invalid_relay_identity")
+    script = RELAY if scripts_dir is None else Path(scripts_dir) / RELAY.name
+    if not script.is_absolute():
+        raise RelayProcessError("invalid_relay_configuration")
+    command = [PYTHON, "-E", "-s", "-B", str(script), "--mode", mode, "--instance", candidate,
+               "--workspace", str(workspace), "--tape", str(tape), "--ready", str(private / "ready.json"),
+               "--journal", str(private / "journal.jsonl"), "--cpu", str(cpu),
+               "--max-requests", str(max_requests), "--phase", phase]
+    with ExitStack() as scope:
+        directory = os.open(private, os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY)
+        scope.callback(os.close, directory)
+        with ExitStack() as launch:
+            # Anchor creates to this directory inode and refuse existing names.
+            log = os.open("relay.log", os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+                          0o600, dir_fd=directory)
+            launch.callback(os.close, log)
+            descriptors = ()
+            if mode == "record":
+                descriptors = launch.enter_context(relay_fds(ledger_path=ledger_path))
+                key, ledger = descriptors
+                command += ["--api-key-fd", str(key), "--api-budget-ledger-fd", str(ledger)]
+            process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+                                       env={"HOME": str(private), "PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"},
+                                       cwd=private, close_fds=True, pass_fds=descriptors,
+                                       user=relay_uid, group=gid, extra_groups=[], umask=0o077,
+                                       start_new_session=True)
+        handle = RelayProcess("", private / "journal.jsonl", process.pid)
+        try:
+            handle.endpoint = _ready(directory, process, relay_uid, cpu)
+            yield handle
+        finally:
+            handle.returncode = _stop(process)

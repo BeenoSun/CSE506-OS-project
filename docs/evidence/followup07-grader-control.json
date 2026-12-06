@@ -1,0 +1,51 @@
+{
+  "purpose": "Independent grader controls on astropy__astropy-7746. The published benchmark reference patch was applied only in a separate private checkout. These controls used no hosted model and are excluded from trajectory selection.",
+  "empty_workspace_diff": {
+    "instance_id": "astropy__astropy-7746",
+    "base_commit": "d5bd3f68bb6d5ce3a61bdce9883ee750d1afade5",
+    "dataset_revision": "b0dde1093fe417d83b7184254edf8199c1f0dff5",
+    "grader_commit": "726c5461e2ef52d83cf1ea2107870a8bb3328d57",
+    "image_manifest": "sha256:eb09bc366b912d0d6092512376469f1451cdf692066110f30c5ff8fc38ab5c31",
+    "status": "empty_patch",
+    "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "patch_bytes": 0
+  },
+  "readme_only_diff": {
+    "instance_id": "astropy__astropy-7746",
+    "base_commit": "d5bd3f68bb6d5ce3a61bdce9883ee750d1afade5",
+    "dataset_revision": "b0dde1093fe417d83b7184254edf8199c1f0dff5",
+    "grader_commit": "726c5461e2ef52d83cf1ea2107870a8bb3328d57",
+    "image_manifest": "sha256:eb09bc366b912d0d6092512376469f1451cdf692066110f30c5ff8fc38ab5c31",
+    "status": "unresolved",
+    "patch_sha256": "0a9c5096b3e458ecbd86d5575c25fcbae8e0daae8ee225a0e001be2010cd810a",
+    "patch_bytes": 331,
+    "tests": {
+      "FAIL_TO_PASS": {
+        "expected": 1,
+        "passed": 0,
+        "failed": 1
+      },
+      "PASS_TO_PASS": {
+        "expected": 56,
+        "passed": 56,
+        "failed": 0
+      }
+    },
+    "official_run_id": "pilot-0c57936d052c43c7940459b0619cd73e"
+  },
+  "published_reference_patch": {
+    "status": "accepted",
+    "tests": {
+      "FAIL_TO_PASS": {
+        "expected": 1,
+        "passed": 1,
+        "failed": 0
+      },
+      "PASS_TO_PASS": {
+        "expected": 56,
+        "passed": 56,
+        "failed": 0
+      }
+    }
+  }
+}

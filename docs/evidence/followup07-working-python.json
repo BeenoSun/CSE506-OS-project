@@ -1,0 +1,46 @@
+{
+  "scope": "Unbilled public-test controls for the optional image-derived Python working-shell profile. The host OS libraries and command-line tools still come from the Linux host.",
+  "native_client": "codex-cli 0.169.0",
+  "native_entry": "codex --no-daemon sandbox",
+  "reproduction": "tests/manual_benchmark_python.py INSTANCE RESTORED_WORKSPACE EXTRACTED_RUNTIME",
+  "profile": {
+    "project": "restored public base checkout with ignored build products from the pinned image",
+    "dependency_access": "read-only",
+    "network_enabled": false,
+    "private_file_read_denied": true,
+    "dependency_interpreter_write_denied": true,
+    "hidden_grader_data_mounted": false,
+    "external_model_requests": 0
+  },
+  "controls": [
+    {
+      "instance": "astropy__astropy-7746",
+      "platform_manifest": "sha256:eb09bc366b912d0d6092512376469f1451cdf692066110f30c5ff8fc38ab5c31",
+      "python": "3.6.13",
+      "numpy": "1.16.0",
+      "pytest": "3.3.1",
+      "ignored_build_product_count": 21,
+      "ignored_build_product_bytes": 16437091,
+      "ignored_build_product_set_sha256": "bf84a9d7d74c62b5e4b1e831fa3825b0335b4b003f18955c7988c5b150b893eb",
+      "project_import_from_workspace": true,
+      "git_status_after_restore": "clean",
+      "public_control": "astropy/io/ascii/tests/test_fixedwidth.py::test_read_normal",
+      "public_tests_passed": 1,
+      "pytest_reported_seconds": 0.26,
+      "notes": "The existing plugin emitted a pytest rewrite warning, and Astropy used configuration defaults in the sandbox."
+    },
+    {
+      "instance": "pytest-dev__pytest-5221",
+      "platform_manifest": "sha256:c190b1e0539cef0e292e5c6e6219734f298d1bdee17189e497c5b116d8c0ca7f",
+      "python": "3.9.20",
+      "ignored_build_product_count": 1,
+      "ignored_build_product_bytes": 590,
+      "ignored_build_product_set_sha256": "8508c2fee80570ac61c6bca122b5d91dce236c6c0647f530850e2b0a2048bd6c",
+      "project_import_from_workspace": true,
+      "git_status_after_restore": "clean",
+      "public_control": "testing/test_assertion.py::test_reprcompare_notin",
+      "public_tests_passed": 1,
+      "pytest_reported_seconds": 0.11
+    }
+  ]
+}

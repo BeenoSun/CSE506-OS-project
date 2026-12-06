@@ -1,0 +1,106 @@
+"""Project a private Follow-up 07 relay journal into bounded public error counts."""
+from collections import Counter, defaultdict
+import json
+import os
+import stat
+
+from benchmark_budget import SAFE_BUDGET_ERRORS
+from benchmark_stream import API_ERROR_PARAMETERS
+from benchmark_tape import MAX_EXCHANGES
+from replay_http_treatment import TREATMENT_ISSUES
+from replay_private_controls import ARCHIVE_REJECTION_CODES
+from replay_record import API_ERROR_CLASSES, MEDIA_FAMILIES
+from replay_server import SAFE_TRANSPORT_ERRORS, SAFE_UPSTREAM_ERRORS, _TAPE_REASONS, tape_error_category
+
+
+ALLOWED = {
+    "reason": frozenset("""
+        stream_error request_limit_reached unexpected_auth_headers unsupported_request_encoding
+        invalid_content_length stream_required unexpected_extra_request request_signature_mismatch
+        final_tape_invalid
+    """.split()),
+    "error_type": frozenset("""
+        TapeError BudgetError UpstreamError ValueError TypeError OSError TimeoutError BrokenPipeError
+        ConnectionResetError JSONDecodeError UnicodeDecodeError other_error
+    """.split()),
+    "api_error_class": API_ERROR_CLASSES,
+    "api_error_parameter": API_ERROR_PARAMETERS,
+    "budget_reason": SAFE_BUDGET_ERRORS | {"benchmark_reasoning_receipt_mismatch",
+                                          "invalid_benchmark_accounting", "missing_api_terminal_usage"},
+    "upstream_reason": SAFE_UPSTREAM_ERRORS | {"upstream_transport_" + kind for kind in SAFE_TRANSPORT_ERRORS}
+                       | {f"upstream_http_{status}" for status in range(100, 600)},
+    "upstream_media_family": MEDIA_FAMILIES,
+    "tape_error_category": {tape_error_category(reason) for reason in _TAPE_REASONS} | {"other_tape_error"},
+    "private_moderation_rejection": ARCHIVE_REJECTION_CODES,
+    "treatment_issue": TREATMENT_ISSUES,
+}
+MAX_JOURNAL = 64 * 1024 * 1024
+MAX_LINE = 8 * 1024 * 1024
+
+
+def relay_diagnostics(journal_path):
+    """Only a consistent final summary can establish the outbound request count."""
+    categories = defaultdict(Counter)
+    report = dict(journal_status="incomplete", exchange_count=0, divergence_count=0, categories=categories)
+    try:
+        fd = os.open(journal_path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError:
+        report["journal_status"] = "unavailable"
+        return report
+    summary = None
+    mode = None
+    observed_outbound = 0
+    try:
+        with os.fdopen(fd, "rb") as journal:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_JOURNAL:
+                raise ValueError
+            total = 0
+            while line := journal.readline(MAX_LINE + 1):
+                total += len(line)
+                if len(line) > MAX_LINE or total > MAX_JOURNAL or summary is not None:
+                    raise ValueError
+                if not line.endswith(b"\n"):
+                    return report
+                row = json.loads(line)
+                if not isinstance(row, dict):
+                    raise ValueError
+                if row.get("type") == "server_start":
+                    if mode is not None or (row.get("mode"), row.get("source")) not in (
+                        ("record", "openai_responses_api"), ("replay", "tape")
+                    ):
+                        raise ValueError
+                    mode = row["mode"]
+                elif mode is None or row.get("mode") != mode:
+                    raise ValueError
+                elif row.get("type") == "exchange":
+                    report["exchange_count"] += 1
+                elif row.get("type") == "divergence":
+                    report["divergence_count"] += 1
+                    if "outbound_post_attempts" in row:
+                        attempts = row["outbound_post_attempts"]
+                        if type(attempts) is not int or not 0 <= attempts <= MAX_EXCHANGES:
+                            raise ValueError
+                        observed_outbound = max(observed_outbound, attempts)
+                    for field, choices in ALLOWED.items():
+                        value = row.get(field)
+                        if isinstance(value, str) and value in choices:
+                            categories[field][value] += 1
+                    status = row.get("upstream_status")
+                    if type(status) is int and 100 <= status <= 599:
+                        categories["upstream_status"][str(status)] += 1
+                elif row.get("type") == "summary":
+                    summary = row
+        if summary is None:
+            return report
+        counts = (summary.get("requests"), summary.get("errors"), summary.get("outbound_post_attempts"))
+        if (type(summary.get("ok")) is not bool
+                or any(type(n) is not int or not 0 <= n <= MAX_EXCHANGES + 1 for n in counts)
+                or counts[:2] != (report["exchange_count"], report["divergence_count"])
+                or counts[2] < observed_outbound or (mode == "record" and counts[2] < counts[0])
+                or (mode == "replay" and counts[2] != 0)):
+            raise ValueError
+        report.update(journal_status="complete", outbound_post_attempts=counts[2])
+    except (OSError, ValueError, RecursionError):
+        report["journal_status"] = "invalid"
+    return report

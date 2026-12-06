@@ -1,0 +1,335 @@
+{
+  "dataset": "SWE-bench/SWE-bench_Lite",
+  "config": "default",
+  "split": "test",
+  "revision": "b0dde1093fe417d83b7184254edf8199c1f0dff5",
+  "parquet_url": "https://huggingface.co/datasets/SWE-bench/SWE-bench_Lite/resolve/b0dde1093fe417d83b7184254edf8199c1f0dff5/data/test-00000-of-00001.parquet",
+  "parquet_sha256": "438e281d80587aa7be470896ce410557002fde02d2ceee3e099331d308f62dd3",
+  "split_rows": 300,
+  "status": "prospective sample; no execution outcomes in this manifest",
+  "seed": "cse506-followup07-v1",
+  "repository_order": [
+    "astropy/astropy",
+    "matplotlib/matplotlib",
+    "pytest-dev/pytest",
+    "scikit-learn/scikit-learn",
+    "sphinx-doc/sphinx",
+    "sympy/sympy"
+  ],
+  "method": "Sort each repository by (SHA-256 of UTF-8 seed + '/' + instance_id, instance_id) ascending. Take one per repository in the declared order per pass, skipping exhausted repositories.",
+  "problem_statement_exclusion_regex_case_insensitive": "\\b(?:cve[- ]\\d{4}|vulnerab\\w*|exploit(?:s|ed|ing|ation)?|securit(?:y|ies)|malicious|denial[- ]of[- ]service|privilege escalation|attack(?:er|ers|ing|ed|s)?|remote code execution|injection|authentication|authorization|credentials?)\\b",
+  "excluded_rows": {
+    "outside_repository_scope": 138,
+    "issue_text_exclusion": 0
+  },
+  "eligible_by_repository": {
+    "astropy/astropy": 6,
+    "matplotlib/matplotlib": 23,
+    "pytest-dev/pytest": 17,
+    "scikit-learn/scikit-learn": 23,
+    "sphinx-doc/sphinx": 16,
+    "sympy/sympy": 77
+  },
+  "candidates": [
+    {
+      "position": 1,
+      "repo": "astropy/astropy",
+      "instance_id": "astropy__astropy-7746",
+      "base_commit": "d5bd3f68bb6d5ce3a61bdce9883ee750d1afade5",
+      "image": "swebench/sweb.eval.x86_64.astropy_1776_astropy-7746:latest",
+      "version": "1.3",
+      "dataset_row_index": 5,
+      "problem_statement_sha256": "65500435e2c305c609eb50b62da1a776f71a6888d5762b283d4ec5dfe8572090"
+    },
+    {
+      "position": 2,
+      "repo": "matplotlib/matplotlib",
+      "instance_id": "matplotlib__matplotlib-23987",
+      "base_commit": "e98d8d085e8f53ec0467422b326f7738a2dd695e",
+      "image": "swebench/sweb.eval.x86_64.matplotlib_1776_matplotlib-23987:latest",
+      "version": "3.6",
+      "dataset_row_index": 130,
+      "problem_statement_sha256": "5fa238d74c1561e2af7da66e84f8b975a92566d2a5001cd1fb8678bd77dd23e1"
+    },
+    {
+      "position": 3,
+      "repo": "pytest-dev/pytest",
+      "instance_id": "pytest-dev__pytest-5221",
+      "base_commit": "4a2fdce62b73944030cff9b3e52862868ca9584d",
+      "image": "swebench/sweb.eval.x86_64.pytest-dev_1776_pytest-5221:latest",
+      "version": "4.4",
+      "dataset_row_index": 170,
+      "problem_statement_sha256": "7757789a50241137ed7228f2ffefc2eb41894ac79ce25871635a53d05a3caf23"
+    },
+    {
+      "position": 4,
+      "repo": "scikit-learn/scikit-learn",
+      "instance_id": "scikit-learn__scikit-learn-14983",
+      "base_commit": "06632c0d185128a53c57ccc73b25b6408e90bb89",
+      "image": "swebench/sweb.eval.x86_64.scikit-learn_1776_scikit-learn-14983:latest",
+      "version": "0.22",
+      "dataset_row_index": 200,
+      "problem_statement_sha256": "ca3d0c700c131e4b74bc7b9370f8e9c38093b25298dc682251e7c5185877f222"
+    },
+    {
+      "position": 5,
+      "repo": "sphinx-doc/sphinx",
+      "instance_id": "sphinx-doc__sphinx-7738",
+      "base_commit": "c087d717f6ed183dd422359bf91210dc59689d63",
+      "image": "swebench/sweb.eval.x86_64.sphinx-doc_1776_sphinx-7738:latest",
+      "version": "3.1",
+      "dataset_row_index": 211,
+      "problem_statement_sha256": "3e286b02b779f75f99618aaf423d634468eb34864fb59670abc504ae9479bb23"
+    },
+    {
+      "position": 6,
+      "repo": "sympy/sympy",
+      "instance_id": "sympy__sympy-17655",
+      "base_commit": "f5e965947af2410ded92cfad987aaf45262ea434",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-17655:latest",
+      "version": "1.5",
+      "dataset_row_index": 263,
+      "problem_statement_sha256": "933042963b8cdfbe2ba70d5a221c3a40e00b60595f5b865417d4494c0b566af0"
+    },
+    {
+      "position": 7,
+      "repo": "astropy/astropy",
+      "instance_id": "astropy__astropy-6938",
+      "base_commit": "c76af9ed6bb89bfba45b9f5bc1e635188278e2fa",
+      "image": "swebench/sweb.eval.x86_64.astropy_1776_astropy-6938:latest",
+      "version": "1.3",
+      "dataset_row_index": 4,
+      "problem_statement_sha256": "82e2cf3b2deb87f77141c0baaf7f26e83f643290a3a43b97c6792549c335cc6c"
+    },
+    {
+      "position": 8,
+      "repo": "matplotlib/matplotlib",
+      "instance_id": "matplotlib__matplotlib-24970",
+      "base_commit": "a3011dfd1aaa2487cce8aa7369475533133ef777",
+      "image": "swebench/sweb.eval.x86_64.matplotlib_1776_matplotlib-24970:latest",
+      "version": "3.6",
+      "dataset_row_index": 134,
+      "problem_statement_sha256": "5ae160cc5420b0587fc3a4d567fb1d76d86d4d20de526eaaaeb95759ea568dbf"
+    },
+    {
+      "position": 9,
+      "repo": "pytest-dev/pytest",
+      "instance_id": "pytest-dev__pytest-7220",
+      "base_commit": "56bf819c2f4eaf8b36bd8c42c06bb59d5a3bfc0f",
+      "image": "swebench/sweb.eval.x86_64.pytest-dev_1776_pytest-7220:latest",
+      "version": "5.4",
+      "dataset_row_index": 177,
+      "problem_statement_sha256": "a4106396b6e1d34ae148b176a00895e7a24a1ff2a047646606f748e313ce48e1"
+    },
+    {
+      "position": 10,
+      "repo": "scikit-learn/scikit-learn",
+      "instance_id": "scikit-learn__scikit-learn-13241",
+      "base_commit": "f8b108d0c6f2f82b2dc4e32a6793f9d9ac9cf2f4",
+      "image": "swebench/sweb.eval.x86_64.scikit-learn_1776_scikit-learn-13241:latest",
+      "version": "0.21",
+      "dataset_row_index": 191,
+      "problem_statement_sha256": "d982428745afa785ccdf9fb7bbddb53595fc57f83a4450d0ce41a63b461f428b"
+    },
+    {
+      "position": 11,
+      "repo": "sphinx-doc/sphinx",
+      "instance_id": "sphinx-doc__sphinx-8713",
+      "base_commit": "3ed7590ed411bd93b26098faab4f23619cdb2267",
+      "image": "swebench/sweb.eval.x86_64.sphinx-doc_1776_sphinx-8713:latest",
+      "version": "4.0",
+      "dataset_row_index": 220,
+      "problem_statement_sha256": "1959ef656e51ae4f0b52dbde34d326b658917a0eba58804961368d891ef88382"
+    },
+    {
+      "position": 12,
+      "repo": "sympy/sympy",
+      "instance_id": "sympy__sympy-18189",
+      "base_commit": "1923822ddf8265199dbd9ef9ce09641d3fd042b9",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-18189:latest",
+      "version": "1.6",
+      "dataset_row_index": 266,
+      "problem_statement_sha256": "7c3dbee591c8248e8411469c75edcf733756664c61dac40611ba50a9dab45cae"
+    },
+    {
+      "position": 13,
+      "repo": "astropy/astropy",
+      "instance_id": "astropy__astropy-12907",
+      "base_commit": "d16bfe05a744909de4b27f5875fe0d4ed41ce607",
+      "image": "swebench/sweb.eval.x86_64.astropy_1776_astropy-12907:latest",
+      "version": "4.3",
+      "dataset_row_index": 0,
+      "problem_statement_sha256": "c01334ec1b21a089c650cf2e7b96ab974469076bf1260d23885799e1f0a7551f"
+    },
+    {
+      "position": 14,
+      "repo": "matplotlib/matplotlib",
+      "instance_id": "matplotlib__matplotlib-18869",
+      "base_commit": "b7d05919865fc0c37a0164cf467d5d5513bd0ede",
+      "image": "swebench/sweb.eval.x86_64.matplotlib_1776_matplotlib-18869:latest",
+      "version": "3.3",
+      "dataset_row_index": 120,
+      "problem_statement_sha256": "769fa1062399c1467fe704f953f0ab209febb5ea1b15e0854f84181f8924eba3"
+    },
+    {
+      "position": 15,
+      "repo": "pytest-dev/pytest",
+      "instance_id": "pytest-dev__pytest-11148",
+      "base_commit": "2f7415cfbc4b6ca62f9013f1abd27136f46b9653",
+      "image": "swebench/sweb.eval.x86_64.pytest-dev_1776_pytest-11148:latest",
+      "version": "8.0",
+      "dataset_row_index": 168,
+      "problem_statement_sha256": "162b684e380a7530185eade0f4ede569c02e98697a631516fe77fb5f90cdcc40"
+    },
+    {
+      "position": 16,
+      "repo": "scikit-learn/scikit-learn",
+      "instance_id": "scikit-learn__scikit-learn-13779",
+      "base_commit": "b34751b7ed02b2cfcc36037fb729d4360480a299",
+      "image": "swebench/sweb.eval.x86_64.scikit-learn_1776_scikit-learn-13779:latest",
+      "version": "0.22",
+      "dataset_row_index": 196,
+      "problem_statement_sha256": "d32c6ecdfaf0eeb42a35e7cb05bd03fc034571aaef7c7743a452422c2bcdc6bc"
+    },
+    {
+      "position": 17,
+      "repo": "sphinx-doc/sphinx",
+      "instance_id": "sphinx-doc__sphinx-8273",
+      "base_commit": "88b81a06eb635a1596617f8971fa97a84c069e93",
+      "image": "swebench/sweb.eval.x86_64.sphinx-doc_1776_sphinx-8273:latest",
+      "version": "3.3",
+      "dataset_row_index": 213,
+      "problem_statement_sha256": "c63e79c877ce61e4cddf038732ad39441669750070e821125b28b056294693db"
+    },
+    {
+      "position": 18,
+      "repo": "sympy/sympy",
+      "instance_id": "sympy__sympy-11870",
+      "base_commit": "5c2e1f96a7ff562d4a778f4ca9ffc9c81557197e",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-11870:latest",
+      "version": "1.1",
+      "dataset_row_index": 224,
+      "problem_statement_sha256": "559f1e7d329bbc903cd42306487b188cec045fd9713b3523783a2dfbb4fcd697"
+    },
+    {
+      "position": 19,
+      "repo": "astropy/astropy",
+      "instance_id": "astropy__astropy-14365",
+      "base_commit": "7269fa3e33e8d02485a647da91a5a2a60a06af61",
+      "image": "swebench/sweb.eval.x86_64.astropy_1776_astropy-14365:latest",
+      "version": "5.1",
+      "dataset_row_index": 2,
+      "problem_statement_sha256": "615252d5c44819451977588671ce903d3a21c41a8bf011738e2aee39218d56c6"
+    },
+    {
+      "position": 20,
+      "repo": "matplotlib/matplotlib",
+      "instance_id": "matplotlib__matplotlib-25433",
+      "base_commit": "7eafdd8af3c523c1c77b027d378fb337dd489f18",
+      "image": "swebench/sweb.eval.x86_64.matplotlib_1776_matplotlib-25433:latest",
+      "version": "3.7",
+      "dataset_row_index": 138,
+      "problem_statement_sha256": "0d6e8813d6daa6549454a88ecff0ee048c47fbb92fbeeb60b758bad658ae0ace"
+    },
+    {
+      "position": 21,
+      "repo": "pytest-dev/pytest",
+      "instance_id": "pytest-dev__pytest-9359",
+      "base_commit": "e2ee3144ed6e241dea8d96215fcdca18b3892551",
+      "image": "swebench/sweb.eval.x86_64.pytest-dev_1776_pytest-9359:latest",
+      "version": "7.0",
+      "dataset_row_index": 183,
+      "problem_statement_sha256": "4ecb4b433b57d2b16a49a28e6dec7df49af58d83fe8740094e8571bf755747d0"
+    },
+    {
+      "position": 22,
+      "repo": "scikit-learn/scikit-learn",
+      "instance_id": "scikit-learn__scikit-learn-15535",
+      "base_commit": "70b0ddea992c01df1a41588fa9e2d130fb6b13f8",
+      "image": "swebench/sweb.eval.x86_64.scikit-learn_1776_scikit-learn-15535:latest",
+      "version": "0.22",
+      "dataset_row_index": 202,
+      "problem_statement_sha256": "3f7421a2781fd3175d4f3c277508cd01dd8e4cacf2c298f6c61d17fee68ca160"
+    },
+    {
+      "position": 23,
+      "repo": "sphinx-doc/sphinx",
+      "instance_id": "sphinx-doc__sphinx-8282",
+      "base_commit": "2c2335bbb8af99fa132e1573bbf45dc91584d5a2",
+      "image": "swebench/sweb.eval.x86_64.sphinx-doc_1776_sphinx-8282:latest",
+      "version": "3.3",
+      "dataset_row_index": 214,
+      "problem_statement_sha256": "f28cd01e578358941b1d9bc5539c0bad941b354b4a2a4fe0f23991cddad85849"
+    },
+    {
+      "position": 24,
+      "repo": "sympy/sympy",
+      "instance_id": "sympy__sympy-16106",
+      "base_commit": "0e987498b00167fdd4a08a41c852a97cb70ce8f2",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-16106:latest",
+      "version": "1.4",
+      "dataset_row_index": 255,
+      "problem_statement_sha256": "f28a0929a58b64f64db7e662c04e6cf9a7b9205d28b3699be0b1e4b87e6058cc"
+    },
+    {
+      "position": 25,
+      "repo": "astropy/astropy",
+      "instance_id": "astropy__astropy-14995",
+      "base_commit": "b16c7d12ccbc7b2d20364b89fb44285bcbfede54",
+      "image": "swebench/sweb.eval.x86_64.astropy_1776_astropy-14995:latest",
+      "version": "5.2",
+      "dataset_row_index": 3,
+      "problem_statement_sha256": "2eb1c507dd3ad67acc74872966e4bb5e14d571e20e67f246fc454ed9461f5745"
+    },
+    {
+      "position": 26,
+      "repo": "matplotlib/matplotlib",
+      "instance_id": "matplotlib__matplotlib-22835",
+      "base_commit": "c33557d120eefe3148ebfcf2e758ff2357966000",
+      "image": "swebench/sweb.eval.x86_64.matplotlib_1776_matplotlib-22835:latest",
+      "version": "3.5",
+      "dataset_row_index": 122,
+      "problem_statement_sha256": "5f633b51d4b95f87893a9bcd2c0b531415ec0e6326145acfd7cde3af7019570f"
+    },
+    {
+      "position": 27,
+      "repo": "pytest-dev/pytest",
+      "instance_id": "pytest-dev__pytest-5692",
+      "base_commit": "29e336bd9bf87eaef8e2683196ee1975f1ad4088",
+      "image": "swebench/sweb.eval.x86_64.pytest-dev_1776_pytest-5692:latest",
+      "version": "5.0",
+      "dataset_row_index": 174,
+      "problem_statement_sha256": "e2f0a3010a29eb5938e4284dec328ea3b57e3f6f02b0b16b9f35669440689445"
+    },
+    {
+      "position": 28,
+      "repo": "scikit-learn/scikit-learn",
+      "instance_id": "scikit-learn__scikit-learn-10297",
+      "base_commit": "b90661d6a46aa3619d3eec94d5281f5888add501",
+      "image": "swebench/sweb.eval.x86_64.scikit-learn_1776_scikit-learn-10297:latest",
+      "version": "0.20",
+      "dataset_row_index": 184,
+      "problem_statement_sha256": "80b289fedf3bc996489e3ce2ce6f575ea7c8153524ea8736ccd7e0dad0c29a41"
+    },
+    {
+      "position": 29,
+      "repo": "sphinx-doc/sphinx",
+      "instance_id": "sphinx-doc__sphinx-11445",
+      "base_commit": "71db08c05197545944949d5aa76cd340e7143627",
+      "image": "swebench/sweb.eval.x86_64.sphinx-doc_1776_sphinx-11445:latest",
+      "version": "7.1",
+      "dataset_row_index": 209,
+      "problem_statement_sha256": "08000b81dab279b65ecdf12560d94509e19e03f5f6d7151da5f6eefea9d5b31c"
+    },
+    {
+      "position": 30,
+      "repo": "sympy/sympy",
+      "instance_id": "sympy__sympy-21627",
+      "base_commit": "126f80578140e752ad5135aac77b8ff887eede3e",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-21627:latest",
+      "version": "1.9",
+      "dataset_row_index": 287,
+      "problem_statement_sha256": "9abe4e85d1dd0a792dadfa01b6202609756fdc50e65c21b957fe8b7a0ce9fa0f"
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "ok": true,
+  "kind": "synthetic_benchmark_native_control",
+  "fresh_native_clients": 2,
+  "model_requests_per_native_client": 2,
+  "tool_calls_per_client": 1,
+  "external_api_requests": 0,
+  "matched_request_signatures": 2,
+  "matched_shell_results": true,
+  "shell_loopback_denied": true,
+  "shell_private_read_denied": true,
+  "shell_key_environment_absent": true,
+  "measurements": [
+    {
+      "tool_cpu_ns": 24242000,
+      "wall_ns": 919963352,
+      "llm_to_tool": 1,
+      "tool_to_llm": 1
+    },
+    {
+      "tool_cpu_ns": 26322000,
+      "wall_ns": 919755008,
+      "llm_to_tool": 1,
+      "tool_to_llm": 1
+    }
+  ]
+}

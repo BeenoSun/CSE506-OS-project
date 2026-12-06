@@ -193,9 +193,13 @@ def _response_calls(exchange):
 def bind_tape_tools(tape_path, summary, *, private_controls=False):
     """Join actual model outputs to later pre-tool hooks and the next client request (one-based)."""
     tape = load_tape(tape_path, private_controls=private_controls)
-    exchanges = tape['exchanges']
-    require(tape['workload'] == summary['workload'] and len(exchanges) == summary['model_requests'],
-            'model exchange count or workload differs from hooks')
+    require(tape['workload'] == summary['workload'], 'model workload differs from hooks')
+    return bind_exchange_tools(tape['exchanges'], summary)
+
+
+def bind_exchange_tools(exchanges, summary):
+    """Bind a validated sequence of exchanges to independently captured native hooks."""
+    require(len(exchanges) == summary['model_requests'], 'model exchange count differs from hooks')
     model_calls = [(i, call) for i, ex in enumerate(exchanges, 1) for call in _response_calls(ex)]
     request, positions = 0, []
     awaiting_next, opened = [], None

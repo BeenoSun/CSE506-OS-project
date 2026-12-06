@@ -1,0 +1,74 @@
+{
+  "probe": "read_only_host_inventory",
+  "evaluation_plan_commit": "84752b3",
+  "kernel_release": "7.0.0-43-generic",
+  "architecture": "x86_64",
+  "probe_process": {
+    "privileged": false,
+    "policy": "SCHED_OTHER",
+    "nice": 0,
+    "sched_ext_state": "disabled",
+    "allowed_cpus": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+    "thread_sibling_groups": [[0, 1], [2, 3], [4, 5], [6, 7], [8, 9], [10, 11]]
+  },
+  "cgroup_v2": {
+    "current_scope_cpu_stat_readable": true,
+    "current_scope_directory_writable_to_host_user": true,
+    "finite_cpu_quota_observed_on_ancestors": false,
+    "finite_memory_max_observed_on_ancestors": false
+  },
+  "ram_total_kib": 15135076,
+  "workspace_free_gib_rounded_down": 423,
+  "local_grading": {
+    "container_commands_checked_on_path": ["docker", "podman", "nerdctl"],
+    "container_commands_found_on_path": [],
+    "system_docker_socket_present": false,
+    "user_runtime_docker_socket_present": false,
+    "swebench_importable_by_system_python3": false,
+    "rootless_docker_preflight": {
+      "distro": "Ubuntu 26.04.1 LTS",
+      "apt_docker_io_candidate": "29.1.3-0ubuntu4.1",
+      "requested_packages_simulated": ["docker.io", "rootlesskit", "uidmap", "slirp4netns"],
+      "apt_simulated_new_packages": 8,
+      "apt_candidate_download_bytes": 80481258,
+      "apt_candidate_installed_size_kib": 297364,
+      "apt_simulated_removals": 0,
+      "apt_simulated_upgrades": 0,
+      "login_subordinate_uid_count": 65536,
+      "login_subordinate_gid_count": 65536,
+      "user_systemd_reachable": true,
+      "kernel_apparmor_restrict_unprivileged_userns": 1,
+      "rootlesskit_apparmor_profile_on_disk_permits_userns": true,
+      "daemon_started_by_probe": false,
+      "distro_rootless_instructions": "https://ubuntu.com/server/docs/how-to/containers/docker-for-system-admins/"
+    },
+    "official_grading_guide": "https://www.swebench.com/SWE-bench/guides/evaluation/"
+  },
+  "scope": "The read-only host inventory above preceded screening. Directory writability alone does not establish tool-specific accounting or cgroup delegation.",
+  "after_successful_model_request": {
+    "system_installed_packages": ["libslirp0", "libsubid5", "rootlesskit", "slirp4netns", "uidmap"],
+    "ubuntu_debs_sha256_checked_and_extracted_as_user": {
+      "docker.io": "29.1.3-0ubuntu4.1",
+      "containerd": "2.2.2-0ubuntu1.2",
+      "runc": "1.4.0-0ubuntu1"
+    },
+    "docker_version": "29.1.3",
+    "docker_storage_driver": "overlayfs",
+    "docker_cgroup_version": 2,
+    "docker_security_options": ["name=seccomp,profile=builtin", "name=rootless", "name=cgroupns"],
+    "runtime_owner": "unprivileged login user",
+    "runtime_directory_mode": "0700",
+    "user_unit": "cse506-followup07-docker.service",
+    "unit_persistence": "transient",
+    "system_units_verified_inactive": ["docker.service", "docker.socket", "containerd.service"],
+    "offline_smoke": {
+      "network": "none",
+      "read_only_root": true,
+      "all_capabilities_dropped": true,
+      "no_new_privileges": true,
+      "official_image_pins": "followup07-grader-pins.json",
+      "checks": "Git cat-file found the expected base commit object in /testbed; /opt/miniconda3/envs/testbed/bin/python --version exited successfully.",
+      "passed": {"astropy__astropy-7746": "3.6.13", "pytest-dev__pytest-5221": "3.9.20"}
+    }
+  }
+}
