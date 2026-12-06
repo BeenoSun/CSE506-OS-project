@@ -36,9 +36,10 @@ target Linux 7.0; sched_ext is not a stable cross-version ABI.
 
 The hosted runner starts a signed-in Codex on the public `intervals` repair.
 After an accepted recording it starts an anonymous Codex in a fresh workspace
-and serves the recorded responses over loopback. Five hosted attempts produced
-no accepted tape. The final attempt stopped in the recorder's HTTP header
-handling before any response frame reached the client.
+and serves the recorded responses over loopback. Six hosted attempts produced
+no accepted tape. In the latest attempt Codex received 58 frames and ran a
+shell command. The recorder then rejected provider moderation metadata
+while exporting the first exchange.
 [Hosted replay results](docs/HOSTED_REPLAY_RESULTS.md)
 
 For an authorized new acquisition, run from the repository root as the

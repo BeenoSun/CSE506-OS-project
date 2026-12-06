@@ -1,0 +1,50 @@
+{
+  "status": "private_hosted_capture_rejected_during_first_exchange_export",
+  "source_commit": "90a9f5d8d3dff733cb4a0050a6cbd2ee49763b29",
+  "acquisition_sources_match_committed_code": true,
+  "workload": "intervals",
+  "source": "chatgpt_responses",
+  "requested_private_controls": true,
+  "hosted_post_limit": 12,
+  "hosted_post_attempts": 1,
+  "upstream_media_family": "missing",
+  "http_treatment_parsing_completed": true,
+  "http_treatment_header_presence": "undetermined",
+  "rejected_exchange_index": 0,
+  "recorder_error_family": "unsupported_provider_moderation_metadata",
+  "frames_delivered_to_codex": 58,
+  "delivered_event_family_counts": {
+    "response.created": 1,
+    "response.in_progress": 1,
+    "response.output_item.added": 2,
+    "response.content_part.added": 1,
+    "response.output_text.delta": 18,
+    "response.output_text.done": 1,
+    "response.content_part.done": 1,
+    "response.output_item.done": 2,
+    "response.function_call_arguments.delta": 28,
+    "response.function_call_arguments.done": 1,
+    "response.metadata": 1,
+    "response.completed": 1
+  },
+  "completed_local_shell_calls": 1,
+  "completed_exported_exchanges": 0,
+  "coding_task_completed": false,
+  "independent_acceptance_passed": false,
+  "promoted_tapes": 0,
+  "replay_stages_started": 0,
+  "ordinary_workers": 2,
+  "scheduler_state_after": "disabled",
+  "interpretation": "Native Codex received a completed response and invoked a shell tool. The first exchange failed export in the moderation-metadata check. The retained category does not identify the metadata fields, values, or a provider decision. The second model hook did not yield another outbound POST.",
+  "verified_acquisition_source_count": 20,
+  "native_model_hook_outcome_counts": {
+    "completed": 1,
+    "failed": 1
+  },
+  "shell_exit_code_counts": {
+    "128": 1
+  },
+  "held_out_check_exit_code_counts": {
+    "1": 1
+  }
+}
