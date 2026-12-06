@@ -1,0 +1,43 @@
+{
+  "ok": true,
+  "case": "unexpected first request on the real intervals recording",
+  "workload": "intervals",
+  "tape_sha256": "4ef225ffcb7f0d8475a335ed456d96acc81dc6f974d9075747b472c279880bbe",
+  "recorded_exchanges": 4,
+  "submitted_requests": 1,
+  "changed_inputs": [
+    "task",
+    "model"
+  ],
+  "client_uid": 1000,
+  "client_cpu": 9,
+  "server_affinity": [
+    9
+  ],
+  "server_uid": 1000,
+  "transport": "loopback HTTP",
+  "credentials_sent": false,
+  "http_status": 409,
+  "response_content_type": "application/json",
+  "stream_frames_served": 0,
+  "first_rejected_index": 0,
+  "reason": "request_signature_mismatch",
+  "request_signature_difference_fields": [
+    "client_metadata",
+    "include",
+    "model",
+    "parallel_tool_calls",
+    "prompt_cache_key",
+    "reasoning",
+    "store",
+    "tool_choice",
+    "tools",
+    "input_length",
+    "input[0]"
+  ],
+  "tape_entries_consumed": 0,
+  "server_errors": 1,
+  "server_session_success": false,
+  "server_exit_code": 1,
+  "request_shape": "Minimal streaming Responses request with an unrelated task and different model; optional Codex client configuration fields were omitted."
+}

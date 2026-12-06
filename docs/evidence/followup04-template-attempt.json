@@ -1,0 +1,9 @@
+{
+  "model": "qwen3.5-4b-local",
+  "stage": "record-intervals",
+  "upstream_status": 500,
+  "provider_error": "Jinja Exception: System message must be at the beginning.",
+  "real_local_model_responses": 0,
+  "tapes_accepted": 0,
+  "scheduler_after": "disabled"
+}

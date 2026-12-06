@@ -1,0 +1,40 @@
+{
+  "after": {
+    "connect_ex": 111,
+    "monotonic_ns": 79729908375757,
+    "result": "ECONNREFUSED",
+    "utc": "2026-12-06T05:44:29.723840+00:00"
+  },
+  "before": {
+    "monotonic_ns": 79729212092280,
+    "tcp_connection_opened": true,
+    "utc": "2026-12-06T05:44:29.027547+00:00"
+  },
+  "ledger_tape_sha256": "2215aaca0e0d9cdd880203cdbcebfe3a1eb39ea3bc01f5c1341faa30d50eddb6",
+  "local_engine": {
+    "affinity": [
+      2,
+      4,
+      6,
+      8
+    ],
+    "endpoint": "http://127.0.0.1:18434/v1/responses",
+    "executed_file_sha256": "e0ea8e45b18f3d19e68798de940014ab0136f9bf03c468e9499ae9eea9ac0a39",
+    "model_alias": "qwen3.5-4b-local",
+    "pid": 128176,
+    "start_ticks": 12397115
+  },
+  "observed_exit": {
+    "monotonic_ns": 79729908204874,
+    "utc": "2026-12-06T05:44:29.723654+00:00"
+  },
+  "observed_replay_stage": "replay-pair-1",
+  "ok": true,
+  "record_ledger_accepted": true,
+  "termination": {
+    "method": "pidfd_send_signal",
+    "monotonic_ns": 79729213101538,
+    "signal": "SIGTERM",
+    "utc": "2026-12-06T05:44:29.028568+00:00"
+  }
+}

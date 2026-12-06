@@ -1,0 +1,19 @@
+{
+  "source": "anonymous local Qwen3-4B",
+  "loader_sha256": "0e2960c6b7bc49ee80a3bd17fdc9eb439559a8ae8c23a8c3645b2f48d3a4673e",
+  "runtime_max_events": 32768,
+  "complete_wake_running_pairs": 7306,
+  "runtime_budget_exhausted": 0,
+  "identified_tcp_wakes": 52,
+  "identified_post_tool_wakes": 0,
+  "pre_tool_guard_decisions": {
+    "allow": 1,
+    "deny": 8
+  },
+  "post_tool_hooks": 0,
+  "ordinary_workers_completed": 2,
+  "acceptance_ok": false,
+  "why_stopped": "The agent opened a tool lifecycle without a completed CLI command; subsequent tools were denied as overlapping. The coordinator was stopped and the test runner detached normally.",
+  "state_after": "disabled",
+  "accepted_tapes": 0
+}

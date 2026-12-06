@@ -32,6 +32,96 @@ object and skeleton, and links `build/scx_agent`. The target kernel must enable
 `CONFIG_SCHED_CLASS_EXT`, `CONFIG_BPF_SYSCALL`, and BTF. The kfunc declarations
 target Linux 7.0; sched_ext is not a stable cross-version ABI.
 
+## Follow-up 04 — replay real Codex coding tasks
+
+Both genuine Qwen3.5-4B recordings passed independent acceptance. Intervals
+used four model turns and three local shell calls. Ledger used eleven turns
+and ten shell calls.
+Each replay restores the public fixture, starts a fresh Codex CLI for each
+agent and executes the recorded tool calls locally. A complete batch
+includes two single-agent intervals replays and two concurrent intervals/ledger
+replays. A fresh replay from accepted tapes needs the built scheduler and
+Codex CLI 0.169.0. Each model stream is served locally without an inference
+process or model login. [Replay findings and evidence](docs/REPLAY_RESULTS.md)
+
+From the repository root, replay the published batch into a fresh directory.
+The CPU numbers below match the evaluation host.
+
+```sh
+recorded=docs/evidence/followup04
+replayed=/tmp/cse506-new-replay
+sudo python3 scripts/run_replay_trials.py --tapes-from "$recorded/tapes" \
+  --output "$replayed" --uid "$(id -u)" --codex "$(command -v codex)" \
+  --cpu 0 --server-cpu 10 --task-timeout 480
+python3 scripts/verify_replay.py "$replayed" --reference "$recorded" \
+  --output "$replayed-verification.json"
+```
+
+To capture fresh responses with the local model, use the Qwen3.5-4B Q4_K_M
+weights and a Linux x64 CPU build of llama.cpp b13024. Keep the executable
+and libraries together under the extracted `llama-b13024` directory. The
+affinity values below are for the evaluation host. CPU 0 runs the clients and
+competing workers, CPU 10 serves the recording and replay endpoints, and CPUs
+2, 4, 6 and 8 each use a separate physical core for inference.
+[Qwen weights](https://huggingface.co/ggml-org/Qwen3.5-4B-GGUF/blob/main/Qwen3.5-4B-Q4_K_M.gguf) · [llama.cpp release](https://github.com/ggml-org/llama.cpp/releases/tag/b13024)
+
+```sh
+server=/path/to/llama-b13024/llama-server
+weights=/path/to/Qwen3.5-4B-Q4_K_M.gguf
+recorded=/tmp/cse506-new-recording
+taskset -c 2,4,6,8 "$server" --model "$weights" --alias qwen3.5-4b-local \
+  --host 127.0.0.1 --port 18434 --offline --no-webui --no-ui-mcp-proxy \
+  --threads 4 --threads-batch 4 --parallel 1 --ctx-size 16384 --jinja \
+  --reasoning off --chat-template-kwargs '{"enable_thinking":false}' \
+  --temp 0.7 --top-p 0.8 --top-k 20 --min-p 0 --presence-penalty 1.5 --repeat-penalty 1 --seed 42 &
+inference_pid=$!
+curl -fsS --retry 60 --retry-all-errors --retry-delay 1 http://127.0.0.1:18434/health
+sudo python3 scripts/run_replay_trials.py --output "$recorded" --uid "$(id -u)" \
+  --codex "$(command -v codex)" --cpu 0 --server-cpu 10 --task-timeout 480 \
+  --model qwen3.5-4b-local --local-model-pid "$inference_pid" \
+  --local-upstream http://127.0.0.1:18434/v1/responses
+kill "$inference_pid"
+python3 scripts/verify_replay.py "$recorded" --output "$recorded-verification.json"
+```
+
+If an earlier batch detached after the intervals recording and both solo
+replays passed, those three stages can be verified and reused. With the same
+scheduler build and a running local model, set `inference_pid` to that
+model server's PID and resume into a fresh directory.
+The runner uses the earlier workload and server CPUs, then records ledger
+and runs the two concurrent replays.
+
+```sh
+previous=/path/to/finished-earlier-batch
+resumed=/tmp/cse506-new-resumed-batch
+sudo python3 scripts/resume_replay_trials.py --from-batch "$previous" \
+  --output "$resumed" --uid "$(id -u)" --codex "$(command -v codex)" \
+  --local-upstream http://127.0.0.1:18434/v1/responses \
+  --local-model-pid "$inference_pid" --task-timeout 480
+python3 scripts/resume_replay_trials.py --verify-origins --output "$resumed"
+python3 scripts/verify_replay.py "$resumed" --output "$resumed-verification.json"
+```
+
+The local-model profile adds `test_replay_contract.py` to both public coding
+fixtures. Intervals uses `replay-public-contract-v1`. Ledger uses
+`replay-ledger-json-object-v2`, which checks that the CLI emits a JSON
+object with sorted keys and integer-cent balances. Each model-generated
+repair changed only its implementation file. Neither agent added regression
+tests. A supplemental large-amount check found a one-cent error in the
+recorded ledger. [Precision check](docs/evidence/followup04-ledger-precision.json)
+During local recording the model sees a single required
+`cmd` string for `exec_command`. The real Codex client executes the command.
+The runner automatically selects `--replay-trace` so long request
+windows can retain up to 32,768 wake enqueues. The ordinary trace limit is
+2,048 per window. The controller's 120-second observation lease applies in
+both cases. Verification reports any time beyond the lease separately.
+
+The authenticated Codex HTTPS backend is an optional recording source. The
+local-inference measurements used the anonymous loopback backend. The
+implementation notes describe which response fields survive export, what the
+timing measures and how to distinguish scripted controls in the evidence.
+[Implementation and provenance](docs/IMPLEMENTATION_DETAILS.md) · [Progress](docs/PROGRESS.md)
+
 ## Follow-up 03 — scheduling streamed responses and tool continuations
 
 After building, run the restricted two-agent benchmark from the repository

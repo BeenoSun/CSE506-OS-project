@@ -1,0 +1,358 @@
+{
+  "acquisition_sha256": {
+    "scripts/codex_exec_child.py": "c1a9cb5ddd0975494d5db9a7eba2166bd87982ab58a0876f55fdd67b4fdea15b",
+    "scripts/codex_hook_probe.py": "10a9ca0dce581fd6a67cf6d92057d5a359c399062c68963da0afcddc26a922eb",
+    "scripts/preflight.py": "0d7d8a569a6fdb3a5c5d32821974c0ae6e9bb90b91b8443cfee24e4410f95042",
+    "scripts/replay_model_instructions.md": "5ab6eb88718658e639f30be0f2b8cc014b53d95f68e930829e55ccb03908fbe1",
+    "scripts/replay_record.py": "46c95a0f7c4c8165c2efe1b8837380b6f8bb4de80f839893e32fa7e7cfe95e7c",
+    "scripts/replay_server.py": "bf2466787e8dd95a730c69c0c3730ecd125f92b96b0f476e110bb19dee78bfe7",
+    "scripts/replay_tape.py": "485805fe04dacdff44b82da5abaac727e01eff9dded9739916ed79d1e1d8033e",
+    "scripts/replay_tool_diagnostics.py": "56dc1a260845256017e2ff4ce5cf722e69b7dc609e33408fa75a337df68af6ff",
+    "scripts/restricted_config.py": "67002660749912a39b003ddccc141c4908a4789725d6ceb0bfae564861a4a90a",
+    "scripts/restricted_hook.py": "7e41d4f204e68f3e670607bc8b5a1b9511eddacb21f01cc8a198fdef9187d5fc",
+    "scripts/restricted_processes.py": "0d959d06b41c539abdd7f7f902d126b8d7c0469ac8cf3ceac1a294f186d08e01",
+    "scripts/restricted_workloads.py": "8f0944e2594da1ac1837a20e039b3a367999b4315ba51aa5af13eabfdad08dd2",
+    "scripts/run_real_demo.py": "c07ca5345623150925f90df10df66754ad522c2ff170086b507e5c17d1ac1664",
+    "scripts/run_replay_trials.py": "8a8c019711d382e5858e3baf58f01aee58d89c8652fdd5abf516bdf59efbd0f5",
+    "scripts/run_restricted_demo.py": "ea488c5ad439c227d219ecde336290f8b840eb96cddd9e56ad1095db9f6e90ed",
+    "scripts/socket_inventory.py": "19b51189d913a3e9e510b6f56566f477fa1e001f2d4b9fc8127f2d0701f1abc4"
+  },
+  "cpu": 0,
+  "imported_tapes": false,
+  "loader_sha256": "0e2960c6b7bc49ee80a3bd17fdc9eb439559a8ae8c23a8c3645b2f48d3a4673e",
+  "local_model_process": {
+    "cpu_affinity": [
+      2,
+      4,
+      6,
+      8
+    ],
+    "loopback_port": 18434,
+    "pid": 128176,
+    "policy": 0,
+    "start_ticks": 12397115,
+    "uid": 1000
+  },
+  "local_upstream_port": 18434,
+  "model": "qwen3.5-4b-local",
+  "ok": true,
+  "prefix_origins": {
+    "record-intervals": {
+      "acquisition_sha256": {
+        "scripts/codex_exec_child.py": "c1a9cb5ddd0975494d5db9a7eba2166bd87982ab58a0876f55fdd67b4fdea15b",
+        "scripts/codex_hook_probe.py": "10a9ca0dce581fd6a67cf6d92057d5a359c399062c68963da0afcddc26a922eb",
+        "scripts/preflight.py": "0d7d8a569a6fdb3a5c5d32821974c0ae6e9bb90b91b8443cfee24e4410f95042",
+        "scripts/replay_model_instructions.md": "5ab6eb88718658e639f30be0f2b8cc014b53d95f68e930829e55ccb03908fbe1",
+        "scripts/replay_record.py": "46c95a0f7c4c8165c2efe1b8837380b6f8bb4de80f839893e32fa7e7cfe95e7c",
+        "scripts/replay_server.py": "bf2466787e8dd95a730c69c0c3730ecd125f92b96b0f476e110bb19dee78bfe7",
+        "scripts/replay_tape.py": "485805fe04dacdff44b82da5abaac727e01eff9dded9739916ed79d1e1d8033e",
+        "scripts/replay_tool_diagnostics.py": "56dc1a260845256017e2ff4ce5cf722e69b7dc609e33408fa75a337df68af6ff",
+        "scripts/restricted_config.py": "67002660749912a39b003ddccc141c4908a4789725d6ceb0bfae564861a4a90a",
+        "scripts/restricted_hook.py": "7e41d4f204e68f3e670607bc8b5a1b9511eddacb21f01cc8a198fdef9187d5fc",
+        "scripts/restricted_processes.py": "0d959d06b41c539abdd7f7f902d126b8d7c0469ac8cf3ceac1a294f186d08e01",
+        "scripts/restricted_workloads.py": "5af313a015b83e5cb52237b672e9fc65ca4e92f91ee46aa75c14d5ed5841b482",
+        "scripts/run_real_demo.py": "c07ca5345623150925f90df10df66754ad522c2ff170086b507e5c17d1ac1664",
+        "scripts/run_replay_trials.py": "8a8c019711d382e5858e3baf58f01aee58d89c8652fdd5abf516bdf59efbd0f5",
+        "scripts/run_restricted_demo.py": "e6a538b84854ba039b1110f244b431a4c7a369fe23ef06b09985cd86f8702f91",
+        "scripts/socket_inventory.py": "19b51189d913a3e9e510b6f56566f477fa1e001f2d4b9fc8127f2d0701f1abc4"
+      },
+      "loader_sha256": "0e2960c6b7bc49ee80a3bd17fdc9eb439559a8ae8c23a8c3645b2f48d3a4673e",
+      "manifest_path": "origins/interval-prefix/batch.json",
+      "manifest_sha256": "121d65905307e8e713754d2e52e6a74382ac8010a39e4413beec61b3a21a8e32",
+      "stage_files_sha256": {
+        "record-intervals/agents/1/acceptance.json": "53566d4eedb5d8ff696aa5bf7d665fafb23becde5952a4bdbae282e321cac21d",
+        "record-intervals/agents/1/fixture.json": "feaaebf5a905a375a0fd3fd50ec15757d8b19d222273ee6b1fdc35209a3e4fbf",
+        "record-intervals/agents/1/hooks.jsonl": "2c5b594c44fc6fbb985d9a53cdd74b7d49fa5ebd69a7752383f846f49af3c3bf",
+        "record-intervals/agents/1/implementation/intervals.py": "fed9cf7895a3d3901301cb021eb0cd9c189d430cb21a05e1ba7ef5960bcb36e9",
+        "record-intervals/agents/1/tasks.jsonl": "691304e385bb9e8feaf108cb1d85f5d188867956ef5e450681c5af9d31554f37",
+        "record-intervals/agents/1/workspace.json": "3394b67bdc43cb0c5578784e9fe0a332290506759ad62b8a6c6b3fee7583f07b",
+        "record-intervals/environment.json": "714ab8ca96c5c4fdc388133ca7579e28b9d01f872a62c710ff789282274d3a63",
+        "record-intervals/result.json": "2f01e3bd7256e796898c5c23cf99cd49d2ebd18aa430865f7e5b006b0f570f7d",
+        "record-intervals/run.json": "e0a2a001f60b17f83645364bffe36ec0e84624c2a42c7d6285b7ad788756de12",
+        "record-intervals/scheduler.jsonl": "6dea7ccc6741128b71697cdfe8d256839871b4e4bf266e71c3054441dab7936b",
+        "record-intervals/scheduler.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "record-intervals/source-sha256.json": "ae215e5e0f864ad24c6822193f196944f91fb8371dbdd305a56c093700938865",
+        "record-intervals/workers.jsonl": "d56e68e780d648462fe2c6ee3d75af5769c97a1def8ce19f170bc0dbd5ca7b72",
+        "streams/record-intervals/intervals.jsonl": "ce9bc400edbfa05def775bf86cf0f0b65889050a4aa8f8c72d9ce1ffea975dea",
+        "tapes/intervals.json": "4ef225ffcb7f0d8475a335ed456d96acc81dc6f974d9075747b472c279880bbe"
+      },
+      "tape_sha256": "4ef225ffcb7f0d8475a335ed456d96acc81dc6f974d9075747b472c279880bbe"
+    },
+    "replay-intervals-1": {
+      "acquisition_sha256": {
+        "scripts/codex_exec_child.py": "c1a9cb5ddd0975494d5db9a7eba2166bd87982ab58a0876f55fdd67b4fdea15b",
+        "scripts/codex_hook_probe.py": "10a9ca0dce581fd6a67cf6d92057d5a359c399062c68963da0afcddc26a922eb",
+        "scripts/preflight.py": "0d7d8a569a6fdb3a5c5d32821974c0ae6e9bb90b91b8443cfee24e4410f95042",
+        "scripts/replay_model_instructions.md": "5ab6eb88718658e639f30be0f2b8cc014b53d95f68e930829e55ccb03908fbe1",
+        "scripts/replay_record.py": "46c95a0f7c4c8165c2efe1b8837380b6f8bb4de80f839893e32fa7e7cfe95e7c",
+        "scripts/replay_server.py": "bf2466787e8dd95a730c69c0c3730ecd125f92b96b0f476e110bb19dee78bfe7",
+        "scripts/replay_tape.py": "485805fe04dacdff44b82da5abaac727e01eff9dded9739916ed79d1e1d8033e",
+        "scripts/replay_tool_diagnostics.py": "56dc1a260845256017e2ff4ce5cf722e69b7dc609e33408fa75a337df68af6ff",
+        "scripts/restricted_config.py": "67002660749912a39b003ddccc141c4908a4789725d6ceb0bfae564861a4a90a",
+        "scripts/restricted_hook.py": "7e41d4f204e68f3e670607bc8b5a1b9511eddacb21f01cc8a198fdef9187d5fc",
+        "scripts/restricted_processes.py": "0d959d06b41c539abdd7f7f902d126b8d7c0469ac8cf3ceac1a294f186d08e01",
+        "scripts/restricted_workloads.py": "5af313a015b83e5cb52237b672e9fc65ca4e92f91ee46aa75c14d5ed5841b482",
+        "scripts/run_real_demo.py": "c07ca5345623150925f90df10df66754ad522c2ff170086b507e5c17d1ac1664",
+        "scripts/run_replay_trials.py": "8a8c019711d382e5858e3baf58f01aee58d89c8652fdd5abf516bdf59efbd0f5",
+        "scripts/run_restricted_demo.py": "e6a538b84854ba039b1110f244b431a4c7a369fe23ef06b09985cd86f8702f91",
+        "scripts/socket_inventory.py": "19b51189d913a3e9e510b6f56566f477fa1e001f2d4b9fc8127f2d0701f1abc4"
+      },
+      "loader_sha256": "0e2960c6b7bc49ee80a3bd17fdc9eb439559a8ae8c23a8c3645b2f48d3a4673e",
+      "manifest_path": "origins/interval-prefix/batch.json",
+      "manifest_sha256": "121d65905307e8e713754d2e52e6a74382ac8010a39e4413beec61b3a21a8e32",
+      "stage_files_sha256": {
+        "replay-intervals-1/agents/1/acceptance.json": "5880f94ff4b802c549475a25efb2cd1ef52d9d788e279883d965ffafa0260c48",
+        "replay-intervals-1/agents/1/fixture.json": "feaaebf5a905a375a0fd3fd50ec15757d8b19d222273ee6b1fdc35209a3e4fbf",
+        "replay-intervals-1/agents/1/hooks.jsonl": "82ca128147b84a3547f9f424a83409486d78c7c2f6bcecced50446f0f20a9d9c",
+        "replay-intervals-1/agents/1/implementation/intervals.py": "fed9cf7895a3d3901301cb021eb0cd9c189d430cb21a05e1ba7ef5960bcb36e9",
+        "replay-intervals-1/agents/1/tasks.jsonl": "9b147d1c406dcf0bf6de176939725f64b1420ebe89cca005353e2af40ad52334",
+        "replay-intervals-1/agents/1/workspace.json": "3394b67bdc43cb0c5578784e9fe0a332290506759ad62b8a6c6b3fee7583f07b",
+        "replay-intervals-1/environment.json": "aeb52174028ba13bc22fd0cebe127b08e6f8eef28d175cfa2b212885ba19c34b",
+        "replay-intervals-1/result.json": "2f01e3bd7256e796898c5c23cf99cd49d2ebd18aa430865f7e5b006b0f570f7d",
+        "replay-intervals-1/run.json": "a280db845f65e66976b31761e9f012cd86713a26e682019aa0e751edce8b6ad4",
+        "replay-intervals-1/scheduler.jsonl": "303297f2154324635a08bdcf5cae7074295cad2a2df2c921dbd2b73bd8c2c709",
+        "replay-intervals-1/scheduler.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "replay-intervals-1/source-sha256.json": "ae215e5e0f864ad24c6822193f196944f91fb8371dbdd305a56c093700938865",
+        "replay-intervals-1/workers.jsonl": "2e9ff121605bc847f9eacf74e8917691b8131778c205b77667483914ea2289e0",
+        "streams/replay-intervals-1/intervals.jsonl": "76ad5c5d76ce0074fcebb186da74167af6134480b3b2b8315ad7f2f2dd227236",
+        "tapes/intervals.json": "4ef225ffcb7f0d8475a335ed456d96acc81dc6f974d9075747b472c279880bbe"
+      },
+      "tape_sha256": "4ef225ffcb7f0d8475a335ed456d96acc81dc6f974d9075747b472c279880bbe"
+    },
+    "replay-intervals-2": {
+      "acquisition_sha256": {
+        "scripts/codex_exec_child.py": "c1a9cb5ddd0975494d5db9a7eba2166bd87982ab58a0876f55fdd67b4fdea15b",
+        "scripts/codex_hook_probe.py": "10a9ca0dce581fd6a67cf6d92057d5a359c399062c68963da0afcddc26a922eb",
+        "scripts/preflight.py": "0d7d8a569a6fdb3a5c5d32821974c0ae6e9bb90b91b8443cfee24e4410f95042",
+        "scripts/replay_model_instructions.md": "5ab6eb88718658e639f30be0f2b8cc014b53d95f68e930829e55ccb03908fbe1",
+        "scripts/replay_record.py": "46c95a0f7c4c8165c2efe1b8837380b6f8bb4de80f839893e32fa7e7cfe95e7c",
+        "scripts/replay_server.py": "bf2466787e8dd95a730c69c0c3730ecd125f92b96b0f476e110bb19dee78bfe7",
+        "scripts/replay_tape.py": "485805fe04dacdff44b82da5abaac727e01eff9dded9739916ed79d1e1d8033e",
+        "scripts/replay_tool_diagnostics.py": "56dc1a260845256017e2ff4ce5cf722e69b7dc609e33408fa75a337df68af6ff",
+        "scripts/restricted_config.py": "67002660749912a39b003ddccc141c4908a4789725d6ceb0bfae564861a4a90a",
+        "scripts/restricted_hook.py": "7e41d4f204e68f3e670607bc8b5a1b9511eddacb21f01cc8a198fdef9187d5fc",
+        "scripts/restricted_processes.py": "0d959d06b41c539abdd7f7f902d126b8d7c0469ac8cf3ceac1a294f186d08e01",
+        "scripts/restricted_workloads.py": "5af313a015b83e5cb52237b672e9fc65ca4e92f91ee46aa75c14d5ed5841b482",
+        "scripts/run_real_demo.py": "c07ca5345623150925f90df10df66754ad522c2ff170086b507e5c17d1ac1664",
+        "scripts/run_replay_trials.py": "8a8c019711d382e5858e3baf58f01aee58d89c8652fdd5abf516bdf59efbd0f5",
+        "scripts/run_restricted_demo.py": "e6a538b84854ba039b1110f244b431a4c7a369fe23ef06b09985cd86f8702f91",
+        "scripts/socket_inventory.py": "19b51189d913a3e9e510b6f56566f477fa1e001f2d4b9fc8127f2d0701f1abc4"
+      },
+      "loader_sha256": "0e2960c6b7bc49ee80a3bd17fdc9eb439559a8ae8c23a8c3645b2f48d3a4673e",
+      "manifest_path": "origins/interval-prefix/batch.json",
+      "manifest_sha256": "121d65905307e8e713754d2e52e6a74382ac8010a39e4413beec61b3a21a8e32",
+      "stage_files_sha256": {
+        "replay-intervals-2/agents/1/acceptance.json": "fa072bcccaaa53c2203a18eb80523b13d6b2b52c62cb664038bc95f990bb07ff",
+        "replay-intervals-2/agents/1/fixture.json": "feaaebf5a905a375a0fd3fd50ec15757d8b19d222273ee6b1fdc35209a3e4fbf",
+        "replay-intervals-2/agents/1/hooks.jsonl": "8b5cbe27bb747d70ef9e3776afc899dfbe9bbaaf268828a4738d0be22b94b1e3",
+        "replay-intervals-2/agents/1/implementation/intervals.py": "fed9cf7895a3d3901301cb021eb0cd9c189d430cb21a05e1ba7ef5960bcb36e9",
+        "replay-intervals-2/agents/1/tasks.jsonl": "4f15facdc2c39a94babc8874883a1d063529146200fc5c395d4c6b28208df4ae",
+        "replay-intervals-2/agents/1/workspace.json": "3394b67bdc43cb0c5578784e9fe0a332290506759ad62b8a6c6b3fee7583f07b",
+        "replay-intervals-2/environment.json": "6f7ba73b97c51e7ee70c4eafc731108d712642e0634034820a6012224d9edd29",
+        "replay-intervals-2/result.json": "2f01e3bd7256e796898c5c23cf99cd49d2ebd18aa430865f7e5b006b0f570f7d",
+        "replay-intervals-2/run.json": "bdb8181699be51d73e5cf36638170859c6730eb6e6925ee6fdc7633e110391d3",
+        "replay-intervals-2/scheduler.jsonl": "36bfa8727fd57a7f5ea1eea6f420f9d0f61c136257fa7b1d0c9887a0c6d60e0a",
+        "replay-intervals-2/scheduler.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "replay-intervals-2/source-sha256.json": "b822d37bafe3afd413ba197c149b902523e747b34724e89c644e3f0b343fa07d",
+        "replay-intervals-2/workers.jsonl": "1eaa0dc3b52ab4ad7a8cdc2da5ab5c9dcd93377c542c663860b8fa0f31f1265a",
+        "streams/replay-intervals-2/intervals.jsonl": "802aa4008c95298e95cbea43b0e358d03fbe344003a77ddd4e0df09a5b01dccc",
+        "tapes/intervals.json": "4ef225ffcb7f0d8475a335ed456d96acc81dc6f974d9075747b472c279880bbe"
+      },
+      "tape_sha256": "4ef225ffcb7f0d8475a335ed456d96acc81dc6f974d9075747b472c279880bbe"
+    }
+  },
+  "real_policy": "refined",
+  "response_source": "local_model",
+  "resume_driver_sha256": "66a7d867c72f9874a7f8f1f1b12af134b27fb234e20b1adf8e4b021cd83d0465",
+  "runs": [
+    {
+      "mode": "record",
+      "name": "record-intervals",
+      "ok": true,
+      "origin": "verified_prior_run",
+      "servers": [
+        {
+          "cpu_affinity": [
+            10
+          ],
+          "euid": 1000,
+          "pid": 132536,
+          "policy": 0,
+          "port": 46143,
+          "returncode": 0,
+          "start_ticks": 12479743,
+          "uid": 1000,
+          "workload": "intervals"
+        }
+      ],
+      "workloads": [
+        "intervals"
+      ]
+    },
+    {
+      "mode": "replay",
+      "name": "replay-intervals-1",
+      "ok": true,
+      "origin": "verified_prior_run",
+      "servers": [
+        {
+          "cpu_affinity": [
+            10
+          ],
+          "euid": 1000,
+          "pid": 132970,
+          "policy": 0,
+          "port": 40291,
+          "returncode": 0,
+          "start_ticks": 12498913,
+          "uid": 1000,
+          "workload": "intervals"
+        }
+      ],
+      "workloads": [
+        "intervals"
+      ]
+    },
+    {
+      "mode": "replay",
+      "name": "replay-intervals-2",
+      "ok": true,
+      "origin": "verified_prior_run",
+      "servers": [
+        {
+          "cpu_affinity": [
+            10
+          ],
+          "euid": 1000,
+          "pid": 134448,
+          "policy": 0,
+          "port": 38931,
+          "returncode": 0,
+          "start_ticks": 12518029,
+          "uid": 1000,
+          "workload": "intervals"
+        }
+      ],
+      "workloads": [
+        "intervals"
+      ]
+    },
+    {
+      "mode": "record",
+      "name": "record-ledger",
+      "ok": true,
+      "servers": [
+        {
+          "cpu_affinity": [
+            10
+          ],
+          "euid": 1000,
+          "pid": 140842,
+          "policy": 0,
+          "port": 37303,
+          "returncode": 0,
+          "start_ticks": 12602966,
+          "uid": 1000,
+          "workload": "ledger"
+        }
+      ],
+      "workloads": [
+        "ledger"
+      ]
+    },
+    {
+      "mode": "replay",
+      "name": "replay-pair-1",
+      "ok": true,
+      "servers": [
+        {
+          "cpu_affinity": [
+            10
+          ],
+          "euid": 1000,
+          "pid": 145830,
+          "policy": 0,
+          "port": 42127,
+          "returncode": 0,
+          "start_ticks": 12648294,
+          "uid": 1000,
+          "workload": "intervals"
+        },
+        {
+          "cpu_affinity": [
+            10
+          ],
+          "euid": 1000,
+          "pid": 145831,
+          "policy": 0,
+          "port": 35183,
+          "returncode": 0,
+          "start_ticks": 12648303,
+          "uid": 1000,
+          "workload": "ledger"
+        }
+      ],
+      "workloads": [
+        "intervals",
+        "ledger"
+      ]
+    },
+    {
+      "mode": "replay",
+      "name": "replay-pair-2",
+      "ok": true,
+      "servers": [
+        {
+          "cpu_affinity": [
+            10
+          ],
+          "euid": 1000,
+          "pid": 147974,
+          "policy": 0,
+          "port": 39647,
+          "returncode": 0,
+          "start_ticks": 12693485,
+          "uid": 1000,
+          "workload": "intervals"
+        },
+        {
+          "cpu_affinity": [
+            10
+          ],
+          "euid": 1000,
+          "pid": 147975,
+          "policy": 0,
+          "port": 35633,
+          "returncode": 0,
+          "start_ticks": 12693494,
+          "uid": 1000,
+          "workload": "ledger"
+        }
+      ],
+      "workloads": [
+        "intervals",
+        "ledger"
+      ]
+    }
+  ],
+  "schema": 1,
+  "server_cpu": 10,
+  "state_after": {
+    "enable_seq": "47",
+    "root/ops": null,
+    "state": "disabled",
+    "switch_all": "0"
+  },
+  "state_before": {
+    "enable_seq": "44",
+    "root/ops": null,
+    "state": "disabled",
+    "switch_all": "0"
+  },
+  "tapes": {
+    "intervals": "4ef225ffcb7f0d8475a335ed456d96acc81dc6f974d9075747b472c279880bbe",
+    "ledger": "2215aaca0e0d9cdd880203cdbcebfe3a1eb39ea3bc01f5c1341faa30d50eddb6"
+  },
+  "task_timeout_seconds": 480,
+  "uid": 1000
+}

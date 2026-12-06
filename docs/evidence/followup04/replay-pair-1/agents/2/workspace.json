@@ -1,0 +1,8 @@
+{
+  "final_source_sha256": {
+    "README.md": "8481e223d02ba3f9e4894d964127ab97814b1cc8532b4d7fbe01ed87ef4bbc12",
+    "ledger.py": "d5b0219390114b25cad5edc671282e86478006d121ea81b6cbcf9f1030c346c5",
+    "test_ledger.py": "c83c6a70c37260ecc80a6483487b90a11f2a10dd89e144c591cb6923df8779c5",
+    "test_replay_contract.py": "d35e296d498b67420ea16313327ff40db8202ded7a182a60bae5643ddc41aa18"
+  }
+}

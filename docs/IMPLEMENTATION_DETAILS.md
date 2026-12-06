@@ -1,5 +1,227 @@
 # Scheduler implementation details
 
+## Follow-up 04 — application-level record and replay
+
+Mahimahi records HTTP exchanges and serves the corresponding response when a
+real client issues a matching request. Vroom used Mahimahi to drive Chrome on
+a phone, placed the replay servers on a separate desktop and checked replay
+timing against live page loads. We use the same experimental principle at the
+model endpoint. Fixing what the model sends makes it possible to observe how
+the real Codex client processes the stream, schedules its tools and submits its
+next request. [Mahimahi, §3](https://files.usenix.org/s3fs-public/cdn/atc15-paper-netravali.pdf#page=4) · [Vroom, §6.1](https://web.eecs.umich.edu/~harshavm/papers/vroom_sigcomm17.pdf#page=9)
+
+Our timing unit is an application stream event. The server starts a fresh
+monotonic clock after receiving the complete body of each request. An event
+observed at offset `d` becomes due at that request's replay start plus `d`. A faster
+local tool can therefore bring the next response forward. Linux and the client
+still determine how TCP writes are buffered, which thread wakes and when it
+runs. Counts of kernel wakeups and elapsed task time remain experimental
+outcomes even when every response byte and event deadline match.
+
+**Recording boundary.** Codex CLI 0.169.0 submits an HTTP Responses request to
+the recorder. In local recording mode, the recorder sends the request to the
+configured llama.cpp listener at `127.0.0.1`, using an anonymous connection
+and rejecting any client authentication headers. The optional hosted mode
+forwards the request over HTTPS to the fixed Codex backend, using native
+Codex bearer and account headers in memory. The live measurement on this
+host uses the local model. The recorder reads through the terminating blank line of
+each server-sent event before delivering it to the client. It forwards model
+event and data lines, and drops keepalives and account-control events. Its
+event offsets therefore describe the point at which an application event
+became available at the recorder. TCP packet boundaries, the provider's token
+generation times and Codex's eventual callback times can all differ.
+[Recording transport](../scripts/replay_record.py)
+
+The public tape contains model text, tool calls, tool arguments and request
+digests. The exporter strips nonempty request echoes, including instructions
+and session metadata, from response envelopes. When present, encrypted
+reasoning content becomes a SHA-256 marker so a subsequent request can still
+be associated with the corresponding model item. A rewritten frame keeps its
+time offset, and the recording journal retains the original byte length and
+digest. Frame-by-frame replay fidelity uses the public bytes. The
+publication audit decodes events and reassembles text deltas before looking
+for credential patterns, private paths, raw request echoes and local endpoint
+URLs. Pattern checks have limited coverage for arbitrary prose, so the
+recording workloads use disposable public fixtures. [Archive audit](../scripts/audit_replay_artifacts.py)
+
+**Matching a turn.** A fixture's tape stores one exchange per model request.
+The request signature hashes its ordered input and settings, including tool
+definitions, the model's tool calls and the results returned by local tools.
+This binds the next response to the agent's actual progress. The tape stores
+the response event contents, byte digests and monotonic offsets from the start
+of that request. Loading checks the digest and event order and requires a
+completed response. [Tape format and matching rules](../scripts/replay_tape.py)
+
+Each agent has its own loopback TCP endpoint and tape cursor. The endpoint
+sleeps until each recorded deadline and flushes the frame in a separate HTTP
+chunk. Each deadline is relative to the request start, so a late flush does
+not shift the targets for the rest of the stream. An extra or mismatched
+request yields an HTTP 409 and invalidates the session. The final summary
+also checks that every expected exchange was consumed. Server affinity and
+process CPU time are available in the journal. [Replay endpoint](../scripts/replay_server.py)
+
+**Local inference.** Both accepted recordings used Qwen3.5-4B
+(`qwen3.5-4b-local`). Earlier runs used Qwen3-4B
+(`qwen3-4b-local`). For both aliases the normal
+Codex CLI loads a 286-byte coding-agent instruction file and applies the same
+instructions and client-side tool definitions in recording and replay. The
+fixture supplies the public README, initial implementation, tests and task
+prompt. The recorded model chooses commands and edits. A separately labelled
+scripted control exercises the replay infrastructure with authored responses
+and is verified with `--scripted-control`. The main verifier requires
+recordings from a live model. [Local model instructions](../scripts/replay_model_instructions.md) · [Workload definitions](../scripts/restricted_workloads.py) · [Verifier](../scripts/verify_replay.py)
+
+During local recording, the recorder presents the Qwen model with one required
+string parameter, `cmd`, for the native `exec_command` function. The profile
+uses a strict schema that disallows extra properties. This keeps optional
+working-directory, terminal and privilege arguments out of the model's tool
+choices. Codex executes each returned command with its native defaults. The
+projection applies only to the local model aliases `qwen3-4b-local` and
+`qwen3.5-4b-local`. The other tool declarations, model input history, tool
+results and streamed model responses retain their original content. The
+record journal fingerprints the native and effective requests and shell
+schemas with canonical JSON SHA-256. The tape matches subsequent clients
+against their native request signatures. [Local recording transport](../scripts/replay_record.py) · [Schema regression](../tests/test_replay_record.py)
+
+Qwen3.5's chat template accepts a single initial system message. The local
+bridge appends the contiguous initial Codex developer/system messages to the
+existing instructions, in order, with explicit role boundaries. It preserves
+the text of every part, including whitespace. User messages, model calls and
+tool results retain their original positions relative to one another. The
+bridge rejects a later interleaved developer/system message or a non-text
+instruction instead of moving it. The journal identifies a folded request
+with `qwen35_exec_cmd_only_leading_instructions_v1` and hashes the complete
+native and model-facing bodies. [Model bridge and validation](../scripts/replay_record.py)
+
+| Local inference artifact | SHA-256 |
+| --- | --- |
+| Qwen3-4B-Q4_K_M.gguf, 2,497,280,256 bytes | `7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5` |
+| Qwen3.5-4B-Q4_K_M.gguf, 3,032,091,584 bytes | `217002fa8008ef4fc6d548353a3aebef055a96e6ff8e0e2c0953ef8254a89c14` |
+| llama-b13024-bin-ubuntu-x64.tar.gz | `a0a13d30a81bd6ed7d801f11567c6768a4b91eed237ea513b6cebabbf3520a46` |
+| Extracted llama-server, release b13024, commit 2ed8d0971 | `e0ea8e45b18f3d19e68798de940014ab0136f9bf03c468e9499ae9eea9ac0a39` |
+| Local Codex model instructions | `5ab6eb88718658e639f30be0f2b8cc014b53d95f68e930829e55ccb03908fbe1` |
+
+In the first intervals recording the server used greedy decoding at
+temperature zero and seed 42. The model repeated its final command ten times,
+made no implementation change and reached the 16-request guard. A seventeenth
+request hook began before the polling guard stopped the agent. The independent
+acceptance check failed. [First attempt](evidence/followup04-first-attempt.json)
+
+The second Qwen3-4B attempt used the model's non-thinking sampling settings of
+temperature 0.7, top-p 0.8, top-k 20 and min-p 0, with a presence penalty
+of 0.5 and seed 42. A tool began without a matching completion. The guard
+denied the eight subsequent overlapping calls, and independent acceptance
+failed again. Neither Qwen3-4B attempt supplied a tape to the comparison.
+[Second attempt](evidence/followup04-second-attempt.json) · [Qwen3-4B weights](https://huggingface.co/Qwen/Qwen3-4B-GGUF/blob/main/Qwen3-4B-Q4_K_M.gguf) · [Qwen3 sampling settings](https://huggingface.co/Qwen/Qwen3-4B#best-practices)
+
+The Qwen3.5-4B configuration uses temperature 0.7, top-p 0.8, top-k 20,
+min-p 0, presence penalty 1.5, repetition penalty 1 and seed 42. The
+local-model prompt directs one initial read and test, then asks the model
+to write its own repair and regression test and rerun the tests. It supplies
+fixture filenames and the test command. The model chooses the implementation
+and test contents. In this attempt the recorder narrows the local model's
+declaration of `exec_command` to one required `cmd` string. It records digests
+of both the full request from Codex and the request sent to the model,
+including both tool declarations. Codex executes the tool call normally.
+[Local adapter](../scripts/replay_record.py) · [Qwen3.5 GGUF weights](https://huggingface.co/ggml-org/Qwen3.5-4B-GGUF/blob/main/Qwen3.5-4B-Q4_K_M.gguf) · [Qwen3.5 model card](https://huggingface.co/Qwen/Qwen3.5-4B#best-practices)
+
+The CPU server uses one slot, a 16,384-token context and four evaluation and
+batch threads. CPUs 2, 4, 6 and 8 provide one hardware thread on each of four
+physical cores. The optional authenticated hosted recording path was not
+exercised in this evaluation. [llama.cpp release](https://github.com/ggml-org/llama.cpp/releases/tag/b13024)
+
+**Running the fixtures.** The batch records the intervals repair, replays it
+twice, records the ledger repair and then replays the two recordings together
+twice. The two agents in a paired run each have their own restored workspace
+and server. The client and competing workers use the workload CPU. The batch
+pins the unprivileged servers to a CPU outside that core's SMT sibling set.
+Both client modes use the same model alias and HTTP streaming configuration.
+Replaying the saved responses uses a disposable client home and disables
+provider authentication. Endpoint timing and the public tape suffice for
+replay even after the inference process has exited.
+[Batch](../scripts/run_replay_trials.py) · [Client configuration and fixtures](../scripts/run_restricted_demo.py)
+
+An early Qwen3.5 intervals repair passed the original public tests but failed
+held-out cases for preserving the input and containing nested ranges.
+Intervals therefore uses `replay-public-contract-v1`, which adds
+`test_replay_contract.py` to the initial workspace. Its public cases exercise
+those two documented properties. The held-out acceptance program runs
+separately after the agent exits. In the accepted intervals recording,
+four genuine Qwen3.5 responses drove three local shell calls. The final
+workspace changed only `intervals.py`. The agent added no regression test of
+its own. The verifier checks fixture and final source hashes on replay.
+[Earlier rejected repair](evidence/followup04-model-quality.json) · [Public profile and acceptance](../scripts/restricted_workloads.py) · [Four-turn tape identity and mismatch check](evidence/followup04-divergence.json)
+
+The first ledger recording used the v1 public fixture. After eight completed
+local tool calls the agent reached its 480-second deadline with a CLI that
+serialized a sorted list of account/balance pairs. Held-out acceptance
+requires a JSON object and rejected the repair. The failed run produced no
+accepted ledger tape. The ledger-specific `replay-ledger-json-object-v2` test
+now parses stdout normally, checks that it is a dictionary, and checks key
+order and balances separately. Its other public case checks quoted account
+names, signed integer cents and zero balances. The underlying task and the
+held-out validator are the same. The recorded intervals data keep their v1
+fixture hashes. The accepted v2 ledger recording contains eleven real model
+turns and ten local shell calls. Only `ledger.py` changed. As with intervals,
+the agent added no regression test of its own. [Ledger failure and tape identity](evidence/followup04-ledger-timeout.json) · [Versioned fixtures](../scripts/restricted_workloads.py) · [Accepted ledger tape and model server shutdown](evidence/followup04-engine-stop.json)
+
+The original held-out ledger checks passed. An additional check after recording
+found that the generated code converts dollar amounts through binary floating
+point. On `90071992547409.93` dollars it returned 9,007,199,254,740,994 cents,
+one cent above the exact total. The archived implementation preserves this
+behavior for repeatable execution. [Input, expected cents and actual cents](evidence/followup04-ledger-precision.json)
+
+`resume_replay_trials.py` accepts a finished source batch whose intervals
+recording and two solo replays passed. It verifies those three stages against
+the original tape, raw run and endpoint records, acquisition hashes, and
+scheduler build. It copies the verified intervals evidence and original
+manifest into a fresh batch, then acquires ledger and the concurrent replays.
+The resumed manifest identifies each reused stage and inventories its file
+hashes. The `--verify-origins` command checks the provenance again offline,
+and the regular batch verifier checks the six stages together.
+[Resume and provenance checks](../scripts/resume_replay_trials.py) · [Reproduction commands](../README.md)
+
+**Long local requests.** The initial trace and counters reconstructed 5,077
+eligible wake enqueues in one window, exceeding the ordinary 2,048-observation limit.
+The local refined runner therefore opts into `--replay-trace`, which raises
+the per-window trace limit to 32,768. This controls how many wake enqueues
+the runtime observer records. The classifiers, admission budgets, expiry,
+queue selection and requested slice follow the existing refined policy.
+The first attempt also exposed an ordinary worker's 300-second guard.
+For a local run with a 480-second agent limit, the two workers can now run
+up to 540 seconds and the loader up to 560 seconds, covering setup, acceptance
+and detach. [Observer limit](../src/agent_shared.h) · [Loader configuration](../src/scx_agent.c) · [Worker bounds](../scripts/codex_exec_child.py)
+
+The trace cap and the controller's **120-second observation lease** are
+independent. For each authenticated window, the verifier compares its
+BEGIN publication and END commit with the lease deadline. If a local model
+window outlasts its lease, the report gives its uncovered duration and leaves
+the number of unobserved enqueues unknown. The count cap may be unexhausted
+even then. In the accepted intervals recording, model window 4 continued for
+2.562 seconds beyond the deadline. The HTTP journal still covers the whole
+response. The kernel checks apply to the portion the observer could see.
+This lease is separate from the one-second scheduling preference expiry.
+[Controller lease](../src/runtime_control.c) · [Coverage accounting](../scripts/verify_restricted_demo.py) · [Independent replay verification](../scripts/verify_replay.py)
+
+**Fidelity checks.** For each replay the stream verifier compares the observed
+request signature, frame hashes, send order and offsets with the tape. It
+reports frame lateness and changes in inter-event gaps. Aligning each run at
+its first request also shows whether an earlier subsequent request brought
+forward the first and last frame of its own response. The local verifier
+checks the initial fixture, hook sequence, tool call identities, command
+outcomes, final implementation hashes and independent acceptance. Hook spans
+and task completion times measure the work the agent actually performed.
+[Stream timing](../scripts/replay_fidelity.py) · [Local execution checks](../scripts/replay_local_checks.py)
+
+For scheduler compatibility, the kernel audit links the target's actual
+wakeup, enqueue and running events to the same registered Codex lifetime. A
+response verdict needs the TCP receive, socket-readability and epoll wake
+path during a model epoch. A next-request verdict needs the pipe-release and
+epoll path from the specific PostToolUse helper that opened the continuation.
+The audit reports a matching path that preceded classifier publication
+separately from a verdict available before enqueue. One stream event can
+produce zero, one or several wakeups. [Kernel evidence checks](../scripts/replay_kernel_evidence.py)
+
 ## Follow-up 03 — transition-specific preference, 2026-12-05
 
 `refined` changes how long a registered agent's threads can enter the preferred

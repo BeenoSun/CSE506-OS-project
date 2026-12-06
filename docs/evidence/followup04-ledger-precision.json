@@ -1,0 +1,8 @@
+{
+  "scope": "Additional large-amount check on the accepted, unmodified model-generated ledger program. Conducted after recording. The benchmark held-out validator ran independently and passed.",
+  "implementation_sha256": "d5b0219390114b25cad5edc671282e86478006d121ea81b6cbcf9f1030c346c5",
+  "input_dollars": "90071992547409.93",
+  "expected_cents": 9007199254740993,
+  "actual_cents": 9007199254740994,
+  "passed": false
+}

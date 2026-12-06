@@ -1,0 +1,19 @@
+{
+  "source": "local Qwen3.5-4B",
+  "completed_model_requests": 8,
+  "completed_local_tools": 7,
+  "task_completed": true,
+  "independent_acceptance_ok": false,
+  "final_implementation_sha256": {
+    "intervals.py": "e726b5e133b8a58c4aec4435e2d854b62c81ae7a101739be4ac054eb946d55ed"
+  },
+  "public_contract_violations": [
+    "sorted the caller input in place",
+    "shortened the returned union on a contained interval"
+  ],
+  "paired_kernel_wakes": 7938,
+  "classified_tcp_wakes": 774,
+  "authenticated_helper_wakes": 6,
+  "state_after": "disabled",
+  "accepted_tapes": 0
+}

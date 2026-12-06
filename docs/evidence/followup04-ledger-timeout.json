@@ -1,0 +1,39 @@
+{
+  "kind": "discarded_ledger_recording",
+  "disposition": "Held-out acceptance failed. No ledger tape promoted. The accepted intervals recording and its two verified replays were retained.",
+  "fixture_profile": "replay-public-contract-v1",
+  "batch_manifest_sha256": "121d65905307e8e713754d2e52e6a74382ac8010a39e4413beec61b3a21a8e32",
+  "unchanged_intervals_tape_sha256": "4ef225ffcb7f0d8475a335ed456d96acc81dc6f974d9075747b472c279880bbe",
+  "result": {
+    "background_count": 2,
+    "observer_only": false,
+    "ok": false,
+    "real_policy": "refined",
+    "state_after": "disabled",
+    "synthetic": false,
+    "task_count": 1,
+    "tasks": [
+      {
+        "acceptance_ok": false,
+        "ok": false,
+        "task_completed": false,
+        "task_id": 1,
+        "workload": "ledger"
+      }
+    ],
+    "uid": 1000
+  },
+  "task_timeout_seconds": 480,
+  "client_result": {
+    "returncode": -15,
+    "timed_out": true,
+    "request_budget_exhausted": false
+  },
+  "hooks": {
+    "PreModelRequest": 9,
+    "PostModelRequest": 8,
+    "PreToolUse": 8,
+    "PostToolUse": 8
+  },
+  "diagnosis": "The edited CLI serialized a sorted list of pairs. The public contract and held-out validator require a JSON object with sorted keys."
+}

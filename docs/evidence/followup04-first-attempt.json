@@ -1,0 +1,20 @@
+{
+  "stage": "record-intervals",
+  "source": "anonymous local Qwen3-4B",
+  "sampling_temperature": 0,
+  "seed": 42,
+  "loader_sha256": "c904cbb0aa06284935e18110ebde3167a9107fb4fc5a8c39d33b3a7185a5810b",
+  "initial_generic_wake_limit_per_window": 2048,
+  "peak_reconstructed_eligible_wakes_in_a_window": 5077,
+  "model_request_hooks_started": 17,
+  "completed_local_tool_calls": 16,
+  "distinct_command_hashes": 7,
+  "consecutive_repeats_of_final_command": 10,
+  "configured_model_request_bound": 16,
+  "independent_acceptance_ok": false,
+  "changed_implementation_files": [],
+  "ordinary_workers_completed": 0,
+  "worker_failure": "Requested 540 seconds exceeded the older worker executable limit of 300 seconds.",
+  "scheduler_after": "disabled",
+  "tapes_used_in_comparison": 0
+}

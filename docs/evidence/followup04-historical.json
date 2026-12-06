@@ -1,0 +1,104 @@
+{
+  "baseline_commit": "fb08a3218ab99f6ef6f6e2243bc74f117e13c0e1",
+  "offline_cpu_affinity": {
+    "per_trial_and_source_checks": [
+      5
+    ],
+    "standalone_comparisons": [
+      7
+    ]
+  },
+  "ok": true,
+  "historical_publication": {
+    "scope": [
+      "docs/evidence",
+      "docs/PROGRESS_INITIAL.md",
+      "docs/PROGRESS_REAL_OBSERVATION.md",
+      "docs/PROGRESS_REFINEMENT.md",
+      "docs/SIGNAL_TIMING_RESULTS.md",
+      "docs/PROCESS_PREFERENCE_RESULTS.md",
+      "docs/PREFERENCE_REFINEMENT_RESULTS.md"
+    ],
+    "path_counts": {
+      "standalone_docs": 6,
+      "evidence": 606
+    },
+    "baseline_tree_sha256": "323fd627a1e4c0d3670929444fe0e004024fcdb5f36e948195ef5b9ced5f218a",
+    "changed_or_missing": [],
+    "method": "Compared every baseline path in scope by Git blob ID and executable bit. The digest covers the NUL-delimited baseline git ls-tree -rz records. The earlier lines in the following cumulative documents remain present in their original order.",
+    "cumulative_documents": [
+      "README.md",
+      "docs/PROGRESS.md",
+      "docs/IMPLEMENTATION_DETAILS.md",
+      "docs/IMPLEMENTATION_PLAN.md"
+    ]
+  },
+  "scheduling_policy": {
+    "source_comparison": "The only BPF source changes declare a read-only trace limit and use it in the observation branch after admission is decided. The shared header changes the 2048 literal to unsigned and adds a replay-only maximum. Classifiers, generation isolation, admission, dispatch, budget/expiry and queue sampling code are unchanged.",
+    "unchanged_source_files": [
+      "src/runtime_control.c",
+      "src/runtime_control.h",
+      "src/queue_depths.h",
+      "src/controller.c",
+      "src/controller.h",
+      "scripts/run_preference_trials.py",
+      "scripts/restricted_config.py",
+      "scripts/restricted_hook.py"
+    ],
+    "original_trace_pairs_per_window": 2048,
+    "refined_replay_trace_pairs_per_window": 32768,
+    "opt_in_flag": "--replay-trace",
+    "original_fixtures": [
+      "intervals",
+      "ledger",
+      "ringbuffer"
+    ],
+    "default_fixture_and_held_out_digests_equal": true,
+    "baseline_default_command_variants_equal": 4,
+    "method": "Compared full kernel source against the original with only the explicit tracing edits applied, reviewed loader opt-in gating, regenerated default fixtures in temporary directories and compared original Codex command argument lists for all classifier/policy flag combinations."
+  },
+  "historical_verifications": {
+    "pairs_checked": 37,
+    "baseline_and_current_outputs_and_exit_statuses_identical": true,
+    "match_saved_json_with_current_verifier": 35,
+    "by_command": {
+      "verify_demo.py": 16,
+      "verify_process_preference.py": 15,
+      "verify_real_demo.py": 1,
+      "verify_restricted_demo.py": 5
+    },
+    "old_counter_schema": {
+      "paths": [
+        "docs/evidence/current-round/disabled.verification.json",
+        "docs/evidence/current-round/enabled.verification.json"
+      ],
+      "publishing_commit": "9072f9ba37a507b568eb5e66b538d8c470e2280b",
+      "publishing_verifier_matches_both_saved_results": true,
+      "existing_incompatibility": "Both fb08a32 and the current verifier require boost_request_ready. These two initial synthetic traces use boost_local and boost_return. Their original publishing verifier reproduces both saved results."
+    },
+    "expected_archived_negatives": [
+      "docs/evidence/restricted-trial-2/verification.json",
+      "docs/evidence/restricted-trial-3/verification.json"
+    ],
+    "method": "Compared parsed JSON and exit status using baseline scripts in an isolated temporary directory and the current scripts, using the same archived raw inputs."
+  },
+  "standalone_regeneration": {
+    "byte_identical_sha256": {
+      "followup01-control-analysis.json": "9b6396e5fdb147aed56a0b23a5078455dea65071604e3f71887c685e2a361d9a",
+      "followup01-online-analysis.json": "d1ac9f1554e32cb8f09de968562edd6f60e6a72670d90a702540efb99e154a26",
+      "followup01-paths-1-analysis.json": "bba3db953052dcba5843e33279e827198ed34c3e41c99f6b2a7d098b942ed01c",
+      "followup01-paths-2-analysis.json": "326675416f3fb1a42ba8f06e10f5acc0340d280618751dff50e334780c50a954",
+      "followup02-comparison.json": "bd39ccc2f8bb94026e25998b9414e4ad63d101cbbb7de9c125a13422754f93b3",
+      "followup02-confirmation-comparison.json": "100a02c9fc2ac15e6984d0ce4fca7e6d20c1b908b7cbaaad49b257ece7ab38ee",
+      "followup03-comparison.json": "68922abaebb3b54a791e1cbd0e4353fa5a15fd8b4006d1d96b0f661adb93ea61"
+    },
+    "total_bytes": 433080,
+    "commands": [
+      "compare_process_preference.py for Follow-up 03 and both Follow-up 02 series",
+      "analyze_signal_timing.py for online and both path traces in Follow-up 01",
+      "verify_restricted_demo.py for the Follow-up 01 control"
+    ],
+    "restricted_summary_aggregate_fields_checked": 11,
+    "restricted_summary_fields_equal": 11
+  }
+}

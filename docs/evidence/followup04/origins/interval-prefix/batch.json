@@ -1,0 +1,140 @@
+{
+  "acquisition_sha256": {
+    "scripts/codex_exec_child.py": "c1a9cb5ddd0975494d5db9a7eba2166bd87982ab58a0876f55fdd67b4fdea15b",
+    "scripts/codex_hook_probe.py": "10a9ca0dce581fd6a67cf6d92057d5a359c399062c68963da0afcddc26a922eb",
+    "scripts/preflight.py": "0d7d8a569a6fdb3a5c5d32821974c0ae6e9bb90b91b8443cfee24e4410f95042",
+    "scripts/replay_model_instructions.md": "5ab6eb88718658e639f30be0f2b8cc014b53d95f68e930829e55ccb03908fbe1",
+    "scripts/replay_record.py": "46c95a0f7c4c8165c2efe1b8837380b6f8bb4de80f839893e32fa7e7cfe95e7c",
+    "scripts/replay_server.py": "bf2466787e8dd95a730c69c0c3730ecd125f92b96b0f476e110bb19dee78bfe7",
+    "scripts/replay_tape.py": "485805fe04dacdff44b82da5abaac727e01eff9dded9739916ed79d1e1d8033e",
+    "scripts/replay_tool_diagnostics.py": "56dc1a260845256017e2ff4ce5cf722e69b7dc609e33408fa75a337df68af6ff",
+    "scripts/restricted_config.py": "67002660749912a39b003ddccc141c4908a4789725d6ceb0bfae564861a4a90a",
+    "scripts/restricted_hook.py": "7e41d4f204e68f3e670607bc8b5a1b9511eddacb21f01cc8a198fdef9187d5fc",
+    "scripts/restricted_processes.py": "0d959d06b41c539abdd7f7f902d126b8d7c0469ac8cf3ceac1a294f186d08e01",
+    "scripts/restricted_workloads.py": "5af313a015b83e5cb52237b672e9fc65ca4e92f91ee46aa75c14d5ed5841b482",
+    "scripts/run_real_demo.py": "c07ca5345623150925f90df10df66754ad522c2ff170086b507e5c17d1ac1664",
+    "scripts/run_replay_trials.py": "8a8c019711d382e5858e3baf58f01aee58d89c8652fdd5abf516bdf59efbd0f5",
+    "scripts/run_restricted_demo.py": "e6a538b84854ba039b1110f244b431a4c7a369fe23ef06b09985cd86f8702f91",
+    "scripts/socket_inventory.py": "19b51189d913a3e9e510b6f56566f477fa1e001f2d4b9fc8127f2d0701f1abc4"
+  },
+  "cpu": 0,
+  "error": "restricted_workload_failed",
+  "imported_tapes": false,
+  "loader_sha256": "0e2960c6b7bc49ee80a3bd17fdc9eb439559a8ae8c23a8c3645b2f48d3a4673e",
+  "local_model_process": {
+    "cpu_affinity": [
+      2,
+      4,
+      6,
+      8
+    ],
+    "loopback_port": 18434,
+    "pid": 128176,
+    "policy": 0,
+    "start_ticks": 12397115,
+    "uid": 1000
+  },
+  "local_upstream_port": 18434,
+  "model": "qwen3.5-4b-local",
+  "ok": false,
+  "real_policy": "refined",
+  "response_source": "local_model",
+  "runs": [
+    {
+      "mode": "record",
+      "name": "record-intervals",
+      "ok": true,
+      "servers": [
+        {
+          "cpu_affinity": [
+            10
+          ],
+          "euid": 1000,
+          "pid": 132536,
+          "policy": 0,
+          "port": 46143,
+          "returncode": 0,
+          "start_ticks": 12479743,
+          "uid": 1000,
+          "workload": "intervals"
+        }
+      ],
+      "workloads": [
+        "intervals"
+      ]
+    },
+    {
+      "mode": "replay",
+      "name": "replay-intervals-1",
+      "ok": true,
+      "servers": [
+        {
+          "cpu_affinity": [
+            10
+          ],
+          "euid": 1000,
+          "pid": 132970,
+          "policy": 0,
+          "port": 40291,
+          "returncode": 0,
+          "start_ticks": 12498913,
+          "uid": 1000,
+          "workload": "intervals"
+        }
+      ],
+      "workloads": [
+        "intervals"
+      ]
+    },
+    {
+      "mode": "replay",
+      "name": "replay-intervals-2",
+      "ok": true,
+      "servers": [
+        {
+          "cpu_affinity": [
+            10
+          ],
+          "euid": 1000,
+          "pid": 134448,
+          "policy": 0,
+          "port": 38931,
+          "returncode": 0,
+          "start_ticks": 12518029,
+          "uid": 1000,
+          "workload": "intervals"
+        }
+      ],
+      "workloads": [
+        "intervals"
+      ]
+    },
+    {
+      "mode": "record",
+      "name": "record-ledger",
+      "ok": false,
+      "workloads": [
+        "ledger"
+      ]
+    }
+  ],
+  "schema": 1,
+  "server_cpu": 10,
+  "state_after": {
+    "enable_seq": "44",
+    "root/ops": null,
+    "state": "disabled",
+    "switch_all": "0"
+  },
+  "state_before": {
+    "enable_seq": "40",
+    "root/ops": null,
+    "state": "disabled",
+    "switch_all": "0"
+  },
+  "tapes": {
+    "intervals": "4ef225ffcb7f0d8475a335ed456d96acc81dc6f974d9075747b472c279880bbe"
+  },
+  "task_timeout_seconds": 480,
+  "uid": 1000
+}

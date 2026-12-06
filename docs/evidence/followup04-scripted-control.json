@@ -1,0 +1,200 @@
+{
+  "ok": true,
+  "response_source": "scripted_local_control",
+  "model_upstream": null,
+  "network": {
+    "interfaces": [
+      "lo"
+    ],
+    "external_network": false
+  },
+  "client": "Codex CLI 0.169.0",
+  "sched_ext_policy": "refined",
+  "cpu": {
+    "workloads": 0,
+    "response_servers": 11
+  },
+  "recorded_live_inference_agents": 0,
+  "replayed_agents": 6,
+  "all_agents_passed_independent_acceptance": true,
+  "replay_totals": {
+    "requests": 30,
+    "tools": 24,
+    "accepted": 6,
+    "frames": 150,
+    "kernel_tcp_readable_wakes": 158,
+    "kernel_authenticated_helper_exit_wakes": 19,
+    "endpoint_lifetime_tcp_wakes_between_post_and_last_flush": 158,
+    "requests_with_tcp_wake_between_post_and_last_flush": 30,
+    "matched_wake_to_running_pairs": 2814,
+    "preferred_admissions": 925
+  },
+  "replay_timing": {
+    "frame_deadline_lateness": {
+      "n": 150,
+      "median_ns": 136633.0,
+      "p95_ns": 225857,
+      "max_ns": 941659
+    },
+    "interframe_gap_absolute_error": {
+      "n": 120,
+      "median_ns": 15414.5,
+      "p95_ns": 115036,
+      "max_ns": 821803
+    },
+    "first_frame_deadline_lateness": {
+      "n": 30,
+      "median_ns": 132856.5,
+      "p95_ns": 185590,
+      "max_ns": 941659
+    },
+    "last_frame_deadline_lateness": {
+      "n": 30,
+      "median_ns": 144112.0,
+      "p95_ns": 245714,
+      "max_ns": 305356
+    }
+  },
+  "runs": [
+    {
+      "name": "scripted-intervals",
+      "mode": "scripted",
+      "tasks": [
+        "intervals"
+      ],
+      "wall_s": {
+        "intervals": 15.624
+      },
+      "requests": 5,
+      "tools": 4,
+      "frames": 25,
+      "response_ready": 25,
+      "request_ready": 4,
+      "concurrent_task_overlap_s": null
+    },
+    {
+      "name": "replay-intervals-1",
+      "mode": "replay",
+      "tasks": [
+        "intervals"
+      ],
+      "wall_s": {
+        "intervals": 15.428
+      },
+      "requests": 5,
+      "tools": 4,
+      "frames": 25,
+      "response_ready": 25,
+      "request_ready": 4,
+      "concurrent_task_overlap_s": null
+    },
+    {
+      "name": "replay-intervals-2",
+      "mode": "replay",
+      "tasks": [
+        "intervals"
+      ],
+      "wall_s": {
+        "intervals": 15.704
+      },
+      "requests": 5,
+      "tools": 4,
+      "frames": 25,
+      "response_ready": 26,
+      "request_ready": 3,
+      "concurrent_task_overlap_s": null
+    },
+    {
+      "name": "scripted-ledger",
+      "mode": "scripted",
+      "tasks": [
+        "ledger"
+      ],
+      "wall_s": {
+        "ledger": 15.606
+      },
+      "requests": 5,
+      "tools": 4,
+      "frames": 25,
+      "response_ready": 26,
+      "request_ready": 4,
+      "concurrent_task_overlap_s": null
+    },
+    {
+      "name": "replay-pair-1",
+      "mode": "replay",
+      "tasks": [
+        "intervals",
+        "ledger"
+      ],
+      "wall_s": {
+        "intervals": 17.008,
+        "ledger": 17.06
+      },
+      "requests": 10,
+      "tools": 8,
+      "frames": 50,
+      "response_ready": 54,
+      "request_ready": 7,
+      "concurrent_task_overlap_s": 17.007
+    },
+    {
+      "name": "replay-pair-2",
+      "mode": "replay",
+      "tasks": [
+        "intervals",
+        "ledger"
+      ],
+      "wall_s": {
+        "intervals": 17.07,
+        "ledger": 17.002
+      },
+      "requests": 10,
+      "tools": 8,
+      "frames": 50,
+      "response_ready": 53,
+      "request_ready": 5,
+      "concurrent_task_overlap_s": 17.002
+    }
+  ],
+  "checks": {
+    "client_tools_and_request_associations_match_scripted_source": true,
+    "kernel_signals_observed_for_every_agent": true,
+    "every_trial_detached": true,
+    "scripted_verifier_reproduced_byte_for_byte": true
+  },
+  "archive": {
+    "counts": {
+      "files": 101
+    },
+    "findings": [],
+    "ok": true,
+    "scope": "Decoded replay payloads, reassembled text deltas and retained artifacts scanned for credential signatures, private home paths in responses, raw request echoes and local capability URLs. Pattern checks do not establish the origin of arbitrary prose.",
+    "tapes": {
+      "intervals": {
+        "frames": 25,
+        "requests": 5,
+        "response_bytes": 8047,
+        "sha256": "c49b0a29632083c63b230ef5da56ece9491cbe00a771415f467606246f315651"
+      },
+      "ledger": {
+        "frames": 25,
+        "requests": 5,
+        "response_bytes": 8647,
+        "sha256": "8e387cef21addbea12d8877a130e5c408b9ad07233ddfccb94e4f9e94379cf6e"
+      }
+    },
+    "tree_hash_method": "Sorted UTF-8 relative path, NUL, binary SHA-256 of file bytes, repeated for each file.",
+    "tree_sha256": "bf2bc6998041df268b77014e300b469c93cf38d3a93b1b0513ed03c1bd4cb144"
+  },
+  "scripted_verifier_sha256": "cc658063ef9b197290808ecc421b1040847d03955526b25afd07ee14bd5cdda6",
+  "scripted_source_sha256": "1c34ec28d507b8d20d3b3b378d8a1268240026b0a67d62224b56bacdb612a7a8",
+  "control_harness_sha256": "e8fdad3613b1e63ddd8f459388e78648ad5854e1de115305b0bb94d2db882868",
+  "scheduler_sha256": "c904cbb0aa06284935e18110ebde3167a9107fb4fc5a8c39d33b3a7185a5810b",
+  "interpretation": "The local server provided scripted fixture responses. Timings pool the offline replay runs, measuring each recorded frame\u2019s completed loopback flush against its corresponding request-relative target. They do not measure model inference or client receipt. p95 uses nearest rank.",
+  "scripted_baseline_agents": 2,
+  "verifier_history": {
+    "initial_verification_sha256": "441f3fa57e1e8cb766dd8fdb7d6791f338b7bf5512bffd7a4f0cf9c65ef861be",
+    "change": "The final verifier reports runtime observation lease coverage, omitted enqueue counts, fixture profile, regression test changes and acquisition provenance. Two independent reruns produced the scripted_verifier_sha256 above on the original archive. Both verifier versions checked the same tape digests and kernel wake totals."
+  }
+}

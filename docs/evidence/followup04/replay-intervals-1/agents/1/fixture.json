@@ -1,0 +1,21 @@
+{
+  "implementation_files": [
+    "intervals.py"
+  ],
+  "name": "intervals",
+  "observed_initial_sha256": {
+    "README.md": "9fb2b87c24501c83ddaeebb47d8107da3a54755896e8a64bf67a6f117ea17ee1",
+    "intervals.py": "9858c426409aca3f3d6f36054813bfe660547bbfc76c807316d12304723775f6",
+    "test_intervals.py": "e536bdfba68cf1853cb74b46a66e741489b630e6f1df28e7f05d357976b9548f",
+    "test_replay_contract.py": "2761f6f8529abff06256cd27e91da18e6fad3e6ae07e88f55c3195e1b1842c1a"
+  },
+  "profile": "replay-public-contract-v1",
+  "prompt_sha256": "a818bdeb51c643d0bc6b86b4d566ab99e231ee40875b4596cb15552c9b1c1715",
+  "public_test_command": "python3 -m unittest -v",
+  "source_sha256": {
+    "README.md": "9fb2b87c24501c83ddaeebb47d8107da3a54755896e8a64bf67a6f117ea17ee1",
+    "intervals.py": "9858c426409aca3f3d6f36054813bfe660547bbfc76c807316d12304723775f6",
+    "test_intervals.py": "e536bdfba68cf1853cb74b46a66e741489b630e6f1df28e7f05d357976b9548f",
+    "test_replay_contract.py": "2761f6f8529abff06256cd27e91da18e6fad3e6ae07e88f55c3195e1b1842c1a"
+  }
+}

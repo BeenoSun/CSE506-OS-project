@@ -1,0 +1,24 @@
+{
+  "counts": {
+    "files": 102
+  },
+  "findings": [],
+  "ok": true,
+  "scope": "Decoded replay payloads, reassembled text deltas and retained artifacts scanned for credential signatures, private home paths in responses, raw request echoes and local capability URLs. Pattern checks do not establish the origin of arbitrary prose.",
+  "tapes": {
+    "intervals": {
+      "frames": 565,
+      "requests": 4,
+      "response_bytes": 113441,
+      "sha256": "4ef225ffcb7f0d8475a335ed456d96acc81dc6f974d9075747b472c279880bbe"
+    },
+    "ledger": {
+      "frames": 1203,
+      "requests": 11,
+      "response_bytes": 241334,
+      "sha256": "2215aaca0e0d9cdd880203cdbcebfe3a1eb39ea3bc01f5c1341faa30d50eddb6"
+    }
+  },
+  "tree_hash_method": "Sorted UTF-8 relative path, NUL, binary SHA-256 of file bytes, repeated for each file.",
+  "tree_sha256": "48805d0d6c2e51f2b0a64c20321525c1654e78365733fdd80fd6a370df3611cd"
+}

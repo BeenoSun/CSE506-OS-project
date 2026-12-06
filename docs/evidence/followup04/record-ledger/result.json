@@ -1,0 +1,19 @@
+{
+  "background_count": 2,
+  "observer_only": false,
+  "ok": true,
+  "real_policy": "refined",
+  "state_after": "disabled",
+  "synthetic": false,
+  "task_count": 1,
+  "tasks": [
+    {
+      "acceptance_ok": true,
+      "ok": true,
+      "task_completed": true,
+      "task_id": 1,
+      "workload": "ledger"
+    }
+  ],
+  "uid": 1000
+}

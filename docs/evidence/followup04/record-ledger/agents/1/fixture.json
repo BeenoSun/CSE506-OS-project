@@ -1,0 +1,21 @@
+{
+  "implementation_files": [
+    "ledger.py"
+  ],
+  "name": "ledger",
+  "observed_initial_sha256": {
+    "README.md": "8481e223d02ba3f9e4894d964127ab97814b1cc8532b4d7fbe01ed87ef4bbc12",
+    "ledger.py": "2dce934bcbda64dd916b08218d5bb9378bc44c33fde5432bb2143d43b7f62a02",
+    "test_ledger.py": "c83c6a70c37260ecc80a6483487b90a11f2a10dd89e144c591cb6923df8779c5",
+    "test_replay_contract.py": "d35e296d498b67420ea16313327ff40db8202ded7a182a60bae5643ddc41aa18"
+  },
+  "profile": "replay-ledger-json-object-v2",
+  "prompt_sha256": "7cf7a1a7ebae86a6a5cf0005cf7fa671bdb34a1ee5ad2a89aa5f13594d719000",
+  "public_test_command": "python3 -m unittest -v",
+  "source_sha256": {
+    "README.md": "8481e223d02ba3f9e4894d964127ab97814b1cc8532b4d7fbe01ed87ef4bbc12",
+    "ledger.py": "2dce934bcbda64dd916b08218d5bb9378bc44c33fde5432bb2143d43b7f62a02",
+    "test_ledger.py": "c83c6a70c37260ecc80a6483487b90a11f2a10dd89e144c591cb6923df8779c5",
+    "test_replay_contract.py": "d35e296d498b67420ea16313327ff40db8202ded7a182a60bae5643ddc41aa18"
+  }
+}

@@ -1,0 +1,87 @@
+{
+  "source": "local Qwen inference with native Codex Responses client",
+  "model_alias": "qwen3.5-4b-local",
+  "model_weights": {
+    "name": "ggml-org/Qwen3.5-4B-GGUF",
+    "file": "Qwen3.5-4B-Q4_K_M.gguf",
+    "license": "Apache-2.0",
+    "bytes": 3032091584,
+    "sha256": "217002fa8008ef4fc6d548353a3aebef055a96e6ff8e0e2c0953ef8254a89c14"
+  },
+  "engine": {
+    "name": "llama.cpp",
+    "release": "b13024",
+    "release_commit_prefix": "2ed8d0971",
+    "official_release_archive_bytes": 23818051,
+    "official_release_archive_sha256": "a0a13d30a81bd6ed7d801f11567c6768a4b91eed237ea513b6cebabbf3520a46",
+    "executable_sha256": "e0ea8e45b18f3d19e68798de940014ab0136f9bf03c468e9499ae9eea9ac0a39",
+    "cpu_threads": 4,
+    "context_tokens": 16384,
+    "parallel_slots": 1,
+    "temperature": 0.7,
+    "seed": 42,
+    "reasoning": "off",
+    "offline": true,
+    "web_ui": false,
+    "lifetime": {
+      "cpu_affinity": [
+        2,
+        4,
+        6,
+        8
+      ],
+      "loopback_port": 18434,
+      "pid": 128176,
+      "policy": 0,
+      "start_ticks": 12397115,
+      "uid": 1000
+    },
+    "top_p": 0.8,
+    "top_k": 20,
+    "min_p": 0,
+    "presence_penalty": 1.5,
+    "repetition_penalty": 1.0
+  },
+  "workload_cpu": 0,
+  "relay_cpu": 10,
+  "loader_sha256": "0e2960c6b7bc49ee80a3bd17fdc9eb439559a8ae8c23a8c3645b2f48d3a4673e",
+  "local_model_instructions": {
+    "bytes": 286,
+    "sha256": "5ab6eb88718658e639f30be0f2b8cc014b53d95f68e930829e55ccb03908fbe1"
+  },
+  "acquisition_service": {
+    "unit": "cse506-replay04-contract.service",
+    "observed_state_during_capture": "active",
+    "main_pid": 132535,
+    "IPAddressAllow": [
+      "::1/128",
+      "127.0.0.0/8"
+    ],
+    "IPAddressDeny": [
+      "::/0",
+      "0.0.0.0/0"
+    ],
+    "authentication": "fresh CLI home, anonymous model provider; no account credentials"
+  },
+  "engine_location": "separate process on same Linux host; streamed only over IPv4 loopback",
+  "replay_trace_bound_per_window": 32768,
+  "model_tool_profile": "Native Codex history preserved; local Qwen3.5 receives its leading developer messages in the single system slot and sees the required cmd argument for exec_command. Other tools and model responses retain their contents.",
+  "engine_before_measured_run": "Startup and two native Codex tool-turn probes completed before acquisition. Inference may reuse cached prompt prefixes.",
+  "fixture_profiles": {
+    "accepted_intervals": "replay-public-contract-v1",
+    "ledger_retry": "replay-ledger-json-object-v2"
+  },
+  "continuation_service": {
+    "unit": "cse506-replay04-continuation.service",
+    "main_pid": 140836,
+    "observed_state_during_capture": "active",
+    "IPAddressAllow": [
+      "::1/128",
+      "127.0.0.0/8"
+    ],
+    "IPAddressDeny": [
+      "::/0",
+      "0.0.0.0/0"
+    ]
+  }
+}
