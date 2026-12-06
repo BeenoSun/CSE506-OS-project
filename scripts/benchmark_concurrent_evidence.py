@@ -19,6 +19,28 @@ def _intersection(spans):
     return start, end
 
 
+def _native_groups(record, hooks, task):
+    """Use the accepted tape's decisions to identify the final action in each round."""
+    from benchmark_native_metrics import summarize_rows
+
+    items, groups = record["native_tools"], record["tool_groups"]
+    summarize_rows(hooks, items, *task)
+    completed = [item for item in items if item["event"] == "item.completed"]
+    calls = [call for group in groups for call in group]
+    require(len(groups) == len(record["model_call_ids"]) == sum(h["event"] == "PreModelRequest" for h in hooks)
+            and len(calls) == len(completed) == record["native"]["tool_calls"],
+            "recorded model decisions disagree with native action count")
+    for group, decisions in zip(groups, record["model_call_ids"], strict=True):
+        ordered = iter(decisions)
+        require(all(call["call_id_sha256"] in ordered for call in group),
+                "executed actions disagree with their model round or order")
+    for call, item in zip(calls, completed, strict=True):
+        require(call["actual_kind"] in {"command_execution", "file_change"} and
+                item["kind"] == call["actual_kind"],
+                "recorded model decision disagrees with native action type")
+    return groups
+
+
 def _lifecycle(record):
     native = record["native"]
     require(record.get("validated") is True and native.get("ok") is True,
@@ -27,7 +49,11 @@ def _lifecycle(record):
     stream = _span(record.get("stream_start_ns"), record.get("stream_end_ns"))
     require(task[0] <= stream[0] and stream[1] <= task[1], "stream outside native lifetime")
     hooks = record["hooks"]
-    _hook_sequence(hooks, *task)
+    groups = None
+    if native.get("workflow_profile") == "native-tools-v3":
+        groups = _native_groups(record, hooks, task)
+    else:
+        _hook_sequence(hooks, *task)
     leader = hooks[0]["nearest_codex_ancestor"]
     target = (native["pid"], leader["start_ticks"])
     require(all(integer(value, 1) for value in target), "invalid native process lifetime")
@@ -37,6 +63,7 @@ def _lifecycle(record):
     windows = []
     opening = None
     previous = task[0]
+    model_round = -1
     for hook in hooks:
         nearest = hook["nearest_codex_ancestor"]
         ancestors = hook["ancestors"]
@@ -59,10 +86,27 @@ def _lifecycle(record):
                 windows.append((start, entry, signal, opener))
             opening = None
         if event == "PreModelRequest":
+            model_round += 1
             opening = (write, 1, None)
         elif event == "PostToolUse":
-            opening = (write, 2, (helper["pid"], helper["start_ticks"]))
-    return task, stream, target, session, windows
+            if groups is not None:
+                require(0 <= model_round < len(groups) and
+                        hook["tool_use_id"] in record["model_call_ids"][model_round],
+                        "post-tool helper refers to a different model decision or round")
+            # An intercepted patch may emit no post hook. A preceding shell's
+            # helper can wake Codex to start that patch, not to resume the LLM.
+            # Use the model's verified call order; CLI delivery times can lag.
+            if groups is None or (groups[model_round] and
+                                  groups[model_round][-1]["call_id_sha256"] == hook["tool_use_id"] ==
+                                  record["model_call_ids"][model_round][-1]):
+                opening = (write, 2, (helper["pid"], helper["start_ticks"]))
+    coverage = {}
+    if groups is not None:
+        coverage = {"native_patch_actions": sum(item["event"] == "item.completed" and
+                                                item["kind"] == "file_change" for item in record["native_tools"]),
+                    "post_tool_opportunities": sum(bool(group) for group in groups[:-1]),
+                    "post_tool_helper_windows": sum(signal == 2 for _, _, signal, _ in windows)}
+    return task, stream, target, session, windows, coverage
 
 
 def summarize_concurrent(records, wakes, observer):
@@ -70,6 +114,8 @@ def summarize_concurrent(records, wakes, observer):
     require(len(records) == 2 and observer.get("ok") is True and
             integer(observer.get("lost_events")) and observer["lost_events"] == 0,
             "two independently observed, lossless replay sessions are required")
+    profiles = {r["native"].get("workflow_profile") for r in records}
+    require(len(profiles) == 1, "replayed agents used different workflow profiles")
     tasks, streams, workspaces, sessions, targets = [], [], [], set(), {}
     reports = {}
     for record in records:
@@ -82,7 +128,7 @@ def summarize_concurrent(records, wakes, observer):
                 "expected separate absolute workspaces")
         workspaces.append(path)
         try:
-            task, stream, target, session, windows = _lifecycle(record)
+            task, stream, target, session, windows, coverage = _lifecycle(record)
         except (AttributeError, KeyError, IndexError, TypeError) as exc:
             raise ValueError("incomplete native lifecycle evidence") from exc
         require(session not in sessions and all(t[0] != target[0] for t in targets),
@@ -91,7 +137,8 @@ def summarize_concurrent(records, wakes, observer):
         tasks.append(task)
         streams.append(stream)
         reports[instance] = dict(instance_id=instance, tcp_readable_wakes=0, post_tool_wakes=0,
-                                 tcp_readable_wakes_during_overlap=0, post_tool_wakes_during_overlap=0)
+                                 tcp_readable_wakes_during_overlap=0, post_tool_wakes_during_overlap=0,
+                                 **coverage)
         targets[target] = (windows, reports[instance])
 
     common_start, common_end = _intersection(tasks)
@@ -122,8 +169,9 @@ def summarize_concurrent(records, wakes, observer):
         if key in observer:
             require(integer(observer[key]) and observer[key] == wake_count,
                     "wake records disagree with observer count")
-    require(all(row["tcp_readable_wakes"] and row["post_tool_wakes"] for row in reports.values()),
-            "a replay lacks a classified TCP or post-tool kernel wake")
-    return {"ok": True, "concurrent_task_overlap_ns": common_end - common_start,
+    both = all(row["tcp_readable_wakes"] and row["post_tool_wakes"] for row in reports.values())
+    require(both or profiles == {"native-tools-v3"}, "a replay lacks a classified TCP or post-tool kernel wake")
+    return {"ok": both, **({} if both else {"reason": "missing_readiness_signal"}),
+            "concurrent_task_overlap_ns": common_end - common_start,
             "concurrent_stream_span_overlap_ns": stream_end - stream_start, "lost_events": 0,
             "agents": [reports[k] for k in sorted(reports)]}

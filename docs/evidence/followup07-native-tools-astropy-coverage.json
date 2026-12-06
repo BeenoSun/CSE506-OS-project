@@ -1,0 +1,25 @@
+{
+  "instance_id": "astropy__astropy-7746",
+  "workflow_profile": "native-tools-v3",
+  "native_model_requests_started": 9,
+  "native_model_requests_completed": 9,
+  "allowed_shell_hook_pairs": 7,
+  "allowed_patch_hook_pairs": 1,
+  "native_cli_shell_completions": 6,
+  "native_cli_patch_completions": 1,
+  "native_guard_violations": 0,
+  "unmatched_model_gap": 4,
+  "unmatched_action": {
+    "tool_hook_family": "Bash",
+    "matched_native_pre_and_post": true,
+    "native_return_present": true,
+    "native_execution_items_observed": 0,
+    "new_sealed_tool_results_in_following_request": 1,
+    "sealed_result_category": "executed_failure",
+    "kernel_process_completion_or_cli_exit_code_available": false
+  },
+  "native_validator_reason": "hook reported a result without matching native execution",
+  "interpretation": "The native handler returned a failure status for an allowed Bash invocation. The client retained no corresponding command-execution item. A shell error and a native sandbox rejection can both return a nonzero result. The available records do not distinguish which happened.",
+  "eligible_for_metrics_or_ranking": false,
+  "fresh_model_requests_for_audit": 0
+}

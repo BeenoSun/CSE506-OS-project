@@ -91,6 +91,19 @@ class BenchmarkClientTest(unittest.TestCase):
                 if profile == client.FOREGROUND_PROFILE:
                     self.assertEqual((directory / "measurement-error").read_text(), "foreground_no_tool_progress")
 
+    def test_native_profile_tools_use_existing_sandbox_and_omit_shell_meter(self):
+        workspace, run_dir, catalog = [Path("/tmp/control") / p for p in ("project", "run", "private-catalog.json")]
+        cmd = client.command_for(Path("/opt/codex"), workspace, run_dir, "http://127.0.0.1:9999/x/v1",
+                                 profile=client.NATIVE_PROFILE, catalog_path=catalog)
+        grants = next(c for c in cmd if c.startswith("permissions.fixture.filesystem="))
+        self.assertIn('permissions.fixture.network.enabled=false', cmd)
+        self.assertEqual(cmd[cmd.index("-a") + 1], "never")
+        self.assertIn("-c", cmd)
+        self.assertIn(f'model_catalog_json="{catalog}"', cmd)
+        self.assertNotIn(str(catalog), grants)
+        self.assertNotIn("tool-usage", grants)
+        self.assertFalse(any("BASH_ENV" in c for c in cmd))
+
     def test_failed_workflow_diagnostics_expose_only_counts(self):
         rows = [{"event": "PreToolUse", "tool_name": "Bash", "guard": {"decision": "allow"}},
                 {"event": "PreModelRequest", "guard": {"phase_overlap": True}},

@@ -21,7 +21,6 @@ MAX_OUTPUT_TOKENS = 16_384
 SHORT_INPUT_LIMIT = 272_000
 MODEL_INPUT_LIMIT = 922_000
 INPUT_RATE, READ_RATE, WRITE_30M_RATE, WRITE_12H_RATE, OUTPUT_RATE = 2000, 100, 2500, 5000, 10000
-FEASIBILITY_LIMIT = 12_000_000_000
 SCREENING_TARGET = 60_000_000_000
 ROUND_LIMIT = 90_000_000_000
 _FILE_LOCK = Lock()
@@ -41,6 +40,7 @@ SAFE_BUDGET_ERRORS = frozenset("""
     unexpected_benchmark_usage_model_or_tier unexpected_benchmark_usage_reasoning missing_benchmark_usage
     invalid_benchmark_token_usage invalid_benchmark_cache_usage unsafe_benchmark_ledger invalid_benchmark_ledger
     invalid_benchmark_round_limit unknown_benchmark_phase benchmark_phase_budget_exhausted
+    benchmark_unsettled_reservations_limit
     unknown_or_settled_benchmark_reservation incomplete_api_ledger_write
 """.split())
 
@@ -188,9 +188,14 @@ def _records(ledger):
                 raise BudgetError("invalid_benchmark_ledger")
             attempts = {}
             has_capability = False
+            round_limit = SCREENING_TARGET
             for entry in entries[1:]:
                 if entry == _CAPABILITY and not has_capability:
                     has_capability = True
+                    continue
+                if (isinstance(entry, dict) and set(entry) == {"round_limit_nanousd"}
+                        and _integer(entry["round_limit_nanousd"], ROUND_LIMIT, minimum=round_limit + 1)):
+                    round_limit = entry["round_limit_nanousd"]
                     continue
                 if not isinstance(entry, dict) or type(entry.get("attempt")) is not int:
                     raise BudgetError("invalid_benchmark_ledger")
@@ -212,32 +217,48 @@ def _records(ledger):
                 _append(stream, _HEADER)
             if not has_capability:
                 _append(stream, _CAPABILITY)
-            yield stream, attempts
+            yield stream, attempts, round_limit
 
 
 class BenchmarkBudget:
-    def __init__(self, ledger, *, screening_limit=SCREENING_TARGET):
-        if not _integer(screening_limit, ROUND_LIMIT, minimum=1):
+    def __init__(self, ledger, *, screening_limit=None):
+        if screening_limit is not None and not _integer(screening_limit, ROUND_LIMIT, minimum=1):
             raise BudgetError("invalid_benchmark_round_limit")
         self.ledger = ledger
         self.screening_limit = screening_limit
+
+    def set_round_limit(self, nanousd):
+        """Persist an intentional increase for every relay. The supervisor owns the directory."""
+        if type(self.ledger) is int or not _integer(nanousd, ROUND_LIMIT, minimum=SCREENING_TARGET):
+            raise BudgetError("invalid_benchmark_round_limit")
+        with _records(self.ledger) as (stream, _, current):
+            if nanousd < current:
+                raise BudgetError("invalid_benchmark_round_limit")
+            if nanousd > current:
+                _append(stream, {"round_limit_nanousd": nanousd})
 
     def reserve(self, request, *, phase="feasibility"):
         if phase not in ("feasibility", "screening"):
             raise BudgetError("unknown_benchmark_phase")
         body = prepare_request(request)
         cap = body["max_output_tokens"]
-        with _records(self.ledger) as (stream, attempts):
+        with _records(self.ledger) as (stream, attempts, round_limit):
             total = CAPABILITY_COST + sum(a["upper_cost_nanousd"] for a in attempts.values())
-            limit = min(self.screening_limit, FEASIBILITY_LIMIT) if phase == "feasibility" else self.screening_limit
-            if total + _reservation(cap) > limit:
+            # Both phases draw on the same round allocation. Outstanding holds
+            # from earlier profiles and concurrently running relays count here.
+            limit = min(round_limit, self.screening_limit or round_limit)
+            hold = _reservation(cap)
+            if total + hold > limit:
+                unpaid = sum(a["upper_cost_nanousd"] for a in attempts.values() if not a["settled"])
+                if total - unpaid + hold <= limit:
+                    raise BudgetError("benchmark_unsettled_reservations_limit")
                 raise BudgetError("benchmark_phase_budget_exhausted")
             number = len(attempts) + 1
             _append(stream, {"attempt": number, "phase": phase, "cap": cap})
             return number, body
 
     def settle(self, reservation_id, response):
-        with _records(self.ledger) as (stream, attempts):
+        with _records(self.ledger) as (stream, attempts, _):
             if type(reservation_id) is not int or reservation_id not in attempts or attempts[reservation_id]["settled"]:
                 raise BudgetError("unknown_or_settled_benchmark_reservation")
             receipt = _usage_bounds(response, attempts[reservation_id]["cap"])
@@ -246,10 +267,12 @@ class BenchmarkBudget:
             return receipt
 
     def summary(self):
-        with _records(self.ledger) as (_, attempts):
+        with _records(self.ledger) as (_, attempts, round_limit):
             rows = attempts.values()
+            limit = min(round_limit, self.screening_limit or round_limit)
             return {"model": MODEL, "reasoning_effort": "medium", "reasoning_mode": "standard",
-                    "feasibility_limit_nanousd": FEASIBILITY_LIMIT, "screening_limit_nanousd": self.screening_limit,
+                    "feasibility_limit_nanousd": limit, "screening_limit_nanousd": limit,
+                    "round_target_nanousd": SCREENING_TARGET, "authorized_max_nanousd": ROUND_LIMIT,
                     "request_byte_limit": MAX_REQUEST_BYTES, "output_token_limit": MAX_OUTPUT_TOKENS,
                     "capability_probe_attempts": 1, "capability_probe_cost_nanousd": CAPABILITY_COST,
                     "total_provider_attempts": 1 + len(rows),
@@ -257,3 +280,17 @@ class BenchmarkBudget:
                     "unsettled_attempts": sum(not a["settled"] for a in rows),
                     "lower_cost_nanousd": CAPABILITY_COST + sum(a["lower_cost_nanousd"] for a in rows),
                     "upper_cost_nanousd": CAPABILITY_COST + sum(a["upper_cost_nanousd"] for a in rows)}
+
+
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Set the shared Follow-up 07 ceiling on the installed round ledger.")
+    parser.add_argument("--set-round-limit-usd", type=int, choices=range(60, 91), required=True, metavar="60..90")
+    args = parser.parse_args()
+    path = Path("/var/lib/cse506-followup07/budget/usage.jsonl")
+    if os.geteuid() != 0 or not path.is_file():
+        parser.error("requires the existing root-owned Follow-up 07 round ledger")
+    account = BenchmarkBudget(path)
+    account.set_round_limit(args.set_round_limit_usd * 1_000_000_000)
+    print(json.dumps(account.summary(), sort_keys=True))

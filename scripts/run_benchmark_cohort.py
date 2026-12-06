@@ -20,8 +20,9 @@ import threading
 SCRIPTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPTS))
 from benchmark_relay_process import running_relay
-from benchmark_protocol import (CURRENT_PROFILE, LEGACY_PROFILE, candidates_in_order, previous_profile_attempts,
-                                protocol_layout, report_scopes)
+from benchmark_protocol import (CURRENT_PROFILE, LEGACY_PROFILE, NATIVE_PROFILE, PILOTS, PROFILES, STABLE_HOME_PROFILE,
+                                STABLE_NATIVE_HOME_LAYOUT, candidates_in_order, previous_profile_attempts,
+                                previous_profiles, protocol_layout, report_scopes)
 
 EVIDENCE = SCRIPTS.parent / "docs/evidence"
 SPOOL = Path("/var/lib/cse506-followup07")
@@ -134,7 +135,8 @@ class PhaseRunner:
     def __init__(self, args, account, root):
         self.args, self.account, self.spool = args, account, root
         self.profile = getattr(args, "profile", LEGACY_PROFILE)
-        layout = protocol_layout(root, self.profile)
+        self.protocol = getattr(args, "protocol", self.profile)
+        layout = protocol_layout(root, self.protocol)
         for path in layout.directories:
             directory(path, 0, 0, 0o711)
         self.root = layout.root
@@ -149,11 +151,19 @@ class PhaseRunner:
     def publish(self):
         """Give the workstation user a screened atomic snapshot without exposing private evidence."""
         with self.publish_lock:
-            report = protocol_report(self.spool, self.args.inventory, self.profile)
-            for key, filename in (("selection", "selection.json"), ("concurrent", "concurrent-verification.json"),
-                                  ("remediation_evidence", "remediation-evidence.json")):
-                if (self.root / filename).is_file():
-                    report[key] = read(self.root / filename)
+            report = protocol_report(self.spool, self.args.inventory, getattr(self, "protocol", self.profile))
+            if (self.root / "selection.json").is_file():
+                from select_benchmark_trajectories import rank_candidates
+                from benchmark_concurrent_replay import matches_frozen_pool
+                report["selection"] = rank_candidates(report["candidates"])
+                proof = self.root / "concurrent-verification.json"
+                if proof.is_file():
+                    receipt = read(proof)
+                    if matches_frozen_pool(receipt, report["selection"], report["candidates"]):
+                        report["concurrent"] = receipt
+            remediation = self.root / "remediation-evidence.json"
+            if remediation.is_file():
+                report["remediation_evidence"] = read(remediation)
             snapshot = self.reports / "status.json"
             write(snapshot, report)
             os.chown(snapshot, self.account.pw_uid, self.account.pw_gid)
@@ -230,16 +240,27 @@ class PhaseRunner:
             raise TrialError("session_already_attempted")
         directory(relay_dir, self.relay.pw_uid, self.relay.pw_gid, 0o700)
         scheduler = fair_epoch()
+        relay_settings = {"workflow_profile": self.profile} if self.profile == NATIVE_PROFILE else {}
+        if mode == "record" and self.profile == NATIVE_PROFILE and getattr(self.args, "retain_tool_results", False):
+            relay_settings["retain_tool_results"] = True
+        if mode == "replay" and getattr(self, "protocol", self.profile) == STABLE_HOME_PROFILE and paths.instance == PILOTS[0]:
+            for file_name in ("listing-proof-2.json", "listing-proof.json"):
+                proof = paths.task / file_name
+                if proof.is_file():
+                    relay_settings["listing_proof"] = proof
+                    break
         with running_relay(mode, paths.instance, paths.workspace, relay_dir, paths.tape,
                            self.relay.pw_uid, cpu[1], self.args.max_requests, phase,
-                           self.ledger if mode == "record" else None, scripts_dir=self.scripts) as relay:
+                           self.ledger if mode == "record" else None, scripts_dir=self.scripts, **relay_settings) as relay:
             argv = ["measure", "--workspace", paths.workspace, "--prompt-file", paths.state / "prompt.txt",
                     "--endpoint", relay.endpoint, "--codex", CODEX, "--cpu", cpu[0], "--run-dir", client_dir,
                     "--timeout", self.args.timeout]
             if start_gate_fd is not None:
                 argv += ["--start-gate-fd", start_gate_fd]
-            if self.profile == CURRENT_PROFILE:
-                argv += ["--profile", CURRENT_PROFILE]
+            if self.profile in (CURRENT_PROFILE, NATIVE_PROFILE):
+                argv += ["--profile", self.profile]
+            if getattr(self.args, "native_home_layout", None):
+                argv += ["--native-home-layout", self.args.native_home_layout]
             result = self.worker(paths, argv, on_supervisor=on_supervisor, start_gate_fd=start_gate_fd)
         write(paths.task / (name + "-client.json"), result)
         client_dir.rename(paths.work / (name + "-client"))
@@ -277,7 +298,10 @@ class PhaseRunner:
         return read(folder / "result.json")
 
     def verify(self, paths, replay=False, name="replay"):
-        from benchmark_trial_fidelity import verify_pair, verify_record
+        if self.profile == NATIVE_PROFILE:
+            from benchmark_native_fidelity import verify_pair, verify_record
+        else:
+            from benchmark_trial_fidelity import verify_pair, verify_record
         args = {}
         for suffix in (["record", name] if replay else ["record"]):
             mode = "record" if suffix == "record" else "replay"
@@ -331,6 +355,11 @@ def collect_record(paths, status):
     if client.is_file():
         result = read(client)
         status.update({k: result[k] for k in (*METRICS, "model_requests", "tool_calls") if k in result})
+        if result.get("workflow_profile") == NATIVE_PROFILE:
+            for key in ("workflow_profile", "native_home_layout", "method", "accounting", "measured_actions", "shell_actions",
+                        "patch_actions", "shell_cpu_ns", "patch_cpu_ns", "cpu_resolution_ns"):
+                if key in result:
+                    status[key] = result[key]
         if "started_ns" in result and "finished_ns" in result:
             status["execution_elapsed_ns"] = result["finished_ns"] - result["started_ns"]
     status["recorded_usage"] = recorded_usage(paths.task)
@@ -452,9 +481,35 @@ def status_report(root, inventory, *, ledger=None):
             row["excluded_replay_diagnostic"] = trial
         if row["replay"] == "passed":
             row["private_recording"] = "tasks/" + instance + "/record-relay/tape.json"
-        elif row["screening"] == "rejected" and (task / "record-relay/tape.json").is_file():
+        elif row["screening"] in {"accepted", "rejected", "failed"} and (task / "record-relay/tape.json").is_file():
             row["diagnostic_recording"] = "tasks/" + instance + "/record-relay/tape.json"
-        prior = [read(old) for old in sorted(task.glob("prior-*/status.json"))]
+        prior = []
+        for old in sorted(task.glob("prior-*/status.json")):
+            attempt = read(old)
+            if (old.parent / "replay-relay").exists() and not (old.parent / "record-relay").exists():
+                # This directory contains only a repeat playback of the original retained recording.
+                # Its previous candidate status still referenced the paid record's usage and timing.
+                attempt = {key: attempt[key] for key in ("instance_id", "phase", "stage", "screening", "replay",
+                                                          "replay_reason", "relay_diagnostics") if key in attempt}
+                attempt["attempt_scope"] = "offline_replay"
+                from benchmark_diagnostics import relay_diagnostics
+                attempt["replay_transport"] = relay_diagnostics(old.parent / "replay-relay/journal.jsonl")
+                receipt = old.parent / "replay-client.json"
+                if receipt.is_file():
+                    native = read(receipt)
+                    for key in ("tool_calls", "model_requests"):
+                        if type(native.get(key)) is int:
+                            attempt[key] = native[key]
+                    if all(type(native.get(k)) is int for k in ("started_ns", "finished_ns")):
+                        attempt["execution_elapsed_ns"] = native["finished_ns"] - native["started_ns"]
+                grade = task / "work" / old.parent.name / "replay-grade/result.json"
+                if grade.is_file():
+                    from benchmark_trial import grade_summary
+                    attempt["independent_replay_grade"] = grade_summary(read(grade))["status"]
+                verified = row.get("record_verification", {})
+                if verified.get("recording_sha256"):
+                    attempt["recording_sha256"] = verified["recording_sha256"]
+            prior.append(attempt)
         if prior:
             row["previous_attempts"] = prior
         rows.append(row)
@@ -466,22 +521,27 @@ def protocol_report(spool, inventory, profile):
     layout = protocol_layout(spool, profile)
     result = status_report(layout.root, inventory, ledger=layout.ledger)
     result.update(report_scopes(profile))
-    if profile == CURRENT_PROFILE:
-        legacy = status_report(spool, inventory, ledger=layout.ledger)
-        result["previous_profile_attempts"] = previous_profile_attempts(legacy["candidates"])
-        for row in legacy["candidates"]:
-            if "excluded_replay_diagnostic" in row:
-                result["excluded_replay_diagnostic"] = row["excluded_replay_diagnostic"]
+    if profile != LEGACY_PROFILE:
+        result["previous_profile_attempts"] = []
+        for earlier in previous_profiles(profile):
+            prior = protocol_layout(spool, earlier)
+            historical = status_report(prior.root, inventory, ledger=layout.ledger)
+            result["previous_profile_attempts"].extend(previous_profile_attempts(historical["candidates"], earlier))
+            for row in historical["candidates"]:
+                if "excluded_replay_diagnostic" in row:
+                    result["excluded_replay_diagnostic"] = row["excluded_replay_diagnostic"]
         evidence = layout.root / "remediation-evidence.json"
         if evidence.is_file():
             result["remediation_evidence"] = read(evidence)
+        if profile == STABLE_HOME_PROFILE and (layout.root / "recapture.json").is_file():
+            result["recapture"] = read(layout.root / "recapture.json")
     return result
 
 
 def archive_retry(paths, status):
     """Keep each paid attempt and reuse an accepted recording when only replay failed."""
     replay_only = status.get("screening") == "accepted"
-    if status["stage"] in {"recorded", "replayed"}:
+    if status["stage"] in {"recorded", "unmeasured", "replayed"}:
         # Independent grading can be resumed directly with the current workspace.
         return
     if (status.get("reason") == "recording_fidelity_failed" and paths.tape.is_file()
@@ -534,6 +594,7 @@ def process_candidate(runner, row, lane, args):
         instance_id=instance, screening="pending", replay="pending", stage="new",
         client_cpu=lane[0], relay_cpu=lane[1], phase=args.phase)
     lane = status["client_cpu"], status["relay_cpu"]
+    v3 = getattr(args, "profile", None) == NATIVE_PROFILE
     try:
         if status["stage"] == "new":
             runner.restore(paths)
@@ -541,20 +602,41 @@ def process_candidate(runner, row, lane, args):
                 raise TrialError("issue_text_digest_mismatch")
             status["stage"] = "recording"
             progress(runner, status)
+            if getattr(args, "offline_retry", False):
+                raise TrialError("recovery_requires_existing_recording")
             result = runner.session(paths, "record", lane, args.phase)
             collect_record(paths, status)
-            if getattr(args, "profile", LEGACY_PROFILE) == CURRENT_PROFILE:
-                status["workflow_profile"] = CURRENT_PROFILE
-                if result.get("workflow_profile") != CURRENT_PROFILE:
+            profile = getattr(args, "profile", LEGACY_PROFILE)
+            if profile != LEGACY_PROFILE:
+                status["workflow_profile"] = profile
+                if result.get("workflow_profile") != profile:
                     raise TrialError("native_workflow_profile_mismatch")
+            if result.get("native_home_layout") != getattr(args, "native_home_layout", None):
+                raise TrialError("native_home_layout_mismatch")
             check_response_models([status, *(read(p) for p in runner.jobs.glob("*/status.json"))])
             if not result["ok"]:
-                raise TrialError("native_" + result.get("reason", "unverified"))
-            status["stage"] = "recorded"
+                reason = result.get("reason", "unverified")
+                local_invalid = {"invalid_native_workflow", "invalid_tool_cpu_accounting", "native_no_tool_progress",
+                                 "native_observation_failed", "timeout", "native_exit"}
+                if not v3 or reason not in local_invalid or not status["recorded_usage"].get("complete_recording"):
+                    raise TrialError("native_" + reason)
+                status.update(stage="unmeasured", reason=reason, metrics_status="unverified_native_measurement")
+            else:
+                status["stage"] = "recorded"
+            progress(runner, status)
+        if status["stage"] == "unmeasured" and not args.record_only:
+            grade = runner.grade(paths, "record")
+            status.update(stage="done", screening="rejected", independent_grade=grade["status"],
+                          reason=status.pop("unmeasured_reason", status["reason"]))
+            if "tests" in grade:
+                status["independent_tests"] = grade["tests"]
             progress(runner, status)
         if status["stage"] == "recorded" and not args.record_only:
             grade = runner.grade(paths, "record")
             status.pop("reason", None)
+            status["independent_grade"] = grade["status"]
+            if "tests" in grade:
+                status["independent_tests"] = grade["tests"]
             if grade["status"] != "accepted":
                 status.update(screening="rejected", stage="done", reason=grade["status"])
             else:
@@ -597,6 +679,8 @@ def process_candidate(runner, row, lane, args):
         collect_record(paths, status)
         reason = str(error) if isinstance(error, TrialError) else "session_infrastructure_error"
         if reason == "grader_unavailable":
+            if status["stage"] == "unmeasured":
+                status.setdefault("unmeasured_reason", status["reason"])
             status["reason"] = reason
         elif status["screening"] == "accepted":
             status.update(stage="done", replay="failed", replay_reason=reason)
@@ -606,13 +690,84 @@ def process_candidate(runner, row, lane, args):
         if journal.is_file():
             from benchmark_diagnostics import relay_diagnostics
             status["relay_diagnostics"] = relay_diagnostics(journal)
+        if v3 and reason == "recording_relay_failed" and local_client_interrupted(paths, status):
+            client = read(paths.task / "record-client.json")
+            status.update(stage="unmeasured", screening="pending", reason=client["reason"],
+                          metrics_status="incomplete_native_execution")
+            progress(runner, status)
+            return True if args.record_only else process_candidate(runner, row, lane, args)
         # Emergency/invalid-staging details stay in a root-only file.
         write(paths.task / "diagnostic.json", {"exception": type(error).__name__, "message": str(error)[:512]})
         progress(runner, status)
+        if v3:
+            # An accepted recording whose fresh replay diverges is a measured exclusion.
+            # A missing verifier, provider control or failed credential handoff stops further paid work.
+            replay_negative = {"native_replay_failed", "independent_replay_rejected", "replay_fidelity_failed"}
+            if reason == "replay_relay_failed":
+                categories = status.get("relay_diagnostics", {}).get("categories", {})
+                divergence = set(categories.get("reason", {}))
+                return bool(divergence) and divergence <= {"request_signature_mismatch", "unexpected_extra_request"}
+            return status.get("replay") == "failed" and reason in replay_negative
         if not args.record_only and status.get("reason") == "native_invalid_native_workflow":
             return classify_local_rejection(runner, paths, status)
         return False
     return True
+
+
+def local_client_interrupted(paths, status):
+    """Distinguish the local deadline/idle stop from a provider or safety-control failure."""
+    path = paths.task / "record-client.json"
+    if not path.is_file():
+        return False
+    client = read(path)
+    if client.get("workflow_profile") != NATIVE_PROFILE or client.get("reason") not in {"timeout", "native_no_tool_progress"}:
+        return False
+    diagnostics = status.get("relay_diagnostics", {})
+    categories = diagnostics.get("categories", {})
+    return (diagnostics.get("journal_status") == "complete" and status["recorded_usage"].get("settled_receipts", 0) > 0
+            and set(categories) <= {"reason", "error_type", "upstream_media_family"}
+            and set(categories.get("reason", {})) == {"stream_error"}
+            and set(categories.get("error_type", {})) in ({"BrokenPipeError"}, {"ConnectionResetError"}))
+
+
+def native_round(runner, inventory, args):
+    ordered = candidates_in_order(inventory, NATIVE_PROFILE)
+    if args.retry:
+        if args.record_only or args.retry not in {row["instance_id"] for row in ordered}:
+            raise TrialError("unknown_native_offline_recovery")
+        paths = runner.prepare(args.retry)
+        status_file = paths.task / "status.json"
+        if not status_file.exists() or not paths.tape.is_file():
+            raise TrialError("recovery_requires_existing_recording")
+        prior = read(status_file)
+        if not (prior.get("screening") == "accepted" or prior.get("stage") in {"recorded", "unmeasured", "replayed"}
+                or prior.get("reason") == "recording_fidelity_failed"):
+            raise TrialError("recovery_requires_existing_recording")
+        diagnostics = prior.get("relay_diagnostics", {})
+        failed_fields = diagnostics.get("categories", {}).get("signature_mismatch_fields")
+        delivered = diagnostics.get("exchange_count")
+        listing_cases = {4: {"input[12]": 1, "tool_results": 1},
+                         5: {"input[12]": 1, "input[14]": 1, "tool_results": 1}}
+        if (getattr(runner, "protocol", None) == STABLE_HOME_PROFILE and args.retry == PILOTS[0]
+                and prior.get("replay_reason") == "replay_relay_failed"
+                and delivered in listing_cases and failed_fields == listing_cases[delivered]):
+            from benchmark_listing_proof import ensure_listing_proof
+            try:
+                ensure_listing_proof(paths, count=delivered - 3)
+            except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+                raise TrialError("historical_listing_proof_unverified") from error
+        retry = argparse.Namespace(**vars(args))
+        retry.phase = "validate" if prior.get("screening") == "accepted" else prior["phase"]
+        retry.offline_retry = True
+        if phase_locked(retry, ordered, runner):
+            return 1
+        args = argparse.Namespace(**vars(args))
+        args.retry = None
+    if args.record_only:
+        phase = argparse.Namespace(**vars(args))
+        phase.phase, phase.count = "feasibility", 1
+        return phase_locked(phase, ordered, runner)
+    return complete_round(runner, ordered, args)
 
 
 def run(args):
@@ -620,8 +775,10 @@ def run(args):
     os.umask(0o077)
     root = directory(SPOOL, 0, 0, 0o711)
     inventory = read(EVIDENCE / "followup07-candidates.json")["candidates"]
+    stable_receipt = protocol_layout(root, STABLE_HOME_PROFILE).root / "recapture.json"
     if args.phase == "status":
-        profile = CURRENT_PROFILE if protocol_layout(root, CURRENT_PROFILE).jobs.is_dir() else LEGACY_PROFILE
+        profile = next((p for p in reversed(PROFILES) if protocol_layout(root, p).jobs.is_dir()
+                        and (p != STABLE_HOME_PROFILE or stable_receipt.is_file())), LEGACY_PROFILE)
         print(json.dumps(protocol_report(root, inventory, profile), sort_keys=True))
         return 0
     with (root / "batch.lock").open("a") as lock:
@@ -637,8 +794,24 @@ def run(args):
                 time.sleep(1)
         args.inventory = inventory
         args.commits = {row["instance_id"]: row["base_commit"] for row in inventory}
+        if args.phase == "native-round":
+            args.profile = NATIVE_PROFILE
+            if getattr(args, "recapture", None) or stable_receipt.is_file():
+                args.protocol = STABLE_HOME_PROFILE
+                args.native_home_layout = STABLE_NATIVE_HOME_LAYOUT
         runner = PhaseRunner(args, pwd.getpwuid(args.uid), root)
+        if getattr(args, "protocol", None) == STABLE_HOME_PROFILE:
+            from benchmark_recapture import RecaptureError, authorize_recapture
+            control = read(EVIDENCE / "followup07-stable-native-home-control.json")
+            try:
+                authorize_recapture(runner, getattr(args, "recapture", None) or "matplotlib__matplotlib-23987", control)
+            except RecaptureError as error:
+                raise TrialError(str(error)) from None
+            except (ValueError, OSError, KeyError) as error:
+                raise TrialError("native_recapture_evidence_unverified") from error
         runner.publish()
+        if args.phase == "native-round":
+            return native_round(runner, inventory, args)
         if args.phase == "diagnose-replay":
             print(json.dumps(diagnostic_replay(runner), sort_keys=True), flush=True)
             return 0
@@ -649,12 +822,40 @@ def run(args):
         return phase_locked(args, inventory, runner)
 
 
+def candidate_batches(rows, workers, fixed_lanes):
+    batch, allocated = [], set()
+    for row in rows:
+        lane = fixed_lanes.get(row["instance_id"])
+        if batch and (len(batch) == workers or (lane is not None and lane in allocated)):
+            yield batch
+            batch, allocated = [], set()
+        batch.append(row)
+        allocated.add(lane)
+    if batch:
+        yield batch
+
+
+def finish_recorded_screening(runner, inventory, args):
+    """Grade completed sibling recordings after a wave stops, without dispatching a new client."""
+    if getattr(args, "profile", None) != NATIVE_PROFILE or args.record_only:
+        return
+    offline = argparse.Namespace(**vars(args))
+    offline.phase, offline.offline_retry, offline.retry = "screening", True, None
+    for candidate in inventory:
+        file = runner.jobs / candidate["instance_id"] / "status.json"
+        if file.is_file():
+            row = read(file)
+            if row.get("phase") == "screening" and row.get("stage") in {"recorded", "unmeasured"}:
+                process_candidate(runner, candidate, (row["client_cpu"], row["relay_cpu"]), offline)
+
+
 def phase_locked(args, inventory, runner):
     root = runner.root
     lanes = cpu_lanes()
     status = {path.parent.name: read(path) for path in runner.jobs.glob("*/status.json")}
     check_response_models(status.values())
-    if not args.retry and not args.record_only and args.phase in {"feasibility", "screening"}:
+    if (getattr(args, "profile", None) != NATIVE_PROFILE and not args.retry and not args.record_only
+            and args.phase in {"feasibility", "screening"}):
         for instance, item in status.items():
             if item.get("reason") == "native_invalid_native_workflow" and item.get("stage") == "stopped":
                 classify_local_rejection(runner, runner.prepare(instance), item)
@@ -670,9 +871,11 @@ def phase_locked(args, inventory, runner):
     elif args.phase == "feasibility":
         rows = inventory[:3]
         if any(s["stage"] == "stopped" for s in status.values()):
+            finish_recorded_screening(runner, inventory, args)
             raise TrialError("previous_stopped_session_requires_inspection")
     elif args.phase == "screening":
         if any(s.get("stage") == "stopped" for s in status.values()):
+            finish_recorded_screening(runner, inventory, args)
             raise TrialError("previous_stopped_session_requires_inspection")
         pilots = [status.get(row["instance_id"], {}) for row in inventory[:3]]
         if not all(s.get("stage") == "done" for s in pilots) or not any(s.get("replay") == "passed" for s in pilots):
@@ -689,7 +892,7 @@ def phase_locked(args, inventory, runner):
             proof = demonstrate(runner, ranking)
             write(root / "concurrent-verification.json", proof)
             print(json.dumps(proof, sort_keys=True))
-            return 0
+            return 0 if proof.get("ok") is True else 1
         eligible = {k for k, s in status.items() if s["screening"] == "accepted" and s["replay"] == "pending"}
         selected = [item for category in ("tool_intensive", "transition_intensive")
                     for item in ranking[category]]
@@ -704,8 +907,13 @@ def phase_locked(args, inventory, runner):
     if args.prepare_state is not None and len(rows) != 1:
         raise TrialError("prepared_single_state_requires_one_candidate")
     workers = min(len(lanes), args.workers) if args.phase == "screening" else 1
-    for start in range(0, len(rows), workers):
-        batch = rows[start:start + workers]
+    fixed_lanes = {}
+    if getattr(args, "profile", None) == NATIVE_PROFILE:
+        for index, row in enumerate(inventory):
+            saved = status.get(row["instance_id"], {})
+            fixed_lanes[row["instance_id"]] = ((saved["client_cpu"], saved["relay_cpu"])
+                                               if "client_cpu" in saved else lanes[index % len(lanes)])
+    for batch in candidate_batches(rows, workers, fixed_lanes):
         # No independent grader may consume CPU during a screened native execution.
         # Finish any preserved record from an earlier invocation before launching a fresh wave.
         if args.phase == "screening":
@@ -716,14 +924,16 @@ def phase_locked(args, inventory, runner):
             record_wave = argparse.Namespace(**vars(args))
             record_wave.record_only = True
             with ThreadPoolExecutor(max_workers=workers) as pool:
-                pending = [pool.submit(process_candidate, runner, row, lane, record_wave) for row, lane in zip(fresh, lanes)]
+                pending = [pool.submit(process_candidate, runner, row, fixed_lanes.get(row["instance_id"], lane),
+                                       record_wave) for row, lane in zip(fresh, lanes)]
                 success = all([future.result() for future in pending])
             if not success:
+                finish_recorded_screening(runner, fresh, args)
                 return 1
             check_response_models(read(p) for p in runner.jobs.glob("*/status.json"))
             batch = fresh
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            futures = [pool.submit(process_candidate, runner, row, lanes[index], args)
+            futures = [pool.submit(process_candidate, runner, row, fixed_lanes.get(row["instance_id"], lanes[index]), args)
                        for index, row in enumerate(batch)]
             success = all([pending.result() for pending in futures])
             if not success and args.phase != "validate":
@@ -834,6 +1044,7 @@ def remediate(legacy, inventory, args):
 
 
 def complete_round(runner, inventory, args):
+    from benchmark_concurrent_replay import matches_frozen_pool
     from select_benchmark_trajectories import rank_candidates
     if args.retry or args.prepare_state:
         raise TrialError("round_requires_default_prepared_inventory")
@@ -855,8 +1066,11 @@ def complete_round(runner, inventory, args):
         if ranking["status"] == "frozen":
             if len(ranking["tool_intensive"]) + len(ranking["transition_intensive"]) < 2:
                 return 0
-            if not (runner.root / "concurrent-verification.json").exists() and execute("concurrent"):
-                return 1
+            path = runner.root / "concurrent-verification.json"
+            proof = read(path) if path.is_file() else {}
+            if not matches_frozen_pool(proof, ranking, candidates) or proof.get("ok") is not True:
+                if execute("concurrent"):
+                    return 1
             runner.publish()
             return 0
         if execute("validate"):
@@ -868,9 +1082,11 @@ def complete_round(runner, inventory, args):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--phase", choices=("round", "remediate", "diagnose-replay", "feasibility", "screening",
+    parser.add_argument("--phase", choices=("native-round", "round", "remediate", "diagnose-replay", "feasibility", "screening",
                                            "validate", "concurrent", "status"), required=True)
     parser.add_argument("--retry", metavar="INSTANCE", help="preserve and retry this repaired failed local session")
+    parser.add_argument("--recapture", choices=("matplotlib__matplotlib-23987",),
+                        help="authorize one new native recording after proving unrecoverable helper-path drift")
     parser.add_argument("--count", type=int, default=1)
     parser.add_argument("--workers", type=int, default=3)
     parser.add_argument("--timeout", type=int, default=1200)
@@ -881,15 +1097,21 @@ def main(argv=None):
     parser.add_argument("--harness-source", type=Path)
     parser.add_argument("--prepare-state", type=Path)
     parser.add_argument("--record-only", action="store_true")
+    parser.add_argument("--retain-tool-results", action="store_true",
+                        help="save a bounded private tool-result sidecar for new native-round recordings")
     parser.add_argument("--wait-for-batch", action="store_true",
                         help="let a full round wait up to one task timeout plus 90s for an active pilot")
     args = parser.parse_args(argv)
+    if args.retain_tool_results and args.phase != "native-round":
+        parser.error("tool-result retention requires --phase native-round")
     if (os.geteuid() or not 1 <= args.workers <= 3 or not 1 <= args.count <= 50 or
             not 1 <= args.timeout <= 1200 or not 1 <= args.max_requests <= 128):
         parser.error("requires privileged handoff and bounded run parameters")
-    if args.record_only and (args.phase != "feasibility" or args.count != 1):
+    if args.record_only and (args.phase not in {"feasibility", "native-round"} or args.count != 1):
         parser.error("record-only is available for one feasibility case")
-    if args.wait_for_batch and args.phase not in {"round", "remediate", "diagnose-replay"}:
+    if args.recapture and (args.phase != "native-round" or args.retry or args.record_only or args.prepare_state):
+        parser.error("recapture requires a full native round using the fixed inventory")
+    if args.wait_for_batch and args.phase not in {"native-round", "round", "remediate", "diagnose-replay"}:
         parser.error("only a full round can wait for the previous pilot")
     if (args.phase != "status" and not args.record_only and
             (not args.grader_python or not args.harness_source)):

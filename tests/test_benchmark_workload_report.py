@@ -5,7 +5,8 @@ from decimal import Decimal
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from benchmark_protocol import CURRENT_PROFILE, LEGACY_PROFILE, previous_profile_attempts, report_scopes
+from benchmark_protocol import (CURRENT_PROFILE, LEGACY_PROFILE, NATIVE_PROFILE, STABLE_HOME_PROFILE,
+                                STABLE_NATIVE_HOME_LAYOUT, previous_profile_attempts, report_scopes, workflow_profile)
 from report_benchmark_workloads import render_results, render_snapshot
 
 
@@ -32,6 +33,47 @@ def profile_snapshot():
 
 
 class BenchmarkWorkloadReportTests(unittest.TestCase):
+    def test_stable_home_ranks_its_own_native_execution_and_retains_three_prior_profiles(self):
+        history = profile_snapshot()["previous_profile_attempts"]
+        old = {"instance_id": FIRST, "screening": "accepted", "replay": "passed", "stage": "done",
+               "workflow_profile": NATIVE_PROFILE, "independent_grade": "accepted"}
+        history += previous_profile_attempts([{**old, "screening": "failed", "replay": "pending",
+                                               "workflow_profile": CURRENT_PROFILE}], CURRENT_PROFILE)
+        history += previous_profile_attempts([old], NATIVE_PROFILE)
+        stable = {"workflow_profile": workflow_profile(STABLE_HOME_PROFILE),
+                  "native_home_layout": STABLE_NATIVE_HOME_LAYOUT}
+        current = [{"instance_id": FIRST, "screening": "rejected", "replay": "pending", **stable},
+                   {**accepted(), "instance_id": SECOND, "tool_cpu_ns": 12_000_000_000, **stable}]
+        report = render_snapshot(INVENTORY, {**report_scopes(STABLE_HOME_PROFILE), "candidates": current,
+                                             "budget": None, "previous_profile_attempts": history})
+        self.assertIn(f"The current characterization uses `{STABLE_HOME_PROFILE}`", report)
+        for profile in (LEGACY_PROFILE, CURRENT_PROFILE, NATIVE_PROFILE):
+            self.assertIn(f"| `{profile}` 1 | `{FIRST}`", report)
+        self.assertIn(f"| `{NATIVE_PROFILE}` 1 | `{FIRST}` | accepted | passed |", report)
+        self.assertIn("Pool status is **frozen**", report)
+        self.assertIn(f"| Tool-intensive | `{SECOND}` | 4 |", report)
+        self.assertIn("Screening outcomes are 1 accepted, 1 rejected", report)
+
+    def test_native_profile_keeps_same_instance_and_attempt_number_in_both_earlier_profiles(self):
+        row = {"instance_id": FIRST, "replay": "pending", "stage": "done"}
+        old = previous_profile_attempts([{**row, "screening": "rejected", "reason": "local_tool_guard_rejected",
+                                          "independent_grade": "accepted"}], LEGACY_PROFILE)
+        revised = previous_profile_attempts([{**row, "screening": "failed", "reason": "recording_relay_failed",
+                                              "independent_grade": "empty_patch"}], CURRENT_PROFILE)
+        snapshot = {**profile_snapshot(), **report_scopes(NATIVE_PROFILE), "previous_profile_attempts": revised + old}
+        report = render_snapshot(INVENTORY, snapshot)
+        lines = [line for line in report.splitlines() if FIRST in line and any(
+            name in line for name in (LEGACY_PROFILE, CURRENT_PROFILE))]
+        self.assertEqual(len(lines), 2)
+        self.assertIn(f"`{LEGACY_PROFILE}` 1", lines[0])
+        self.assertIn("local_tool_guard_rejected", lines[0])
+        self.assertTrue(lines[0].endswith("| accepted |"))
+        self.assertIn(f"`{CURRENT_PROFILE}` 1", lines[1])
+        self.assertIn("recording_relay_failed", lines[1])
+        self.assertTrue(lines[1].endswith("| empty_patch |"))
+        self.assertIn("0 have a screening status receipt", report)
+        self.assertIn("C has no eligible observations", report)
+
     def test_profile_history_preserves_grades_without_entering_current_ranking(self):
         snapshot = profile_snapshot()
         self.assertNotIn("wall_ns", snapshot["previous_profile_attempts"][0])
@@ -100,6 +142,30 @@ class BenchmarkWorkloadReportTests(unittest.TestCase):
         self.assertIn("frozen", report.lower())
         self.assertGreaterEqual(report.count(FIRST), 2)
 
+    def test_archived_offline_replay_retains_its_own_grade_without_duplicating_paid_usage(self):
+        offline = {"instance_id": FIRST, "screening": "accepted", "replay": "failed",
+                   "replay_reason": "independent_replay_rejected", "attempt_scope": "offline_replay",
+                   "replay_transport": {"outbound_post_attempts": 0}, "execution_elapsed_ns": 12_000_000_000,
+                   "tool_calls": 2, "independent_replay_grade": "empty_patch"}
+        paid = {**accepted(), "workflow_profile": NATIVE_PROFILE, "independent_grade": "accepted", "tool_calls": 3,
+                "recorded_usage": {"outbound_post_attempts": 4, "settled_receipts": 4,
+                                   "input_tokens": 31001, "output_tokens": 2003}, "previous_attempts": [offline]}
+        budget = {"capability_probe_attempts": 1, "capability_probe_cost_nanousd": 70_000,
+                  "total_provider_attempts": 5, "reserved_attempts": 4, "settled_attempts": 4,
+                  "unsettled_attempts": 0, "lower_cost_nanousd": 82_102_000, "upper_cost_nanousd": 82_102_000}
+        pending = {"instance_id": SECOND, "screening": "pending", "replay": "pending"}
+        report = render_snapshot(INVENTORY, {**report_scopes(NATIVE_PROFILE), "candidates": [paid, pending],
+                                             "previous_profile_attempts": [], "budget": budget})
+        lines = report.splitlines()
+        replay_row = next(line for line in lines if line.startswith("| Earlier 1 (offline replay)"))
+        self.assertIn("failed (`independent_replay_rejected`)", replay_row)
+        self.assertTrue(replay_row.endswith("| 12.000 | 0 | — | — | — | 2 | empty_patch |"))
+        paid_row = next(line for line in lines if line.startswith(f"| Current | `{FIRST}`"))
+        self.assertTrue(paid_row.endswith("| 60.000 | 4 | 4 | 31001 | 2003 | 3 | accepted |"))
+        self.assertEqual(report.count("31001"), 1)
+        self.assertIn("1 direct probe and 4 native request reservations", report)
+        self.assertIn("combined cost at published rates is $0.082102,", report)
+
     def test_unknown_status_fields_never_reach_markdown(self):
         secret = "PRIVATE RAW TOOL TRANSCRIPT"
         row = {**accepted(), "raw_response": {"output": secret}, "diagnostic": [secret]}
@@ -165,6 +231,31 @@ class BenchmarkWorkloadReportTests(unittest.TestCase):
             with self.subTest(instance=wrong), self.assertRaises(ValueError):
                 render_snapshot(INVENTORY, {**snapshot, "concurrent": {**proof, "agents": [
                     agents[0], {**agents[1], "instance_id": wrong}]}})
+
+    def test_native_concurrent_missing_signal_preserves_counts_as_an_incomplete_result(self):
+        first = {"instance_id": FIRST, "tcp_readable_wakes": 12, "post_tool_wakes": 0,
+                 "tcp_readable_wakes_during_overlap": 8, "post_tool_wakes_during_overlap": 0,
+                 "post_tool_opportunities": 3, "post_tool_helper_windows": 1, "native_patch_actions": 2}
+        second = {"instance_id": SECOND, "tcp_readable_wakes": 9, "post_tool_wakes": 5,
+                  "tcp_readable_wakes_during_overlap": 6, "post_tool_wakes_during_overlap": 4,
+                  "post_tool_opportunities": 6, "post_tool_helper_windows": 4, "native_patch_actions": 1}
+        proof = {"ok": False, "reason": "missing_readiness_signal", "lost_events": 0,
+                 "concurrent_task_overlap_ns": 1_750_000_000, "concurrent_stream_span_overlap_ns": 625_000_000,
+                 "agents": [first, second]}
+        candidates = [{**accepted(), "instance_id": i, "workflow_profile": NATIVE_PROFILE} for i in (FIRST, SECOND)]
+        snapshot = {**report_scopes(NATIVE_PROFILE), "candidates": candidates, "budget": None,
+                    "previous_profile_attempts": [], "concurrent": proof}
+        report = render_snapshot(INVENTORY, snapshot)
+        self.assertIn("Pool status is **frozen**", report)
+        self.assertIn("1.750 s of task overlap and 0.625 s", report)
+        self.assertIn("zero lost events", report)
+        self.assertIn("Post-tool opportunities | Observed helper windows | Native patches", report)
+        self.assertIn(f"| `{FIRST}` | 12 | 0 | 8 | 0 | 3 | 1 | 2 |", report)
+        self.assertIn(f"| `{SECOND}` | 9 | 5 | 6 | 4 | 6 | 4 | 1 |", report)
+        self.assertIn("two-classifier demonstration incomplete", report)
+        for override in ({"ok": True}, {"reason": "observer_failed"}):
+            with self.subTest(override=override), self.assertRaises(ValueError):
+                render_snapshot(INVENTORY, {**snapshot, "concurrent": {**proof, **override}})
 
 
 if __name__ == "__main__":

@@ -2,6 +2,7 @@ import json
 import os
 from pathlib import Path
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -14,6 +15,33 @@ import benchmark_wake_observer as observer
 
 
 class WakeObserverTests(unittest.TestCase):
+    @unittest.skipIf(os.geteuid() == 0, "smoke supervisor runs as an ordinary user")
+    def test_local_smoke_supervisor(self):
+        try:
+            with socket.create_server(("127.0.0.1", 0)):
+                pass
+        except PermissionError:
+            self.skipTest("loopback socket unavailable in this sandbox")
+        command = [sys.executable, "-I", observer.__file__, "--smoke-supervisor"]
+        result = subprocess.run(command, input=b"G", capture_output=True, check=True, timeout=15)
+        row = json.loads(result.stdout)
+        self.assertEqual((row["tcp_cycles"], row["pipe_cycles"]), (8, 8))
+        self.assertGreater(row["pid"], 1)
+        self.assertGreater(row["start_ticks"], 0)
+        helpers = row["helpers"]
+        self.assertEqual(len(helpers), 8)
+        self.assertEqual(len({tuple(identity) for identity in helpers}), len(helpers))
+        for pid, ticks in helpers:
+            self.assertGreater(pid, 1)
+            self.assertNotEqual(pid, row["pid"])
+            self.assertGreaterEqual(ticks, row["start_ticks"])
+
+    def test_local_smoke_supervisor_requires_start_gate(self):
+        result = subprocess.run([sys.executable, "-I", observer.__file__, "--smoke-supervisor"],
+                                input=b"X", capture_output=True, timeout=5)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, b"")
+
     def test_project_symbols_and_lifetimes(self):
         line = {"type": "printf", "data":
                 "W 55 20 123 19 120 \n    ep_poll_callback+42\n    0xffff001122334455\n"

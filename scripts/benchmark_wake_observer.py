@@ -7,14 +7,20 @@ finish. Consume wakes.jsonl only after status.json reports ok and the observer
 exits successfully. All three files belong in a fresh private output directory.
 """
 import argparse
+from contextlib import ExitStack
 import json
 import os
 from pathlib import Path
+import pwd
 import re
 import selectors
 import signal
+import socket
 import stat
 import subprocess
+import sys
+import tempfile
+import threading
 import time
 
 
@@ -152,6 +158,9 @@ def observe(directory, supervisors, duration):
                         mux.unregister(key.fileobj)
                         continue
                     if key.fileobj is process.stderr:
+                        # Include a private startup diagnostic for scoped operator debugging.
+                        atomic_receipt(directory, "tracer-diagnostic.json",
+                                       {"message": chunk[:4096].decode("utf-8", "replace")})
                         raise ValueError("tracer_diagnostic")
                     pending.extend(chunk)
                     while b"\n" in pending:
@@ -206,7 +215,139 @@ def observe(directory, supervisors, duration):
     return status
 
 
+def smoke_supervisor():
+    """Generate eight TCP and eight exit-pipe wakes in one unprivileged target."""
+    if os.getuid() == 0 or os.read(0, 1) != b"G":
+        return 1
+    target = os.fork()
+    if target:
+        return os.waitstatus_to_exitcode(os.waitpid(target, 0)[1])
+    helpers = []
+    with socket.create_server(("127.0.0.1", 0)) as listener, \
+            socket.create_connection(listener.getsockname(), timeout=2) as client, \
+            listener.accept()[0] as server, selectors.EpollSelector() as events:
+        server.settimeout(2)
+        def send():
+            for _ in range(8):
+                time.sleep(0.02)
+                server.sendall(b"x")
+                if server.recv(1) != b"y":
+                    return
+        events.register(client, selectors.EVENT_READ)
+        writer = threading.Thread(target=send)
+        writer.start()
+        for _ in range(8):
+            if not events.select(2) or client.recv(1) != b"x":
+                raise ValueError("smoke_tcp_timeout")
+            client.sendall(b"y")
+        writer.join()
+    for _ in range(8):
+        read_end, write_end = os.pipe()
+        with selectors.EpollSelector() as events:
+            events.register(read_end, selectors.EVENT_READ)
+            helper = os.fork()
+            if not helper:
+                os.close(read_end)
+                time.sleep(0.02)
+                os._exit(0)  # do_exit closes the final writer of the watched pipe.
+            os.close(write_end)
+            helpers.append(supervisor(helper))
+            if not events.select(2) or os.read(read_end, 1):
+                raise ValueError("smoke_pipe_timeout")
+            os.close(read_end)
+            os.waitpid(helper, 0)
+    pid, ticks = supervisor(os.getpid())
+    print(json.dumps({"pid": pid, "start_ticks": ticks, "helpers": helpers,
+                      "tcp_cycles": 8, "pipe_cycles": 8}), flush=True)
+    os._exit(0)
+
+
+def local_smoke():
+    """Compile and observe two disposable dummy clients. Return screened totals."""
+    report = {"scope": "synthetic_observer_smoke", "benchmark_runs": 0, "hosted_requests": 0,
+              "compile_passed": False, "ok": False}
+    with tempfile.TemporaryDirectory(prefix="cse506-wake-") as tmp, ExitStack() as resources:
+        directory = Path(tmp)
+        def cleanup(child):
+            if child.poll() is None:
+                os.killpg(child.pid, signal.SIGKILL)
+            child.wait()
+        try:
+            if os.geteuid() != 0:
+                raise ValueError("kernel_observation_requires_root")
+            scx_generation()
+            smoke_src = program([(12345, 123), (12346, 456)], os.sysconf("SC_CLK_TCK"), 20)
+            build = subprocess.run(["/usr/bin/bpftrace", "--mode", "codegen", "-e", smoke_src],
+                                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                                   cwd="/", env={"PATH": "/usr/sbin:/usr/bin", "LC_ALL": "C"}, timeout=15)
+            if build.returncode:
+                report["compile_error"] = build.stderr[:1800].decode("utf-8", "replace")
+                raise ValueError("compile_failed")
+            report["compile_passed"] = True
+            account = pwd.getpwnam("nobody")
+            src = resources.enter_context(open(__file__, "rb"))
+            children = []
+            for _ in range(2):
+                child = subprocess.Popen([sys.executable, "-I", f"/proc/self/fd/{src.fileno()}", "--smoke-supervisor"],
+                                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                         cwd="/", pass_fds=(src.fileno(),), user=account.pw_uid,
+                                         group=account.pw_gid, extra_groups=(), start_new_session=True)
+                resources.callback(cleanup, child)
+                children.append(child)
+            command = [sys.executable, "-I", __file__, "--output-dir", tmp, "--duration", "25"]
+            for child in children:
+                command += ["--supervisor-pid", str(child.pid)]
+            tracer = subprocess.Popen(command, start_new_session=True)
+            resources.callback(cleanup, tracer)
+            deadline = time.monotonic() + 15
+            while not (directory / "ready.json").exists():
+                if tracer.poll() is not None or time.monotonic() >= deadline:
+                    raise ValueError("observer_start_failed")
+                time.sleep(0.025)
+            for child in children:
+                child.stdin.write(b"G")
+                child.stdin.flush()
+            targets = []
+            for child in children:
+                stdout, _ = child.communicate(timeout=5)
+                if child.returncode:
+                    raise ValueError("fixture_failed")
+                targets.append(json.loads(stdout))
+            tracer.terminate()
+            if tracer.wait(timeout=12):
+                raise ValueError("observer_stop_failed")
+            # Reuse the exact kernel-signature classifier used in the benchmark join.
+            sys.path.insert(0, str(Path(__file__).resolve().parent))
+            from analyze_signal_timing import publication_class
+            report["observer"] = json.loads((directory / "status.json").read_text())
+            report["sessions"] = []
+            wakes = [json.loads(line) for line in (directory / "wakes.jsonl").read_text().splitlines()]
+            for row in targets:
+                helpers = {tuple(identity) for identity in row["helpers"]}
+                tcp, pipe = 0, 0
+                for wake in wakes:
+                    if (wake["target_pid"], wake["target_start_ticks"]) != (row["pid"], row["start_ticks"]):
+                        continue
+                    signature = publication_class(wake["frames"])
+                    tcp += signature == 1
+                    pipe += signature == 2 and (wake["waker_pid"], wake["waker_start_ticks"]) in helpers
+                report["sessions"].append({"tcp_signatures": tcp, "helper_exit_signatures": pipe})
+            report["ok"] = report["observer"]["ok"] and all(all(row.values()) for row in report["sessions"])
+        except (OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
+            report["error"] = str(exc) if re.fullmatch(r"[a-z_]{1,64}", str(exc)) else type(exc).__name__
+            for key, filename in (("observer", "status.json"), ("tracer_error", "tracer-diagnostic.json")):
+                if (directory / filename).exists():
+                    report[key] = json.loads((directory / filename).read_text())
+    return report
+
+
 def main():
+    if sys.argv[1:] == ["--smoke-supervisor"]:
+        return smoke_supervisor()
+    if sys.argv[1:] == ["--local-smoke"]:
+        report = local_smoke()
+        print(json.dumps(report, sort_keys=True), flush=True)
+        return int(not report["ok"])
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--supervisor-pid", type=int, action="append", required=True)
     parser.add_argument("--output-dir", type=Path, required=True)

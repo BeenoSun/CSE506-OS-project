@@ -65,6 +65,24 @@ class BenchmarkTapeTests(unittest.TestCase):
         with self.assertRaises(TapeError):
             read_tape(self.path, INSTANCE)
 
+    def test_practical_and_legacy_profiles_cannot_share_replay_signatures(self):
+        original = exchange()
+        save_tape(self.path, INSTANCE, [original])
+        with self.assertRaises(TapeError):
+            read_tape(self.path, INSTANCE, workflow_profile="native-tools-v3")
+        v3 = self.path.with_name("practical.json")
+        components = {"version": 1, "environment": [], "tool_results": []}
+        turn = {**original, "request_components": components}
+        save_tape(v3, INSTANCE, [turn], workflow_profile="native-tools-v3")
+        self.assertEqual(read_tape(v3, INSTANCE, workflow_profile="native-tools-v3"), [turn])
+        with self.assertRaises(TapeError):
+            read_tape(v3, INSTANCE, workflow_profile="legacy")
+        broken = json.loads(v3.read_text())
+        broken["exchanges"][0]["request_components"]["environment"] = [{"index": 22, "fields": {"cwd": "0" * 64}}]
+        v3.write_text(json.dumps(broken))
+        with self.assertRaises(TapeError):
+            read_tape(v3, INSTANCE, workflow_profile="native-tools-v3")
+
     def test_rejects_wrong_model_configuration_origin_and_frame_digest(self):
         for bad in (exchange(requested="gpt-5.4-mini"), exchange(returned="gpt-5.4-mini"),
                     exchange(effort="high"), exchange(public_api=False)):

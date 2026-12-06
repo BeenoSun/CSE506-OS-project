@@ -1,0 +1,52 @@
+{
+  "ok": true,
+  "kind": "synthetic_native_tool_control",
+  "workflow_profile": "native-tools-v3",
+  "native_home_layout": "stable-private-tmp-v1",
+  "workspace_outside_slash_tmp": true,
+  "restored_pinned_checkout": true,
+  "identical_initial_permission_layers": {
+    "environment_xml_sha256": "3d5f94bd133c166d20921ff1d071221deacc760bff504b95e218dc9804ddebb2",
+    "permission_profile_sha256": "fd5659953572a474da9b783d0df6c23968de7906083888fb71874e13c65ca740",
+    "permission_instructions_sha256": "29b73ff9592b4d7589e2371cfa05e2fd8f2fb0adc44e57d13683a53c20c4ae3b",
+    "filesystem_entries": 3,
+    "arg0_read_grants": 0
+  },
+  "fresh_clients": 2,
+  "external_api_requests": 0,
+  "loopback_requests_per_client": 4,
+  "matching_request_signatures": 4,
+  "verified_actions_per_client": [
+    "direct_apply_patch",
+    "intercepted_apply_patch",
+    "Bash"
+  ],
+  "public_api_payload_preflight_passed": true,
+  "same_tool_results": true,
+  "same_final_files": true,
+  "shell_loopback_denied": true,
+  "shell_private_read_denied": true,
+  "shell_key_environment_absent": true,
+  "measurements": [
+    {
+      "tool_cpu_ns": 496008444,
+      "shell_cpu_ns": 73244801,
+      "patch_cpu_ns": 422763643,
+      "wall_ns": 1770700809,
+      "llm_to_tool": 3,
+      "tool_to_llm": 3,
+      "cpu_rounding_clamps": 0,
+      "cpu_resolution_ns": 10000000
+    },
+    {
+      "tool_cpu_ns": 480802534,
+      "shell_cpu_ns": 74766205,
+      "patch_cpu_ns": 406036329,
+      "wall_ns": 1770357470,
+      "llm_to_tool": 3,
+      "tool_to_llm": 3,
+      "cpu_rounding_clamps": 0,
+      "cpu_resolution_ns": 10000000
+    }
+  ]
+}

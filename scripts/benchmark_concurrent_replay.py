@@ -11,6 +11,7 @@ import sys
 import time
 
 from benchmark_concurrent_evidence import summarize_concurrent
+from benchmark_recording_inventory import receipt_identity
 
 
 def selected_pair(ranking):
@@ -23,6 +24,27 @@ def selected_pair(ranking):
     if len(set(selected)) != 2 or not set(selected) <= accepted:
         raise ValueError("two distinct independently validated recordings are required")
     return selected
+
+
+def matches_frozen_pool(proof, ranking, candidates):
+    """Check both measured agents against current independent recording and replay receipts."""
+    if not isinstance(proof, dict) or not isinstance(proof.get("agents"), list):
+        return False
+    try:
+        pair = selected_pair(ranking)
+        measured = {row["instance_id"]: row["recording_sha256"] for row in proof["agents"]}
+        if len(proof["agents"]) != 2 or set(measured) != set(pair):
+            return False
+        current = {row["instance_id"]: row for row in candidates}
+        for instance in pair:
+            row = current[instance]
+            if (row["screening"] != "accepted" or row["replay"] != "passed" or
+                    measured[instance] != receipt_identity(instance, row["record_verification"]) or
+                    measured[instance] != receipt_identity(instance, row["replay_verification"])):
+                return False
+    except (KeyError, TypeError, ValueError):
+        return False
+    return True
 
 
 def _scheduler_sequence():
@@ -128,6 +150,7 @@ def demonstrate(runner, ranking):
     paths = {instance: runner.prepare(instance) for instance in pair}
     trial = "concurrent-" + str(time.time_ns())
     cpus = {}
+    recording_digests = {}
     for instance, job in paths.items():
         client = json.loads((job.task / "record-client.json").read_text())
         with (job.task / "record-relay/journal.jsonl").open() as journal:
@@ -147,13 +170,29 @@ def demonstrate(runner, ranking):
         verified = runner.verify(job, replay=True, name=trial)
         if verified["ok"] is not True or verified["replay_outbound_requests"] != 0:
             raise ValueError("concurrent benchmark replay failed independent verification")
+        recording_digests[instance] = receipt_identity(instance, verified)
         with (job.task / (trial + "-relay/journal.jsonl")).open() as journal:
             exchanges = [row for row in map(json.loads, journal) if row["type"] == "exchange"]
         first, last = exchanges[0], exchanges[-1]
-        with (job.work / (trial + "-client/hooks.jsonl")).open() as hooks:
-            return {"instance_id": instance, "workspace": str(job.workspace), "validated": True,
-                    "native": native, "hooks": list(map(json.loads, hooks)),
-                    "stream_start_ns": first["request_ns"],
-                    "stream_end_ns": last["request_ns"] + last["frames"][-1]["actual_ns"]}
+        hooks_path = job.work / (trial + "-client/hooks.jsonl")
+        with hooks_path.open() as hooks:
+            record = {"instance_id": instance, "workspace": str(job.workspace), "validated": True,
+                      "native": native, "hooks": list(map(json.loads, hooks)),
+                      "stream_start_ns": first["request_ns"],
+                      "stream_end_ns": last["request_ns"] + last["frames"][-1]["actual_ns"]}
+        if native.get("workflow_profile") == "native-tools-v3":
+            from benchmark_native_fidelity import executed_tool_groups, model_tool_groups
+            from benchmark_tape import read_tape_with_digest
 
-    return run_concurrent(ranking, runner.root / trial, measure, validate, runner.args.timeout + 30)
+            tape, _ = read_tape_with_digest(job.tape, instance, workflow_profile="native-tools-v3")
+            record["tool_groups"] = executed_tool_groups(tape, hooks_path, native)
+            record["model_call_ids"] = [[call["call_id_sha256"] for call in group]
+                                        for group in model_tool_groups(tape)]
+            with hooks_path.with_name("native-tools.jsonl").open() as tools:
+                record["native_tools"] = list(map(json.loads, tools))
+        return record
+
+    proof = run_concurrent(ranking, runner.root / trial, measure, validate, runner.args.timeout + 30)
+    for agent in proof["agents"]:
+        agent["recording_sha256"] = recording_digests[agent["instance_id"]]
+    return proof

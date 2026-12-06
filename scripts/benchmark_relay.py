@@ -12,7 +12,7 @@ import time
 
 from benchmark_budget import BenchmarkBudget, MODEL, SAFE_BUDGET_ERRORS
 from benchmark_stream import API_ERROR_PARAMETERS, upstream_api_response
-from benchmark_tape import INSTANCE, MAX_EXCHANGES, REASONING, read_tape, save_tape
+from benchmark_tape import INSTANCE, MAX_EXCHANGES, PRACTICAL_PROFILE, REASONING, read_tape_with_digest, save_tape
 from replay_api_budget import BudgetError
 from replay_private_controls import (
     item_metadata_frame_digest, moderation_frame_digest, private_tape_location,
@@ -74,6 +74,7 @@ class RelayBudget:
 class BenchmarkSession(Session):
     def __init__(self, args, journal):
         self.mode = args.mode
+        self.workflow_profile = getattr(args, "workflow_profile", "legacy")
         self.public_api = args.mode == "record"
         self.private_controls = True
         self.local_upstream = None
@@ -85,6 +86,14 @@ class BenchmarkSession(Session):
         self.journal = journal
         self.count = self.errors = self.hosted_post_attempts = 0
         self.exchanges = []
+        self.listing_witnesses = {}
+        self.retain_results = getattr(args, "retain_tool_results", False)
+        self.result_evidence = None
+        if self.retain_results:
+            if not self.public_api or self.workflow_profile != PRACTICAL_PROFILE:
+                raise ValueError("tool-result retention requires a fresh native recording")
+            from benchmark_tool_result_evidence import ToolResultEvidence
+            self.result_evidence = ToolResultEvidence()
         self.api_key = self.api_budget = None
         self.last_error_parameter = None
         if self.public_api:
@@ -93,7 +102,13 @@ class BenchmarkSession(Session):
             self.api_key = read_api_key(args.api_key_fd)
             self.api_budget = RelayBudget(args.api_budget_ledger_fd, args.phase)
         else:
-            self.exchanges = read_tape(self.path, self.workload)
+            self.exchanges, tape_hash = read_tape_with_digest(self.path, self.workload, workflow_profile=self.workflow_profile)
+            fd = getattr(args, "listing_proof_fd", None)
+            if fd is not None:
+                from benchmark_listing_match import load_listing_proof
+                if self.workflow_profile != PRACTICAL_PROFILE or self.workload != "matplotlib__matplotlib-23987":
+                    raise ValueError("unsupported historical listing proof")
+                self.listing_witnesses = load_listing_proof(fd, tape_hash, self.exchanges)
 
     def reject(self, reason, **details):
         if self.last_error_parameter in API_ERROR_PARAMETERS:
@@ -106,11 +121,18 @@ class BenchmarkSession(Session):
         ok = self.errors == 0 and self.count > 0 and self.count == len(self.exchanges)
         if ok and self.public_api:
             try:
-                save_tape(self.path, self.workload, self.exchanges)
+                save_tape(self.path, self.workload, self.exchanges, workflow_profile=self.workflow_profile)
             except (OSError, ValueError) as exc:
                 self.reject("final_tape_invalid", error_type=type(exc).__name__)
                 ok = False
         fields = {}
+        if self.retain_results:
+            fields["tool_result_evidence"] = {"ok": False}
+            if ok and self.result_evidence is not None:
+                try:
+                    fields["tool_result_evidence"] = self.result_evidence.save(self.path, self.workload)
+                except (OSError, ValueError, TypeError, KeyError, RecursionError):
+                    pass  # The tape has already been published; report the sidecar's failure independently.
         if self.public_api:
             fields["api_budget"] = self.api_budget.ledger.summary()
         self.log("summary", ok=ok, requests=self.count, expected=len(self.exchanges),
@@ -121,6 +143,12 @@ class BenchmarkSession(Session):
 
 class BenchmarkHandler(Handler):
     """Inherit native request matching, HTTP controls and timed offline playback."""
+
+    def do_POST(self):
+        if self.server.session.workflow_profile == PRACTICAL_PROFILE:
+            from benchmark_practical_http import serve_practical
+            return serve_practical(self)
+        return super().do_POST()
 
     def capture_api_usage(self):
         receipt = self.media_observation.pop("api_response_receipt", None)
@@ -181,8 +209,17 @@ def main(argv=None):
     parser.add_argument("--max-requests", required=True, type=int)
     parser.add_argument("--api-key-fd", type=int)
     parser.add_argument("--api-budget-ledger-fd", type=int)
+    parser.add_argument("--listing-proof-fd", type=int)
     parser.add_argument("--phase", choices=("feasibility", "screening"), default="feasibility")
+    parser.add_argument("--workflow-profile", choices=("legacy", PRACTICAL_PROFILE), default="legacy")
+    parser.add_argument("--retain-tool-results", action="store_true",
+                        help="retain bounded local tool-result evidence in this recording directory")
     args = parser.parse_args(argv)
+    if args.listing_proof_fd is not None and (args.mode != "replay" or args.listing_proof_fd < 3
+            or args.workflow_profile != PRACTICAL_PROFILE or args.instance != "matplotlib__matplotlib-23987"):
+        parser.error("historical listing proof needs its original native benchmark replay")
+    if args.retain_tool_results and (args.mode != "record" or args.workflow_profile != PRACTICAL_PROFILE):
+        parser.error("tool-result retention requires a fresh native recording")
     if not INSTANCE.fullmatch(args.instance):
         parser.error("invalid SWE-bench instance ID")
     if not args.workspace.is_absolute():
@@ -223,7 +260,8 @@ def main(argv=None):
             identity = process_info()
             session.log("server_start", source="openai_responses_api" if session.public_api else "tape",
                         instance=args.instance, model=MODEL, effort="medium", reasoning_mode="standard",
-                        max_requests=args.max_requests, **identity)
+                        max_requests=args.max_requests, **({"workflow_profile": PRACTICAL_PROFILE}
+                        if args.workflow_profile == PRACTICAL_PROFILE else {}), **identity)
             tmp = args.ready.with_suffix(args.ready.suffix + ".tmp")
             with tmp.open("x", encoding="utf-8") as f:
                 json.dump({"base_url": f"http://127.0.0.1:{server.server_port}{prefix}",

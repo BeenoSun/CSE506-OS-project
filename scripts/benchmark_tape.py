@@ -16,10 +16,12 @@ from verify_api_usage import completed_response, digest
 MAX_EXCHANGES = 128
 REASONING = {"effort": "medium", "mode": "standard"}
 FORMAT = "swe-bench-responses-v1"
+PRACTICAL_FORMAT = "swe-bench-responses-practical-v1"
+PRACTICAL_PROFILE = "native-tools-v3"
 INSTANCE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,99}__[A-Za-z0-9][A-Za-z0-9_.-]{0,99}-[1-9][0-9]{0,9}")
 
 
-def _visibility(instance, exchanges, *, archive):
+def _visibility(instance, exchanges, *, archive, practical=False):
     if not isinstance(instance, str) or not INSTANCE.fullmatch(instance):
         raise TapeError("invalid SWE-bench instance")
     if not isinstance(exchanges, list) or not 1 <= len(exchanges) <= MAX_EXCHANGES:
@@ -29,7 +31,14 @@ def _visibility(instance, exchanges, *, archive):
         if (not isinstance(exchange, dict) or not isinstance(exchange.get("request"), dict)
                 or exchange["request"].get("normalization") != PUBLIC_API_SIGNATURE):
             raise TapeError("expected public Responses request signature")
-        level = max(level, _validate_exchange(exchange, private_controls=True, archive=archive))
+        if practical:
+            wire = {k: v for k, v in exchange.items() if k != "request_components"}
+        else:
+            wire = exchange
+        level = max(level, _validate_exchange(wire, private_controls=True, archive=archive))
+        if practical:
+            from benchmark_practical_match import validate_components
+            validate_components(exchange.get("request_components"), exchange["request"])
         if exchange["request"]["fields"].get("model") != digest(MODEL):
             raise TapeError("benchmark request model mismatch")
         response = completed_response(exchange)
@@ -44,13 +53,16 @@ def _visibility(instance, exchanges, *, archive):
     return "private_archive_only" if level == 2 else "private"
 
 
-def save_tape(path, instance, exchanges):
+def save_tape(path, instance, exchanges, *, workflow_profile="legacy"):
     """Validate and atomically publish an owner-only tape without replacing a recording."""
     path = Path(path)
     if not private_tape_location(path, reading=False):
         raise TapeError("invalid private tape location")
-    visibility = _visibility(instance, exchanges, archive=True)
-    tape = {"format": FORMAT, "instance": instance, "model": MODEL, "reasoning": REASONING,
+    if workflow_profile not in ("legacy", PRACTICAL_PROFILE):
+        raise TapeError("unknown benchmark recording profile")
+    practical = workflow_profile == PRACTICAL_PROFILE
+    visibility = _visibility(instance, exchanges, archive=True, practical=practical)
+    tape = {"format": PRACTICAL_FORMAT if practical else FORMAT, "instance": instance, "model": MODEL, "reasoning": REASONING,
             "visibility": visibility, "exchanges": exchanges}
     with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
         try:
@@ -66,13 +78,13 @@ def save_tape(path, instance, exchanges):
             os.unlink(tmp.name)
 
 
-def read_tape(path, instance):
+def read_tape(path, instance, *, workflow_profile=None):
     """Validate identity, controls and all exchanges before serving the first replay frame."""
-    exchanges, _ = read_tape_with_digest(path, instance)
+    exchanges, _ = read_tape_with_digest(path, instance, workflow_profile=workflow_profile)
     return exchanges
 
 
-def read_tape_with_digest(path, instance):
+def read_tape_with_digest(path, instance, *, workflow_profile=None):
     """Bind the validated exchanges to a digest of those same private file bytes."""
     path = Path(path)
     if not private_tape_location(path, reading=True):
@@ -91,9 +103,13 @@ def read_tape_with_digest(path, instance):
     tape = json.loads(raw, object_pairs_hook=_private_pairs)
     if (not isinstance(tape, dict)
             or set(tape) != {"format", "instance", "model", "reasoning", "visibility", "exchanges"}
-            or tape["format"] != FORMAT or tape["instance"] != instance or tape["model"] != MODEL
+            or tape["format"] not in (FORMAT, PRACTICAL_FORMAT)
+            or tape["instance"] != instance or tape["model"] != MODEL
             or tape["reasoning"] != REASONING):
         raise TapeError("benchmark tape identity or configuration mismatch")
-    if tape["visibility"] != "private" or _visibility(instance, tape["exchanges"], archive=False) != "private":
+    practical = tape["format"] == PRACTICAL_FORMAT
+    if workflow_profile is not None and workflow_profile != (PRACTICAL_PROFILE if practical else "legacy"):
+        raise TapeError("benchmark tape request matching profile mismatch")
+    if tape["visibility"] != "private" or _visibility(instance, tape["exchanges"], archive=False, practical=practical) != "private":
         raise TapeError("private benchmark tape requires offline review")
     return tape["exchanges"], sha256(raw).hexdigest()

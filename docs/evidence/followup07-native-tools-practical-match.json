@@ -1,0 +1,27 @@
+{
+  "external_api_requests": 0,
+  "fresh_native_clients": 2,
+  "independent_file_checks": 2,
+  "kind": "native_practical_request_matching_control",
+  "local_exchanges_per_arm": 4,
+  "local_synthetic_streams_saved_in_memory": 4,
+  "matching_controls": {
+    "changed_approval_rejected": true,
+    "changed_argument_rejected": true,
+    "changed_filesystem_policy_rejected": true,
+    "changed_result_rejected": true,
+    "component_labels": [
+      "cwd",
+      "date",
+      "other",
+      "permissions",
+      "shell",
+      "timezone",
+      "workspace_roots"
+    ],
+    "date_equal": true,
+    "grant_order_equal": true
+  },
+  "ok": true,
+  "workflow_profile": "native-tools-v3"
+}

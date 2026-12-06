@@ -13,6 +13,7 @@ import time
 from urllib.parse import urlsplit
 
 from api_replay_fds import LEDGER_PATH
+from benchmark_protocol import NATIVE_PROFILE, PILOTS
 from benchmark_relay_fds import relay_fds
 from benchmark_tape import INSTANCE, MAX_EXCHANGES
 from replay_private_controls import private_tape_location
@@ -34,11 +35,11 @@ class RelayProcess:
     returncode: int | None = None
 
 
-def _stop(process):
+def _stop(process, *, timeout=12):
     if process.poll() is None:
         process.send_signal(signal.SIGTERM)
     try:
-        return process.wait(timeout=12)
+        return process.wait(timeout=timeout)
     except subprocess.TimeoutExpired:
         process.kill()
         return process.wait(timeout=3)
@@ -86,14 +87,22 @@ def _ready(directory, process, uid, cpu):
 
 @contextmanager
 def running_relay(mode, candidate, workspace, private, tape, relay_uid, cpu, max_requests,
-                  phase, ledger_path, *, scripts_dir=None):
+                  phase, ledger_path, *, scripts_dir=None, workflow_profile=None, retain_tool_results=False,
+                  listing_proof=None):
     """Yield a live loopback endpoint. After exit the handle contains its final status.
 
     The supervisor supplies only descriptor numbers in recorder argv, closes its
     copies before starting Codex, and never opens the key or ledger for replay.
     """
     workspace, private, tape = map(Path, (workspace, private, tape))
-    if (mode not in ("record", "replay") or not INSTANCE.fullmatch(candidate)
+    if listing_proof is not None and (mode != "replay" or workflow_profile != NATIVE_PROFILE
+            or candidate != PILOTS[0] or Path(listing_proof).parent != tape.parent.parent
+            or Path(listing_proof).name not in ("listing-proof.json", "listing-proof-2.json")):
+        raise RelayProcessError("invalid_replay_listing_proof")
+    if retain_tool_results and (mode != "record" or workflow_profile != NATIVE_PROFILE):
+        raise RelayProcessError("invalid_tool_result_retention")
+    if (mode not in ("record", "replay") or workflow_profile not in (None, NATIVE_PROFILE)
+            or not INSTANCE.fullmatch(candidate)
             or phase not in ("feasibility", "screening") or not 1 <= max_requests <= MAX_EXCHANGES
             or type(relay_uid) is not int or relay_uid <= 0 or cpu not in os.sched_getaffinity(0)
             or not all(path.is_absolute() for path in (workspace, private, tape))):
@@ -118,6 +127,10 @@ def running_relay(mode, candidate, workspace, private, tape, relay_uid, cpu, max
                "--workspace", str(workspace), "--tape", str(tape), "--ready", str(private / "ready.json"),
                "--journal", str(private / "journal.jsonl"), "--cpu", str(cpu),
                "--max-requests", str(max_requests), "--phase", phase]
+    if workflow_profile is not None:
+        command.extend(("--workflow-profile", workflow_profile))
+    if retain_tool_results:
+        command.append("--retain-tool-results")
     with ExitStack() as scope:
         directory = os.open(private, os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY)
         scope.callback(os.close, directory)
@@ -131,6 +144,15 @@ def running_relay(mode, candidate, workspace, private, tape, relay_uid, cpu, max
                 descriptors = launch.enter_context(relay_fds(ledger_path=ledger_path))
                 key, ledger = descriptors
                 command += ["--api-key-fd", str(key), "--api-budget-ledger-fd", str(ledger)]
+            elif listing_proof is not None:
+                fd = os.open(listing_proof, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
+                launch.callback(os.close, fd)
+                info = os.fstat(fd)
+                if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_nlink != 1
+                        or stat.S_IMODE(info.st_mode) not in (0o400, 0o600) or not 0 < info.st_size <= 1024 * 1024):
+                    raise RelayProcessError("invalid_replay_listing_proof")
+                descriptors = (fd,)
+                command += ["--listing-proof-fd", str(fd)]
             process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
                                        env={"HOME": str(private), "PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"},
                                        cwd=private, close_fds=True, pass_fds=descriptors,
@@ -141,4 +163,4 @@ def running_relay(mode, candidate, workspace, private, tape, relay_uid, cpu, max
             handle.endpoint = _ready(directory, process, relay_uid, cpu)
             yield handle
         finally:
-            handle.returncode = _stop(process)
+            handle.returncode = _stop(process, timeout=60 if retain_tool_results else 12)

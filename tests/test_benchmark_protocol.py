@@ -56,3 +56,44 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(protocol.report_scopes(protocol.CURRENT_PROFILE), {
             "protocol_profile": "foreground-shell-v2", "characterization_scope": "current_protocol_only",
             "resource_usage_scope": "all_followup07_protocols_including_direct_probe"})
+
+    def test_native_profile_uses_new_paths_same_ledger_and_same_three_pilots(self):
+        spool = Path("/var/lib/cse506-followup07")
+        layouts = [protocol.protocol_layout(spool, p) for p in protocol.PROFILES]
+        original, revised, native, stable = layouts
+        self.assertEqual(native.root, spool / "protocols/native-tools-v3")
+        self.assertEqual((native.jobs, native.reports), (native.root / "tasks", native.root / "reports"))
+        self.assertEqual(stable.root, spool / "protocols/native-tools-v3-stable-home")
+        self.assertEqual(len({item.jobs for item in layouts}), 4)
+        self.assertEqual(len({item.reports for item in layouts}), 4)
+        self.assertEqual(len({item.ledger for item in layouts}), 1)
+        self.assertEqual(len({item.lock for item in layouts}), 1)
+        self.assertEqual(protocol.workflow_profile(protocol.STABLE_HOME_PROFILE), protocol.NATIVE_PROFILE)
+        mpl, astro, pytest = protocol.PILOTS
+        ids = [astro, mpl, pytest, "sample__later-53", "sample__next-58"]
+        order = protocol.candidates_in_order([{"instance_id": i} for i in ids], protocol.NATIVE_PROFILE)
+        self.assertEqual([r["instance_id"] for r in order], [mpl, astro, pytest, *ids[3:]])
+        self.assertEqual(protocol.report_scopes(protocol.NATIVE_PROFILE)["protocol_profile"], "native-tools-v3")
+
+    def test_native_history_preserves_both_profile_labels_and_independent_attempt_numbers(self):
+        v1, v2, v3, stable = protocol.PROFILES
+        row = {"instance_id": protocol.PILOTS[0], "screening": "rejected", "stage": "done"}
+        earlier = protocol.previous_profile_attempts([row], v1)
+        retried = dict(row, workflow_profile=v2, previous_attempts=[dict(row, workflow_profile=v2)])
+        earlier.extend(protocol.previous_profile_attempts([retried], v2))
+        self.assertEqual(protocol.previous_profiles(v1), ())
+        self.assertEqual(protocol.previous_profiles(v2), (v1,))
+        self.assertEqual(protocol.previous_profiles(v3), (v1, v2))
+        self.assertEqual(protocol.previous_profiles(stable), (v1, v2, v3))
+        self.assertEqual([(a["protocol_profile"], a["attempt"]) for a in earlier], [(v1, 1), (v2, 1), (v2, 2)])
+        for wrong_label in ("workflow_profile", "protocol_profile"):
+            with self.subTest(wrong_label=wrong_label), self.assertRaisesRegex(ValueError, "prior_attempt_protocol_mismatch"):
+                protocol.previous_profile_attempts([{**row, wrong_label: v1}], v2)
+        with self.assertRaisesRegex(ValueError, "invalid_historical_benchmark_protocol"):
+            protocol.previous_profile_attempts([row], stable)
+        revised = dict(row, workflow_profile=v3, attempt_scope="offline_replay",
+                       replay_transport={"outbound_post_attempts": 0}, independent_replay_grade="accepted")
+        historical, = protocol.previous_profile_attempts([revised], v3)
+        self.assertEqual(historical["protocol_profile"], v3)
+        self.assertEqual(historical["replay_transport"], {"outbound_post_attempts": 0})
+        self.assertEqual(historical["independent_replay_grade"], "accepted")

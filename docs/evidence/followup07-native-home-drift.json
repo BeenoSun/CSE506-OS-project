@@ -1,0 +1,74 @@
+{
+  "ok": true,
+  "kind": "native_client_initial_environment_host_parity",
+  "workflow_profile": "native-tools-v3",
+  "instance_id": "matplotlib__matplotlib-23987",
+  "fresh_clients": 4,
+  "host_user_uid": 1000,
+  "external_api_requests": 0,
+  "topology": "Four independent make_checkout restores from the cached pinned base, with mode-0700 work and active-client under a mode-0711 task in a private /var/tmp mirror of the coordinator layout.",
+  "local_endpoint": "anonymous loopback, initial request only, HTTP 400 before any model stream or tool action",
+  "permission_profile": "managed/restricted",
+  "distinct_ordered_raw_grant_hashes": 4,
+  "distinct_unordered_raw_grant_hashes": 4,
+  "distinct_raw_grant_sets_after_verified_alias_substitution": 1,
+  "distinct_complete_environment_xml_hashes_after_only_verified_alias_substitution": 1,
+  "distinct_owner_permission_digests": 4,
+  "distinct_simulated_relay_permission_digests": 4,
+  "relay_identity_method": "Simulated traversal denial under the mode-0700 work directory. Native clients and the real loopback receiver ran as the workstation user.",
+  "same_live_helper_metadata_each_run": true,
+  "live_helper": {
+    "uid_matches": true,
+    "mode": "0o700",
+    "is_real_directory": true,
+    "parent_uid_matches": true,
+    "parent_mode": "0o700",
+    "children": [
+      {
+        "name": ".lock",
+        "uid_matches": true,
+        "mode": "0o600",
+        "kind": "file",
+        "resolves_pinned_codex": false
+      },
+      {
+        "name": "apply_patch",
+        "uid_matches": true,
+        "mode": "0o777",
+        "kind": "symlink",
+        "resolves_pinned_codex": true
+      },
+      {
+        "name": "applypatch",
+        "uid_matches": true,
+        "mode": "0o777",
+        "kind": "symlink",
+        "resolves_pinned_codex": true
+      },
+      {
+        "name": "codex-linux-sandbox",
+        "uid_matches": true,
+        "mode": "0o777",
+        "kind": "symlink",
+        "resolves_pinned_codex": true
+      }
+    ]
+  },
+  "relative_grant_order": [
+    {
+      "order": [
+        "read:codex-executable",
+        "write:workspace",
+        "read:special-minimal",
+        "read:ephemeral-arg0-sandbox-helper-directory"
+      ],
+      "count": 4
+    }
+  ],
+  "preexisting_workspace_metadata": {
+    ".git": true,
+    ".aws": false,
+    ".agents": false,
+    ".codex": false
+  }
+}

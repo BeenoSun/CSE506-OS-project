@@ -13,14 +13,16 @@ import subprocess
 import sys
 import tempfile
 
-from benchmark_protocol import CURRENT_PROFILE as FOREGROUND_PROFILE
+from benchmark_native_catalog import CATALOG_SHA256
+from benchmark_protocol import CURRENT_PROFILE as FOREGROUND_PROFILE, NATIVE_PROFILE, STABLE_NATIVE_HOME_LAYOUT
 
 SCRIPTS = Path(__file__).resolve().parent
 HASH = re.compile(r"[0-9a-f]{64}")
 EVENTS = {"PreModelRequest", "PostModelRequest", "PreToolUse", "PostToolUse", "Stop"}
 GRADE_STATUSES = {"accepted", "unresolved", "empty_patch", "grader_error"}
 NATIVE_FAILURES = {"timeout", "native_exit", "invalid_native_workflow", "invalid_tool_cpu_accounting",
-                   "foreground_measurement_invalid", "foreground_no_tool_progress"}
+                   "foreground_measurement_invalid", "foreground_no_tool_progress",
+                   "native_no_tool_progress", "native_observation_failed"}
 CONFIG = {"model": "gpt-6.2-sol", "effort": "medium", "mode": "standard"}
 WORKFLOW_COUNTS = ("denied_shell_attempts", "opened_shells", "completed_shell_hooks", "phase_overlaps",
                    "shell_cli_completions", "file_change_cli_completions", "unfinished_at_stop")
@@ -43,6 +45,59 @@ def tool_outcomes(outcomes):
     return screened
 
 
+def native_actions(rows):
+    """Project completed CLI items without retaining shell text, filenames or patches."""
+    if not isinstance(rows, list):
+        raise ValueError("invalid_native_actions")
+    actions = []
+    for row in rows:
+        if not isinstance(row, dict):
+            raise ValueError("invalid_native_action")
+        kind, status = row["kind"], row["status"]
+        if kind not in ("command_execution", "file_change") or status not in ("completed", "failed"):
+            raise ValueError("invalid_native_action")
+        item = {"kind": kind, "status": status}
+        if kind == "command_execution":
+            if type(row.get("exit_code")) is not int:
+                raise ValueError("invalid_command_exit")
+            item["exit_code"] = row["exit_code"]
+            hashes = ["command_sha256", "output_sha256"]
+        else:
+            changes = row.get("change_count")
+            if not nonnegative(changes) or (status == "completed" and changes == 0):
+                raise ValueError("invalid_file_change_count")
+            item["change_count"] = changes
+            hashes = ["changes_sha256"]
+        if "decision_sha256" in row:
+            hashes.append("decision_sha256")
+        for key in hashes:
+            digest = row.get(key)
+            if not isinstance(digest, str) or not HASH.fullmatch(digest):
+                raise ValueError("invalid_native_action_digest")
+            item[key] = digest
+        actions.append(item)
+    return actions
+
+
+def add_native_metrics(summary, metrics):
+    from benchmark_native_metrics import ACCOUNTING, METHOD
+
+    counts = ("shell_actions", "patch_actions", "measured_actions", "shell_cpu_ns", "patch_cpu_ns", "cpu_resolution_ns")
+    if (metrics.get("method") != METHOD or metrics.get("accounting") != ACCOUNTING
+            or not all(nonnegative(metrics.get(key)) for key in counts)
+            or not nonnegative(metrics.get("tool_calls")) or not metrics["cpu_resolution_ns"]):
+        raise ValueError("invalid_native_accounting")
+    actions = summary["actions"]
+    shells = sum(row["kind"] == "command_execution" for row in actions)
+    if (not actions or shells != metrics["shell_actions"] or len(actions) - shells != metrics["patch_actions"]
+            or len(actions) != metrics["measured_actions"] or len(actions) != metrics["tool_calls"]
+            or len(actions) != summary.get("tool_calls")
+            or metrics["shell_cpu_ns"] + metrics["patch_cpu_ns"] != summary["tool_cpu_ns"]):
+        raise ValueError("inconsistent_native_accounting")
+    summary.update({key: metrics[key] for key in counts})
+    summary.update(method=METHOD, accounting=ACCOUNTING)
+
+
 def client_summary(result):
     """Return metrics, decisions and digests suitable for comparing fresh executions."""
     summary = {"ok": result.get("ok") is True, "timed_out": result.get("timed_out") is True}
@@ -59,9 +114,17 @@ def client_summary(result):
             raise ValueError("invalid_executable_digest")
         summary.update(CONFIG, codex_sha256=digest)
     if "workflow_profile" in result:
-        if result["workflow_profile"] != FOREGROUND_PROFILE:
+        if result["workflow_profile"] not in (FOREGROUND_PROFILE, NATIVE_PROFILE):
             raise ValueError("unexpected_workflow_profile")
-        summary["workflow_profile"] = FOREGROUND_PROFILE
+        summary["workflow_profile"] = result["workflow_profile"]
+    if summary.get("workflow_profile") == NATIVE_PROFILE and ("codex_sha256" in result or "catalog_sha256" in result):
+        if result.get("catalog_sha256") != CATALOG_SHA256:
+            raise ValueError("unexpected_native_catalog")
+        summary["catalog_sha256"] = CATALOG_SHA256
+    if "native_home_layout" in result:
+        if summary.get("workflow_profile") != NATIVE_PROFILE or result["native_home_layout"] != STABLE_NATIVE_HOME_LAYOUT:
+            raise ValueError("unexpected_native_home_layout")
+        summary["native_home_layout"] = STABLE_NATIVE_HOME_LAYOUT
     if "runtime_image" in result:
         image = result["runtime_image"]
         if not isinstance(image, str) or not IMAGE.fullmatch(image):
@@ -77,6 +140,8 @@ def client_summary(result):
             summary["workflow_counts"] = {key: counts[key] for key in WORKFLOW_COUNTS}
         if result.get("outcomes"):
             summary["outcomes"] = tool_outcomes(result["outcomes"])
+        if summary.get("workflow_profile") == NATIVE_PROFILE and "actions" in result:
+            summary["actions"] = native_actions(result["actions"])
         return summary
 
     metrics = result["metrics"]
@@ -90,31 +155,41 @@ def client_summary(result):
     summary["C"] = summary["tool_cpu_ns"] / summary["wall_ns"]
     summary["F"] = (summary["llm_to_tool"] + summary["tool_to_llm"]) * 60_000_000_000 / summary["wall_ns"]
 
-    commands, outcomes, events = result["command_sha256"], result["outcomes"], result["events"]
-    if not all(isinstance(value, list) for value in (commands, outcomes, events)):
-        raise ValueError("invalid_native_evidence")
-    if not all(isinstance(value, str) and HASH.fullmatch(value) for value in commands):
-        raise ValueError("invalid_command_digest")
-    if not all(isinstance(value, str) and value in EVENTS for value in events):
+    events = result["events"]
+    if not isinstance(events, list) or not all(isinstance(value, str) and value in EVENTS for value in events):
         raise ValueError("invalid_hook_evidence")
     summary["events"] = events
+    if summary.get("workflow_profile") == NATIVE_PROFILE:
+        summary["actions"] = native_actions(result["actions"])
+        add_native_metrics(summary, metrics)
+        return summary
+    commands = result["command_sha256"]
+    if not isinstance(commands, list) or not all(isinstance(value, str) and HASH.fullmatch(value) for value in commands):
+        raise ValueError("invalid_command_digest")
     summary["command_sha256"] = commands
-    summary["outcomes"] = tool_outcomes(outcomes)
+    summary["outcomes"] = tool_outcomes(result["outcomes"])
     return summary
 
 
 def measure(args):
     from benchmark_client import benchmark_prompt, run_client
 
+    options = {"profile": args.profile} if args.profile != "legacy" else {}
+    layout = getattr(args, "native_home_layout", None)
+    if layout is not None:
+        if args.profile != NATIVE_PROFILE or layout != STABLE_NATIVE_HOME_LAYOUT:
+            raise ValueError("unexpected_native_home_layout")
+        options["native_home_layout"] = layout
     prompt = benchmark_prompt(args.prompt_file.read_text(encoding="utf-8"))
     if args.start_gate_fd is not None:
         wait_for_start(args.start_gate_fd)
-    profile = {"profile": args.profile} if args.profile == FOREGROUND_PROFILE else {}
     result = run_client(workspace=args.workspace, prompt=prompt, endpoint=args.endpoint, codex=args.codex,
-                        cpu=args.cpu, run_dir=args.run_dir, timeout=args.timeout, **profile)
+                        cpu=args.cpu, run_dir=args.run_dir, timeout=args.timeout, **options)
     summary = client_summary(result)
-    if result.get("workflow_profile") != profile.get("profile"):
+    if result.get("workflow_profile") != options.get("profile"):
         raise ValueError("requested_workflow_profile_differs")
+    if summary.get("native_home_layout") != layout:
+        raise ValueError("requested_native_home_layout_differs")
     return summary, 0 if summary["ok"] else 1
 
 
@@ -198,7 +273,8 @@ def parser():
     sub.add_argument("--cpu", type=int, required=True)
     sub.add_argument("--timeout", type=int, default=1200)
     sub.add_argument("--start-gate-fd", type=int)
-    sub.add_argument("--profile", choices=("legacy", FOREGROUND_PROFILE), default="legacy")
+    sub.add_argument("--profile", choices=("legacy", FOREGROUND_PROFILE, NATIVE_PROFILE), default="legacy")
+    sub.add_argument("--native-home-layout", choices=(STABLE_NATIVE_HOME_LAYOUT,))
     return root
 
 

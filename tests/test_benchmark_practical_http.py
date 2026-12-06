@@ -1,0 +1,147 @@
+"""Private v3 tape and HTTP integration with an in-memory provider and client."""
+import io
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import Mock, patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from benchmark_budget import MAX_REQUEST_BYTES
+from benchmark_relay import BenchmarkHandler, BenchmarkSession
+from benchmark_tape import read_tape
+from test_benchmark_relay import INSTANCE, REASONING, REQUEST, SNAPSHOT, post, rows
+from test_benchmark_context import environment, grant, message
+from test_replay_api_transport import Response, frame, terminal
+
+
+def raw_post(session, body, extra_headers=b""):
+    endpoint = "/fixture/v1/responses"
+    server = SimpleNamespace(endpoint=endpoint, session=session)
+    line = f"POST {endpoint} HTTP/1.1\r\nHost: localhost\r\nContent-Length: {len(body)}\r\n".encode()
+    stream = Mock()
+    stream.makefile.return_value = io.BytesIO(line + extra_headers + b"Connection: close\r\n\r\n" + body)
+    wire = bytearray()
+    stream.sendall.side_effect = wire.extend
+    BenchmarkHandler(stream, ("127.0.0.1", 12345), server)
+    return bytes(wire)
+
+
+class PracticalHTTPTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.tape = self.root / "private.json"
+        self.ledger = self.root / "ledger.jsonl"
+        self.ledger_fd = os.open(self.ledger, os.O_RDWR | os.O_APPEND | os.O_CREAT, 0o600)
+        self.addCleanup(os.close, self.ledger_fd)
+        self.provider = self.enterContext(patch("benchmark_stream.http.client.HTTPSConnection"))
+        self.created = frame("response.created", response={"id": "resp_fixture", "status": "in_progress"})
+        self.done = terminal(model=SNAPSHOT, reasoning=REASONING)
+        self.provider.return_value.getresponse.return_value = Response(self.created + self.done)
+
+    def session(self, mode):
+        args = SimpleNamespace(mode=mode, workflow_profile="native-tools-v3", instance=INSTANCE,
+                               tape=self.tape, workspace=self.root, max_requests=3, phase="feasibility")
+        if mode == "record":
+            args.api_key_fd, writer = os.pipe()
+            with os.fdopen(writer, "wb") as stream:
+                stream.write(b"fixture-key-for-benchmark")
+            args.api_budget_ledger_fd = self.ledger_fd
+        return BenchmarkSession(args, io.StringIO())
+
+    def context_request(self, entries, date="2026-12-06"):
+        return dict(REQUEST, input=[message(environment(str(self.root), entries=entries, date=date)),
+                                    *REQUEST["input"]])
+
+    def test_practical_matching_keeps_native_wire_and_rejects_permission_change_before_any_frame(self):
+        source, scratch = self.root / "source", self.root / "scratch"
+        source.mkdir()
+        scratch.mkdir()
+        first, second = grant(str(source), "read"), grant(str(scratch), "write")
+        request = self.context_request(first + second)
+        record = self.session("record")
+        self.assertEqual(post(record, request), (200, self.created + self.done))
+        self.assertTrue(record.finish(), rows(record))
+        native_sent = json.loads(self.provider.return_value.request.call_args.kwargs["body"])
+        self.assertEqual(native_sent["input"], request["input"])
+        self.assertEqual(native_sent["reasoning"], REASONING)
+        exchange, = read_tape(self.tape, INSTANCE, workflow_profile="native-tools-v3")
+        recorded, summary = rows(record)
+        self.assertEqual(summary["outbound_post_attempts"], 1)
+        self.assertTrue(exchange["request_components"])
+        self.assertEqual(recorded["request_components"], exchange["request_components"])
+        self.assertNotIn("<permission_profile", self.tape.read_text())
+
+        self.provider.reset_mock()
+        budget = self.ledger.read_bytes()
+        replay = self.session("replay")
+        equivalent = self.context_request(second + first, date="2027-01-19")
+        status, body = post(replay, equivalent)
+        self.assertEqual(status, 200)
+        self.assertIn(b"response.completed", body)
+        self.assertTrue(replay.finish(), rows(replay))
+        replayed, summary = rows(replay)
+        self.assertEqual(summary["outbound_post_attempts"], 0)
+        self.assertEqual(recorded["request_sha256"], replayed["request_sha256"])
+        self.assertEqual(replayed["request_components"], exchange["request_components"])
+
+        mismatch = self.session("replay")
+        changed = self.context_request(grant(str(source), "write") + second)
+        status, body = post(mismatch, changed)
+        self.assertEqual(status, 409)
+        self.assertNotIn(b"response.", body)
+        self.assertFalse(mismatch.finish())
+        failure, summary = rows(mismatch)
+        self.assertEqual(failure["reason"], "request_signature_mismatch")
+        self.assertIn("environment.permissions", failure["fields"])
+        self.assertNotEqual(failure["request_components"], exchange["request_components"])
+        self.assertNotIn(str(source), mismatch.journal.getvalue())
+        self.assertEqual(summary["outbound_post_attempts"], 0)
+        self.assertEqual(budget, self.ledger.read_bytes())
+        self.provider.assert_not_called()
+
+    def test_ambiguous_overlarge_and_credentialed_requests_never_reserve(self):
+        payload = json.dumps(REQUEST).encode()
+        duplicate = payload.replace(b'"effort": "medium"', b'"effort": "high", "effort": "medium"')
+        self.assertNotEqual(duplicate, payload)
+        invalid_text = json.dumps(dict(REQUEST, input=[message({"unexpected": "private text marker"})])).encode()
+        cases = [(duplicate, b""), (invalid_text, b""), (b" " * (MAX_REQUEST_BYTES + 1), b""),
+                 (payload, b"Authorization: Bearer client-secret\r\n")]
+        for data, header in cases:
+            with self.subTest(size=len(data), credentialed=bool(header)):
+                record = self.session("record")
+                wire = raw_post(record, data, header)
+                self.assertNotIn(b"text/event-stream", wire)
+                self.assertFalse(record.finish(), rows(record))
+                self.assertNotIn("client-secret", record.journal.getvalue())
+                summary = rows(record)[-1]
+                self.assertEqual(summary["api_budget"]["reserved_attempts"], 0)
+                self.assertEqual(summary["outbound_post_attempts"], 0)
+        self.provider.assert_not_called()
+        self.assertFalse(self.tape.exists())
+
+    def test_refusal_and_following_frames_are_never_delivered_or_taped(self):
+        blocked = frame("response.refusal.delta", delta="private-disposition")
+        self.provider.return_value.getresponse.return_value = Response(self.created + blocked + self.done)
+        record = self.session("record")
+        wire = raw_post(record, json.dumps(REQUEST).encode())
+        self.assertIn(self.created, wire)
+        self.assertNotIn(b"private-disposition", wire)
+        self.assertNotIn(self.done, wire)
+        self.assertFalse(record.finish())
+        failure, summary = rows(record)
+        self.assertEqual(failure["tape_error_category"], "public_api_response_refused")
+        self.assertEqual(summary["outbound_post_attempts"], 1)
+        self.assertEqual(summary["api_budget"]["settled_attempts"], 1)
+        self.assertNotIn("private-disposition", record.journal.getvalue())
+        self.provider.return_value.request.assert_called_once()
+        self.assertFalse(self.tape.exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

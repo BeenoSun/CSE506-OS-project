@@ -24,12 +24,12 @@ def receipt(details):
                       "input_tokens_details": details}}
 
 
-def try_reserve(fd):
+def try_reserve(fd, phase="screening"):
     try:
-        attempt, _ = BenchmarkBudget(fd).reserve(native(), phase="screening")
+        attempt, _ = BenchmarkBudget(fd).reserve(native(), phase=phase)
         return attempt
     except BudgetError as exc:
-        if str(exc) != "benchmark_phase_budget_exhausted":
+        if str(exc) != "benchmark_unsettled_reservations_limit":
             raise
         return None
 
@@ -81,8 +81,8 @@ class BenchmarkBudgetTests(unittest.TestCase):
         summary = BenchmarkBudget(self.file).summary()
         self.assertEqual(summary["upper_cost_nanousd"], CAPABILITY_COST + 922000 * 10000 + 200 * 15000)
         self.assertEqual(summary["unsettled_attempts"], 1)
-        with self.assertRaisesRegex(BudgetError, "exhausted"):
-            self.budget.reserve(native())
+        with self.assertRaisesRegex(BudgetError, "unsettled_reservations_limit"):
+            BenchmarkBudget(self.file, screening_limit=12_000_000_000).reserve(native())
 
     def test_short_utf8_wire_limit_exact_model_and_effective_cap(self):
         body = prepare_request(dict(native(), input="", max_output_tokens=20000))
@@ -110,6 +110,47 @@ class BenchmarkBudgetTests(unittest.TestCase):
         self.assertEqual(self.budget.summary()["upper_cost_nanousd"], CAPABILITY_COST + 6 * 9465760000)
         with self.assertRaisesRegex(BudgetError, "round_limit"):
             BenchmarkBudget(self.file, screening_limit=ROUND_LIMIT + 1)
+
+    def test_prior_interrupted_request_and_three_new_pilots_share_one_round_allocation(self):
+        self.budget.summary()  # Import the separately verified direct capability probe.
+        # Reproduce the historical upper bound with one aggregate settled row
+        # and one interrupted POST. Its terminal usage was never reported.
+        old = json.loads((Path(__file__).resolve().parents[1] /
+                          "docs/evidence/followup07-foreground-pilot.json").read_text())["budget"]
+        known = old["lower_cost_nanousd"] - CAPABILITY_COST
+        with self.file.open("a+") as handle:
+            for entry in ({"attempt": 1, "cap": 16384, "phase": "feasibility"},
+                          {"attempt": 1, "lower_cost_nanousd": known, "upper_cost_nanousd": known},
+                          {"attempt": 2, "cap": 16384, "phase": "feasibility"}):
+                handle.write(json.dumps(entry) + "\n")
+            handle.flush()
+            self.assertEqual(self.budget.summary()["upper_cost_nanousd"], old["upper_cost_nanousd"])
+            with ProcessPoolExecutor(max_workers=3, mp_context=multiprocessing.get_context("fork")) as pool:
+                ids = list(pool.map(try_reserve, [handle.fileno()] * 3, ["feasibility"] * 3))
+        self.assertEqual(sorted(ids), [3, 4, 5])
+        summary = self.budget.summary()
+        self.assertEqual(summary["lower_cost_nanousd"], old["lower_cost_nanousd"])
+        self.assertEqual(summary["upper_cost_nanousd"], old["upper_cost_nanousd"] + 3 * 9465760000)
+        self.assertEqual(summary["feasibility_limit_nanousd"], summary["round_target_nanousd"])
+        self.assertEqual(summary["unsettled_attempts"], 4)
+        for _ in range(2):
+            self.budget.reserve(native(), phase="screening")
+        with self.assertRaisesRegex(BudgetError, "unsettled_reservations_limit"):
+            self.budget.reserve(native(), phase="feasibility")
+        self.budget.set_round_limit(ROUND_LIMIT)
+        self.budget.set_round_limit(ROUND_LIMIT)
+        self.assertEqual(self.file.read_bytes().count(b'"round_limit_nanousd":'), 1)
+        stretch = BenchmarkBudget(self.file)
+        self.assertEqual(stretch.summary()["feasibility_limit_nanousd"], ROUND_LIMIT)
+        for _ in range(3):
+            stretch.reserve(native(), phase="feasibility")
+        with self.assertRaisesRegex(BudgetError, "unsettled_reservations_limit"):
+            stretch.reserve(native(), phase="screening")
+        self.assertLessEqual(stretch.summary()["upper_cost_nanousd"], ROUND_LIMIT)
+        with self.assertRaisesRegex(BudgetError, "invalid_benchmark_round_limit"):
+            self.budget.set_round_limit(ROUND_LIMIT - 1)
+        with self.file.open("r+b") as handle, self.assertRaisesRegex(BudgetError, "invalid_benchmark_round_limit"):
+            BenchmarkBudget(handle.fileno()).set_round_limit(ROUND_LIMIT)
 
     def test_refuses_other_ledger_and_partial_write(self):
         for raw in (b'{"attempt":1}\n', b'{"ledger":"followup07-sol-standard-v1"}\n{'):

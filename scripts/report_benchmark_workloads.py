@@ -8,7 +8,8 @@ import json
 from pathlib import Path
 import re
 
-from benchmark_protocol import CURRENT_PROFILE, LEGACY_PROFILE, PROFILES, report_scopes
+from benchmark_protocol import (NATIVE_PROFILE, PROFILES, STABLE_HOME_PROFILE, STABLE_NATIVE_HOME_LAYOUT,
+                                previous_profiles, report_scopes, workflow_profile)
 from benchmark_recording_inventory import recording_inventory_lines
 from select_benchmark_trajectories import REPLAY, SCREENING, rank_candidates
 
@@ -18,12 +19,14 @@ BEGIN = "<!-- BEGIN measured benchmark results -->"
 END = "<!-- END measured benchmark results -->"
 
 
-def number(measure):
+def number(measure, digits=3):
     if measure is None:
         return "—"
     ratio = Fraction(measure)
-    formatted = f"{Decimal(ratio.numerator) / Decimal(ratio.denominator):.3f}"
-    return "<0.001" if ratio > 0 and formatted == "0.000" else formatted
+    formatted = f"{Decimal(ratio.numerator) / Decimal(ratio.denominator):.{digits}f}"
+    if ratio > 0 and not Decimal(formatted):
+        return f"<{Decimal(1).scaleb(-digits):f}"
+    return formatted
 
 
 def money(nanousd):
@@ -43,7 +46,7 @@ def budget_lines(budget):
         raise ValueError("inconsistent public budget counters")
     cost = money(low) if low == high else f"{money(low)} to {money(high)}"
     return [f"The round ledger includes {probe} direct probe and {reserved} native request reservations. "
-            f"{settled} native reservations have terminal usage receipts and {unsettled} remain unsettled. "
+            f"Terminal usage receipts cover {settled} native reservations. Unsettled reservations total {unsettled}. "
             f"The combined cost at published rates is {cost}, including the {money(known_probe_cost)} probe once."
             + (" The upper bound retains the full reservation for each missing receipt." if unsettled else "")]
 
@@ -101,36 +104,78 @@ def trial_table(ids, batches):
                 continue
             receipt, row = current[instance], rows[instance]
             usage = receipt.get("recorded_usage", {})
+            offline = receipt.get("attempt_scope") == "offline_replay"
+            attempt_label = label + " (offline replay)" if offline else label
+            if offline:
+                transport = receipt.get("replay_transport", {})
+                posts = transport.get("outbound_post_attempts")
+                if posts is not None and (type(posts) is not int or posts != 0):
+                    raise ValueError("offline replay reported an upstream request")
+                usage = {"outbound_post_attempts": posts}
             elapsed = receipt.get("execution_elapsed_ns", row.get("wall_ns"))
             wall = number(Fraction(elapsed, 10**9)) if type(elapsed) is int and elapsed >= 0 else "—"
             replay = result_label(row, "replay") if row["screening"] == "accepted" else "—"
             counts = " | ".join(counter(usage, field) for field in
                                 ("outbound_post_attempts", "settled_receipts", "input_tokens", "output_tokens"))
-            grade = receipt.get("independent_grade")
+            grade = receipt.get("independent_replay_grade" if offline else "independent_grade")
             if grade not in ("accepted", "unresolved", "empty_patch"):
-                grade = "accepted" if row["screening"] == "accepted" else "—"
-            lines.append(f"| {label} | `{instance}` | {result_label(row, 'screening')} | {replay} | {wall} | "
+                grade = "accepted" if row["screening"] == "accepted" and not offline else "—"
+            lines.append(f"| {attempt_label} | `{instance}` | {result_label(row, 'screening')} | {replay} | {wall} | "
                          f"{counts} | {counter(receipt, 'tool_calls')} | {grade} |")
     return lines
 
 
-def earlier_profiles(ids, attempts):
+def native_cpu_table(ids, current):
+    rows = []
+    for instance in ids:
+        row = current.get(instance, {})
+        if row.get("method") != "native_tree_phase_cpu_v1":
+            continue
+        fields = ("shell_actions", "patch_actions", "measured_actions", "shell_cpu_ns", "patch_cpu_ns",
+                  "cpu_resolution_ns", "tool_cpu_ns", "tool_calls")
+        if any(type(row.get(k)) is not int or row[k] < 0 for k in fields):
+            raise ValueError("invalid measured native CPU fields")
+        if (row["shell_actions"] + row["patch_actions"] != row["measured_actions"] or
+                row["measured_actions"] != row["tool_calls"] or row["cpu_resolution_ns"] == 0 or
+                row["tool_cpu_ns"] != row["shell_cpu_ns"] + row["patch_cpu_ns"]):
+            raise ValueError("inconsistent measured native CPU coverage")
+        ns = 1_000_000_000
+        rows.append(f"| `{instance}` | {row['shell_actions']} | {row['patch_actions']} | "
+                    f"{number(Fraction(row['shell_cpu_ns'], ns), 6)} | {number(Fraction(row['patch_cpu_ns'], ns), 6)} | "
+                    f"{number(Fraction(row['cpu_resolution_ns'], 1_000_000))} |")
+    if not rows:
+        return []
+    return ["", "### Native CPU coverage", "",
+            "Every completed local action in these rows had a measured phase. The two CPU columns use the same "
+            "process-tree estimator. The last column is the resolution of waited-child CPU accounting.", "",
+            "| Instance | Measured shell actions | Measured patch actions | Shell CPU (s) | Patch CPU (s) | Tick (ms) |",
+            "| --- | ---: | ---: | ---: | ---: | ---: |", *rows]
+
+
+def add_history_row(ids, batch, row):
+    instance = row["instance_id"]
+    if (instance not in ids or instance in batch or row["screening"] not in SCREENING
+            or row.get("replay", "pending") not in REPLAY):
+        raise ValueError("invalid or repeated historical attempt")
+    for key in ("reason", "replay_reason"):
+        if key in row and (not isinstance(row[key], str) or not re.fullmatch(r"[a-z][a-z0-9_]{0,63}", row[key])):
+            raise ValueError("invalid historical reason code")
+    batch[instance] = {**row, "replay": row.get("replay", "pending")}
+
+
+def earlier_profiles(ids, attempts, active_profile):
     """Historical protocol rows deliberately omit ranking metrics."""
+    order = previous_profiles(active_profile)
     grouped = {}
     for row in attempts:
-        instance, attempt = row["instance_id"], row["attempt"]
-        if (instance not in ids or row["protocol_profile"] != LEGACY_PROFILE or
-                type(attempt) is not int or attempt < 1 or row["screening"] not in SCREENING or
-                row.get("replay", "pending") not in REPLAY):
+        attempt = row["attempt"]
+        profile = row["protocol_profile"]
+        if profile not in order or type(attempt) is not int or attempt < 1:
             raise ValueError("invalid historical protocol attempt")
-        for key in ("reason", "replay_reason"):
-            if key in row and (not isinstance(row[key], str) or not re.fullmatch(r"[a-z][a-z0-9_]{0,63}", row[key])):
-                raise ValueError("invalid historical reason code")
-        batch = grouped.setdefault(attempt, {})
-        if instance in batch:
-            raise ValueError("repeated historical protocol attempt")
-        batch[instance] = {**row, "replay": row.get("replay", "pending")}
-    return [(f"`{LEGACY_PROFILE}` {n}", batch, batch) for n, batch in sorted(grouped.items())]
+        batch = grouped.setdefault((order.index(profile), attempt), {})
+        add_history_row(ids, batch, row)
+    return [(f"`{order[index]}` {n}", batch, batch)
+            for (index, n), batch in sorted(grouped.items())]
 
 
 def render_snapshot(inventory, snapshot):
@@ -155,15 +200,70 @@ def render_snapshot(inventory, snapshot):
     if profile is not None:
         if profile not in PROFILES or any(snapshot.get(k) != v for k, v in report_scopes(profile).items()):
             raise ValueError("invalid accounting or characterization scope")
-        if profile == CURRENT_PROFILE:
-            additional_batches = earlier_profiles(ids, snapshot["previous_profile_attempts"])
+        wire = workflow_profile(profile)
+        if any(row.get("workflow_profile", wire) != wire for row in active):
+            raise ValueError("candidate execution belongs to a different protocol")
+        if profile == STABLE_HOME_PROFILE and any(
+                row.get("native_home_layout") != STABLE_NATIVE_HOME_LAYOUT
+                for row in active if row.get("method") == "native_tree_phase_cpu_v1"):
+            raise ValueError("measurement belongs to a different home layout")
+        if previous_profiles(profile) or "previous_profile_attempts" in snapshot:
+            additional_batches = earlier_profiles(ids, snapshot["previous_profile_attempts"], profile)
     elif "previous_profile_attempts" in snapshot:
         raise ValueError("missing current protocol identity")
     return render_results(inventory, active, budget=snapshot.get("budget"), previous=prior,
                           concurrent=snapshot.get("concurrent"), profile=profile, historical=additional_batches)
 
 
+def concurrent_lines(concurrent, ranking, profile):
+    if concurrent is None:
+        return ["Concurrent native replay and its kernel wake counts have no verified receipt in this export."]
+    agents = concurrent["agents"]
+    winners = set(ranking["tool_intensive"] + ranking["transition_intensive"])
+    pair = {agent["instance_id"] for agent in agents}
+    partial = (profile == NATIVE_PROFILE and concurrent.get("ok") is False
+               and concurrent.get("reason") == "missing_readiness_signal")
+    if (ranking["status"] != "frozen" or (concurrent.get("ok") is not True and not partial)
+            or type(concurrent["lost_events"]) is not int or concurrent["lost_events"] != 0
+            or len(agents) != 2 or len(pair) != 2 or not pair <= winners):
+        raise ValueError("concurrent receipt does not match two selected validated recordings")
+    durations = []
+    for key in ("concurrent_task_overlap_ns", "concurrent_stream_span_overlap_ns"):
+        value = concurrent[key]
+        if type(value) is not int or value <= 0:
+            raise ValueError("invalid concurrent overlap")
+        durations.append(number(Fraction(value, 10**9)))
+    if concurrent["concurrent_stream_span_overlap_ns"] > concurrent["concurrent_task_overlap_ns"]:
+        raise ValueError("stream overlap exceeds the task overlap")
+    lines = [f"The EEVDF observer measured {durations[0]} s of task overlap and {durations[1]} s of "
+             "overlap between stream spans. It reported zero lost events.", ""]
+    fields = ["tcp_readable_wakes", "post_tool_wakes", "tcp_readable_wakes_during_overlap",
+              "post_tool_wakes_during_overlap"]
+    labels = ["TCP-readable wakes", "Post-tool wakes", "TCP during overlap", "Post-tool during overlap"]
+    if profile == NATIVE_PROFILE:
+        fields += ["post_tool_opportunities", "post_tool_helper_windows", "native_patch_actions"]
+        labels += ["Post-tool opportunities", "Observed helper windows", "Native patches"]
+    lines += ["| Concurrent instance | " + " | ".join(labels) + " |", "| --- |" + " ---: |" * len(fields)]
+    missing_signal = False
+    for agent in agents:
+        if any(type(agent.get(k)) is not int or agent[k] < 0 for k in fields):
+            raise ValueError("invalid concurrent wake or opportunity count")
+        if any(agent[k + "_during_overlap"] > agent[k] for k in fields[:2]):
+            raise ValueError("overlap wake count exceeds the whole-task count")
+        if profile == NATIVE_PROFILE and agent["post_tool_helper_windows"] > agent["post_tool_opportunities"]:
+            raise ValueError("more post-tool helper windows than opportunities")
+        missing_signal |= any(agent[k] == 0 for k in fields[:2])
+        lines.append(f"| `{agent['instance_id']}` | " + " | ".join(str(agent[k]) for k in fields) + " |")
+    if missing_signal != partial:
+        raise ValueError("classifier result differs from observed wake counts")
+    if partial:
+        lines += ["", "At least one replay lacked a classified TCP-readable or post-tool wake. "
+                  "The observation therefore leaves the two-classifier demonstration incomplete."]
+    return lines
+
+
 def render_results(inventory, statuses, *, budget=None, previous=(), concurrent=None, profile=None, historical=()):
+    wire = workflow_profile(profile) if profile is not None else None
     ids, current, ranking = ranked_rows(inventory, statuses)
     rows = {row["instance_id"]: row for row in ranking["candidates"]}
     counts = Counter(row["screening"] for row in rows.values())
@@ -187,16 +287,22 @@ def render_results(inventory, statuses, *, budget=None, previous=(), concurrent=
             screening = {"recording": "Recording", "recorded": "Awaiting grade"}.get(stage, screening)
         replay_status = result_label(row, "replay") if row["screening"] == "accepted" else "—"
         lines.append(f"| {index} | `{instance}` | {screening} | {replay_status} | "
-                     f"{number(row['C'])} | {number(row['F'])} |")
+                     f"{number(row['C'], 6 if wire == NATIVE_PROFILE else 3)} | {number(row['F'])} |")
 
+    eligible = ranking["eligible_count"]
+    subject = "1 recording meets" if eligible == 1 else f"{eligible} recordings meet"
     lines += ["", "### Selection and validation", "",
-              f"Pool status is **{ranking['status']}**. {ranking['eligible_count']} recordings meet both the "
-              f"independent grade and workflow requirements. Their replay outcomes are "
+              f"Pool status is **{ranking['status']}**. {subject} both the "
+              f"independent grade and workflow requirements. Replay outcomes are "
               f"{counts_text(replay, ('passed', 'failed', 'pending'))}."]
     for metric, distribution in ranking["distributions"].items():
         if distribution:
-            lines.append(f"{metric} among accepted recordings ranges from {number(distribution['min'])} to "
-                         f"{number(distribution['max'])}, with median {number(distribution['median'])}.")
+            digits = 6 if metric == "C" and wire == NATIVE_PROFILE else 3
+            if eligible == 1:
+                lines.append(f"The single accepted recording has {metric} = {number(distribution['median'], digits)}.")
+            else:
+                lines.append(f"{metric} among accepted recordings ranges from {number(distribution['min'], digits)} to "
+                             f"{number(distribution['max'], digits)}, with median {number(distribution['median'], digits)}.")
         else:
             lines.append(f"{metric} has no eligible observations.")
     lines += ["", "| Category | Ranked trajectories | Shortfall against five |", "| --- | --- | ---: |"]
@@ -204,45 +310,19 @@ def render_results(inventory, statuses, *, budget=None, previous=(), concurrent=
         selected = ", ".join(f"`{item}`" for item in ranking[category]) or "—"
         lines.append(f"| {label} | {selected} | {ranking['shortfall'][category]} |")
     lines.append("")
-    if concurrent is None:
-        lines.append("Concurrent native replay and its kernel wake counts have no verified receipt in this export.")
-    else:
-        agents = concurrent["agents"]
-        winners = set(ranking["tool_intensive"] + ranking["transition_intensive"])
-        pair = {agent["instance_id"] for agent in agents}
-        if (ranking["status"] != "frozen" or concurrent.get("ok") is not True or
-                type(concurrent["lost_events"]) is not int or concurrent["lost_events"] != 0
-                or len(agents) != 2 or len(pair) != 2 or not pair <= winners):
-            raise ValueError("concurrent receipt does not match two selected validated recordings")
-        durations = []
-        for key in ("concurrent_task_overlap_ns", "concurrent_stream_span_overlap_ns"):
-            value = concurrent[key]
-            if type(value) is not int or value <= 0:
-                raise ValueError("invalid concurrent overlap")
-            durations.append(number(Fraction(value, 10**9)))
-        if concurrent["concurrent_stream_span_overlap_ns"] > concurrent["concurrent_task_overlap_ns"]:
-            raise ValueError("stream overlap exceeds the task overlap")
-        lines += [f"The EEVDF observer measured {durations[0]} s of task overlap and {durations[1]} s of "
-                  "overlap between stream spans. It reported zero lost events.", "",
-                  "| Concurrent instance | TCP-readable wakes | Post-tool wakes | TCP during overlap | Post-tool during overlap |",
-                  "| --- | ---: | ---: | ---: | ---: |"]
-        for agent in agents:
-            fields = ("tcp_readable_wakes", "post_tool_wakes", "tcp_readable_wakes_during_overlap",
-                      "post_tool_wakes_during_overlap")
-            if any(type(agent[k]) is not int or agent[k] < (1 if i < 2 else 0) for i, k in enumerate(fields)):
-                raise ValueError("invalid concurrent wake count")
-            if any(agent[k + "_during_overlap"] > agent[k] for k in fields[:2]):
-                raise ValueError("overlap wake count exceeds the whole-task count")
-            lines.append(f"| `{agent['instance_id']}` | " + " | ".join(str(agent[k]) for k in fields) + " |")
-    lines.extend(recording_inventory_lines(statuses))
+    lines.extend(concurrent_lines(concurrent, ranking, wire))
+    if wire == NATIVE_PROFILE:
+        lines.extend(native_cpu_table(ids, current))
+    lines.extend(recording_inventory_lines(statuses, profile))
     lines += ["", *budget_lines(budget)]
 
     if current or previous or historical:
         batches = list(historical)
         for number_, earlier in enumerate(previous, 1):
-            _, supplied, historical = ranked_rows(inventory, earlier)
-            batches.append((f"Earlier {number_}", supplied,
-                            {row["instance_id"]: row for row in historical["candidates"]}))
+            batch = {}
+            for row in earlier:
+                add_history_row(ids, batch, row)
+            batches.append((f"Earlier {number_}", batch, batch))
         batches.append(("Current", current, rows))
         lines.extend(trial_table(ids, batches))
     return "\n".join(lines)

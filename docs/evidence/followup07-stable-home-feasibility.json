@@ -1,0 +1,169 @@
+{
+  "protocol_profile": "native-tools-v3-stable-home",
+  "workflow_profile": "native-tools-v3",
+  "native_home_layout": "stable-private-tmp-v1",
+  "instance_id": "matplotlib__matplotlib-23987",
+  "recorded_usage": {
+    "settled_receipts": 14,
+    "outbound_post_attempts": 14,
+    "response_models": [
+      "gpt-6.2-sol"
+    ],
+    "complete_recording": true,
+    "input_tokens": 216607,
+    "output_tokens": 5473,
+    "lower_cost_nanousd": 132476900,
+    "upper_cost_nanousd": 132476900
+  },
+  "measurement": {
+    "method": "native_tree_phase_cpu_v1",
+    "wall_ns": 84638238017,
+    "tool_cpu_ns": 4668200864,
+    "shell_cpu_ns": 4396819855,
+    "patch_cpu_ns": 271381009,
+    "llm_to_tool": 13,
+    "tool_to_llm": 13,
+    "C": 0.05515475006772198,
+    "F": 18.431385583507378
+  },
+  "official_grades": {
+    "record": {
+      "instance_id": "matplotlib__matplotlib-23987",
+      "status": "accepted",
+      "base_commit": "e98d8d085e8f53ec0467422b326f7738a2dd695e",
+      "dataset_revision": "b0dde1093fe417d83b7184254edf8199c1f0dff5",
+      "grader_commit": "726c5461e2ef52d83cf1ea2107870a8bb3328d57",
+      "image_manifest": "sha256:608310149a0642551344bf5a5c9b1fee32c127547e5aec24a248da5cfb206b9a",
+      "patch_bytes": 3246,
+      "patch_sha256": "e5942e3e2d9268048389716d48f645794c3cb3ec5b8e6d4fd6ecf5c15b112c9c",
+      "tests": {
+        "FAIL_TO_PASS": {
+          "expected": 1,
+          "passed": 1,
+          "failed": 0
+        },
+        "PASS_TO_PASS": {
+          "expected": 43,
+          "passed": 43,
+          "failed": 0
+        }
+      }
+    },
+    "replay": {
+      "instance_id": "matplotlib__matplotlib-23987",
+      "status": "accepted",
+      "base_commit": "e98d8d085e8f53ec0467422b326f7738a2dd695e",
+      "dataset_revision": "b0dde1093fe417d83b7184254edf8199c1f0dff5",
+      "grader_commit": "726c5461e2ef52d83cf1ea2107870a8bb3328d57",
+      "image_manifest": "sha256:608310149a0642551344bf5a5c9b1fee32c127547e5aec24a248da5cfb206b9a",
+      "patch_bytes": 3246,
+      "patch_sha256": "e5942e3e2d9268048389716d48f645794c3cb3ec5b8e6d4fd6ecf5c15b112c9c",
+      "tests": {
+        "FAIL_TO_PASS": {
+          "expected": 1,
+          "passed": 1,
+          "failed": 0
+        },
+        "PASS_TO_PASS": {
+          "expected": 43,
+          "passed": 43,
+          "failed": 0
+        }
+      }
+    }
+  },
+  "record_verification": {
+    "ok": true,
+    "instance_id": "matplotlib__matplotlib-23987",
+    "recording_sha256": "f0db3efb1982a5d70cd50ef9db1615c47615d958a9d60f778e148a234a77b25a",
+    "workflow_profile": "native-tools-v3",
+    "native_home_layout": "stable-private-tmp-v1",
+    "model_requests": 14,
+    "tool_calls": 13,
+    "shell_actions": 12,
+    "patch_actions": 1,
+    "direct_patch_actions": 1,
+    "intercepted_patch_actions": 0,
+    "nonexecuted_decisions": 0,
+    "frames": 4520,
+    "usage": {
+      "input_tokens": 216607,
+      "output_tokens": 5473,
+      "lower_cost_nanousd": 132476900,
+      "upper_cost_nanousd": 132476900,
+      "response_models": [
+        "gpt-6.2-sol"
+      ]
+    }
+  },
+  "replay_verification": {
+    "ok": true,
+    "instance_id": "matplotlib__matplotlib-23987",
+    "recording_sha256": "f0db3efb1982a5d70cd50ef9db1615c47615d958a9d60f778e148a234a77b25a",
+    "workflow_profile": "native-tools-v3",
+    "native_home_layout": "stable-private-tmp-v1",
+    "matching_model_requests": 14,
+    "matching_tool_calls": 13,
+    "matching_action_statuses": 13,
+    "matching_exit_codes": 12,
+    "matching_shell_actions": 12,
+    "matching_patch_actions": 1,
+    "matching_direct_patch_actions": 1,
+    "matching_intercepted_patch_actions": 0,
+    "matching_nonexecuted_decisions": 0,
+    "matching_raw_output_digests": 10,
+    "matching_patch": true,
+    "independent_grades": 2,
+    "replay_outbound_requests": 0,
+    "usage": {
+      "input_tokens": 216607,
+      "output_tokens": 5473,
+      "lower_cost_nanousd": 132476900,
+      "upper_cost_nanousd": 132476900,
+      "response_models": [
+        "gpt-6.2-sol"
+      ]
+    },
+    "frames": 4520,
+    "bytes": 1254537,
+    "record_frame_lateness_ns": {
+      "n": 4520,
+      "p50": 54442.5,
+      "p95": 103736,
+      "max": 8880503
+    },
+    "replay_frame_lateness_ns": {
+      "n": 4520,
+      "p50": 251729.0,
+      "p95": 582641,
+      "max": 3060072
+    },
+    "replay_gap_abs_error_ns": {
+      "n": 4506,
+      "p50": 97416.0,
+      "p95": 412330,
+      "max": 2648700
+    },
+    "first_frame_abs_delay_change_ns": {
+      "n": 14,
+      "p50": 99363.0,
+      "p95": 292786,
+      "max": 292786
+    },
+    "last_frame_abs_delay_change_ns": {
+      "n": 14,
+      "p50": 7852417.5,
+      "p95": 8753904,
+      "max": 8753904
+    },
+    "verified_listing_timestamp_actions": 2,
+    "verified_listing_timestamp_fields": 11,
+    "verified_listing_proc_link_actions": 1,
+    "verified_listing_proc_link_fields": 1
+  },
+  "private_recording": "tasks/matplotlib__matplotlib-23987/record-relay/tape.json",
+  "earlier_offline_exchanges": [
+    4,
+    5
+  ]
+}

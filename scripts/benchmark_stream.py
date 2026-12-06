@@ -3,6 +3,11 @@ from contextlib import contextmanager
 import http.client
 import json
 import re
+import socket
+from threading import Timer
+import time
+
+from benchmark_budget import MAX_OUTPUT_TOKENS, _usage_bounds
 
 import replay_record as transport
 from replay_http_treatment import UnsupportedTreatment, read_treatment
@@ -10,6 +15,8 @@ from replay_tape import validate_public_api_event
 
 
 API_ERROR_PARAMETERS = transport.API_ERROR_PARAMETERS | {"reasoning.mode", "reasoning.effort"}
+MAX_DRAIN_BYTES = 8 * 1024 * 1024
+MAX_DRAIN_SECONDS = 5
 TERMINALS = {"response.completed", "response.failed", "response.incomplete", "response.canceled",
              "response.cancelled"}
 
@@ -42,47 +49,148 @@ def _http_error(response, family, observation):
             observation["api_error_parameter"] = param
 
 
-def _events(response, observation, private_controls, extract_receipt):
-    """Emit original event/data lines with request-local timing supplied by the caller."""
-    fields = []
-    size = 0
-    while True:
-        try:
-            line = response.readline(transport._MAX_EVENT_BYTES - size + 1)
-        except (OSError, http.client.HTTPException) as error:
-            raise transport.UpstreamError("upstream_transport_" + type(error).__name__) from None
-        if not line:
-            raise transport.UpstreamError("upstream_incomplete_event" if size else "upstream_api_missing_terminal")
-        size += len(line)
-        if size > transport._MAX_EVENT_BYTES:
-            raise transport.UpstreamError("upstream_event_too_large")
-        if line not in (b"\n", b"\r\n"):
-            if line.startswith((b"event:", b"data:")):
-                fields.append(line)
-            continue
-        data = [row[5:].rstrip(b"\r\n").removeprefix(b" ") for row in fields if row.startswith(b"data:")]
-        if data:
+def _recovery_receipt(response, cap):
+    """Return only receipt fields whose values were checked for this reservation."""
+    _usage_bounds(response, cap)
+    if response.get("reasoning_effort") not in (None, "medium"):
+        return None
+    usage = response["usage"]
+    counts = {k: usage[k] for k in ("input_tokens", "output_tokens", "total_tokens")}
+    if "input_tokens_details" in usage:
+        details = usage["input_tokens_details"]
+        clean = {k: details[k] for k in ("cached_tokens", "cache_write_tokens") if k in details}
+        if "cache_write_tokens_details" in details:
+            clean["cache_write_tokens_details"] = {
+                k: details["cache_write_tokens_details"][k] for k in ("ttl_30m_tokens", "ttl_12h_tokens")}
+        counts["input_tokens_details"] = clean
+    receipt = {"model": response["model"], "usage": counts}
+    if response.get("service_tier") == "default":
+        receipt["service_tier"] = "default"
+    if response.get("reasoning") is not None:
+        receipt["reasoning"] = {k: response["reasoning"][k] for k in ("mode", "effort") if k in response["reasoning"]}
+    if response.get("reasoning_effort") == "medium":
+        receipt["reasoning_effort"] = "medium"
+    return receipt
+
+
+class _PaidStream:
+    """Read one provider response once. The recovery path never yields data to Codex."""
+
+    def __init__(self, response):
+        self.response = response
+        self.response_id = None
+        self.identity_conflict = False
+        self.terminal = False
+        self.remaining = None
+        self.deadline = None
+        self.frames = self._frames()
+
+    def _readline(self, size):
+        if self.remaining is not None:
+            if self.remaining <= 0 or time.monotonic() >= self.deadline:
+                raise TimeoutError
+            size = min(size, self.remaining)
+        line = self.response.readline(size)
+        if self.remaining is not None:
+            self.remaining -= len(line)
+        return line
+
+    def _frames(self):
+        fields = []
+        size = 0
+        while True:
             try:
-                event = _json(b"\n".join(data))
-                kind = event.get("type") if isinstance(event, dict) else None
-            except (ValueError, RecursionError):
-                raise transport.UpstreamError("upstream_invalid_event") from None
-            if not isinstance(kind, str) or not kind.isascii():
-                raise transport.UpstreamError("upstream_invalid_event")
-            if kind in TERMINALS:
+                line = self._readline(transport._MAX_EVENT_BYTES - size + 1)
+            except (OSError, http.client.HTTPException) as error:
+                raise transport.UpstreamError("upstream_transport_" + type(error).__name__) from None
+            if not line:
+                raise transport.UpstreamError("upstream_incomplete_event" if size else "upstream_api_missing_terminal")
+            size += len(line)
+            if size > transport._MAX_EVENT_BYTES:
+                raise transport.UpstreamError("upstream_event_too_large")
+            if line not in (b"\n", b"\r\n"):
+                if line.startswith((b"event:", b"data:")):
+                    fields.append(line)
+                continue
+            data = [row[5:].rstrip(b"\r\n").removeprefix(b" ") for row in fields if row.startswith(b"data:")]
+            if data:
+                try:
+                    event = _json(b"\n".join(data))
+                    kind = event.get("type") if isinstance(event, dict) else None
+                except (ValueError, RecursionError):
+                    raise transport.UpstreamError("upstream_invalid_event") from None
+                if not isinstance(kind, str) or not kind.isascii():
+                    raise transport.UpstreamError("upstream_invalid_event")
+                label_ok = all(row[6:].strip() == kind.encode("ascii") for row in fields if row.startswith(b"event:"))
+                if kind == "response.created":
+                    body = event.get("response")
+                    ident = body.get("id") if isinstance(body, dict) else None
+                    if self.response_id is not None or not label_ok or not isinstance(ident, str) or not ident:
+                        self.identity_conflict = True
+                    else:
+                        self.response_id = ident
+                self.terminal = kind in TERMINALS
+                yield event, b"".join(fields) + line, label_ok
+                if self.terminal:
+                    return
+            fields = []
+            size = 0
+
+    def events(self, observation, private_controls, extract_receipt):
+        for event, frame, label_ok in self.frames:
+            if self.terminal:
                 receipt = extract_receipt(event.get("response"))
                 if receipt is not None:
                     observation["api_response_receipt"] = receipt
-                elif kind == "response.completed":
+                elif event["type"] == "response.completed":
                     raise transport.UpstreamError("upstream_api_invalid_receipt")
-            if any(row[6:].strip() != kind.encode("ascii") for row in fields if row.startswith(b"event:")):
+            if not label_ok:
                 raise transport.UpstreamError("upstream_invalid_event")
             validate_public_api_event(event, private_controls=private_controls, archive=private_controls)
-            yield b"".join(fields) + line
-            if kind == "response.completed":
+            yield frame
+
+    def recover(self, request_bytes, observation, extract_receipt, wire_socket):
+        if self.terminal or self.identity_conflict:
+            return
+        # A stalled TLS read, including a peer trickling a single line, must
+        # not keep a rejected recording open indefinitely.
+        def interrupt_read():
+            if wire_socket is not None:
+                try:
+                    wire_socket.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+
+        self.remaining = MAX_DRAIN_BYTES
+        self.deadline = time.monotonic() + MAX_DRAIN_SECONDS
+        timer = Timer(MAX_DRAIN_SECONDS, interrupt_read)
+        timer.daemon = True
+        try:
+            timer.start()
+            for event, _, label_ok in self.frames:
+                if not label_ok or self.identity_conflict:
+                    return
+                if not self.terminal:
+                    continue
+                body = event.get("response")
+                if (not self.response_id or not isinstance(body, dict) or body.get("id") != self.response_id or
+                        body.get("status") not in (None, event["type"].split(".", 1)[1])):
+                    return
+                cap = _json(request_bytes).get("max_output_tokens", MAX_OUTPUT_TOKENS)
+                if type(cap) is not int or not 1 <= cap <= MAX_OUTPUT_TOKENS:
+                    return
+                screened = _recovery_receipt(body, cap)
+                if screened is not None:
+                    receipt = extract_receipt(screened)
+                    if receipt is not None:
+                        observation["api_response_receipt"] = receipt
                 return
-        fields = []
-        size = 0
+        except Exception:
+            # Missing or malformed receipts leave the original reservation in
+            # force. A recovery error must never replace the stream rejection.
+            return
+        finally:
+            timer.cancel()
 
 
 @contextmanager
@@ -104,6 +212,7 @@ def upstream_api_response(request_bytes, client_headers, api_key, media_observat
         try:
             media_observation["post_attempted"] = True
             connection.request("POST", transport._PUBLIC_API_PATH, body=request_bytes, headers=outbound)
+            wire_socket = connection.sock
             response = connection.getresponse()
         except (OSError, ValueError, http.client.HTTPException) as error:
             raise transport.UpstreamError("upstream_transport_" + type(error).__name__) from None
@@ -125,11 +234,14 @@ def upstream_api_response(request_bytes, client_headers, api_key, media_observat
                                           treatment_issue=error.issue) from None
         if treatment is not None:
             media_observation["http_safety_treatment"] = treatment
+        stream = _PaidStream(response)
         try:
-            yield _events(response, media_observation, private_controls, receipt_extractor)
+            yield stream.events(media_observation, private_controls, receipt_extractor)
         except transport.UpstreamError as error:
             error.status = response.status
             error.media_family = family
             raise
+        finally:
+            stream.recover(request_bytes, media_observation, receipt_extractor, wire_socket)
     finally:
         connection.close()

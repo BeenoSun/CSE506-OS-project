@@ -19,6 +19,17 @@ def frozen():
                            for name in ("first", "second")]}
 
 
+def pool_receipts():
+    rows = frozen()["candidates"]
+    proof = {"ok": True, "agents": []}
+    for row, digest in zip(rows, ["a" * 64, "b" * 64], strict=True):
+        instance = row["instance_id"]
+        for stage in ("record_verification", "replay_verification"):
+            row[stage] = {"ok": True, "instance_id": instance, "recording_sha256": digest}
+        proof["agents"].append({"instance_id": instance, "recording_sha256": digest})
+    return proof, rows
+
+
 class ConcurrentReplayTests(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
@@ -89,6 +100,42 @@ class ConcurrentReplayTests(unittest.TestCase):
             edit(ranking)
             with self.subTest(ranking=ranking), self.assertRaises(ValueError):
                 concurrent.selected_pair(ranking)
+
+    def test_two_or_three_tool_winners_still_supply_a_pair(self):
+        ranking = frozen()
+        ranking.update(tool_intensive=["second", "first"], transition_intensive=[])
+        self.assertEqual(concurrent.selected_pair(ranking), ["second", "first"])
+        ranking["tool_intensive"].append("third")
+        ranking["candidates"].append({"instance_id": "third", "screening": "accepted", "replay": "passed"})
+        self.assertEqual(concurrent.selected_pair(ranking), ["second", "first"])
+
+    def test_proof_binding_allows_either_outcome_and_ignores_agent_order(self):
+        proof, rows = pool_receipts()
+        proof["agents"].reverse()
+        self.assertTrue(concurrent.matches_frozen_pool(proof, frozen(), rows))
+        proof.update(ok=False, reason="missing_readiness_signal")
+        self.assertTrue(concurrent.matches_frozen_pool(proof, frozen(), rows))
+
+    def test_proof_binding_rejects_changed_pair_and_old_unbound_proofs(self):
+        proof, rows = pool_receipts()
+        changed = frozen()
+        changed["transition_intensive"] = ["third"]
+        new = {"instance_id": "third", "screening": "accepted", "replay": "passed"}
+        changed["candidates"].append(new)
+        rows.append(dict(new, record_verification={"instance_id": "third", "ok": True, "recording_sha256": "c" * 64},
+                         replay_verification={"instance_id": "third", "ok": True, "recording_sha256": "c" * 64}))
+        self.assertFalse(concurrent.matches_frozen_pool(proof, changed, rows))
+        del proof["agents"][0]["recording_sha256"]
+        self.assertFalse(concurrent.matches_frozen_pool(proof, frozen(), rows))
+
+    def test_proof_binding_checks_each_current_verification(self):
+        for stages in (("record_verification",), ("replay_verification",),
+                       ("record_verification", "replay_verification")):
+            proof, rows = pool_receipts()
+            for stage in stages:
+                rows[0][stage]["recording_sha256"] = "f" * 64
+            with self.subTest(stages=stages):
+                self.assertFalse(concurrent.matches_frozen_pool(proof, frozen(), rows))
 
 
 if __name__ == "__main__":

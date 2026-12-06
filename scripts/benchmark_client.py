@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+from contextlib import nullcontext
 import pwd
 import re
 import shlex
@@ -34,6 +35,7 @@ RESTRICTIONS = (
 
 
 FOREGROUND_PROFILE = "foreground-shell-v2"
+NATIVE_PROFILE = "native-tools-v3"
 FOREGROUND_PROMPT = (
     "For this measured run, use a single synchronous exec_command with login=false and "
     "yield_time_ms=30000 for each shell action. Use ordinary Python file operations or sed for "
@@ -126,12 +128,22 @@ def guard_hook(expected, directory, profile="legacy"):
     return int(failed)
 
 
-def command_for(codex, workspace, run_dir, endpoint, *, runtime=None, runtime_overrides=(), profile="legacy"):
+def command_for(codex, workspace, run_dir, endpoint, *, runtime=None, runtime_overrides=(), profile="legacy", catalog_path=None):
     from restricted_config import config_arguments
     from run_restricted_demo import provider_arguments
 
-    grants = {":minimal": "read", str(codex): "read", str(workspace): "write", str(METER): "read",
-              str(SHELL_ENV): "read", str(run_dir / "tool-usage"): "write"}
+    grants = {":minimal": "read", str(codex): "read", str(workspace): "write"}
+    shell_settings = []
+    if profile != NATIVE_PROFILE:
+        grants.update({str(METER): "read", str(SHELL_ENV): "read", str(run_dir / "tool-usage"): "write"})
+        # This host's Bash skips BASH_ENV when launched from an empty environment at SHLVL 0.
+        shell_settings = ["-c", 'shell_environment_policy.set.SHLVL="1"',
+                          "-c", f'shell_environment_policy.set.BASH_ENV={json.dumps(str(SHELL_ENV))}',
+                          "-c", f'shell_environment_policy.set.CSE506_BENCHMARK_USAGE={json.dumps(str(run_dir / "tool-usage"))}']
+    elif catalog_path is None:
+        raise ValueError("native tools require pinned model capability metadata")
+    else:
+        shell_settings = ["-c", f"model_catalog_json={json.dumps(str(catalog_path))}"]
     if runtime is not None:
         grants[str(runtime)] = "read"
     table = ", ".join(f"{json.dumps(path)}={json.dumps(access)}" for path, access in grants.items())
@@ -140,16 +152,13 @@ def command_for(codex, workspace, run_dir, endpoint, *, runtime=None, runtime_ov
     command = [str(codex), "--no-daemon", "-a", "never", "exec", "--ignore-user-config", "--ephemeral",
                "--skip-git-repo-check", "--json", "--dangerously-bypass-hook-trust", "--enable", "hooks",
                "-C", str(workspace), *config_arguments(hosted_settings=settings),
-               # This host's Bash skips BASH_ENV when launched from an empty environment at SHLVL 0.
-               "-c", 'shell_environment_policy.set.SHLVL="1"',
-               "-c", f'shell_environment_policy.set.BASH_ENV={json.dumps(str(SHELL_ENV))}',
-               "-c", f'shell_environment_policy.set.CSE506_BENCHMARK_USAGE={json.dumps(str(run_dir / "tool-usage"))}',
+               *shell_settings,
                *provider_arguments(endpoint, False, model=MODEL), "-c", 'model_reasoning_effort="medium"']
     for setting in runtime_overrides:
         command.extend(["-c", setting])
     for event in sorted(hooks.EVENTS):
         handler = shlex.join([sys.executable, "-IB", str(SCRIPTS / "benchmark_client.py"),
-                              "--hook", event, str(run_dir), *([profile] if profile == FOREGROUND_PROFILE else [])])
+                              "--hook", event, str(run_dir), *([profile] if profile != "legacy" else [])])
         command += ["-c", f"hooks.{event}=[{{hooks=[{{type=\"command\",command={json.dumps(handler)},timeout=5}}]}}]"]
     # stdin avoids exposing benchmark prompts in the process table.
     return [*command, "-"]
@@ -222,7 +231,7 @@ def workflow_counts(rows, output):
     return counts
 
 
-def run_client(*, workspace, prompt, endpoint, codex, cpu, run_dir, timeout=1200, runtime=None, instance=None, profile="legacy"):
+def run_client(*, workspace, prompt, endpoint, codex, cpu, run_dir, timeout=1200, runtime=None, instance=None, profile="legacy", native_home_layout=None):
     """Launch a single restored trial. An external controller owns the relay and independent grading."""
     from benchmark_metrics import summarize
     from replay_local_checks import _hook_sequence
@@ -232,10 +241,17 @@ def run_client(*, workspace, prompt, endpoint, codex, cpu, run_dir, timeout=1200
 
     workspace, run_dir = Path(workspace).absolute(), Path(run_dir).absolute()
     check_workspace(workspace, run_dir)
-    if profile not in ("legacy", FOREGROUND_PROFILE):
+    from benchmark_protocol import STABLE_NATIVE_HOME_LAYOUT
+    if native_home_layout is not None and (native_home_layout != STABLE_NATIVE_HOME_LAYOUT or profile != NATIVE_PROFILE):
+        raise ValueError("unsupported native home layout")
+    if profile not in ("legacy", FOREGROUND_PROFILE, NATIVE_PROFILE):
         raise ValueError("unknown native workflow profile")
     if profile == FOREGROUND_PROFILE:
         prompt += "\n\n" + FOREGROUND_PROMPT
+    if profile == NATIVE_PROFILE:
+        from benchmark_native_session import RESTRICTIONS as native_restrictions
+        # The stable prompt builder serves old recordings. Replace its shell-only suffix for this profile.
+        prompt = prompt.removesuffix(RESTRICTIONS).rstrip() + "\n\n" + native_restrictions
     if os.geteuid() == 0 or os.getuid() != os.geteuid() or cpu not in os.sched_getaffinity(0):
         raise ValueError("expected an unprivileged Linux user and an available CPU")
     if type(timeout) is not int or not 1 <= timeout <= 3600:
@@ -259,10 +275,16 @@ def run_client(*, workspace, prompt, endpoint, codex, cpu, run_dir, timeout=1200
     env = public_client_environment(pwd.getpwuid(os.getuid()))
     home = run_dir / "home"
     home.mkdir(mode=0o700)
-    (home / ".codex").mkdir(mode=0o700)
-    (run_dir / "tool-usage").mkdir(mode=0o700)
+    if native_home_layout is None:
+        (home / ".codex").mkdir(mode=0o700)
+    catalog_path, catalog_sha256 = None, None
+    if profile == NATIVE_PROFILE:
+        from benchmark_native_catalog import prepare_catalog
+        catalog_path, catalog_sha256 = prepare_catalog(run_dir, codex)
+    else:
+        (run_dir / "tool-usage").mkdir(mode=0o700)
     env.update(HOME=str(home), CODEX_HOME=str(home / ".codex"))
-    command = command_for(codex, workspace, run_dir, endpoint, runtime=runtime, runtime_overrides=runtime_overrides, profile=profile)
+    command = command_for(codex, workspace, run_dir, endpoint, runtime=runtime, runtime_overrides=runtime_overrides, profile=profile, catalog_path=catalog_path)
 
     def restrict():
         os.sched_setaffinity(0, {cpu})
@@ -277,6 +299,16 @@ def run_client(*, workspace, prompt, endpoint, codex, cpu, run_dir, timeout=1200
         environment["workflow_profile"] = profile
     if runtime_image is not None:
         environment["runtime_image"] = runtime_image
+    if profile == NATIVE_PROFILE:
+        from benchmark_native_session import execute
+        from benchmark_native_home import stable_native_home
+        environment["catalog_sha256"] = catalog_sha256
+        if native_home_layout is not None:
+            environment["native_home_layout"] = native_home_layout
+        with (stable_native_home(workspace) if native_home_layout else nullcontext(home / ".codex")) as codex_home:
+            env["CODEX_HOME"] = str(codex_home)
+            return execute(command=command, workspace=workspace, prompt=prompt, run_dir=run_dir, env=env,
+                           restrict=restrict, timeout=timeout, environment=environment)
     with tempfile.TemporaryFile(dir=run_dir) as output:
         started = time.monotonic_ns()
         process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=output, stderr=subprocess.DEVNULL,
@@ -346,6 +378,9 @@ def run_client(*, workspace, prompt, endpoint, codex, cpu, run_dir, timeout=1200
 
 
 def main():
+    if len(sys.argv) == 5 and sys.argv[1] == "--hook" and sys.argv[2] in hooks.EVENTS and sys.argv[4] == NATIVE_PROFILE:
+        from benchmark_native_session import native_hook
+        return native_hook(sys.argv[2], Path(sys.argv[3]))
     if (len(sys.argv) in (4, 5) and sys.argv[1] == "--hook" and sys.argv[2] in hooks.EVENTS
             and (len(sys.argv) == 4 or sys.argv[4] == FOREGROUND_PROFILE)):
         return guard_hook(sys.argv[2], Path(sys.argv[3]), *sys.argv[4:])
@@ -355,7 +390,9 @@ def main():
     parser.add_argument("--endpoint", required=True)
     parser.add_argument("--runtime", type=Path, help="optional read-only instance Python runtime")
     parser.add_argument("--instance", help="SWE-bench ID for the runtime")
-    parser.add_argument("--profile", choices=("legacy", FOREGROUND_PROFILE), default="legacy")
+    from benchmark_protocol import STABLE_NATIVE_HOME_LAYOUT
+    parser.add_argument("--native-home-layout", choices=(STABLE_NATIVE_HOME_LAYOUT,))
+    parser.add_argument("--profile", choices=("legacy", FOREGROUND_PROFILE, NATIVE_PROFILE), default="legacy")
     parser.add_argument("--cpu", required=True, type=int)
     parser.add_argument("--timeout", default=1200, type=int)
     args = parser.parse_args()
@@ -363,7 +400,8 @@ def main():
     try:
         result = run_client(workspace=args.workspace, prompt=benchmark_prompt(args.prompt_file.read_text()),
                             endpoint=args.endpoint, codex=args.codex, cpu=args.cpu, run_dir=args.run_dir,
-                            timeout=args.timeout, runtime=args.runtime, instance=args.instance, profile=args.profile)
+                            timeout=args.timeout, runtime=args.runtime, instance=args.instance, profile=args.profile,
+                            native_home_layout=args.native_home_layout)
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         result = {"ok": False, "error": type(exc).__name__}
     print(json.dumps(result, sort_keys=True))

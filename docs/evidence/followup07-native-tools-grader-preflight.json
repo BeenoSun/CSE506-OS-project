@@ -1,0 +1,52 @@
+{
+  "scope": "Pre-execution host and independent grader checks for the native-tools update",
+  "checked_at_utc": "2026-12-06T18:28:08+00:00",
+  "official_harness_commit": "726c5461e2ef52d83cf1ea2107870a8bb3328d57",
+  "grading_python": "3.14.4",
+  "grading_dependency_lock": "requirements/followup07-grader-linux-cp314.txt",
+  "matched_locked_dependency_versions": 74,
+  "entrypoint_help_exit": 0,
+  "dataset_revision": "b0dde1093fe417d83b7184254edf8199c1f0dff5",
+  "verified_pristine_source_checkouts": 30,
+  "immutable_linux_amd64_grading_images": 30,
+  "recognized_repo_version_pairs": 25,
+  "repositories": 6,
+  "target_test_expectations": 49,
+  "maintenance_test_expectations": 1625,
+  "docker_server": "29.1.3",
+  "rootless": true,
+  "cached_pilot_images": [
+    "astropy__astropy-7746",
+    "matplotlib__matplotlib-23987",
+    "pytest-dev__pytest-5221"
+  ],
+  "remaining_image_count": 27,
+  "remaining_compressed_size_bytes_before_layer_reuse": 38535016524,
+  "stock_host_python": "3.14.4",
+  "absent_from_stock_system_python": [
+    "astropy",
+    "matplotlib",
+    "numpy",
+    "pytest",
+    "sklearn",
+    "sphinx",
+    "sympy"
+  ],
+  "hosted_requests": 0,
+  "durable_reference_patch_control": {
+    "instance_id": "astropy__astropy-7746",
+    "status": "accepted",
+    "tests": {
+      "FAIL_TO_PASS": {
+        "expected": 1,
+        "passed": 1,
+        "failed": 0
+      },
+      "PASS_TO_PASS": {
+        "expected": 56,
+        "passed": 56,
+        "failed": 0
+      }
+    }
+  }
+}
