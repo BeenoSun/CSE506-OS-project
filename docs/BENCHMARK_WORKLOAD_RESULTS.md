@@ -119,7 +119,7 @@ The revised foreground-shell control used two fresh native processes. Each compl
 
 ### Diagnostic replay
 
-A fresh native client attempted to replay the original Matplotlib recording offline. Its first request differed at `input[2]`, the only mismatching signature field identified. The relay delivered zero frames and made zero upstream requests. With no replayed stream, frame timing, tool execution and replay acceptance could not be validated. Fresh control traces identify that position as a user-role environment-context item. The differing subfield remains undetermined. [Screened replay check](evidence/followup07-foreground-pilot.json)
+A fresh native client attempted to replay the original Matplotlib recording offline. Its first request differed at `input[2]`, the only mismatching signature field identified. The relay delivered zero frames and made zero upstream requests. With no replayed stream, frame timing, tool execution and replay acceptance could not be validated. Fresh control traces identify that position as a user-role environment-context item. An offline comparison tested all 120 orderings of five disjoint filesystem grants in a reconstructed environment item. None reproduced the recorded digest. The differing subfield remains undetermined. [Screened replay check](evidence/followup07-foreground-pilot.json) · [Environment comparison](evidence/followup07-environment-comparison.json)
 
 ### Feasibility blocker
 

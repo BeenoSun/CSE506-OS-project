@@ -1,0 +1,17 @@
+{
+  "instance_id": "matplotlib__matplotlib-23987",
+  "client": "codex-cli 0.169.0",
+  "recorded_request_index": 0,
+  "mismatching_input_index": 2,
+  "input_kind_in_native_control": "user environment_context",
+  "hypothesis": "Reordering five disjoint filesystem grants in the reconstructed environment item could reproduce the retained digest. The special grant and all other reconstructed content were held fixed.",
+  "comparison": {
+    "status": "complete",
+    "unmodified_order_matches": false,
+    "distinct_reorderings_tested": 119,
+    "reordered_only_match": false,
+    "other_input_matches": {},
+    "hosted_requests": 0
+  },
+  "conclusion": "None of the 120 candidates matched the recorded input digest. The original differing subfield remains unknown."
+}
