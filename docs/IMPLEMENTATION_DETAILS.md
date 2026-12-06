@@ -2,6 +2,46 @@
 
 ## Follow-up 06 — public Responses API
 
+### Practical replay update
+
+The recording can now end after the hosted task. `--record-only` produces
+a private acquisition with its own task, tool, source and billing checks.
+Each `--reference` replay restores the fixture and starts a fresh anonymous
+Codex process against the same tape. This lets a failed replay be diagnosed
+without repeating inference. The independent verifier can compare two replay
+directories with `--previous-replay`; it checks distinct native and relay
+process lifetimes as well as measured delays, tool outcomes and final files.
+[Runner](../scripts/run_api_replay.py) · [Verifier](../scripts/verify_api_replay.py)
+
+In Codex 0.169.0 the typed message, function call, custom tool call and
+reasoning item omit a generic `metadata` member. The client processes
+provider controls separately. The private recorder preserves reviewed
+telemetry in its original slot and binds it to the original item. For
+tool calls the binding covers call identity and arguments. Unknown
+annotations on action and reasoning items stop before delivery. A bounded,
+unclassified data annotation on an assistant message can enter an owner-only
+archive that the replay loader rejects. Potential interventions and
+sensitive or ambiguous payloads stop before delivery. The checks apply
+when an item is added, when it finishes and when the API repeats it in
+the completed response. The loader recomputes eligibility from the tape.
+The endpoint retains each event's original offset from its request.
+[Native message type](https://github.com/openai/codex/blob/rust-v0.169.0/codex-rs/protocol/src/models.rs#L1094-L1127) ·
+[Native control handling](https://github.com/openai/codex/blob/rust-v0.169.0/codex-rs/codex-api/src/sse/responses.rs#L645-L668) ·
+[Private annotation handling](../scripts/replay_api_annotations.py)
+
+The additional owner-authorized recording used a separate public fixture
+profile. Its README and public tests distinguish a shared endpoint from
+a one-unit gap. The independent acceptance program is common to the
+original and clarified fixtures. The relay claims the one-recording grant
+under the existing ledger lock, then reserves each request before dispatch.
+The grant allows at most eight additional requests and caps the cumulative
+upper bound at $3.821184, including prior unsettled reservations. Offline
+replays inherit the fixture profile, model and request limit. Only the
+recording endpoint receives the key and ledger descriptors.
+[Fixture definitions](../scripts/restricted_workloads.py) · [Budget ledger](../scripts/replay_api_budget.py)
+
+### Initial implementation
+
 The native Codex client builds the prompts, tool schemas and conversation for
 the standard public `intervals` fixture. Codex calls a private loopback
 Responses endpoint with no login. During recording the relay authenticates

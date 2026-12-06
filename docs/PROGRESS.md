@@ -1,5 +1,35 @@
 # Follow-up 06 — public Responses API acquisition
 
+## Practical replay update
+
+**One hosted recording and two fresh offline replays passed independent
+acceptance.** Each run used native Codex 0.169.0 on the clarified public
+intervals fixture. Both replays matched all five requests, 786 events, four
+tool calls and the final files. They produced 69 and 63 TCP response-ready
+wakes and four and three post-tool request-ready wakes. The p95 absolute
+event flush errors were 0.146 ms and 0.376 ms. The replay wall times differed
+by 0.144 s. All runs used the refined scheduler and detached cleanly.
+[Hosted recording](evidence/followup06-update-recording.json) ·
+[Repeatability](evidence/followup06-update-repeatability.json)
+
+An offline check of an earlier hosted repair passed all five public tests
+from the original and Follow-up 04 fixtures. The independent test caught
+the repair merging two intervals separated by a one-unit gap. The final
+fixture clarified that distinction in the public task and kept the independent
+acceptance checks intact. The
+account owner authorized one additional recording capped at eight requests.
+It used five, priced at $0.0080058. Both offline replays used zero API credits.
+Across all 17 paid requests the upper bound is $1.30231305, including four
+requests without a terminal usage receipt. [Failure diagnosis](evidence/followup06-update-acceptance.json) ·
+[Usage and reproduction](API_REPLAY_RESULTS.md)
+
+All 570 tests passed on Linux. The rebuilt scheduler and the archived
+Follow-up 04 verification report matched byte-for-byte. All 742 prior
+evidence files retained their contents and modes. [Host tests](evidence/followup06-update-tests.log) ·
+[Archive and build verification](evidence/followup06-update-integrity.json)
+
+## Initial pilot
+
 **The public API accepted the key on three requests. The pilot produced no
 hosted tape or replay.** On the third request Codex received two lifecycle
 events before the recorder stopped at output-message metadata it could not

@@ -1,0 +1,9 @@
+Follow-up 06 practical replay update
+Linux host suite with native loopback and Unix sockets
+Commit 85bc91f17167b7b712f3c2a7cdc7f7e0c9011342
+Acquisition sources matched the accepted recording at aa69e720b3d3297155004efad480128f7c762766.
+Command: taskset -c 5,7 make test
+Ran 570 tests in 5.889s
+OK
+Exit status: 0
+External API requests from test suite: 0

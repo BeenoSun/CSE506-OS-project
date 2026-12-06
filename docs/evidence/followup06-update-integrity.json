@@ -1,0 +1,24 @@
+{
+  "ok": true,
+  "baseline_commit": "74d6688434ed12aeb45c94f30e4769fff6bb357b",
+  "historical_evidence": {
+    "tracked_files": 742,
+    "matching_files_and_modes": 742,
+    "baseline_and_working_tree_sha256": "29939375160b42c3e0706577147c29f24e800d14ed8338e71b6131816011bf21",
+    "digest_format": "SHA-256 over each sorted path, NUL, Git mode, NUL, raw content SHA-256"
+  },
+  "followup04_verification": {
+    "command": "python3 -B scripts/verify_replay.py docs/evidence/followup04 --output REPORT",
+    "byte_identical_to_archived_report": true,
+    "bytes": 270357,
+    "sha256": "54ac76bb0b79a3ecb2d78f998d129fd4cd3bfc3792b22954fa8f5cf3cebeeee8"
+  },
+  "scheduler_build": {
+    "command": "make -B all",
+    "isolated_clean_build": true,
+    "debug_prefix_mapped_to_checkout": true,
+    "unchanged_makefile_and_scheduler_sources": true,
+    "all_four_outputs_match_historical_and_current_build": true,
+    "loader_sha256": "0e2960c6b7bc49ee80a3bd17fdc9eb439559a8ae8c23a8c3645b2f48d3a4673e"
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "kind": "public_responses_api_followup06_update_attempt",
+  "acquisition_commit": "ade77ecb8ebcf8fcce9e12af03ae48fd299d9571",
+  "acquisition_sources_verified_against_commit_and_stage": 23,
+  "native_codex_version": "0.169.0",
+  "requested_model": "gpt-5.4-mini",
+  "provider": "public_openai_responses",
+  "workload": "intervals",
+  "native_client_port_restriction_verified": true,
+  "capture_stage_request_limit": 9,
+  "provider_post_attempts": 1,
+  "completed_exchanges": 0,
+  "completed_provider_usage_receipts": 0,
+  "unsettled_api_reservations": 1,
+  "settled_tokens": {
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "total_tokens": 0
+  },
+  "known_cost_nanousd": 0,
+  "attempt_upper_cost_nanousd": 318432000,
+  "lifetime_reserved_api_requests": 4,
+  "lifetime_upper_cost_nanousd": 1273728000,
+  "completed_local_tools": 0,
+  "independent_acceptance_passed": false,
+  "record_endpoint_ok": false,
+  "accepted_tape_retained": false,
+  "paired_replay_started": false,
+  "record_scheduler_detached_normally": true,
+  "scheduler_disabled_after_batch": true,
+  "first_rejection": {
+    "type": "TapeError",
+    "class": "unsupported_public_api_output_item",
+    "exchange_index": 0,
+    "frames_delivered_in_rejected_exchange": 19
+  },
+  "attempt_actual_tokens_including_unsettled": null,
+  "attempt_actual_cost_nanousd_including_unsettled": null,
+  "upstream_http_status_inferred_from_pinned_transport": 200,
+  "binding_for_inferred_http_status": "The fixed-origin stream reader accepted and delivered model events."
+}

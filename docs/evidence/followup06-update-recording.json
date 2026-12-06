@@ -1,0 +1,67 @@
+{
+  "api_origin": "https://api.openai.com/v1/responses",
+  "api_usage": {
+    "authorized_extension": true,
+    "budget_nanousd": 10000000000,
+    "cached_input_tokens": 29824,
+    "input_tokens": 32620,
+    "ledger_ceiling_nanousd": 3821184000,
+    "ledger_opening_upper_nanousd": 1294307250,
+    "ledger_request_limit": 20,
+    "ledger_reserved_attempts": 17,
+    "ledger_upper_cost_nanousd": 1302313050,
+    "output_tokens": 816,
+    "reasoning_tokens": 0,
+    "recorded_api_requests": 5,
+    "recorded_cost_nanousd": 8005800,
+    "requested_model": "gpt-5.4-mini",
+    "returned_models": [
+      "gpt-5.4-mini-2026-03-17"
+    ],
+    "total_tokens": 33436
+  },
+  "archive_publication": "withheld",
+  "ok": true,
+  "private_item_metadata_frames_in_tape": 21,
+  "private_message_metadata_frames_in_tape": 12,
+  "record_only": true,
+  "response_source": "openai_responses_api",
+  "runs": [
+    {
+      "acceptance_checks_passed": 1,
+      "frame_abs_error_ns": {
+        "max": 76835,
+        "n": 786,
+        "p50": 12268.5,
+        "p95": 40998
+      },
+      "gap_abs_error_ns": {
+        "max": 61115,
+        "n": 781,
+        "p50": 1042,
+        "p95": 35758
+      },
+      "header_abs_error_ns": {
+        "max": 148881,
+        "n": 5,
+        "p50": 118553,
+        "p95": 148881
+      },
+      "mode": "record",
+      "model_requests": 5,
+      "post_tool_wakes": 3,
+      "preferred_admissions": 236,
+      "projected_frames": 31,
+      "scheduler_detached": true,
+      "stream_bytes": 229210,
+      "stream_frames": 786,
+      "tcp_wakes": 64,
+      "tcp_wakes_during_requests": 64,
+      "tool_elapsed_ns": 1885903247,
+      "tools": 4,
+      "wake_run_pairs": 815,
+      "wall_ns": 20903001711,
+      "wire_bytes": 294538
+    }
+  ]
+}
