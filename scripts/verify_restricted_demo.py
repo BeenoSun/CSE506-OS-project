@@ -483,9 +483,23 @@ def verify_process_samples(tasks, target, uid):
 def verify_records(scheduler, workers, agents, run, result):
     require(isinstance(result, dict) and result.get("ok") is True and result.get("state_after") == "disabled",
             "restricted trial failed or did not clean up")
-    require(agents and len(agents) >= 2, "restricted experiment requires concurrent independent agents")
     require(isinstance(run, dict) and run.get("config_arguments") == config_arguments(),
             "run does not record the tested restriction configuration")
+    if run.get("model_transport") == "local-responses-http":
+        workloads = run.get("workloads")
+        require(isinstance(workloads, list) and len(workloads) == len(agents) in (1, 2),
+                "local model trial needs evidence for each declared workload")
+        results = result.get("tasks")
+        require(isinstance(results, list) and len(results) == result.get("task_count") == len(agents),
+                "local model trial task count differs from recorded results")
+        for index, (agent, workload, completed) in enumerate(zip(agents, workloads, results), 1):
+            require(only(agent["tasks"], "task_start").get("task_id") == index and
+                    agent["fixture"].get("name") == workload and isinstance(completed, dict) and
+                    completed.get("task_id") == index and completed.get("workload") == workload and
+                    all(completed.get(key) is True for key in ("ok", "task_completed", "acceptance_ok")),
+                    "local model trial workload differs from its completed task")
+    else:
+        require(agents and len(agents) >= 2, "restricted experiment requires concurrent independent agents")
     combined = workers + [row for agent in agents for row in agent["tasks"]]
     uid, cpu, targets, worker_cpu, worker_count = verify_tasks(combined)
     require(len(targets) == len(agents), "agent evidence population mismatch")

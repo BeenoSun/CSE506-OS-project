@@ -164,7 +164,8 @@ def classify_stderr(chunk):
 
 def run_task(args, account, environment, project, runtime_socket, private_dir,
              task_index, stream, overall_deadline, *, command_override=None,
-             prompt_hash=None, max_requests=0, sample_descendants=False, sample_sockets=False):
+             prompt_hash=None, max_requests=0, sample_descendants=False, sample_sockets=False,
+             record_tool_status=False):
     task_id = task_index + 1
     command = command_override or codex_command(args.codex, project, args.output / "hooks.jsonl", runtime_socket, task_index)
     launch_read, launch_write = os.pipe()
@@ -278,7 +279,14 @@ def run_task(args, account, environment, project, runtime_socket, private_dir,
                     record = {"type": "codex_event", "task_id": task_id, "pid": process.pid,
                               "event_type": event_type, "received_ns": time.monotonic_ns()}
                     if isinstance(row.get("item"), dict):
-                        record["item_type"] = safe_tag(row["item"].get("type"))
+                        item = row["item"]
+                        record["item_type"] = safe_tag(item.get("type"))
+                        if (record_tool_status and event_type == "item.completed" and
+                                record["item_type"] in ("command_execution", "file_change")):
+                            if type(item.get("exit_code")) is int:
+                                record["item_exit_code"] = item["exit_code"]
+                            if item.get("status") in ("completed", "failed", "in_progress", "declined"):
+                                record["item_status"] = item["status"]
                     if event_type == "turn.completed" and isinstance(row.get("usage"), dict):
                         usage = row["usage"]
                         record["usage"] = {key: usage[key] for key in

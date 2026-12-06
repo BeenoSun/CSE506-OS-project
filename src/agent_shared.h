@@ -12,7 +12,9 @@
 /* Coding-agent model windows exceeded the initial 512-pair observation cap.
  * Keep a finite per-window bound while covering the measured longer requests.
  */
-#define AGENT_RUNTIME_MAX_EVENTS 2048
+#define AGENT_RUNTIME_MAX_EVENTS 2048U
+/* On-device inference can keep a single recorded model request active much longer. */
+#define AGENT_REPLAY_MAX_EVENTS 32768U
 #define AGENT_RUNTIME_WINDOW_NS 120000000000ULL
 #define AGENT_WAKE_STACK_DEPTH 48
 #define AGENT_WAKE_STACK_ENTRIES 2048

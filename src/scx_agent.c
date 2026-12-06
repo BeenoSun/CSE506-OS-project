@@ -400,6 +400,7 @@ int main(int argc, char **argv)
 	uid_t runtime_uid = (uid_t)-1;
 	unsigned long duration = 30;
 	bool boost = true, wake_paths = false, classify_wakes = false, queue_depths = false;
+	bool replay_trace = false;
 	for (int i = 1; i < argc; i++) {
 		if (!strcmp(argv[i], "--socket") && i + 1 < argc) path = argv[++i];
 		else if (!strcmp(argv[i], "--runtime-socket") && i + 1 < argc) runtime_path = argv[++i];
@@ -415,6 +416,7 @@ int main(int argc, char **argv)
 		else if (!strcmp(argv[i], "--wake-paths")) wake_paths = true;
 		else if (!strcmp(argv[i], "--classify-wakes")) classify_wakes = wake_paths = true;
 		else if (!strcmp(argv[i], "--queue-depths")) queue_depths = true;
+		else if (!strcmp(argv[i], "--replay-trace") && !replay_trace) replay_trace = true;
 		else if (!strcmp(argv[i], "--real-policy") && i + 1 < argc && !policy_name) {
 			policy_name = argv[++i];
 			if (!strcmp(policy_name, "off")) real_policy = REAL_POLICY_OFF;
@@ -427,7 +429,7 @@ int main(int argc, char **argv)
 		else goto usage;
 	}
 	if (!path || (!!runtime_path != (runtime_uid != (uid_t)-1)) || (wake_paths && !runtime_path) ||
-	    (queue_depths && !policy_name)) goto usage;
+	    (queue_depths && !policy_name) || (replay_trace && real_policy != REAL_POLICY_REFINED)) goto usage;
 	umask(077);
 	setvbuf(stdout, NULL, _IOLBF, 0);
 	libbpf_set_print(libbpf_log);
@@ -450,6 +452,7 @@ int main(int argc, char **argv)
 	skel->rodata->capture_wake_stacks = wake_paths;
 	skel->rodata->classify_wakes = classify_wakes;
 	skel->rodata->real_policy = real_policy;
+	if (replay_trace) skel->rodata->runtime_event_limit = AGENT_REPLAY_MAX_EVENTS;
 	skel->rodata->measure_queue_depths = queue_depths;
 	if (!wake_paths && bpf_map__set_max_entries(skel->maps.wake_stacks, 1)) {
 		fprintf(stderr, "configure inactive wake stack map failed\n"); goto out;
@@ -512,6 +515,7 @@ int main(int argc, char **argv)
 		       policy_name, real_policy == REAL_POLICY_SINGLE ? 1U :
 		       real_policy == REAL_POLICY_PROCESS ? (unsigned int)AGENT_POLICY_MAX_ADMISSIONS : 0U,
 		       (unsigned long long)AGENT_POLICY_TTL_NS);
+	if (replay_trace) printf(",\"runtime_max_events\":%u", AGENT_REPLAY_MAX_EVENTS);
 	if (queue_depths) fputs(",\"queue_depths\":true", stdout);
 	puts("}");
 	__u64 deadline = now_ns() + duration * 1000000000ULL, next_stats = 0, next_reap = 0;
@@ -568,6 +572,6 @@ out:
 	free(paths);
 	return rc;
 usage:
-	fprintf(stderr, "Usage: %s --socket PATH [--duration 1..3600] [--no-boost] [--runtime-socket PATH --runtime-uid UID [--wake-paths | --classify-wakes | --real-policy off|single|process|refined [--queue-depths]]]\n", argv[0]);
+	fprintf(stderr, "Usage: %s --socket PATH [--duration 1..3600] [--no-boost] [--runtime-socket PATH --runtime-uid UID [--wake-paths | --classify-wakes | --real-policy off|single|process|refined [--queue-depths] [--replay-trace (refined only)]]]\n", argv[0]);
 	return 2;
 }

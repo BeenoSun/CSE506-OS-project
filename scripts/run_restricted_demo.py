@@ -7,19 +7,24 @@ Run several fresh trials with different workload pairs; verify each separately.
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack, contextmanager
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import pwd
 import re
 import shlex
+import shutil
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
 import time
 from types import SimpleNamespace
+from urllib.parse import urlsplit
 
 from restricted_config import config_arguments, restrictions_manifest
 from restricted_workloads import WORKLOAD_NAMES, prepare
@@ -28,8 +33,107 @@ from run_real_demo import (ROOT, emit, finish_background, process_ids, run_task,
 from restricted_processes import cleanup_sampled, snapshot_tree
 
 
+REPLAY_MODEL = "gpt-6.2-sol"
+LOCAL_QWEN_MODELS = {"qwen3-4b-local", "qwen3.5-4b-local"}
+LOCAL_MODEL_INSTRUCTIONS = ROOT / "scripts" / "replay_model_instructions.md"
+
+
+def model_endpoint(value):
+    """Accept an explicit private loopback HTTP endpoint, without URL credentials."""
+    parsed = urlsplit(value)
+    if (parsed.scheme != "http" or parsed.hostname != "127.0.0.1" or
+            parsed.username is not None or parsed.password is not None or
+            not parsed.port or parsed.netloc != f"127.0.0.1:{parsed.port}" or
+            parsed.query or parsed.fragment or
+            not re.fullmatch(r"(?:/[A-Za-z0-9_-]+)*/?", parsed.path)):
+        raise ValueError("model endpoint must be an explicit loopback HTTP base URL")
+    return value.rstrip("/")
+
+
+def trial_durations(task_timeout, anonymous_endpoint):
+    """Keep the original bounds, extending only anonymous local endpoint trials."""
+    maximum = 480 if anonymous_endpoint else 180
+    if not 30 <= task_timeout <= maximum:
+        raise ValueError(f"task timeout must be between 30 and {maximum} seconds")
+    # Extended trials retain workers through setup and the 45-second independent
+    # acceptance deadline; the loader outlives those workers for clean detach.
+    workers = 220 if task_timeout <= 180 else math.ceil(task_timeout) + 60
+    return workers, workers + 20
+
+
+def replay_project_path(uid, name, occurrence=1):
+    if type(uid) is not int or uid <= 0 or name not in WORKLOAD_NAMES or occurrence not in (1, 2):
+        raise ValueError("invalid fixture identity")
+    suffix = "" if occurrence == 1 else "-2"
+    return Path("/tmp") / f"cse506-model-workload-{uid}-{name}{suffix}" / "project"
+
+
+@contextmanager
+def replay_workspace(project, account, environment, record):
+    # mkdir is exclusive even for dangling symlinks. The root-owned parent
+    # cannot be renamed/replaced by an unprivileged user under sticky /tmp.
+    parent = project.parent
+    parent.mkdir(mode=0o700)
+    try:
+        home = parent / "home"
+        codex_home = home / ".codex"
+        codex_home.mkdir(mode=0o700, parents=True)
+        if record:
+            # Native Codex manages the login. Only live recording has this link.
+            login = Path(account.pw_dir) / ".codex" / "auth.json"
+            if not login.is_file():
+                raise ValueError("native Codex login required for recording")
+            (codex_home / "auth.json").symlink_to(login)
+        for directory in (home, codex_home):
+            directory.chmod(0o700)
+            os.chown(directory, account.pw_uid, account.pw_gid)
+        parent.chmod(0o711)
+        yield dict(environment, HOME=str(home), CODEX_HOME=str(codex_home))
+    finally:
+        shutil.rmtree(parent)
+
+
+def workspace_source_hashes(project):
+    """Fingerprint fixture code and added top-level source/tests without archiving their contents."""
+    result = {}
+    for path in sorted(project.iterdir()):
+        if path.name != "Makefile" and path.suffix not in {".py", ".c", ".h", ".md"}:
+            continue
+        if not re.fullmatch(r"[A-Za-z0-9_.-]{1,100}", path.name):
+            raise ValueError("unexpected fixture filename")
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, "rb") as stream:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_size > 1 << 20:
+                raise ValueError("invalid fixture file")
+            result[path.name] = hashlib.sha256(stream.read((1 << 20) + 1)).hexdigest()
+    return result
+
+
+def endpoint_model(value):
+    if (len(value) > 96 or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*(/[A-Za-z0-9][A-Za-z0-9_.-]*)?", value)):
+        raise ValueError("expected a model slug or publisher/model")
+    return value
+
+
+def provider_arguments(endpoint, record, model=REPLAY_MODEL):
+    base = model_endpoint(endpoint)
+    arguments = ["--model", endpoint_model(model), "-c", 'model_provider="local_record_replay"',
+            "-c", 'model_providers.local_record_replay.name="Restricted model transport"',
+            "-c", f"model_providers.local_record_replay.base_url={json.dumps(base)}",
+            "-c", 'model_providers.local_record_replay.wire_api="responses"',
+            "-c", "model_providers.local_record_replay.supports_websockets=false",
+            "-c", f"model_providers.local_record_replay.requires_openai_auth={str(record).lower()}",
+            "-c", "model_providers.local_record_replay.request_max_retries=0",
+            "-c", "model_providers.local_record_replay.stream_max_retries=0",
+            "-c", "features.enable_request_compression=false"]
+    if model in LOCAL_QWEN_MODELS and not record:
+        arguments.extend(["-c", f"model_instructions_file={json.dumps(str(LOCAL_MODEL_INSTRUCTIONS))}"])
+    return arguments
+
+
 def command_for(codex, project, log, guard_state, runtime_socket, prompt, *,
-                classify_wakes=False, process_policy=False):
+                classify_wakes=False, process_policy=False, endpoint=None, record=False, model=REPLAY_MODEL):
     hook_args = [sys.executable, str(ROOT / "scripts/restricted_hook.py"),
                  "--output", str(log), "--state", str(guard_state), "--socket", runtime_socket]
     if classify_wakes:
@@ -41,6 +145,8 @@ def command_for(codex, project, log, guard_state, runtime_socket, prompt, *,
                "--ephemeral", "--skip-git-repo-check", "--sandbox", "workspace-write",
                "--json", "--dangerously-bypass-hook-trust", "--enable", "hooks",
                "-C", str(project), *config_arguments()]
+    if endpoint is not None:
+        command.extend(provider_arguments(endpoint, record, model))
     for event in ("PreModelRequest", "PostModelRequest", "PreToolUse", "PostToolUse",
                   "Stop", "SubagentStart"):
         command += ["-c", f"hooks.{event}=[{{hooks=[{{type=\"command\",command={json.dumps(hook)},timeout=5}}]}}]"]
@@ -95,12 +201,21 @@ def run_acceptance(command, project, env, account):
     return result
 
 
-def launch_agent(index, name, args, account, env, directory, runtime_socket, deadline):
+def launch_agent(index, name, args, account, env, directory, runtime_socket, deadline, project=None):
     evidence = args.output / "agents" / str(index + 1)
     evidence.mkdir(parents=True)
-    project = directory / f"project-{index + 1}"
+    project = project or directory / f"project-{index + 1}"
     project.mkdir(mode=0o700)
     fixture = prepare(name, project)
+    if args.model_endpoints:
+        observed = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in project.iterdir()}
+        # A foreground listing of the pristine fixture should see the same
+        # filesystem timestamps even when recording and replay run on different days.
+        for path in (*project.iterdir(), project, project.parent):
+            os.utime(path, ns=(1704067200000000000, 1704067200000000000))
+        if observed != fixture["source_sha256"]:
+            raise RuntimeError("initial_fixture_hash_mismatch")
+        fixture["observed_initial_sha256"] = observed
     prompt = fixture.pop("prompt")
     prompt += ("\nExperiment restrictions: do not create subagents. Use one foreground tool "
                "call at a time, waiting for its result before another. Poll an unfinished "
@@ -110,6 +225,19 @@ def launch_agent(index, name, args, account, env, directory, runtime_socket, dea
                "You may use parallel compilation within a single foreground build. "
                "First inspect the code and run the existing tests; then repair it, add "
                "regression coverage, and run the tests again. Keep the final response short.")
+    if args.endpoint_model in LOCAL_QWEN_MODELS and args.model_endpoints and not args.record_model:
+        names = shlex.join(sorted(fixture["source_sha256"]))
+        test = fixture["public_test_command"]
+        prompt += (
+            "\nFor every exec_command call, supply exactly one argument called `cmd` containing the shell command. "
+            "Omit all optional arguments. The workspace, shell and permissions are already configured.\n"
+            f"1. Use exec_command once to run `cat {names} && {test}`. This reads the full fixture "
+            "and runs its baseline tests. Use that output to choose the repair.\n"
+            "2. Make the next command write the implementation change and a regression test to disk. "
+            "Use a quoted shell heredoc or a Python editing script on stdin.\n"
+            f"3. Run `{test}` on the changed files. If needed, correct the failing code and test again. "
+            "Finish when the tests pass."
+        )
     fixture["prompt_sha256"] = hashlib.sha256(prompt.encode()).hexdigest()
     write_json(evidence / "fixture.json", fixture)
     own_tree(project, account)
@@ -121,14 +249,17 @@ def launch_agent(index, name, args, account, env, directory, runtime_socket, dea
     os.chown(private, account.pw_uid, account.pw_gid)
     command = command_for(args.codex, project, hook_log, private / "state.json",
                           runtime_socket, prompt, classify_wakes=args.classify_wakes,
-                          process_policy=args.real_policy is not None)
+                          process_policy=args.real_policy is not None,
+                          endpoint=args.model_endpoints[index] if args.model_endpoints else None,
+                          record=args.record_model, model=args.endpoint_model or REPLAY_MODEL)
     child_args = SimpleNamespace(codex=args.codex, cpu=args.cpu, output=evidence,
                                  task_timeout=args.task_timeout)
     with open(evidence / "tasks.jsonl", "w") as log:
         result = run_task(child_args, account, env, project, runtime_socket, private,
                           index, log, deadline, command_override=command,
                           prompt_hash=fixture["prompt_sha256"], max_requests=args.max_requests,
-                          sample_descendants=True, sample_sockets=args.wake_paths)
+                          sample_descendants=True, sample_sockets=args.wake_paths,
+                          record_tool_status=bool(args.model_endpoints))
     # Acceptance executes model-edited code only as the selected non-root user.
     # Its own process groups/timeouts bound generated code, and only fixed
     # public implementation filenames are copied into its independent test dir.
@@ -136,6 +267,8 @@ def launch_agent(index, name, args, account, env, directory, runtime_socket, dea
                           "validate", name, str(project)]
     acceptance = run_acceptance(acceptance_command, project, env, account)
     write_json(evidence / "acceptance.json", acceptance)
+    if args.model_endpoints:
+        write_json(evidence / "workspace.json", {"final_source_sha256": workspace_source_hashes(project)})
     final_dir = evidence / "implementation"
     final_dir.mkdir()
     for filename in fixture["implementation_files"]:
@@ -152,7 +285,13 @@ def main():
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--uid", required=True, type=int)
     parser.add_argument("--codex", required=True, type=Path)
-    parser.add_argument("--workloads", nargs=2, choices=WORKLOAD_NAMES, required=True)
+    parser.add_argument("--workloads", nargs="+", choices=WORKLOAD_NAMES, required=True)
+    parser.add_argument("--model-endpoints", nargs="+", type=model_endpoint,
+                        help="one loopback Responses API base URL per workload")
+    parser.add_argument("--endpoint-model", type=endpoint_model,
+                        help=f"model slug requested from the local endpoint (default {REPLAY_MODEL})")
+    parser.add_argument("--record-model", action="store_true",
+                        help="use native Codex login with the local live-recording transport")
     parser.add_argument("--task-timeout", type=float, default=180)
     parser.add_argument("--max-requests", type=int, default=16)
     parser.add_argument("--cpu", type=int)
@@ -165,14 +304,25 @@ def main():
     parser.add_argument("--queue-depths", action="store_true",
                         help="sample preferred and ordinary queue depths for an explicit real policy")
     args = parser.parse_args()
+    if args.model_endpoints:
+        if (len(args.workloads) not in (1, 2) or len(args.model_endpoints) != len(args.workloads)
+                or len(set(args.model_endpoints)) != len(args.model_endpoints)):
+            parser.error("one distinct model endpoint is required for each of one or two workloads")
+    elif args.record_model or args.endpoint_model or len(args.workloads) != 2:
+        parser.error("live runs require two workloads; endpoint options require --model-endpoints")
     if args.queue_depths and args.real_policy is None:
         parser.error("--queue-depths requires --real-policy")
     args.classify_wakes = args.classify_wakes or args.real_policy is not None
     args.wake_paths = args.wake_paths or args.classify_wakes
     if os.geteuid() != 0 or args.uid <= 0:
         parser.error("root runner and non-root target UID required")
-    if not 30 <= args.task_timeout <= 180 or not 2 <= args.max_requests <= 16:
-        parser.error("task timeout 30..180 seconds and model attempt limit 2..16 required")
+    try:
+        worker_seconds, loader_seconds = trial_durations(
+            args.task_timeout, bool(args.model_endpoints and not args.record_model))
+    except ValueError as error:
+        parser.error(str(error))
+    if not 2 <= args.max_requests <= 16:
+        parser.error("model attempt limit 2..16 required")
     if state()["state"] != "disabled":
         parser.error("refusing to replace an active scheduler")
     account = pwd.getpwuid(args.uid)
@@ -208,10 +358,18 @@ def main():
                 "restrictions": restrictions_manifest(version.group(1)), "config_arguments": config_arguments(),
                 "sandbox": "workspace-write; command network disabled",
                 "hook_trust": "reviewed inline commands for this invocation only"}
+    if args.model_endpoints:
+        # Endpoint paths are per-server capabilities; keep them out of evidence.
+        metadata.update(model_transport="local-responses-http", record_model=args.record_model,
+                        model=args.endpoint_model or REPLAY_MODEL, model_server_ports=[urlsplit(e).port for e in args.model_endpoints])
+        if args.endpoint_model in LOCAL_QWEN_MODELS and not args.record_model:
+            metadata["model_instructions_sha256"] = hashlib.sha256(LOCAL_MODEL_INSTRUCTIONS.read_bytes()).hexdigest()
     if args.real_policy is not None:
         metadata.update(policy_info)
     inputs = [ROOT / "Makefile", *ROOT.glob("src/*"), *ROOT.glob("scripts/*.py"),
               *ROOT.glob("tests/*.py"), *ROOT.glob("tests/*.c"), ROOT / "build/scx_agent"]
+    if "model_instructions_sha256" in metadata:
+        inputs.append(LOCAL_MODEL_INSTRUCTIONS)
     write_json(args.output / "source-sha256.json", {
         str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest()
         for p in sorted(inputs) if p.is_file()})
@@ -220,16 +378,23 @@ def main():
         preflight = subprocess.run([sys.executable, str(ROOT / "scripts/preflight.py")],
                                    capture_output=True, text=True, check=True, timeout=10)
         (args.output / "environment.json").write_text(preflight.stdout)
-        with tempfile.TemporaryDirectory(prefix="cse506-restricted-") as temporary, \
+        with tempfile.TemporaryDirectory(prefix="cse506-restricted-") as temporary, ExitStack() as workspaces, \
              open(args.output / "scheduler.jsonl", "w") as scheduler_log, \
              open(args.output / "scheduler.stderr", "w") as scheduler_err, \
              open(args.output / "workers.jsonl", "w") as worker_log:
             directory = Path(temporary)
             os.chmod(directory, 0o711)
+            projects = [None] * len(args.workloads)
+            environments = [env] * len(args.workloads)
+            if args.model_endpoints:
+                for i, name in enumerate(args.workloads):
+                    projects[i] = replay_project_path(args.uid, name, args.workloads[:i + 1].count(name))
+                    environments[i] = workspaces.enter_context(
+                        replay_workspace(projects[i], account, env, args.record_model))
             runtime_socket = str(directory / "runtime.sock")
             command = [str(ROOT / "build/scx_agent"), "--socket", str(directory / "control.sock"),
                        "--runtime-socket", runtime_socket, "--runtime-uid", str(args.uid),
-                       "--duration", "240", "--no-boost"]
+                       "--duration", str(loader_seconds), "--no-boost"]
             if args.wake_paths:
                 command.append("--wake-paths")
             if args.classify_wakes:
@@ -238,6 +403,9 @@ def main():
                 command.extend(["--real-policy", args.real_policy])
             if args.queue_depths:
                 command.append("--queue-depths")
+            if (args.real_policy == "refined" and args.endpoint_model in LOCAL_QWEN_MODELS
+                    and args.model_endpoints and not args.record_model):
+                command.append("--replay-trace")
             metadata["loader_command"] = command
             loader = subprocess.Popen(command, stdout=scheduler_log, stderr=scheduler_err)
             backgrounds = []
@@ -252,20 +420,22 @@ def main():
                     raise RuntimeError("unexpected_scheduler")
                 loader_uid, loader_euid = process_ids(loader.pid)
                 emit(worker_log, {"type": "run_start", "synthetic": False, **policy_info,
-                    "uid": args.uid, "cpu": args.cpu, "tasks_requested": 2,
+                    "uid": args.uid, "cpu": args.cpu, "tasks_requested": len(args.workloads),
                     "runner_uid": os.getuid(), "runner_euid": os.geteuid(),
                     "loader_pid": loader.pid, "loader_uid": loader_uid, "loader_euid": loader_euid,
                     "ts_ns": time.monotonic_ns()})
                 for _ in range(2):
                     background = [sys.executable, str(ROOT / "scripts/codex_exec_child.py"),
-                                  "--background", "--cpu", str(args.cpu), "--seconds", "220"]
+                                  "--background", "--cpu", str(args.cpu), "--seconds", str(worker_seconds)]
+                    if worker_seconds > 300:
+                        background.append("--local-replay-worker")
                     backgrounds.append(subprocess.Popen(background, stdin=subprocess.DEVNULL,
                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=directory, env=env,
                         user=account.pw_uid, group=account.pw_gid, extra_groups=[], start_new_session=True))
-                deadline = time.monotonic() + 220
-                with ThreadPoolExecutor(max_workers=2) as pool:
-                    futures = [pool.submit(launch_agent, i, name, args, account, env, directory,
-                                           runtime_socket, deadline) for i, name in enumerate(args.workloads)]
+                deadline = time.monotonic() + worker_seconds
+                with ThreadPoolExecutor(max_workers=len(args.workloads)) as pool:
+                    futures = [pool.submit(launch_agent, i, name, args, account, environments[i], directory,
+                                           runtime_socket, deadline, projects[i]) for i, name in enumerate(args.workloads)]
                     failures = []
                     for future in futures:
                         try:

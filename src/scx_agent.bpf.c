@@ -42,6 +42,7 @@ const volatile bool measure_queue_depths = false;
 const volatile bool capture_wake_stacks = false;
 const volatile bool classify_wakes = false;
 const volatile __u32 real_policy = REAL_POLICY_OFF;
+const volatile __u32 runtime_event_limit = AGENT_RUNTIME_MAX_EVENTS;
 
 __u32 exit_kind;
 __s64 exit_code;
@@ -498,7 +499,7 @@ static __always_inline void observe_runtime_enqueue(struct task_struct *p, __u64
 	if (!window || !runtime_identity_matches(p, window, now))
 		return;
 	index = __sync_fetch_and_add(&window->observed, 1);
-	if (index >= AGENT_RUNTIME_MAX_EVENTS) {
+	if (index >= runtime_event_limit) {
 		stat_inc(STAT_RUNTIME_BUDGET_EXHAUSTED);
 		return;
 	}

@@ -12,6 +12,7 @@ import signal
 import sys
 import time
 
+MAX_LOCAL_BACKGROUND_SECONDS = 540
 stop = False
 
 
@@ -39,6 +40,8 @@ def main():
     parser.add_argument("--task-id", type=int)
     parser.add_argument("--background", action="store_true")
     parser.add_argument("--seconds", type=float, default=90)
+    parser.add_argument("--local-replay-worker", action="store_true",
+                        help="permit the bounded duration of a local-inference recording or replay")
     parser.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args()
     if os.getuid() == 0 or os.geteuid() == 0:
@@ -46,8 +49,9 @@ def main():
     os.sched_setaffinity(0, {args.cpu})
     os.sched_setscheduler(0, 7, os.sched_param(0))
     if args.background:
-        if not 0 < args.seconds <= 300:
-            parser.error("background duration must be at most 300 seconds")
+        maximum = MAX_LOCAL_BACKGROUND_SECONDS if args.local_replay_worker else 300
+        if not 0 < args.seconds <= maximum:
+            parser.error(f"background duration must be at most {maximum} seconds")
         signal.signal(signal.SIGTERM, on_stop)
         signal.signal(signal.SIGINT, on_stop)
         measured_loop_start_ns = time.monotonic_ns()
