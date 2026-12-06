@@ -200,3 +200,9 @@ Choose the most practical supported recording and authentication approach. Nativ
 **Human-assisted verification and authorization are available.** If a step requires user verification, sign-in, an approved permission grant, or another legitimate account-owner action, report the specific blocker and what the user needs to review or do through the supported workflow. The user can assist with these steps. Preserve existing security controls and keep credentials and sensitive raw traces out of the repository. Do not work around a denied approval.
 
 Validate the approach with at least one successful hosted-model recording and corresponding real Codex replay before expanding acquisition to the final benchmark workloads. Report the outcome, remaining blockers, and reproduction instructions in `docs/HOSTED_REPLAY_RESULTS.md`; update the implementation and progress documentation as needed. Do not silently substitute local-model recordings. Keep the investigation focused on practical course-project completion.
+
+### Update — One additional hosted recording attempt (2026-12-06)
+
+The account owner authorizes one additional hosted recording attempt with up to 12 model requests using the latest corrected implementation. Obtain one successful hosted-model recording and validate its corresponding replay. Make necessary technical refinements while preserving existing security and provider safety controls and keeping sensitive data private.
+
+Human-assisted verification, authentication or approval is available if needed. Update `docs/HOSTED_REPLAY_RESULTS.md` with the outcome. If the attempt fails, identify the exact blocker and recommend the most practical next step. Do not launch further hosted recording attempts without fresh approval.
