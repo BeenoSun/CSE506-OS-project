@@ -182,3 +182,21 @@ Start with a single existing coding task to establish feasibility, then demonstr
 Write concise findings, validation evidence, limitations and reproduction instructions to `docs/REPLAY_RESULTS.md`. Update `docs/IMPLEMENTATION_DETAILS.md` and `docs/PROGRESS.md` as appropriate.
 
 This round focuses on a working, validated replay infrastructure. Final workload selection, scheduler baselines, metrics and experiment scale will be decided separately. Prioritize practical fidelity and course-project completion over exact packet-level reproduction.
+
+---
+
+## Follow-up 05 — Hosted Codex Trace Acquisition (2026-12-06)
+
+### Goal
+
+[Follow-up 04](REPLAY_RESULTS.md) validated application-level replay using a local model after hosted trace acquisition encountered an approval restriction. For the final evaluation, we want traces from normal Codex executions using hosted OpenAI models rather than a small local model.
+
+Investigate and implement a practical way to acquire these traces and replay them through our existing infrastructure. Preserve the recording, replay fidelity, workload consistency and scheduler compatibility requirements of Follow-up 04. The local-model results remain useful as feasibility evidence.
+
+### Investigation
+
+Choose the most practical supported recording and authentication approach. Native Codex tracing (see [rollout trace documentation](https://github.com/openai/codex/blob/main/codex-rs/rollout-trace/README.md)) is one possible starting point, not a required solution. Establish whether the chosen method retains sufficient streamed-response content and timing.
+
+**Human-assisted verification and authorization are available.** If a step requires user verification, sign-in, an approved permission grant, or another legitimate account-owner action, report the specific blocker and what the user needs to review or do through the supported workflow. The user can assist with these steps. Preserve existing security controls and keep credentials and sensitive raw traces out of the repository. Do not work around a denied approval.
+
+Validate the approach with at least one successful hosted-model recording and corresponding real Codex replay before expanding acquisition to the final benchmark workloads. Report the outcome, remaining blockers, and reproduction instructions in `docs/HOSTED_REPLAY_RESULTS.md`; update the implementation and progress documentation as needed. Do not silently substitute local-model recordings. Keep the investigation focused on practical course-project completion.
