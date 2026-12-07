@@ -54,6 +54,7 @@ class ResultsReportTests(unittest.TestCase):
         self.assertIn("client_failed", text)
         self.assertIn("opened attempt 2", text)
         self.assertNotIn("![", text)
+        self.assertNotIn("### Observed policy modes", text)
 
     def test_valid_trial_without_reference_still_reports_raw_time(self):
         self.freeze()
@@ -64,8 +65,43 @@ class ResultsReportTests(unittest.TestCase):
         self.assertIn("1 passed, 0 failed and 53 have no receipt", text)
         self.assertIn("1 / 0 / 2 | 0 | 1.000 | — | 1.000 | — |", text)
         self.assertIn("| B2 | 1 | 5 / 5 | 5 / 5 | 1 / 1 | 1 / 1 | 1 / 1 | 1 / 1 |", text)
+        self.assertIn("| B2 | unrecorded (1) | 1 | 0 | 0 / 1 | — | — |", text)
         self.assertNotIn("![", text)
         self.assertNotIn("Effect of refined preference", text)
+
+    def test_policy_modes_and_admissions_include_failed_comparison_trials(self):
+        self.freeze()
+        receipts = {
+            "B1": [(True, {"design_hooks_enabled": False, "active": {"state": "disabled"}})],
+            "B2": [(False, {"attached": {"real_policy": "off"},
+                            "policy_accounting": {"complete": True, "policy_admissions": 0}})],
+            "B3": [(True, {"attached": {"real_policy": "refined"},
+                           "policy_accounting": {"complete": True, "policy_admissions": 1000}}),
+                   (False, {"attached": {"real_policy": "refined"},
+                            "policy_accounting": {"complete": True, "policy_admissions": 37}}),
+                   (False, {"policy_accounting": {"complete": False, "policy_admissions": 501}})],
+        }
+        for policy, outcomes in receipts.items():
+            slots = (r for r in self.snapshot["design"]["order"] if r["policy"] == policy)
+            for slot, (ok, arm) in zip(slots, outcomes):
+                trial = self.trial(slot)
+                trial.update(ok=ok, policy_evidence=arm)
+                if not ok:
+                    trial["reason"] = "replay_failed"
+                self.snapshot["trials"].append(trial)
+        text = self.markdown()
+        self.assertIn("| B1 | EEVDF without hooks (1) | 1 | 0 | — | — | — |", text)
+        self.assertIn("| B2 | off (1) | 0 | 1 | 1 / 1 | 0 | 0 |", text)
+        self.assertIn("| B3 | refined (2), unrecorded (1) | 1 | 2 | 2 / 3 | 1,037 | 37 |", text)
+
+    def test_complete_accounting_requires_a_nonnegative_admission_count(self):
+        self.freeze()
+        trial = self.trial(next(r for r in trial_order() if r["policy"] == "B2"))
+        self.snapshot["trials"] = [trial]
+        for count in (None, -1, True):
+            trial["policy_evidence"]["policy_accounting"] = {"complete": True, "policy_admissions": count}
+            with self.subTest(count=count), self.assertRaisesRegex(ValueError, "preferred admission count"):
+                self.markdown()
 
     def test_policy_contrasts_require_all_three_policies_and_repetitions(self):
         self.freeze()
@@ -78,6 +114,20 @@ class ResultsReportTests(unittest.TestCase):
         self.assertIn("Across the 1 fully measured setting", text)
         self.assertIn("| Tool-intensive | low | B2 |", text)
         self.assertNotIn("| Mixed | low | B2 | +", text)
+        self.assertIn("If replay failure rates differ by policy", text)
+
+    def test_normalized_results_with_no_complete_comparison_explain_selection(self):
+        self.freeze()
+        self.snapshot["trials"] = [self.trial(r) for r in trial_order()
+                                   if r["composition"] == "tool_only" and r["contention"] == "low"]
+        failed = next(r for r in self.snapshot["trials"] if r["policy"] == "B3")
+        failed.update(ok=False, reason="replay_failed")
+        failed["agents"][0].update(ok=False, replay_ok=False, reason="replay_failed")
+        section = self.markdown().split("### Effect of refined preference\n", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("No setting has three verified repetitions for every policy.", section)
+        self.assertIn("The available timing estimates describe successful trials only.", section)
+        self.assertIn("If replay failure rates differ by policy", section)
+        self.assertNotIn("Individual geometric mean change", section)
 
     def test_altered_calibration_or_trial_configuration_rejected(self):
         self.freeze()
@@ -148,6 +198,7 @@ class ResultsReportTests(unittest.TestCase):
         self.assertIn("outside_balanced_prefix", text)
         self.assertIn("replay_unverified", text)
         self.assertIn("Across the 6 fully measured settings", text)
+        self.assertNotIn("If replay failure rates differ by policy", text)
         self.assertEqual({row["instance_id"] for row in decision["candidates"]},
                          set(self.snapshot["design"]["original_compositions"]["tool_only"] +
                              self.snapshot["design"]["original_compositions"]["transition_only"]))

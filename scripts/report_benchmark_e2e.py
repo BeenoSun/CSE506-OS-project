@@ -295,10 +295,14 @@ def policy_comparisons(analysis, groups):
                 individual = rows[2]["normalized_individual_geomean"] / control["normalized_individual_geomean"]
                 span = rows[2]["normalized_median_makespan"] / control["normalized_median_makespan"]
                 contrasts.append((group, level, control["policy"], individual, span))
-    if not contrasts:
+    if not any(r["normalized_individual_n"] or r["normalized_makespan_n"] for r in cells.values()):
         return []
-    lines = ["", "### Effect of refined preference", "",
-             "Each difference compares the B3 time with the named control in the same fully measured "
+    lines = ["", "### Effect of refined preference", ""]
+    partial_note = "If replay failure rates differ by policy, that can affect which trials enter the comparison."
+    if not contrasts:
+        return lines + ["No setting has three verified repetitions for every policy. "
+                        "The available timing estimates describe successful trials only. " + partial_note]
+    lines += ["Each difference compares the B3 time with the named control in the same fully measured "
              "composition and load. Negative values indicate faster completion. "
              "The B3-to-B2 comparison measures the change associated with enabling refined preference.", "",
              "| Composition | Load | Control | Individual geometric mean change (%) | Median makespan change (%) |",
@@ -311,6 +315,8 @@ def policy_comparisons(analysis, groups):
               f"individual geometric mean in {sum(r[3] < 1 for r in against_b2)} and the observed median makespan in "
               f"{sum(r[4] < 1 for r in against_b2)}. Each setting has three repetitions per policy. "
               "These descriptive comparisons do not quantify statistical uncertainty."]
+    if len(against_b2) < len(COMPOSITIONS) * len(analysis["contention_levels"]):
+        lines += ["", partial_note]
     return lines
 
 
@@ -418,6 +424,44 @@ def member_list(ids):
     return ", ".join(f"`{label(i)}`" for i in ids) or ABSENT
 
 
+def policy_mode_table(trials):
+    lines = ["", "### Observed policy modes", "",
+             "| Policy | Observed mode (trial count) | Passed trials | Failed trials | Complete kernel accounting / available trials | "
+             "Preferred admissions (sum) | Admissions from failed trials |",
+             "| --- | --- | ---: | ---: | ---: | ---: | ---: |"]
+    for policy in POLICIES:
+        rows = [r for r in trials if r["policy"] == policy]
+        if not rows:
+            continue
+        modes = Counter()
+        admissions, failed_admissions = [], []
+        for row in rows:
+            arm = row.get("policy_evidence") or {}
+            mode = label((arm.get("attached") or {}).get("real_policy"))
+            if (mode == ABSENT and policy == "B1" and arm.get("design_hooks_enabled") is False
+                    and (arm.get("active") or {}).get("state") == "disabled"):
+                mode = "EEVDF without hooks"
+            modes["unrecorded" if mode == ABSENT else mode] += 1
+            accounting = arm.get("policy_accounting") or {}
+            if policy != "B1" and accounting.get("complete") is True:
+                count = accounting.get("policy_admissions")
+                if type(count) is not int or count < 0:
+                    raise ValueError("complete kernel accounting lacks a valid preferred admission count")
+                admissions.append(count)
+                if row["ok"] is False:
+                    failed_admissions.append(count)
+        failed = sum(r["ok"] is False for r in rows)
+        observed = ", ".join(f"{mode} ({n})" for mode, n in sorted(modes.items()))
+        complete = ABSENT if policy == "B1" else f"{len(admissions)} / {len(rows)}"
+        total = f"{sum(admissions):,}" if admissions else ABSENT
+        failed_total = f"{sum(failed_admissions):,}" if failed_admissions else ABSENT
+        lines.append(f"| {policy} | {observed} | {len(rows) - failed} | {failed} | {complete} | {total} | {failed_total} |")
+    lines += ["", "B2 and B3 modes come from the scheduler attachment receipts. Admission totals cover complete "
+              "kernel accounting receipts from both passed and failed policy trials. A dash marks an inapplicable "
+              "or unavailable count. B1 runs EEVDF without design hooks."]
+    return lines
+
+
 def validation_summary(snapshot, output):
     lines = ["Each replay runs in its own fresh workspace with a separate offline session. The checker "
              "captures the complete Git patch and compares its bytes with both independently accepted "
@@ -471,6 +515,8 @@ def validation_summary(snapshot, output):
                       f"{len(agents)} agent receipts."]
         if cleanup:
             lines += ["", f"The controller confirmed cleanup of {sum(cleanup)} of {len(cleanup)} recorded workspaces."]
+    if snapshot.get("trials"):
+        lines += policy_mode_table(snapshot["trials"])
     prior = snapshot.get("prior_attempts", [])
     if prior:
         lines += ["", "### Earlier attempts", "", "| Trial | Attempt | Recorded reason | Agent receipts | "
