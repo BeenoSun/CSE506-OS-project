@@ -6,6 +6,7 @@ import re
 from benchmark_directory_result_fidelity import CLIPPED_HEADER, _body
 from benchmark_e2e_grade import frozen_reference
 from benchmark_e2e_shell_witness import NativeShellResult
+from benchmark_f09_fields import _runs_pytest
 from benchmark_gnu_stream_order import reconstruct_gnu_order
 from benchmark_practical_match import practical_request
 from benchmark_shell_missing_order import DENIAL
@@ -45,7 +46,7 @@ def _recover_body(command, live, expected_hash):
     if restored is not None:
         return restored
     summaries = list(PYTEST_SECONDS.finditer(live))
-    if len(summaries) == 1 and re.search(r"\b(?:py\.test|pytest)\b", command):
+    if len(summaries) == 1 and _runs_pytest(command):
         left, right = summaries[0].span(1)
         prefix, suffix = live[:left], live[right:]
         # Bound this rare search to ten seconds at hundredth-second display precision.
