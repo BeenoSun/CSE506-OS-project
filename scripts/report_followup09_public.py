@@ -275,7 +275,8 @@ def mixed_comparison(cells):
 
         for k in ("M2", "M3"):
             diffs.append(difference(arms[p]["transition_ms"][k] for p in ("B2", "B3")))
-        observer = "passive_wakes" if source == "F09 diagnostic" else "kernel_wakes"
+        parallel_passive = all(p in arms and "passive_wakes" in arms[p]["wakes"] for p in ("B2", "B3"))
+        observer = "passive_wakes" if source == "F09 diagnostic" and parallel_passive else "kernel_wakes"
         for phase in PHASES:
             diffs.append(difference(arms[p]["wakes"].get(observer, {}).get("latency_us", {}).get(phase, {})
                                     for p in ("B2", "B3")))
