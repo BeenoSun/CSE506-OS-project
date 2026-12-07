@@ -38,6 +38,23 @@ class PublicSchedulingReportTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             public.group(dict(source="private-session", contention="high", composition="mixed", policy="B1"))
 
+    def test_conditional_queue_bins_require_three_nonempty_repetitions_and_complete_histogram(self):
+        q = {"counts": {"samples": 90, "both_nonempty": 9}, "depth": {}}
+        for kind, n in (("all", 90), ("both", 9)):
+            for lane in ("normal", "preferred"):
+                q["depth"][f"{kind}_{lane}"] = {"n": n, "median_bin": 1, "p95_bin": 3, "overflow_bin": 64}
+        counts = [{"samples": 30, "both_nonempty": n} for n in (4, 5, 0)]
+        self.assertEqual(set(public.queue_quantiles(q, counts)), {"all_normal", "all_preferred"})
+        counts = [{"samples": 30, "both_nonempty": n} for n in (4, 4, 1)]
+        self.assertEqual(set(public.queue_quantiles(q, counts)), set(q["depth"]))
+        q["depth"]["both_normal"]["n"] = 8
+        self.assertNotIn("both_normal", public.queue_quantiles(q, counts))
+
+    def test_grouped_exclusions_do_not_disclose_arbitrary_private_keys(self):
+        counts = {"unverified_response_events": 2, "private-source-name": 4, "another-private-detail": 1}
+        self.assertEqual(public.grouped_reasons(counts, public.TRANSITION_EXCLUSIONS),
+                         {"unverified_response_events": 2, "other_extraction_errors": 5})
+
 
 if __name__ == "__main__":
     unittest.main()
