@@ -49,7 +49,8 @@ def make_figure(analysis):
     levels, cells = observations(analysis)
     sample_sizes = {(len(c["individuals"]), len(c["makespans"])) for c in cells.values()}
     equal_sizes = len(sample_sizes) == 1
-    figure, axes = plt.subplots(1, 3, sharey=True, figsize=(10.2 if len(levels) == 2 else 13.6, 4.25))
+    three_levels = len(levels) == 3
+    figure, axes = plt.subplots(1, 3, sharey=True, figsize=(10.8 if three_levels else 10.2, 4.25))
     figure.subplots_adjust(left=0.074, right=0.987, top=0.85, bottom=0.34, wspace=0.12)
     centers = [i * 3.75 for i in range(len(levels))]
     ticks = [group + offset for group in centers for offset in (-1, 0, 1)]
@@ -81,7 +82,10 @@ def make_figure(analysis):
                     ax.errorbar(x + 0.23, middle, yerr=[[middle - min(span)], [max(span) - middle]],
                                 fmt="D", markersize=3.6, color=INK, markerfacecolor=INK,
                                 linewidth=0.9, capsize=2, capthick=0.9, zorder=4)
-            ax.text(center, -0.155 if equal_sizes else -0.245, f"{level.replace('_', ' ').capitalize()} contention",
+            level_label = level.replace("_", " ").capitalize()
+            if not three_levels:
+                level_label += " contention"
+            ax.text(center, -0.155 if equal_sizes else -0.245, level_label,
                     transform=ax.get_xaxis_transform(), ha="center", va="top", fontsize=9)
         ax.set_xticks(ticks, labels, fontsize=7.6)
         ax.tick_params(axis="x", length=0, pad=4)
@@ -91,7 +95,8 @@ def make_figure(analysis):
         for spine in ("bottom", "left"):
             ax.spines[spine].set(color="#85909a", linewidth=0.65)
     axes[0].set_ylabel("Normalized time (× matched B1 median)", fontsize=9.5)
-    axes[0].yaxis.set_major_locator(MaxNLocator(nbins=6, min_n_ticks=4))
+    tick_steps = [1, 2, 2.5, 5, 10] if three_levels else None
+    axes[0].yaxis.set_major_locator(MaxNLocator(nbins=6, min_n_ticks=4, steps=tick_steps))
     axes[0].yaxis.set_major_formatter(ScalarFormatter(useOffset=False))
     axes[0].margins(y=0.12)
 
@@ -111,6 +116,8 @@ def make_figure(analysis):
         counts = f"Each policy and contention level contributes {agents} individual times and {trials} makespans per panel."
     else:
         counts = "Counts beneath each policy give normalized individual times / trial makespans. Zero means no matched observation."
+    if three_levels:
+        counts = "Groups show CPU contention. " + counts
     figure.text(0.51, 0.075, counts, ha="center", fontsize=8, color=INK)
     return figure
 

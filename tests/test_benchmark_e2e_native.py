@@ -7,15 +7,36 @@ import tempfile
 import threading
 import time
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from benchmark_e2e_launch import MAX_PACKET, NativeChild, pair, receive, remote_launch, send
-from benchmark_e2e_native import EvaluationRunner, clean_checkout, replay_settings, verification_site, verified_comparisons
+from benchmark_e2e_native import EvaluationRunner, clean_checkout, replay_settings, run_trial, verification_site, verified_comparisons
+from benchmark_protocol import NATIVE_PROFILE, STABLE_HOME_PROFILE
 from run_benchmark_cohort import TrialError
 
 
 class EvaluationNativeTests(unittest.TestCase):
+    def test_heavy_calibration_window_requires_corrected_b1_session(self):
+        heavy = "v2-heavy-cal-heavy-continuous-4-a1"
+        runner = Mock(profile=NATIVE_PROFILE, protocol=STABLE_HOME_PROFILE)
+        # A relative output path stops approved names at the next preflight check.
+        cases = (
+            (heavy, "B1", True, "private administrator-owned"),
+            ("cal-shared-10-a1", "B1", False, "private administrator-owned"),
+            (heavy, "B1", False, "require fresh v2 names"),
+            (heavy, "B2", True, "invalid native evaluation trial"),
+            (heavy, "B3", True, "invalid native evaluation trial"),
+            ("v2-heavy-trial-a1", "B1", True, "invalid native evaluation trial"),
+        )
+        with patch("os.getuid", return_value=0), patch("os.geteuid", return_value=0):
+            for name, policy, corrected, rejection in cases:
+                with self.subTest(name=name, policy=policy, corrected=corrected):
+                    with self.assertRaisesRegex(ValueError, rejection):
+                        run_trial(runner, ["fixed-instance"], trial_id=name, policy=policy,
+                                  workload_cpus=[2, 4], service_cpus=[0, 6], workers=4,
+                                  directory=Path("relative"), calibration_window=True, reliability_v2=corrected)
+
     def test_real_descriptor_exchange_and_remote_wait_preserve_direct_child_times(self):
         left, right = pair()
         with left, tempfile.TemporaryFile() as prompt, tempfile.TemporaryFile() as native_out:

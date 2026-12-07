@@ -306,7 +306,7 @@ def run_trial(runner, instances, *, trial_id, policy, workload_cpus, service_cpu
         raise ValueError("only pre-comparison EEVDF qualification may collect a patch witness")
     unique = tuple(instances)
     directory = Path(directory)
-    if (type(calibration_window) is not bool or (calibration_window and (policy != "B1" or not trial_id.startswith("cal-")))
+    if (type(calibration_window) is not bool or (calibration_window and (policy != "B1" or not trial_id.startswith(("cal-", "v2-heavy-cal-"))))
             or os.getuid() or os.geteuid() or runner.protocol != STABLE_HOME_PROFILE or runner.profile != NATIVE_PROFILE
             or policy not in ("B1", "B2", "B3") or not re.fullmatch(r"[A-Za-z0-9-]{1,96}", trial_id)
             or not 1 <= len(unique) <= 10 or len(set(unique)) != len(unique)

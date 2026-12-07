@@ -22,6 +22,24 @@ class FigureDataTests(unittest.TestCase):
         self.assertEqual(cells["mixed", "high", "B2"], {"individuals": [1.03, 1.12], "makespans": [0.98]})
         self.assertEqual(cells["mixed", "low", "B2"], {"individuals": [], "makespans": []})
 
+    def test_three_levels_keep_each_panel_policy_and_load_distinct(self):
+        data = analysis()
+        data.update(contention_levels=["low", "moderate", "high"], individuals=[], makespans=[])
+        expected = {}
+        for composition in COMPOSITIONS:
+            for level in data["contention_levels"]:
+                for policy in POLICIES:
+                    value = 0.8 + len(expected) / 100
+                    key = (composition, level, policy)
+                    row = dict(composition=composition, contention=level, policy=policy)
+                    data["individuals"].append(dict(row, normalized=value))
+                    span = None if key == ("mixed", "high", "B3") else value + 0.1
+                    data["makespans"].append(dict(row, normalized=span))
+                    expected[key] = {"individuals": [value], "makespans": [] if span is None else [span]}
+        levels, cells = observations(data)
+        self.assertEqual(levels, ["low", "moderate", "high"])
+        self.assertEqual(cells, expected)
+
     def test_refuses_no_reference_nonpositive_and_nonfinite(self):
         data = analysis()
         base = data["individuals"][0]

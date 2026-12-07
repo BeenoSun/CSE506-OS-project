@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
 EVIDENCE = DOCS / "evidence/followup08"
 REVISED_EVIDENCE = DOCS / "evidence/followup08-reliability"
+HEAVY_EVIDENCE = DOCS / "evidence/followup08-heavy"
 ORIGINAL_COMMIT = "2a41aacab160eb6676e5d7c3ab5cbe51ca4df3c7"
 NAMES = {"tool_only": "Tool-intensive", "transition_only": "Transition-intensive", "mixed": "Mixed"}
 NS = 1_000_000_000
@@ -336,6 +337,9 @@ def policy_comparisons(analysis, groups):
 
 
 def build_analysis(snapshot):
+    if "heavy" in snapshot:
+        from report_benchmark_e2e_heavy import combined_analysis
+        return combined_analysis(snapshot)
     design = snapshot["design"]
     expected = compositions()
     if design.get("original_compositions", expected) != expected or design.get("order") != trial_order():
@@ -707,6 +711,9 @@ def replay_reliability(snapshot, comparison, output, source_sha256=None):
 
 
 def render(snapshot, analysis, output, source, analyses, figure_base=None):
+    if "heavy" in snapshot:
+        from report_benchmark_e2e_heavy import heavy_report
+        return heavy_report(snapshot, analysis, output, source, analyses, figure_base)
     counts = Counter(t["status"] for t in analysis["trials"])
     attempted = counts["passed"] + counts["failed"]
     planned = len(analysis["trials"])
@@ -846,7 +853,7 @@ def main():
     try:
         raw = args.snapshot.read_bytes()
         snapshot = json.loads(raw)
-        evidence = REVISED_EVIDENCE if "reliability" in snapshot else EVIDENCE
+        evidence = HEAVY_EVIDENCE if "heavy" in snapshot else REVISED_EVIDENCE if "reliability" in snapshot else EVIDENCE
         args.analysis = args.analysis or evidence / "analysis.json"
         args.figure_base = args.figure_base or evidence / "normalized-times"
         result = build_analysis(snapshot)
@@ -856,6 +863,9 @@ def main():
             raise ValueError("input and output paths must be distinct")
         if "reliability" in snapshot and any(p.resolve().is_relative_to(EVIDENCE) for p in targets[1:]):
             raise ValueError("the revised campaign must preserve original Follow-up 08 evidence")
+        if "heavy" in snapshot and any(p.resolve().is_relative_to(previous) for previous in (EVIDENCE, REVISED_EVIDENCE)
+                                       for p in targets[1:]):
+            raise ValueError("the heavy campaign must preserve both earlier evidence directories")
         write_atomic(args.analysis, json.dumps(result, indent=2, allow_nan=False) + "\n")
         plot = None
         if any(row["normalized"] is not None for key in ("individuals", "makespans") for row in result[key]):
