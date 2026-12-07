@@ -321,3 +321,11 @@ Produce one publication-ready figure with three subfigures (one per composition)
 ### Deliverables
 
 Write `docs/END_TO_END_RESULTS.md` with contention characterization, experimental settings, results, validation, limitations and reproduction commands. Save reproducible data, plotting code and figure outputs; update progress and implementation documentation as needed. Describe workload categories as relative, since tool CPU intensity is low and transition frequencies overlap. Report negative or inconclusive results. Defer detailed transition, overhead and interference analysis to later follow-ups.
+
+### Update — Replay reliability (2026-12-06)
+
+[Follow-up 08 results](END_TO_END_RESULTS.md) contain 19 failed trials out of 54, primarily due to local tool-result mismatches. Investigate the replay failures, prioritizing pytest 9359 and Matplotlib 23987.
+
+- Identify the causes of divergence and improve replay reliability. Choose practical remedies freely; tolerate verified behaviorally irrelevant differences, but preserve real local tool execution, equivalent workloads, correctness checks and all applicable safety and permission controls.
+- Validate the fixes under concurrent execution. Retain the frozen workload pool, contention settings and scheduler policies. Rerun affected comparisons using the same corrected replay protocol across B1/B2/B3; repeat previously successful trials where necessary to maintain comparability. Use offline replay only.
+- Report remaining failures, validation rates by policy, and updated completion-time and makespan results and figures in `docs/END_TO_END_RESULTS.md`. Preserve original evidence and document protocol changes. Prioritize practical reliability over exhaustive fidelity; report unresolved limitations rather than silently excluding divergent runs.
