@@ -9,7 +9,7 @@ from benchmark_e2e_admission import complement, reduced_rosters, revise_rosters
 from benchmark_e2e_shared import pressure_observations
 from benchmark_e2e_shared_design import select_shared, shared_decision, shared_settings
 from benchmark_e2e_design import analyze, characterization_settings, compositions, freeze_contention, trial_order
-from report_benchmark_e2e import build_analysis, render
+from report_benchmark_e2e import build_analysis, policy_comparisons, render
 
 
 class ResultsReportTests(unittest.TestCase):
@@ -128,6 +128,23 @@ class ResultsReportTests(unittest.TestCase):
         self.assertIn("The available timing estimates describe successful trials only.", section)
         self.assertIn("If replay failure rates differ by policy", section)
         self.assertNotIn("Individual geometric mean change", section)
+
+    def test_partial_b3_relative_to_b2_ranges_require_both_normalized_endpoints(self):
+        groups = self.snapshot["design"]["compositions"]
+        result = analyze([], groups=groups)
+        values = {("tool_only", "low"): {"B2": (1.2, 0.8), "B3": (1.08, 0.96)},
+                  ("mixed", "high"): {"B2": (0.8, 1.25), "B3": (1.0, 1.0)},
+                  ("transition_only", "low"): {"B2": (0.1, None), "B3": (9.0, 9.0)}}
+        for cell in result["summary"]:
+            pair = values.get((cell["composition"], cell["contention"]), {}).get(cell["policy"])
+            if pair:
+                cell.update(trials_passed=1, normalized_individual_n=len(groups[cell["composition"]]),
+                            normalized_makespan_n=int(pair[1] is not None), normalized_individual_geomean=pair[0],
+                            normalized_median_makespan=pair[1])
+        text = "\n".join(policy_comparisons(result, groups))
+        self.assertIn("Across 2 of 6 planned settings, successful-trial B3 versus B2 differences ranged "
+                      "from -10.00% to +25.00% for individual geometric means and from -20.00% to +20.00% "
+                      "for median makespans.", text)
 
     def test_altered_calibration_or_trial_configuration_rejected(self):
         self.freeze()

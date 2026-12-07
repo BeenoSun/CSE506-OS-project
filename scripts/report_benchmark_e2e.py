@@ -282,26 +282,39 @@ def result_table(analysis):
 
 
 def policy_comparisons(analysis, groups):
-    """Compare B3 with both controls only in cells with every planned repetition."""
+    """Compare complete settings and describe available B3/B2 timings when none is complete."""
     cells = {(r["composition"], r["contention"], r["policy"]): r for r in analysis["summary"]}
     contrasts = []
+    available_b2 = []
     for group in COMPOSITIONS:
         for level in analysis["contention_levels"]:
             rows = [cells[group, level, policy] for policy in POLICIES]
-            if any(r["trials_passed"] != 3 or r["normalized_makespan_n"] != 3 or
-                   r["normalized_individual_n"] != 3 * len(groups[group]) for r in rows):
-                continue
+            complete = all(r["trials_passed"] == 3 and r["normalized_makespan_n"] == 3 and
+                           r["normalized_individual_n"] == 3 * len(groups[group]) for r in rows)
             for control in rows[:2]:
+                if any(r[k] is None for r in (rows[2], control)
+                       for k in ("normalized_individual_geomean", "normalized_median_makespan")):
+                    continue
                 individual = rows[2]["normalized_individual_geomean"] / control["normalized_individual_geomean"]
                 span = rows[2]["normalized_median_makespan"] / control["normalized_median_makespan"]
-                contrasts.append((group, level, control["policy"], individual, span))
+                if complete:
+                    contrasts.append((group, level, control["policy"], individual, span))
+                if control["policy"] == "B2":
+                    available_b2.append((100 * (individual - 1), 100 * (span - 1)))
     if not any(r["normalized_individual_n"] or r["normalized_makespan_n"] for r in cells.values()):
         return []
     lines = ["", "### Effect of refined preference", ""]
     partial_note = "If replay failure rates differ by policy, that can affect which trials enter the comparison."
     if not contrasts:
-        return lines + ["No setting has three verified repetitions for every policy. "
-                        "The available timing estimates describe successful trials only. " + partial_note]
+        text = ("No setting has three verified repetitions for every policy. "
+                "The available timing estimates describe successful trials only.")
+        if available_b2:
+            individual, span = zip(*available_b2)
+            planned = len(COMPOSITIONS) * len(analysis["contention_levels"])
+            text += (f" Across {len(available_b2)} of {planned} planned settings, successful-trial B3 versus B2 "
+                     f"differences ranged from {min(individual):+.2f}% to {max(individual):+.2f}% for individual "
+                     f"geometric means and from {min(span):+.2f}% to {max(span):+.2f}% for median makespans.")
+        return lines + [text + " " + partial_note]
     lines += ["Each difference compares the B3 time with the named control in the same fully measured "
              "composition and load. Negative values indicate faster completion. "
              "The B3-to-B2 comparison measures the change associated with enabling refined preference.", "",
@@ -565,6 +578,11 @@ def render(snapshot, analysis, output, source, analyses, figure_base=None):
     elif counts["passed"] == planned:
         lines.append(f"**All {planned} policy trials passed.** The experiment measured "
                      f"{len(analysis['individuals'])} agent completions and {len(analysis['makespans'])} makespans.")
+    elif attempted == planned:
+        lines.append(f"**All {planned} planned policy trials ran.** {counts['passed']} passed every check "
+                     f"and {counts['failed']} failed validation. The passing trials supplied "
+                     f"{len(analysis['individuals'])} individual completion times and "
+                     f"{len(analysis['makespans'])} makespans for the timing comparison.")
     else:
         lines.append(f"**Partial evaluation.** Of {planned} planned policy trials, {counts['passed']} passed, "
                      f"{counts['failed']} failed and {counts['not_run']} have no receipt. Only whole validated "
@@ -621,17 +639,18 @@ def render(snapshot, analysis, output, source, analyses, figure_base=None):
               "offline replay on the frozen recordings. The results cannot establish performance on arbitrary "
               "hosted workloads.",
               "", "## Reproduction", "",
-              "From the repository root on the prepared Linux host, run the controller and copy its screened "
-              "snapshot. Rebuilding the report and figures from the snapshot requires Python and "
-              "Matplotlib 3.11.2. "
-              "Offline plot generation can be done without scheduler privileges.", "",
+              "To reproduce the published numerical results and figure, run these commands from a checkout "
+              "as an ordinary user. The analysis reads the screened snapshot included in the repository.", "",
+              "```sh", "python3 -m venv /tmp/cse506-followup08-figure-venv",
+              "/tmp/cse506-followup08-figure-venv/bin/python -m pip install matplotlib==3.11.2",
+              "/tmp/cse506-followup08-figure-venv/bin/python scripts/report_benchmark_e2e.py docs/evidence/followup08/snapshot.json", "```",
+              "", "To collect measurements on the prepared Linux host with the private replay tapes, build the "
+              "frozen scheduler and run the controller. It resumes the saved campaign and preserves completed "
+              "trials. After copying the snapshot, rerun the reporting command above.", "",
               "```sh", "python3 scripts/benchmark_e2e_policy.py --build-frozen",
               'pkexec /usr/bin/python3 -I "$PWD/scripts/run_benchmark_e2e.py" ' + ('--shared-cores ' if shared is not None else '') + '--run',
               "mkdir -p docs/evidence/followup08",
-              "cp /var/lib/cse506-followup08/status.json docs/evidence/followup08/snapshot.json",
-              "python3 -m venv /tmp/cse506-followup08-figure-venv",
-              "/tmp/cse506-followup08-figure-venv/bin/python -m pip install matplotlib==3.11.2",
-              "/tmp/cse506-followup08-figure-venv/bin/python scripts/report_benchmark_e2e.py docs/evidence/followup08/snapshot.json", "```",
+              "cp /var/lib/cse506-followup08/status.json docs/evidence/followup08/snapshot.json", "```",
               "", "The analysis JSON contains the `b1_individual_references` and `b1_makespan_references` arrays, "
               "including sample counts. The design and plotting scripts reproduce the numerical comparisons and figure. "
               f"[Analysis]({link(output, ROOT / 'scripts/benchmark_e2e_design.py')}) · "
