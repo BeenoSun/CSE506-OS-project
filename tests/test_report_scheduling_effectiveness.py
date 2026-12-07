@@ -41,6 +41,18 @@ class SchedulingEffectivenessReportTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             report.wake_summary([(receipt, archive)], passive=False)
 
+    def test_passive_overwrites_and_missing_switches_are_distinct_from_transport_loss(self):
+        receipt = {"session_id": "trace", "agents": [{"instance_id": "a"}]}
+        trace = {"ok": True, "events": [], "coverage": {"all_without_switch": 9, "classified_without_switch": 1},
+                 "observer": {"overwritten_wakes": 7, "lost": 0}}
+        observed = report.wake_summary([(receipt, {"wake_trace": trace})], passive=True)["coverage"]
+        self.assertEqual(observed, {"all_without_switch": 9, "classified_without_switch": 1,
+                                    "overwritten_wakes": 7, "lost": 0})
+        failed = {"ok": False, "reason": "passive_kernel_events_lost", "events": []}
+        failed_result = report.wake_summary([(receipt, {"wake_trace": failed})], passive=True)
+        self.assertEqual(failed_result["coverage"], {})
+        self.assertEqual(failed_result["exclusions"], {"passive_kernel_events_lost": 1})
+
     def test_archive_hash_binds_source_and_native_trial(self):
         receipt = {"trial_id": "one", "session_id": "session", "policy": "B1", "composition": "mixed",
                    "ok": True, "agents": [{"instance_id": "a"}]}

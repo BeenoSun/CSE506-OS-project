@@ -10,15 +10,29 @@ Five native agents shared two workload CPUs with four continuously runnable work
 
 | Roster | Policy | Completed attempts | Interruptions | Attempts passed | Verified replays / agents | Accepted patches / agents |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| Mixed | B1 | 2 | 0 | 0 | 7 / 10 | 8 / 10 |
+| Mixed | B1 | 2 | 0 | 0 | 4 / 10 | 4 / 10 |
 | Tool-intensive | B1 | 2 | 0 | 0 | 8 / 10 | 8 / 10 |
 | Transition-intensive | B1 | 2 | 0 | 1 | 9 / 10 | 9 / 10 |
-| Mixed | B2 | 2 | 0 | 0 | 6 / 10 | 8 / 10 |
-| Mixed | B3 | 2 | 0 | 0 | 6 / 10 | 8 / 10 |
+| Mixed | B2 | 2 | 0 | 0 | 8 / 10 | 8 / 10 |
+| Mixed | B3 | 2 | 0 | 0 | 8 / 10 | 8 / 10 |
 
-Agent runs failing acceptance across current-protocol qualification attempts total 14. The relay classified 14 as stream errors and 0 as request signature mismatches. A completed patch alone cannot qualify a divergent replay.
+### Prior qualification rounds
 
-Across qualification and clean policy trials, 36 verified agent runs supplied correction counters. The independent verifier confirmed 15 corrected local tool results across 77 receiving requests. [Verification code](../scripts/benchmark_f09_fidelity.py)
+The table above uses the current replay protocol. Earlier rounds ended before any clean high-contention comparison. The diagnostic counts below use each round’s own protocol.
+
+| Round | Qualified settings / 5 | Completed gate attempts | Verified gate replays / agents | Accepted gate patches / agents | Gate disposition |
+| --- | ---: | ---: | ---: | ---: | --- |
+| 1 | 1 / 5 | 10 | 36 / 50 | 41 / 50 | Withheld matrix |
+
+| Earlier round | Diagnostic load | Policy | Validated trials / completed | Verified replays / agents |
+| --- | --- | --- | ---: | ---: |
+| 1 | moderate | B1 | 0 / 3 | 12 / 15 |
+| 1 | moderate | B2 | 0 / 3 | 11 / 15 |
+| 1 | moderate | B3 | 0 / 3 | 12 / 15 |
+
+Agent runs failing acceptance across current-protocol qualification attempts total 13. The relay classified 0 as stream errors and 13 as request signature mismatches. A completed patch alone cannot qualify a divergent replay.
+
+Across qualification and clean policy trials, 37 verified agent runs supplied correction counters. The independent verifier confirmed 18 corrected local tool results across 100 receiving requests. [Verification code](../scripts/benchmark_f09_fidelity.py)
 
 ## Clean high-contention comparisons
 
@@ -45,8 +59,19 @@ The separate mixed-roster runs used passive wakeup tracing. Each cell had three 
 | Load | Policy | Validated trials / completed | Verified replays / agents | Accepted patches / agents |
 | --- | --- | ---: | ---: | ---: |
 | moderate | B1 | 0 / 3 | 12 / 15 | 12 / 15 |
-| moderate | B2 | 0 / 3 | 11 / 15 | 12 / 15 |
+| moderate | B2 | 0 / 3 | 12 / 15 | 12 / 15 |
 | moderate | B3 | 0 / 3 | 12 / 15 | 12 / 15 |
+
+## What failed at the replay endpoint
+
+The first rejected request from each failed agent was compared with its frozen recording. A changed signed output is a tool result whose model-visible digest differs. The preceding exchange supplied a new tool result to this request. An older result reappeared in the request history. One rejected request can contain both.
+
+| Phase | Failed agents | Signature rejections | Same call order, changed signed output (agents) | Changed outputs, preceding / older | Unique native command pairs | Same exit, changed native output |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| High qualification | 13 | 13 | 13 | 13 / 7 | 20 | 20 |
+| Diagnostics | 9 | 9 | 9 | 9 / 9 | 18 | 18 |
+
+The available receipts do not identify the underlying byte changes for these 22 rejected agent runs. Equal exits and different output digests establish an observable replay difference. They cannot distinguish clock fields, stream interleaving, or other changes in the output. The reducer verifies each compressed archive against its native trial receipt before counting its first rejections. [Failure receipt format](../scripts/followup09/failure_receipt.py)
 
 ## Comparability with Follow-up 08
 

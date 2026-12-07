@@ -1,10 +1,14 @@
 """Acceptance and publication boundaries for clean, grouped Follow-up 09 timing."""
+import gzip
+from hashlib import sha256
+import json
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from report_followup09_e2e_public import epoch, report, stage_counts, timing_cells
+from report_followup09_e2e_public import epoch, rejection_counts, report, stage_counts, timing_cells
 
 
 class PublicEndToEnd(unittest.TestCase):
@@ -47,3 +51,29 @@ class PublicEndToEnd(unittest.TestCase):
         rendered = report(current)
         self.assertIn("| 1 | moderate | B2 | 0 / 1 | 0 / 0 |", rendered)
         self.assertIn("The checkpoint contains zero completed diagnostic runs", rendered)
+
+    def test_first_rejection_checks_digest_and_distinguishes_carried_signed_output(self):
+        row = dict(session_id="example", protocol_sha256="a" * 64, composition="mixed", contention="high",
+                   policy="B1", stage="validation", trial_id="trial")
+        native = {"matched_actions": 1, "exit": 0, "output_sha256": "2" * 64}
+        delta = dict(original_signed_output_sha256="3" * 64, observed_signed_output_sha256="4" * 64,
+                     tool_kind="shell", recorded_native=native, observed_native=dict(native, output_sha256="5"*64),
+                     same_native_output=False, same_native_exit=True)
+        changes = [dict(delta, issued_exchange=i, call_id_sha256=str(i)*64) for i in (2, 3)]
+        record = dict(instance_id="A", read_complete=True, signature_mismatch=True, tool_components_available=True,
+                      same_call_order=True, exchange_index=4, tool_differences=changes)
+        blob = gzip.compress(json.dumps(dict(row, failure_receipt={"agents": [record]})).encode())
+        with TemporaryDirectory() as temp:
+            events = Path(temp)
+            file = events / "example.json.gz"
+            file.write_bytes(blob)
+            row.update(agents=[{"instance_id": "A", "ok": False}], event_export={
+                "ok": True, "file": file.name, "sha256": sha256(blob).hexdigest()})
+            result = rejection_counts([row], events)
+            self.assertEqual(result["preceding_signed_outputs"], 1)
+            self.assertEqual(result["carried_signed_outputs"], 1)
+            self.assertEqual(result["same_order_different_signed_outputs"], 1)
+            self.assertEqual(result["same_exit_changed_output"], 2)
+            file.write_bytes(blob + b"x")
+            with self.assertRaisesRegex(ValueError, "digest differs"):
+                rejection_counts([row], events)

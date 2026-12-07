@@ -223,7 +223,7 @@ def wake_summary(rows, passive):
             failures[trace.get("reason", "unspecified")] += 1
         if passive:
             add_counts(counters, {k: v for k, v in trace.get("observer", {}).items()
-                                  if k in ("overwrites", "lost", "wakes", "wakeups", "switches", "unresolved_stacks")})
+                                  if k in ("overwritten_wakes", "lost", "wakes", "wakeups", "switches", "unresolved_stacks")})
     return {"phases": {p: dict(stats(sample[p]), trials=len(sampled[p]), counts=dict(phase_counts[p])) for p in PHASES},
             "coverage": dict(counters), "sources": dict(statuses), "exclusions": dict(failures)}
 
@@ -673,22 +673,26 @@ def coverage_notes(analysis):
     if diag:
         lines += ["", "### Passive diagnostic coverage", "",
                   "| Load | Policy | Usable / attempted | Observed wakings | Matched classified / classified | "
-                  "Missing wakeup | Missing switch | Reported trace losses | Excluded hook windows | Export failures |",
-                  "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |"]
+                  "Classified missing wakeup | Classified missing switch | All missing switch | Overwritten pending wakes | "
+                  "Transport losses | Excluded hook windows | Export failures |",
+                  "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |"]
         for c in diag:
             trace = c["passive_wakes"]
             count = trace["coverage"]
             reasons = ", ".join(f"{n} × `{k}`" for k,n in sorted(trace["exclusions"].items())) or "—"
-            matched = count.get("classified_matched", 0)
-            denom = count.get("classified_wakes", 0)
+            matched = count.get("classified_matched", "—")
+            denom = count.get("classified_wakes", "—")
             usable = trace["sources"].get("exported", 0) - trace["sources"].get("partial", 0)
             lines.append(f"| {c['contention']} | {c['policy']} | {usable} / {c['trials']} | "
                          f"{count.get('all_waking_events','—')} | {matched} / {denom} | {count.get('classified_without_wakeup','—')} | "
-                         f"{count.get('classified_without_switch','—')} | {count.get('lost','—')} | "
+                         f"{count.get('classified_without_switch','—')} | {count.get('all_without_switch','—')} | "
+                         f"{count.get('overwritten_wakes','—')} | {count.get('lost','—')} | "
                          f"{count.get('excluded_hook_windows','—')} | {reasons} |")
         lines += ["", "The passive decoder rejects an incomplete trial trace if the kernel reports lost events "
                   "or paired identifiers and observer counters disagree. Loss counts above describe decoded "
-                  "traces. Rejected or missing traces have an explicit failure or no numeric loss count."]
+                  "traces. An overwrite occurs when a new wake replaces a pending wake for the same thread "
+                  "before its first switch. That counter can be positive with zero transport loss. A dash "
+                  "indicates an absent counter."]
     lines += ["", "## Reproduction", "",
               "From the repository root, regenerate this report and its numerical summary from the screened "
               "trial archives and the published scheduler receipts.", "",

@@ -26,10 +26,11 @@ WAKE_COUNTS = ("classified_enqueues", "unmatched_running", "orphan_running", "in
                "phase_windows", "excluded_hook_windows", "unverified_hook_agents", "all_waking_events", "all_without_wakeup",
                "all_without_switch", "classified_wakes", "classified_matched", "classified_without_wakeup",
                "classified_without_switch", "excluded_unknown_stack", "outside_phase_windows",
-               "nonmatching_path_or_opener", "overwrites", "lost")
+               "nonmatching_path_or_opener", "overwritten_wakes", "lost")
 PASSIVE_EXCLUSIONS = ("passive_attachment_failed", "passive_collection_interrupted", "passive_kernel_events_lost",
                       "passive_observer_receipt_missing", "passive_kernel_count_mismatch", "passive_event_set_mismatch",
-                      "passive_invalid_stack_class", "passive_running_precedes_wakeup", "passive_trace_byte_limit",
+                      "unexpected_passive_record", "unrecognized_passive_record", "passive_invalid_stack_class",
+                      "passive_running_precedes_wakeup", "passive_trace_byte_limit",
                       "passive_event_limit", "FileNotFoundError", "PermissionError", "TimeoutExpired",
                       "JSONDecodeError", "OSError", "ValueError")
 
@@ -316,14 +317,24 @@ def wake_coverage(cells):
                       f"{sources['exported'] - sources['partial']} passed trace extraction, {sources['partial']} "
                       f"had a partial trace and {sources['unavailable']} lacked this observer.")
             if series == "passive_wakes" and "all_waking_events" in coverage:
+                def reported(key):
+                    return f"{coverage[key]:,}" if key in coverage else "unavailable"
+
                 report += (f" Across released cells, {coverage['all_waking_events']:,} waking events included "
                            f"{coverage['outside_phase_windows']:,} outside the hook windows, "
                            f"{coverage['excluded_unknown_stack']:,} with an unknown stack and "
                            f"{coverage['nonmatching_path_or_opener']:,} with a different path or opener. "
                            f"{coverage['classified_wakes']:,} qualified and {coverage['classified_matched']:,} paired. "
-                           f"Missing wakeup and switch edges numbered {coverage['classified_without_wakeup']:,} and "
-                           f"{coverage['classified_without_switch']:,}. Reported losses and overwrites numbered "
-                           f"{coverage['lost']:,} and {coverage['overwrites']:,}.")
+                           f"Missing wakeup and switch edges among classified wakes numbered "
+                           f"{reported('classified_without_wakeup')} and {reported('classified_without_switch')}. "
+                           f"Across all wakings, missing switches totaled {reported('all_without_switch')}.")
+                if "overwritten_wakes" in coverage:
+                    report += (f" The observer counted {coverage['overwritten_wakes']:,} pending wakes overwritten by "
+                               "a new wake for the same thread before its first switch.")
+                else:
+                    report += " The observer supplied no overwrite count."
+                report += (f" Reported transport losses totaled {coverage['lost']:,}."
+                           if "lost" in coverage else " The observer supplied no transport loss count.")
             if series == "kernel_wakes" and "classified_enqueues" in coverage:
                 late = coverage["late_RESPONSE_READY"] + coverage["late_REQUEST_READY"]
                 report += (f" Across released cells there were {coverage['classified_enqueues']:,} classified enqueues, "
@@ -449,6 +460,16 @@ def markdown(result, aggregate_link="scheduling-aggregate.json"):
     else:
         lines += ["No phase-specific wake-to-run distribution has publishable observations across three repetitions."]
     lines.extend(wake_coverage(qualified))
+    passive = [c for c in qualified if c["source"] == "F09 diagnostic" and "passive_wakes" in c["wakes"]]
+    if passive:
+        lines += ["", "| Passive diagnostic | Policy | All waking events | All missing first switch | "
+                  "Classified missing first switch | Pending wakes overwritten | Transport loss |",
+                  "| --- | --- | ---: | ---: | ---: | ---: | ---: |"]
+        for c in passive:
+            coverage = c["wakes"]["passive_wakes"]["coverage"]
+            cols = [f"{coverage[k]:,}" if k in coverage else "—" for k in
+                    ("all_waking_events", "all_without_switch", "classified_without_switch", "overwritten_wakes", "lost")]
+            lines.append(f"| {c['contention']} | {c['policy']} | " + " | ".join(cols) + " |")
     for load in LOADS:
         diagnostics = [c for c in qualified if c["source"] == "F09 diagnostic" and c["contention"] == load]
         covered = set()

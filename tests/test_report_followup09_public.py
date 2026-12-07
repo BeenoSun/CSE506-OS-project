@@ -55,6 +55,21 @@ class PublicSchedulingReportTests(unittest.TestCase):
         self.assertEqual(public.grouped_reasons(counts, public.TRANSITION_EXCLUSIONS),
                          {"unverified_response_events": 2, "other_extraction_errors": 5})
 
+    def test_passive_summary_shows_measured_zero_missing_and_overwritten_separately(self):
+        coverage = {"all_waking_events": 90, "all_without_switch": 5, "classified_without_switch": 1,
+                    "classified_without_wakeup": 0, "overwritten_wakes": 4, "lost": 0}
+        aggregate = public.selected_counts(coverage, public.WAKE_COUNTS)
+        cell = {"source": "F09 diagnostic", "policy": "B1", "trials": 3,
+                "observer_files": {"passive_wakes": {"exported": 3}},
+                "wakes": {"passive_wakes": {"coverage": aggregate}}}
+        lines = "\n".join(public.wake_coverage([cell]))
+        self.assertIn("classified wakes numbered 0 and 1", lines)
+        self.assertIn("missing switches totaled 5", lines)
+        self.assertIn("4 pending wakes overwritten", lines)
+        self.assertIn("transport losses totaled 0", lines)
+        del aggregate["overwritten_wakes"]
+        self.assertIn("observer supplied no overwrite count", "\n".join(public.wake_coverage([cell])))
+
 
 if __name__ == "__main__":
     unittest.main()

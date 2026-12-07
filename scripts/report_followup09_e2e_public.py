@@ -1,8 +1,11 @@
 """Generate grouped Follow-up 09 end-to-end outcomes from local controller checkpoints."""
 import argparse
 from collections import Counter
+import gzip
+from hashlib import sha256
 import json
 from pathlib import Path
+import re
 from statistics import median
 
 from followup09.campaign import gate_order, load_sources, validate_snapshot
@@ -86,6 +89,73 @@ def epoch(state):
                 interruptions=dict(sorted(Counter(r["stage"] for r in state["prior_attempts"]).items())))
 
 
+def rejection_counts(rows, events):
+    """Compare native and signed digests from the authenticated first rejection of each failed agent."""
+    counts = Counter()
+    for row in rows:
+        failed = {a["instance_id"] for a in row["agents"] if a.get("ok") is not True}
+        if not failed:
+            continue
+        counts["failed_agents"] += len(failed)
+        ref = row.get("event_export", {})
+        if ref.get("ok") is not True or not events.is_dir():
+            continue
+        name = row["session_id"] + ".json.gz"
+        if ref.get("file") != name or Path(name).name != name:
+            raise ValueError("first rejection archive filename differs from its trial")
+        raw = (events / name).read_bytes()
+        if sha256(raw).hexdigest() != ref["sha256"]:
+            raise ValueError("first rejection archive digest differs from its trial")
+        evidence = json.loads(gzip.decompress(raw))
+        if any(evidence.get(k) != row[k] for k in ("session_id", "protocol_sha256", "composition", "contention", "policy", "stage", "trial_id")):
+            raise ValueError("first rejection archive does not match its assigned trial")
+        records = evidence.get("failure_receipt", {}).get("agents", [])
+        if not records:
+            continue
+        if len(records) != len(failed) or {a["instance_id"] for a in records} != failed:
+            raise ValueError("first rejection agents differ from failed native agents")
+        for record in records:
+            if record.get("read_complete") is not True or record.get("signature_mismatch") is not True:
+                continue
+            counts["signature_rejections"] += 1
+            if record.get("tool_components_available") is not True:
+                continue
+            differences = record["tool_differences"]
+            if len({d["call_id_sha256"] for d in differences}) != len(differences):
+                raise ValueError("duplicate tool component on first rejection")
+            distinct = False
+            for d in differences:
+                signed = [d.get(k) for k in ("original_signed_output_sha256", "observed_signed_output_sha256")]
+                if not (all(isinstance(h, str) and re.fullmatch(r"[0-9a-f]{64}", h) for h in signed)
+                        and signed[0] != signed[1]):
+                    continue
+                distinct = True
+                counts["different_signed_outputs"] += 1
+                issued, rejected = d.get("issued_exchange"), record["exchange_index"]
+                if type(issued) is int and 0 <= issued < rejected:
+                    relation = "preceding" if issued + 1 == rejected else "carried"
+                    counts[relation + "_signed_outputs"] += 1
+                if d.get("tool_kind") != "shell":
+                    continue
+                pair = [d.get(k, {}) for k in ("recorded_native", "observed_native")]
+                if not all(a.get("matched_actions") == 1 and type(a.get("exit")) is int
+                           and isinstance(a.get("output_sha256"), str)
+                           and re.fullmatch(r"[0-9a-f]{64}", a["output_sha256"]) for a in pair):
+                    continue
+                left, right = pair
+                same_exit = left["exit"] == right["exit"]
+                same_output = left["output_sha256"] == right["output_sha256"]
+                if d.get("same_native_output") is not same_output or d.get("same_native_exit") is not same_exit:
+                    raise ValueError("native output or exit comparison disagrees with underlying digests")
+                counts["paired_native_commands"] += 1
+                counts["same_exit_changed_output"] += int(same_exit and not same_output)
+            if record.get("same_call_order") is True and distinct:
+                counts["same_order_different_signed_outputs"] += 1
+    return {k: counts[k] for k in ("failed_agents", "signature_rejections", "same_order_different_signed_outputs",
+                                   "different_signed_outputs", "preceding_signed_outputs", "carried_signed_outputs",
+                                   "paired_native_commands", "same_exit_changed_output")}
+
+
 def aggregate(snapshot):
     revised, heavy = load_sources()
     previous = sorted((snapshot.parent / "previous-epochs").glob("*.json"), key=lambda p: p.stat().st_mtime_ns)
@@ -97,6 +167,8 @@ def aggregate(snapshot):
     state = states[-1]
     return dict(schema=1, **epoch(state), previous_epochs=[epoch(s) for s in states[:-1]],
                 high_cells=timing_cells(timing_analysis(state, revised)),
+                first_rejections={k: rejection_counts(state[k], snapshot.parent / "events")
+                                  for k in ("validation", "trials", "diagnostics")},
                 earlier_lower_loads=stage_counts(revised["trials"]), earlier_high=stage_counts(heavy["trials"]))
 
 
@@ -200,6 +272,28 @@ def report(data):
                          f"{c['verified_replays']} / {c['agents']} | {c['accepted_patches']} / {c['agents']} |")
     else:
         lines.append("The checkpoint contains zero completed diagnostic runs.")
+    rejected = [(label, data.get("first_rejections", {}).get(stage, {})) for stage, label in
+                (("validation", "High qualification"), ("trials", "Clean high comparisons"), ("diagnostics", "Diagnostics"))]
+    if any(c.get("signature_rejections", 0) for _, c in rejected):
+        lines += ["", "## What failed at the replay endpoint", "",
+                  "The first rejected request from each failed agent was compared with its frozen recording. "
+                  "A changed signed output is a tool result whose model-visible digest differs. The preceding "
+                  "exchange supplied a new tool result to this request. An older result reappeared in the request "
+                  "history. One rejected request can contain both.", "",
+                  "| Phase | Failed agents | Signature rejections | Same call order, changed signed output (agents) | "
+                  "Changed outputs, preceding / older | Unique native command pairs | Same exit, changed native output |",
+                  "| --- | ---: | ---: | ---: | ---: | ---: | ---: |"]
+        for label, c in rejected:
+            if c.get("failed_agents"):
+                lines.append(f"| {label} | {c['failed_agents']} | {c['signature_rejections']} | "
+                             f"{c['same_order_different_signed_outputs']} | {c['preceding_signed_outputs']} / "
+                             f"{c['carried_signed_outputs']} | {c['paired_native_commands']} | {c['same_exit_changed_output']} |")
+        n = sum(c.get("signature_rejections", 0) for _, c in rejected)
+        lines += ["", f"The available receipts do not identify the underlying byte changes for these {n} rejected "
+                  "agent runs. Equal exits and different output digests establish an observable replay difference. "
+                  "They cannot distinguish clock fields, stream interleaving, or other changes in the output. "
+                  "The reducer verifies each compressed archive against its native trial receipt before counting "
+                  "its first rejections. [Failure receipt format](../scripts/followup09/failure_receipt.py)"]
     lower, high = data["earlier_lower_loads"], data["earlier_high"]
     lines += ["", "## Comparability with Follow-up 08", "",
               f"The archived low and moderate campaign verified {lower['passed']} of {lower['attempted']} trials. "
