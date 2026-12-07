@@ -1,0 +1,969 @@
+{
+  "snapshot_sha256": "f0113f1bd7877f9890ee506636f6970daace7dff5aaae81464876d25a026f686",
+  "summary": {
+    "calibration": {
+      "failed_agent_sessions": 4,
+      "native_and_signed": {
+        "ls_directory_display_timestamp": 3
+      },
+      "native_only": {},
+      "unresolved": 1
+    },
+    "measured": {
+      "failed_agent_sessions": 17,
+      "native_and_signed": {
+        "ls_directory_display_timestamp": 15,
+        "printed_elapsed_seconds": 2
+      },
+      "native_only": {},
+      "unresolved": 0
+    },
+    "measured_cells": [
+      {
+        "composition": "mixed",
+        "policy": "B1",
+        "failed_agent_sessions": 3,
+        "native_and_signed": {
+          "ls_directory_display_timestamp": 3
+        },
+        "native_only": {},
+        "unresolved": 0
+      },
+      {
+        "composition": "tool_only",
+        "policy": "B1",
+        "failed_agent_sessions": 3,
+        "native_and_signed": {
+          "ls_directory_display_timestamp": 3
+        },
+        "native_only": {},
+        "unresolved": 0
+      },
+      {
+        "composition": "tool_only",
+        "policy": "B2",
+        "failed_agent_sessions": 3,
+        "native_and_signed": {
+          "ls_directory_display_timestamp": 3
+        },
+        "native_only": {},
+        "unresolved": 0
+      },
+      {
+        "composition": "tool_only",
+        "policy": "B3",
+        "failed_agent_sessions": 3,
+        "native_and_signed": {
+          "ls_directory_display_timestamp": 3
+        },
+        "native_only": {},
+        "unresolved": 0
+      },
+      {
+        "composition": "transition_only",
+        "policy": "B1",
+        "failed_agent_sessions": 2,
+        "native_and_signed": {
+          "ls_directory_display_timestamp": 1,
+          "printed_elapsed_seconds": 1
+        },
+        "native_only": {},
+        "unresolved": 0
+      },
+      {
+        "composition": "transition_only",
+        "policy": "B2",
+        "failed_agent_sessions": 2,
+        "native_and_signed": {
+          "ls_directory_display_timestamp": 1,
+          "printed_elapsed_seconds": 1
+        },
+        "native_only": {},
+        "unresolved": 0
+      },
+      {
+        "composition": "transition_only",
+        "policy": "B3",
+        "failed_agent_sessions": 1,
+        "native_and_signed": {
+          "ls_directory_display_timestamp": 1
+        },
+        "native_only": {},
+        "unresolved": 0
+      }
+    ]
+  },
+  "rows": [
+    {
+      "session_id": "v2-heavy-cal-heavy-continuous-4-a1",
+      "instance_id": "matplotlib__matplotlib-23987",
+      "delivered": 4,
+      "composition": "mixed",
+      "policy": "B1",
+      "stage": "calibration",
+      "signed_result_differences": 1,
+      "signed_last_shell_actions": [
+        {
+          "recognized_programs": [
+            "git",
+            "ls",
+            "python3",
+            "sed"
+          ],
+          "command_sha256": "41889a239e96a0525c352feb64fcd47a62450f33dfe2deb32bf45b8576f0261a",
+          "recorded_exit": 0,
+          "observed_exit": 0,
+          "same_status": true,
+          "recorded_native_sha256": "a2b992fb68dd10d0fcc7a77ebd402756df4f32ff41c66da5e291f9da902951e2",
+          "observed_native_sha256": "a0ae92dd41c1e0df1bc503e78eebfc6e7fffb3b09a688590adc56acea62ca3ab",
+          "same_native_output": false,
+          "call_id_sha256": "537da7e3b4583842e5ffc2a5b12b3af442105c64dbe7fb4a578c796abdb1fbd3",
+          "recorded_signed_output_sha256": "407630df772db834265001dda47f7cc12908dd651cca00381d3eb76ef85a85f8",
+          "observed_signed_output_sha256": "5b9a593361ff7616021be9ab7e66cee1c7176bc2c9ca021452fa5e56b9e1c49a",
+          "original_full_body_verified": true,
+          "verified_native_reconstruction": {
+            "field": "ls_directory_display_timestamp",
+            "changed_rows": 5,
+            "changed_entry_types": {
+              "directory": 5
+            },
+            "changed_calendar_day": true,
+            "original_receipt_verified": true,
+            "failed_receipt_verified": true,
+            "remaining_input_difference_verified": false
+          }
+        }
+      ],
+      "earlier_native_digest_changes": 0
+    },
+    {
+      "session_id": "v2-heavy-cal-heavy-continuous-4-a1",
+      "instance_id": "pytest-dev__pytest-5692",
+      "delivered": 8,
+      "composition": "mixed",
+      "policy": "B1",
+      "stage": "calibration",
+      "signed_result_differences": 2,
+      "signed_last_shell_actions": [
+        {
+          "recognized_programs": [
+            "git",
+            "ls",
+            "python3"
+          ],
+          "command_sha256": "18b70c21f25537d42ec42c6e0328c42d422bd18e9f42ba18e3b7c8e8f83e2890",
+          "recorded_exit": 0,
+          "observed_exit": 0,
+          "same_status": true,
+          "recorded_native_sha256": "1cc7a924901ab8cc6ee834030972442d85c4377c3686ff4b128e05262302fdde",
+          "observed_native_sha256": "c03e087352a6fa1aed102fa24a15940beb5ee282ed88627186bba45c638755f5",
+          "same_native_output": false,
+          "call_id_sha256": "52a011fee1876e31115fe0275e7fe589338a3d2f32b2c1d6f4443de4ff95b0e3",
+          "recorded_signed_output_sha256": "9e03d75e4ccfcd76d039088e2403e5b44f62892e473ffac9b20794091b3aaebb",
+          "observed_signed_output_sha256": "314c418b328ea072aafaa68226aff3c7dd9d6c65301717950c239dfc760b17bb",
+          "original_full_body_verified": false
+        }
+      ],
+      "earlier_native_digest_changes": 0
+    },
+    {
+      "session_id": "v2-heavy-cal-heavy-continuous-4-a1",
+      "instance_id": "astropy__astropy-6938",
+      "delivered": 5,
+      "composition": "mixed",
+      "policy": "B1",
+      "stage": "calibration",
+      "signed_result_differences": 1,
+      "signed_last_shell_actions": [
+        {
+          "recognized_programs": [
+            "cut",
+            "env",
+            "grep",
+            "head",
+            "ls",
+            "sort"
+          ],
+          "command_sha256": "f8568a229291eebbe354bc8a8fcc385b6988d9846f193f0f209483146c983ddb",
+          "recorded_exit": 0,
+          "observed_exit": 0,
+          "same_status": true,
+          "recorded_native_sha256": "2758c8e614ff8a10d3fba7e0534bb686974c265a498c585080beb9759cc8a9e0",
+          "observed_native_sha256": "41b0f140624c5bd855adb82f06014048baf515fdbe71c48d3abb80e03337cb91",
+          "same_native_output": false,
+          "call_id_sha256": "5d68b3206c7688b4a10d5c6b27520755b00840996812eb0bfedba6d1e2420b4d",
+          "recorded_signed_output_sha256": "701c647226b6c25199325260f5e3bd61662802136fdf0e1f1f7b80222c36cc93",
+          "observed_signed_output_sha256": "82323eaa92ee8897189e6eb9b2b9ea4d52567c20abbd90375fe3ef1bc142d7d1",
+          "original_full_body_verified": true,
+          "verified_native_reconstruction": {
+            "field": "ls_directory_display_timestamp",
+            "changed_rows": 2,
+            "changed_entry_types": {
+              "directory": 2
+            },
+            "changed_calendar_day": true,
+            "original_receipt_verified": true,
+            "failed_receipt_verified": true,
+            "remaining_input_difference_verified": false
+          }
+        }
+      ],
+      "earlier_native_digest_changes": 0
+    },
+    {
+      "session_id": "v2-heavy-cal-heavy-continuous-4-a1",
+      "instance_id": "pytest-dev__pytest-9359",
+      "delivered": 4,
+      "composition": "mixed",
+      "policy": "B1",
+      "stage": "calibration",
+      "signed_result_differences": 1,
+      "signed_last_shell_actions": [
+        {
+          "recognized_programs": [
+            "find",
+            "ls",
+            "python3",
+            "sed"
+          ],
+          "command_sha256": "296be82d93c877b54b5c559b19251bc9bd5bd1b2397779d95082c86a069c524a",
+          "recorded_exit": 0,
+          "observed_exit": 0,
+          "same_status": true,
+          "recorded_native_sha256": "7ed64e6b45e27577bb59b0fa6715052c5b2408ae03a47c9b17b81d889b6b0934",
+          "observed_native_sha256": "3d11e1a51b16647ad9acfb70569fb8deba37835a016dcd015aa59b13777bcfb1",
+          "same_native_output": false,
+          "call_id_sha256": "a410185d0d64f6c91b0d09f89fd6447061d9b99e64703dd850b7a94aac6e61ba",
+          "recorded_signed_output_sha256": "008d9fa0d41a8670df751964d4521d18b52eb655cea218d5de359b5c1f539f8e",
+          "observed_signed_output_sha256": "2b83be24476fd30bc3d1e6ebd8580bbed14feda469d24e5c974d165bd0ae9b1a",
+          "original_full_body_verified": true,
+          "verified_native_reconstruction": {
+            "field": "ls_directory_display_timestamp",
+            "changed_rows": 3,
+            "changed_entry_types": {
+              "directory": 3
+            },
+            "changed_calendar_day": true,
+            "original_receipt_verified": true,
+            "failed_receipt_verified": true,
+            "remaining_input_difference_verified": false
+          }
+        }
+      ],
+      "earlier_native_digest_changes": 0
+    },
+    {
+      "session_id": "v2-heavy-r1-transition-only-high-B3-a1",
+      "instance_id": "pytest-dev__pytest-9359",
+      "delivered": 4,
+      "composition": "transition_only",
+      "policy": "B3",
+      "stage": "measured",
+      "signed_result_differences": 1,
+      "signed_last_shell_actions": [
+        {
+          "recognized_programs": [
+            "find",
+            "ls",
+            "python3",
+            "sed"
+          ],
+          "command_sha256": "296be82d93c877b54b5c559b19251bc9bd5bd1b2397779d95082c86a069c524a",
+          "recorded_exit": 0,
+          "observed_exit": 0,
+          "same_status": true,
+          "recorded_native_sha256": "7ed64e6b45e27577bb59b0fa6715052c5b2408ae03a47c9b17b81d889b6b0934",
+          "observed_native_sha256": "8b68e8a2834b09587d64e716bf175f54921b57870e7c6badadf6465f6bfce1d1",
+          "same_native_output": false,
+          "call_id_sha256": "a410185d0d64f6c91b0d09f89fd6447061d9b99e64703dd850b7a94aac6e61ba",
+          "recorded_signed_output_sha256": "008d9fa0d41a8670df751964d4521d18b52eb655cea218d5de359b5c1f539f8e",
+          "observed_signed_output_sha256": "048460cb6a5635ef0c651ea52a76cb65658f37aeb1e858c620e3b753d51f582c",
+          "original_full_body_verified": true,
+          "verified_native_reconstruction": {
+            "field": "ls_directory_display_timestamp",
+            "changed_rows": 3,
+            "changed_entry_types": {
+              "directory": 3
+            },
+            "changed_calendar_day": true,
+            "original_receipt_verified": true,
+            "failed_receipt_verified": true,
+            "remaining_input_difference_verified": false
+          }
+        }
+      ],
+      "earlier_native_digest_changes": 0
+    },
+    {
+      "session_id": "v2-heavy-r1-transition-only-high-B2-a1",
+      "instance_id": "pytest-dev__pytest-9359",
+      "delivered": 4,
+      "composition": "transition_only",
+      "policy": "B2",
+      "stage": "measured",
+      "signed_result_differences": 1,
+      "signed_last_shell_actions": [
+        {
+          "recognized_programs": [
+            "find",
+            "ls",
+            "python3",
+            "sed"
+          ],
+          "command_sha256": "296be82d93c877b54b5c559b19251bc9bd5bd1b2397779d95082c86a069c524a",
+          "recorded_exit": 0,
+          "observed_exit": 0,
+          "same_status": true,
+          "recorded_native_sha256": "7ed64e6b45e27577bb59b0fa6715052c5b2408ae03a47c9b17b81d889b6b0934",
+          "observed_native_sha256": "11f2c62782aab03d3dc73b717c31a1c00714581313052ae29cce0f658bada394",
+          "same_native_output": false,
+          "call_id_sha256": "a410185d0d64f6c91b0d09f89fd6447061d9b99e64703dd850b7a94aac6e61ba",
+          "recorded_signed_output_sha256": "008d9fa0d41a8670df751964d4521d18b52eb655cea218d5de359b5c1f539f8e",
+          "observed_signed_output_sha256": "23ec31bab50c717efdee292b5c40ceb443be84e68beaaaa44647df802f5aa9e1",
+          "original_full_body_verified": true,
+          "verified_native_reconstruction": {
+            "field": "ls_directory_display_timestamp",
+            "changed_rows": 3,
+            "changed_entry_types": {
+              "directory": 3
+            },
+            "changed_calendar_day": true,
+            "original_receipt_verified": true,
+            "failed_receipt_verified": true,
+            "remaining_input_difference_verified": false
+          }
+        }
+      ],
+      "earlier_native_digest_changes": 0
+    },
+    {
+      "session_id": "v2-heavy-r1-transition-only-high-B2-a1",
+      "instance_id": "scikit-learn__scikit-learn-15535",
+      "delivered": 9,
+      "composition": "transition_only",
+      "policy": "B2",
+      "stage": "measured",
+      "signed_result_differences": 3,
+      "signed_last_shell_actions": [
+        {
+          "recognized_programs": [
+            "other",
+            "python3"
+          ],
+          "command_sha256": "32dece64de2650c15e8704493c207f94eafb68e6707faa65cf807f743124e667",
+          "recorded_exit": 0,
+          "observed_exit": 0,
+          "same_status": true,
+          "recorded_native_sha256": "1d0d5fa9e6715fb485d75eba709988e8309b016cd86ac5a140f4a8842a6d0ec8",
+          "observed_native_sha256": "f3ff241a357601298baa42beeba295866e42fa5deb3720f50a1272212ecb8689",
+          "same_native_output": false,
+          "call_id_sha256": "75994618cbf3061aa2ededb83a2d629315225ab339d17031f9ad1c0730f7c6c2",
+          "recorded_signed_output_sha256": "9b7e3b9227df3755b02773fc8bdab95181a8e69e4315e788329f01e8ff2d6ee6",
+          "observed_signed_output_sha256": "a88bdc8ec1b23d00e8a5bdac5cac8de472e534db18b8c0c1bb0f6542df58a217",
+          "original_full_body_verified": true,
+          "verified_native_reconstruction": {
+            "field": "printed_elapsed_seconds",
+            "changed_fields": 1,
+            "original_receipt_verified": true,
+            "failed_receipt_verified": true,
+            "remaining_input_difference_verified": false
+          }
+        }
+      ],
+      "earlier_native_digest_changes": 1
+    },
+    {
+      "session_id": "v2-heavy-r1-transition-only-high-B1-a1",
+      "instance_id": "pytest-dev__pytest-9359",
+      "delivered": 4,
+      "composition": "transition_only",
+      "policy": "B1",
+      "stage": "measured",
+      "signed_result_differences": 1,
+      "signed_last_shell_actions": [
+        {
+          "recognized_programs": [
+            "find",
+            "ls",
+            "python3",
+            "sed"
+          ],
+          "command_sha256": "296be82d93c877b54b5c559b19251bc9bd5bd1b2397779d95082c86a069c524a",
+          "recorded_exit": 0,
+          "observed_exit": 0,
+          "same_status": true,
+          "recorded_native_sha256": "7ed64e6b45e27577bb59b0fa6715052c5b2408ae03a47c9b17b81d889b6b0934",
+          "observed_native_sha256": "0f5007b7a42e5c96b93b5f6e64a97bfd0009b66d31ef3d1d5b0d7d8379399aa4",
+          "same_native_output": false,
+          "call_id_sha256": "a410185d0d64f6c91b0d09f89fd6447061d9b99e64703dd850b7a94aac6e61ba",
+          "recorded_signed_output_sha256": "008d9fa0d41a8670df751964d4521d18b52eb655cea218d5de359b5c1f539f8e",
+          "observed_signed_output_sha256": "b2615938a8abb397e2d73a57e95481bd1dbb9dc5f7b6860881567592b17e1a89",
+          "original_full_body_verified": true,
+          "verified_native_reconstruction": {
+            "field": "ls_directory_display_timestamp",
+            "changed_rows": 3,
+            "changed_entry_types": {
+              "directory": 3
+            },
+            "changed_calendar_day": true,
+            "original_receipt_verified": true,
+            "failed_receipt_verified": true,
+            "remaining_input_difference_verified": false
+          }
+        }
+      ],
+      "earlier_native_digest_changes": 0
+    },
+    {
+      "session_id": "v2-heavy-r1-transition-only-high-B1-a1",
+      "instance_id": "scikit-learn__scikit-learn-15535",
+      "delivered": 9,
+      "composition": "transition_only",
+      "policy": "B1",
+      "stage": "measured",
+      "signed_result_differences": 2,
+      "signed_last_shell_actions": [
+        {
+          "recognized_programs": [
+            "other",
+            "python3"
+          ],
+          "command_sha256": "32dece64de2650c15e8704493c207f94eafb68e6707faa65cf807f743124e667",
+          "recorded_exit": 0,
+          "observed_exit": 0,
+          "same_status": true,
+          "recorded_native_sha256": "1d0d5fa9e6715fb485d75eba709988e8309b016cd86ac5a140f4a8842a6d0ec8",
+          "observed_native_sha256": "4b14a5ad451b35b9a01a2aa88962e468671640ce75023c86f3a4a47e6ba8e442",
+          "same_native_output": false,
+          "call_id_sha256": "75994618cbf3061aa2ededb83a2d629315225ab339d17031f9ad1c0730f7c6c2",
+          "recorded_signed_output_sha256": "9b7e3b9227df3755b02773fc8bdab95181a8e69e4315e788329f01e8ff2d6ee6",
+          "observed_signed_output_sha256": "97d067e1251b26103514cd0d1137a5d04a5b43ceeb00d872fda8bafe3f05d3b3",
+          "original_full_body_verified": true,
+          "verified_native_reconstruction": {
+            "field": "printed_elapsed_seconds",
+            "changed_fields": 1,
+            "original_receipt_verified": true,
+            "failed_receipt_verified": true,
+            "remaining_input_difference_verified": false
+          }
+        }
+      ],
+      "earlier_native_digest_changes": 0
+    },
+    {
+      "session_id": "v2-heavy-r1-tool-only-high-B2-a1",
+      "instance_id": "matplotlib__matplotlib-23987",
+      "delivered": 4,
+      "composition": "tool_only",
+      "policy": "B2",
+      "stage": "measured",
+      "signed_result_differences": 1,
+      "signed_last_shell_actions": [
+        {
+          "recognized_programs": [
+            "git",
+            "ls",
+            "python3",
+            "sed"
+          ],
+          "command_sha256": "41889a239e96a0525c352feb64fcd47a62450f33dfe2deb32bf45b8576f0261a",
+          "recorded_exit": 0,
+          "observed_exit": 0,
+          "same_status": true,
+          "recorded_native_sha256": "a2b992fb68dd10d0fcc7a77ebd402756df4f32ff41c66da5e291f9da902951e2",
+          "observed_native_sha256": "48368e548cabfd9fa9e91600923238d08f8fed82d17c0b0317b55aa1f238286f",
+          "same_native_output": false,
+          "call_id_sha256": "537da7e3b4583842e5ffc2a5b12b3af442105c64dbe7fb4a578c796abdb1fbd3",
+          "recorded_signed_output_sha256": "407630df772db834265001dda47f7cc12908dd651cca00381d3eb76ef85a85f8",
+          "observed_signed_output_sha256": "0f33a1a0c4f82fdc2d3399bfded8442b4f56684c0ea9b5a0716a33d0a01617e2",
+          "original_full_body_verified": true,
+          "verified_native_reconstruction": {
+            "field": "ls_directory_display_timestamp",
+            "changed_rows": 5,
+            "changed_entry_types": {
+              "directory": 5
+            },
+            "changed_calendar_day": true,
+            "original_receipt_verified": true,
+            "failed_receipt_verified": true,
+            "remaining_input_difference_verified": false
+          }
+        }
+      ],
+      "earlier_native_digest_changes": 0
+    },
+    {
+      "session_id": "v2-heavy-r1-tool-only-high-B2-a1",
+      "instance_id": "astropy__astropy-6938",
+      "delivered": 5,
+      "composition": "tool_only",
+      "policy": "B2",
+      "stage": "measured",
+      "signed_result_differences": 1,
+      "signed_last_shell_actions": [
+        {
+          "recognized_programs": [
+            "cut",
+            "env",
+            "grep",
+            "head",
+            "ls",
+            "sort"
+          ],
+          "command_sha256": "f8568a229291eebbe354bc8a8fcc385b6988d9846f193f0f209483146c983ddb",
+          "recorded_exit": 0,
+          "observed_exit": 0,
+          "same_status": true,
+          "recorded_native_sha256": "2758c8e614ff8a10d3fba7e0534bb686974c265a498c585080beb9759cc8a9e0",
+          "observed_native_sha256": "26b54e4cbc22e5e832cd36f770e5f86aba375b74967f9aeaf346c31754669426",
+          "same_native_output": false,
+          "call_id_sha256": "5d68b3206c7688b4a10d5c6b27520755b00840996812eb0bfedba6d1e2420b4d",
+          "recorded_signed_output_sha256": "701c647226b6c25199325260f5e3bd61662802136fdf0e1f1f7b80222c36cc93",
+          "observed_signed_output_sha256": "acaaaa491ecfc59fb12e199cc66a46aaf0e0efd570ccb77baad423a8457d562e",
+          "original_full_body_verified": true,
+          "verified_native_reconstruction": {
+            "field": "ls_directory_display_timestamp",
+            "changed_rows": 2,
+            "changed_entry_types": {
+              "directory": 2
+            },
+            "changed_calendar_day": true,
+            "original_receipt_verified": true,
+            "failed_receipt_verified": true,
+            "remaining_input_difference_verified": false
+          }
+        }
+      ],
+      "earlier_native_digest_changes": 0
+    },
+    {
+      "session_id": "v2-heavy-r1-tool-only-high-B2-a1",
+      "instance_id": "astropy__astropy-14995",
+      "delivered": 5,
+      "composition": "tool_only",
+      "policy": "B2",
+      "stage": "measured",
+      "signed_result_differences": 1,
+      "signed_last_shell_actions": [
+        {
+          "recognized_programs": [
+            "find",
+            "head",
+            "ls",
+            "python3",
+            "sed"
+          ],
+          "command_sha256": "62fa1bce58b1e1b0cf6737e578d320a34a4a139df3191df35a796b8133794554",
+          "recorded_exit": 0,
+          "observed_exit": 0,
+          "same_status": true,
+          "recorded_native_sha256": "4716c7b0827b335d9461c52cced0df6f4ea3b8a098a1d58536218d4f1acb251f",
+          "observed_native_sha256": "1b06fbb4a9bd67a91468943d1ac426e66831996dc627d1cb8aa8533f6aa1b8f2",
+          "same_native_output": false,
+          "call_id_sha256": "8fead8d2d1de4892a3d4dc1d6dd6f58e17bcddd65a829d9bb4e033632218bc61",
+          "recorded_signed_output_sha256": "b9b563d4f46c07ac7267e4548b0f3ce7dd10f2897493b696fed5e01ea769916b",
+          "observed_signed_output_sha256": "44c8f9fb3d13a3dbbc2ee6e833c41a8ed1ab2d8a1598c143e2fcdac61aafec1e",
+          "original_full_body_verified": true,
+          "verified_native_reconstruction": {
+            "field": "ls_directory_display_timestamp",
+            "changed_rows": 5,
+            "changed_entry_types": {
+              "directory": 5
+            },
+            "changed_calendar_day": true,
+            "original_receipt_verified": true,
+            "failed_receipt_verified": true,
+            "remaining_input_difference_verified": false
+          }
+        }
+      ],
+      "earlier_native_digest_changes": 0
+    },
+    {
+      "session_id": "v2-heavy-r1-tool-only-high-B1-a1",
+      "instance_id": "matplotlib__matplotlib-23987",
+      "delivered": 4,
+      "composition": "tool_only",
+      "policy": "B1",
+      "stage": "measured",
+      "signed_result_differences": 1,
+      "signed_last_shell_actions": [
+        {
+          "recognized_programs": [
+            "git",
+            "ls",
+            "python3",
+            "sed"
+          ],
+          "command_sha256": "41889a239e96a0525c352feb64fcd47a62450f33dfe2deb32bf45b8576f0261a",
+          "recorded_exit": 0,
+          "observed_exit": 0,
+          "same_status": true,
+          "recorded_native_sha256": "a2b992fb68dd10d0fcc7a77ebd402756df4f32ff41c66da5e291f9da902951e2",
+          "observed_native_sha256": "bccc186cb95922f5e07efc76aa29c0276311f2cb7ef605209abde4217c4792d9",
+          "same_native_output": false,
+          "call_id_sha256": "537da7e3b4583842e5ffc2a5b12b3af442105c64dbe7fb4a578c796abdb1fbd3",
+          "recorded_signed_output_sha256": "407630df772db834265001dda47f7cc12908dd651cca00381d3eb76ef85a85f8",
+          "observed_signed_output_sha256": "30a8d6b9029133027d74b4194d647ff492d510a5e6b427628fd194af84bd6776",
+          "original_full_body_verified": true,
+          "verified_native_reconstruction": {
+            "field": "ls_directory_display_timestamp",
+            "changed_rows": 5,
+            "changed_entry_types": {
+              "directory": 5
+            },
+            "changed_calendar_day": true,
+            "original_receipt_verified": true,
+            "failed_receipt_verified": true,
+            "remaining_input_difference_verified": false
+          }
+        }
+      ],
+      "earlier_native_digest_changes": 0
+    },
+    {
+      "session_id": "v2-heavy-r1-tool-only-high-B1-a1",
+      "instance_id": "astropy__astropy-6938",
+      "delivered": 5,
+      "composition": "tool_only",
+      "policy": "B1",
+      "stage": "measured",
+      "signed_result_differences": 1,
+      "signed_last_shell_actions": [
+        {
+          "recognized_programs": [
+            "cut",
+            "env",
+            "grep",
+            "head",
+            "ls",
+            "sort"
+          ],
+          "command_sha256": "f8568a229291eebbe354bc8a8fcc385b6988d9846f193f0f209483146c983ddb",
+          "recorded_exit": 0,
+          "observed_exit": 0,
+          "same_status": true,
+          "recorded_native_sha256": "2758c8e614ff8a10d3fba7e0534bb686974c265a498c585080beb9759cc8a9e0",
+          "observed_native_sha256": "2d5bd47c8ffde306003a4a6545323804a216b80127c9d5789b97a0e8a883c29f",
+          "same_native_output": false,
+          "call_id_sha256": "5d68b3206c7688b4a10d5c6b27520755b00840996812eb0bfedba6d1e2420b4d",
+          "recorded_signed_output_sha256": "701c647226b6c25199325260f5e3bd61662802136fdf0e1f1f7b80222c36cc93",
+          "observed_signed_output_sha256": "06e36d9f9b3f40c3a68bcb52952653f28f226df10a5315a057f5ea5b5a55447c",
+          "original_full_body_verified": true,
+          "verified_native_reconstruction": {
+            "field": "ls_directory_display_timestamp",
+            "changed_rows": 2,
+            "changed_entry_types": {
+              "directory": 2
+            },
+            "changed_calendar_day": true,
+            "original_receipt_verified": true,
+            "failed_receipt_verified": true,
+            "remaining_input_difference_verified": false
+          }
+        }
+      ],
+      "earlier_native_digest_changes": 0
+    },
+    {
+      "session_id": "v2-heavy-r1-tool-only-high-B1-a1",
+      "instance_id": "astropy__astropy-14995",
+      "delivered": 5,
+      "composition": "tool_only",
+      "policy": "B1",
+      "stage": "measured",
+      "signed_result_differences": 1,
+      "signed_last_shell_actions": [
+        {
+          "recognized_programs": [
+            "find",
+            "head",
+            "ls",
+            "python3",
+            "sed"
+          ],
+          "command_sha256": "62fa1bce58b1e1b0cf6737e578d320a34a4a139df3191df35a796b8133794554",
+          "recorded_exit": 0,
+          "observed_exit": 0,
+          "same_status": true,
+          "recorded_native_sha256": "4716c7b0827b335d9461c52cced0df6f4ea3b8a098a1d58536218d4f1acb251f",
+          "observed_native_sha256": "d5206f52d2390a22745c203a875f66a28ade477874173c515eb462e3c38b34f1",
+          "same_native_output": false,
+          "call_id_sha256": "8fead8d2d1de4892a3d4dc1d6dd6f58e17bcddd65a829d9bb4e033632218bc61",
+          "recorded_signed_output_sha256": "b9b563d4f46c07ac7267e4548b0f3ce7dd10f2897493b696fed5e01ea769916b",
+          "observed_signed_output_sha256": "8e09da25a5438e18c799be96ed07fb2301780ba22da06a9fc164ad4e5e26fda0",
+          "original_full_body_verified": true,
+          "verified_native_reconstruction": {
+            "field": "ls_directory_display_timestamp",
+            "changed_rows": 5,
+            "changed_entry_types": {
+              "directory": 5
+            },
+            "changed_calendar_day": true,
+            "original_receipt_verified": true,
+            "failed_receipt_verified": true,
+            "remaining_input_difference_verified": false
+          }
+        }
+      ],
+      "earlier_native_digest_changes": 0
+    },
+    {
+      "session_id": "v2-heavy-r1-tool-only-high-B3-a1",
+      "instance_id": "matplotlib__matplotlib-23987",
+      "delivered": 4,
+      "composition": "tool_only",
+      "policy": "B3",
+      "stage": "measured",
+      "signed_result_differences": 1,
+      "signed_last_shell_actions": [
+        {
+          "recognized_programs": [
+            "git",
+            "ls",
+            "python3",
+            "sed"
+          ],
+          "command_sha256": "41889a239e96a0525c352feb64fcd47a62450f33dfe2deb32bf45b8576f0261a",
+          "recorded_exit": 0,
+          "observed_exit": 0,
+          "same_status": true,
+          "recorded_native_sha256": "a2b992fb68dd10d0fcc7a77ebd402756df4f32ff41c66da5e291f9da902951e2",
+          "observed_native_sha256": "a4d499ed76c9aba5e3266b2ab902bdcefd447df2b3ddc8a97a6bf88e41b7207d",
+          "same_native_output": false,
+          "call_id_sha256": "537da7e3b4583842e5ffc2a5b12b3af442105c64dbe7fb4a578c796abdb1fbd3",
+          "recorded_signed_output_sha256": "407630df772db834265001dda47f7cc12908dd651cca00381d3eb76ef85a85f8",
+          "observed_signed_output_sha256": "e75caa982a658984fec89c6181f9e7a3cfe6e65b9118892691880a412a1ea83f",
+          "original_full_body_verified": true,
+          "verified_native_reconstruction": {
+            "field": "ls_directory_display_timestamp",
+            "changed_rows": 5,
+            "changed_entry_types": {
+              "directory": 5
+            },
+            "changed_calendar_day": true,
+            "original_receipt_verified": true,
+            "failed_receipt_verified": true,
+            "remaining_input_difference_verified": false
+          }
+        }
+      ],
+      "earlier_native_digest_changes": 0
+    },
+    {
+      "session_id": "v2-heavy-r1-tool-only-high-B3-a1",
+      "instance_id": "astropy__astropy-6938",
+      "delivered": 5,
+      "composition": "tool_only",
+      "policy": "B3",
+      "stage": "measured",
+      "signed_result_differences": 1,
+      "signed_last_shell_actions": [
+        {
+          "recognized_programs": [
+            "cut",
+            "env",
+            "grep",
+            "head",
+            "ls",
+            "sort"
+          ],
+          "command_sha256": "f8568a229291eebbe354bc8a8fcc385b6988d9846f193f0f209483146c983ddb",
+          "recorded_exit": 0,
+          "observed_exit": 0,
+          "same_status": true,
+          "recorded_native_sha256": "2758c8e614ff8a10d3fba7e0534bb686974c265a498c585080beb9759cc8a9e0",
+          "observed_native_sha256": "f029e864b42218ee23ffa6ffd7d69430c80aded6915f9b3dedcb8a7c2bf5bbc5",
+          "same_native_output": false,
+          "call_id_sha256": "5d68b3206c7688b4a10d5c6b27520755b00840996812eb0bfedba6d1e2420b4d",
+          "recorded_signed_output_sha256": "701c647226b6c25199325260f5e3bd61662802136fdf0e1f1f7b80222c36cc93",
+          "observed_signed_output_sha256": "d04390574be83040c0dda95c1746f859b38f9218820a2d31a20988fd41ce98bb",
+          "original_full_body_verified": true,
+          "verified_native_reconstruction": {
+            "field": "ls_directory_display_timestamp",
+            "changed_rows": 2,
+            "changed_entry_types": {
+              "directory": 2
+            },
+            "changed_calendar_day": true,
+            "original_receipt_verified": true,
+            "failed_receipt_verified": true,
+            "remaining_input_difference_verified": false
+          }
+        }
+      ],
+      "earlier_native_digest_changes": 0
+    },
+    {
+      "session_id": "v2-heavy-r1-tool-only-high-B3-a1",
+      "instance_id": "astropy__astropy-14995",
+      "delivered": 5,
+      "composition": "tool_only",
+      "policy": "B3",
+      "stage": "measured",
+      "signed_result_differences": 1,
+      "signed_last_shell_actions": [
+        {
+          "recognized_programs": [
+            "find",
+            "head",
+            "ls",
+            "python3",
+            "sed"
+          ],
+          "command_sha256": "62fa1bce58b1e1b0cf6737e578d320a34a4a139df3191df35a796b8133794554",
+          "recorded_exit": 0,
+          "observed_exit": 0,
+          "same_status": true,
+          "recorded_native_sha256": "4716c7b0827b335d9461c52cced0df6f4ea3b8a098a1d58536218d4f1acb251f",
+          "observed_native_sha256": "ee0875c410faffe6824a0d33ae0a2b48471936cbfda8187a5f72cf83cbf74f2f",
+          "same_native_output": false,
+          "call_id_sha256": "8fead8d2d1de4892a3d4dc1d6dd6f58e17bcddd65a829d9bb4e033632218bc61",
+          "recorded_signed_output_sha256": "b9b563d4f46c07ac7267e4548b0f3ce7dd10f2897493b696fed5e01ea769916b",
+          "observed_signed_output_sha256": "4837d80abe901dde751ef23b5b911df581e52a136d878584474485d2b40d5847",
+          "original_full_body_verified": true,
+          "verified_native_reconstruction": {
+            "field": "ls_directory_display_timestamp",
+            "changed_rows": 5,
+            "changed_entry_types": {
+              "directory": 5
+            },
+            "changed_calendar_day": true,
+            "original_receipt_verified": true,
+            "failed_receipt_verified": true,
+            "remaining_input_difference_verified": false
+          }
+        }
+      ],
+      "earlier_native_digest_changes": 0
+    },
+    {
+      "session_id": "v2-heavy-r1-mixed-high-B1-a1",
+      "instance_id": "matplotlib__matplotlib-23987",
+      "delivered": 4,
+      "composition": "mixed",
+      "policy": "B1",
+      "stage": "measured",
+      "signed_result_differences": 1,
+      "signed_last_shell_actions": [
+        {
+          "recognized_programs": [
+            "git",
+            "ls",
+            "python3",
+            "sed"
+          ],
+          "command_sha256": "41889a239e96a0525c352feb64fcd47a62450f33dfe2deb32bf45b8576f0261a",
+          "recorded_exit": 0,
+          "observed_exit": 0,
+          "same_status": true,
+          "recorded_native_sha256": "a2b992fb68dd10d0fcc7a77ebd402756df4f32ff41c66da5e291f9da902951e2",
+          "observed_native_sha256": "c463128ba5fe0d8597c1ded17c026d16a24a79f2e6118646c5e52d81b993cc95",
+          "same_native_output": false,
+          "call_id_sha256": "537da7e3b4583842e5ffc2a5b12b3af442105c64dbe7fb4a578c796abdb1fbd3",
+          "recorded_signed_output_sha256": "407630df772db834265001dda47f7cc12908dd651cca00381d3eb76ef85a85f8",
+          "observed_signed_output_sha256": "dd54e3ddc6bdf5e6f858805c6cb5bc16443c9a906e324cdbbe8b1d10d8421359",
+          "original_full_body_verified": true,
+          "verified_native_reconstruction": {
+            "field": "ls_directory_display_timestamp",
+            "changed_rows": 5,
+            "changed_entry_types": {
+              "directory": 5
+            },
+            "changed_calendar_day": true,
+            "original_receipt_verified": true,
+            "failed_receipt_verified": true,
+            "remaining_input_difference_verified": false
+          }
+        }
+      ],
+      "earlier_native_digest_changes": 0
+    },
+    {
+      "session_id": "v2-heavy-r1-mixed-high-B1-a1",
+      "instance_id": "astropy__astropy-6938",
+      "delivered": 5,
+      "composition": "mixed",
+      "policy": "B1",
+      "stage": "measured",
+      "signed_result_differences": 1,
+      "signed_last_shell_actions": [
+        {
+          "recognized_programs": [
+            "cut",
+            "env",
+            "grep",
+            "head",
+            "ls",
+            "sort"
+          ],
+          "command_sha256": "f8568a229291eebbe354bc8a8fcc385b6988d9846f193f0f209483146c983ddb",
+          "recorded_exit": 0,
+          "observed_exit": 0,
+          "same_status": true,
+          "recorded_native_sha256": "2758c8e614ff8a10d3fba7e0534bb686974c265a498c585080beb9759cc8a9e0",
+          "observed_native_sha256": "a76712e420492b36d3f617f872ff639c1e1ff1ff747bd83cc25b847fe8f830a2",
+          "same_native_output": false,
+          "call_id_sha256": "5d68b3206c7688b4a10d5c6b27520755b00840996812eb0bfedba6d1e2420b4d",
+          "recorded_signed_output_sha256": "701c647226b6c25199325260f5e3bd61662802136fdf0e1f1f7b80222c36cc93",
+          "observed_signed_output_sha256": "d7562587153092ceab058b1641523d8058a91340f97fd676e2f38927f12d60ef",
+          "original_full_body_verified": true,
+          "verified_native_reconstruction": {
+            "field": "ls_directory_display_timestamp",
+            "changed_rows": 2,
+            "changed_entry_types": {
+              "directory": 2
+            },
+            "changed_calendar_day": true,
+            "original_receipt_verified": true,
+            "failed_receipt_verified": true,
+            "remaining_input_difference_verified": false
+          }
+        }
+      ],
+      "earlier_native_digest_changes": 0
+    },
+    {
+      "session_id": "v2-heavy-r1-mixed-high-B1-a1",
+      "instance_id": "pytest-dev__pytest-9359",
+      "delivered": 4,
+      "composition": "mixed",
+      "policy": "B1",
+      "stage": "measured",
+      "signed_result_differences": 1,
+      "signed_last_shell_actions": [
+        {
+          "recognized_programs": [
+            "find",
+            "ls",
+            "python3",
+            "sed"
+          ],
+          "command_sha256": "296be82d93c877b54b5c559b19251bc9bd5bd1b2397779d95082c86a069c524a",
+          "recorded_exit": 0,
+          "observed_exit": 0,
+          "same_status": true,
+          "recorded_native_sha256": "7ed64e6b45e27577bb59b0fa6715052c5b2408ae03a47c9b17b81d889b6b0934",
+          "observed_native_sha256": "a6e26b6eeb308bc138f3555e34c1cb0fbf03a61c8e701a84da26fd5358c183b9",
+          "same_native_output": false,
+          "call_id_sha256": "a410185d0d64f6c91b0d09f89fd6447061d9b99e64703dd850b7a94aac6e61ba",
+          "recorded_signed_output_sha256": "008d9fa0d41a8670df751964d4521d18b52eb655cea218d5de359b5c1f539f8e",
+          "observed_signed_output_sha256": "bf631f47987a52e63146d1e78d6d9a19fe42ab2b46fda76c2ae60d1001a867b3",
+          "original_full_body_verified": true,
+          "verified_native_reconstruction": {
+            "field": "ls_directory_display_timestamp",
+            "changed_rows": 3,
+            "changed_entry_types": {
+              "directory": 3
+            },
+            "changed_calendar_day": true,
+            "original_receipt_verified": true,
+            "failed_receipt_verified": true,
+            "remaining_input_difference_verified": false
+          }
+        }
+      ],
+      "earlier_native_digest_changes": 0
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 """Combine the frozen corrected matrix with the separate high-contention extension."""
 from collections import Counter
+import json
 from pathlib import Path
 from statistics import median
 import sys
@@ -155,6 +156,11 @@ def high_effect(analysis):
                   f"the median makespan by {min(span):+.2f}% to {max(span):+.2f}%. "
                   f"Individual time fell in {sum(value < 0 for value in individual)} of three rosters and "
                   f"makespan fell in {sum(value < 0 for value in span)} of three."]
+    elif not effects and not any(r["trials_passed"] for r in analysis["summary"] if r["contention"] == "high"):
+        lines += ["", "**No high-contention performance estimate is available.** No high-contention trial passed "
+                  "all five agents’ checks. The experiment therefore supplies no valid completion-time or "
+                  "makespan baseline for comparing scheduler policies under heavy load. The calibration "
+                  "pressure measurements remain available."]
     elif not effects:
         lines += ["", "No high-contention roster currently has both normalized B3 and B2 timing endpoints. "
                   "The available receipts cannot establish how preference affected completion time under high contention."]
@@ -183,6 +189,65 @@ def failures(snapshot, prior):
             patch = {True: "Yes", False: "No", None: ABSENT}[agent.get("grade_ok")]
             lines.append(f"| {level} | `{label(row['trial_id'])}` | {label(agent.get('instance_id'))} | "
                          f"{reason} | {relay.get('exchange_count', ABSENT)} | {patch} |")
+    return lines
+
+
+def diagnostic_findings(snapshot, source_sha256, output, evidence):
+    """Describe independently reconstructed differences only for the specific screened snapshot."""
+    if not source_sha256 or not evidence.is_file():
+        return []
+    diagnosis = json.loads(evidence.read_bytes())
+    if diagnosis.get("snapshot_sha256") != source_sha256:
+        return []
+    records = {name: {(r["session_id"], a["instance_id"]): a["relay"]["exchange_count"]
+                      for r in snapshot[key] for a in r.get("agents", []) if not a["ok"]}
+               for name, key in (("calibration", "characterization"), ("measured", "trials"))}
+    failed = {key: count for by_phase in records.values() for key, count in by_phase.items()}
+    rows = {(r["session_id"], r["instance_id"]): r for r in diagnosis["rows"]}
+    if len(rows) != len(diagnosis["rows"]) or rows.keys() != failed.keys() or any(
+            r["delivered"] != failed[key] for key, r in rows.items()):
+        raise ValueError("failure diagnostics disagree with the screened agent sessions")
+    phases = diagnosis["summary"]
+    fields = set()
+    for name, cases in records.items():
+        phase = phases[name]
+        tallies = [*phase["native_and_signed"].values(), *phase["native_only"].values(), phase["unresolved"]]
+        if (any(type(n) is not int or n < 0 for n in tallies)
+                or sum(tallies) != len(cases) or phase["failed_agent_sessions"] != len(cases)):
+            raise ValueError("diagnostic categories disagree with the screened failure count")
+        fields.update(phase["native_and_signed"], phase["native_only"])
+    descriptions = {"ls_directory_display_timestamp": "Directory timestamps printed by GNU ls",
+                    "printed_elapsed_seconds": "Elapsed seconds printed by the command"}
+    lines = ["", "### Post-run investigation of replay failures", "",
+             "The diagnostic compares the original and failed full native output digests for the same shell "
+             "command. The first evidence column for each phase also requires matching both the original and "
+             "failed signed model-visible tool results. The other column counts cases where only the native "
+             "output reconstruction was verified. Each failed agent session appears in one category, using "
+             "the strongest verified reconstruction of an affected shell result.", "",
+             "| Reconstructed difference | Calibration, native and signed | Calibration, native only | "
+             "Policy trials, native and signed | Policy trials, native only |",
+             "| --- | ---: | ---: | ---: | ---: |"]
+    for field in sorted(fields):
+        counts = [str(phases[name][tier].get(field, 0)) for name in ("calibration", "measured")
+                  for tier in ("native_and_signed", "native_only")]
+        lines.append(f"| {descriptions.get(field, label(field).replace('_', ' '))} | {' | '.join(counts)} |")
+    cal, measured = phases["calibration"], phases["measured"]
+    lines += ["", f"Of {cal['failed_agent_sessions']} failed agent sessions during calibration and "
+              f"{measured['failed_agent_sessions']} during policy trials, {cal['unresolved']} and "
+              f"{measured['unresolved']}, respectively, have no verified native reconstruction. "
+              "A reconstructed shell result can explain one divergent input in a request containing several. "
+              f"[Screened per-session diagnostics]({link(output, evidence)})"]
+    day_changes = {}
+    for name, cases in records.items():
+        day_changes[name] = sum(any(a.get("verified_native_reconstruction", {}).get("changed_calendar_day") is True
+                                    for a in rows[key].get("signed_last_shell_actions", [])) for key in cases)
+    if any(day_changes.values()):
+        lines += ["", "The heavy campaign ran after local midnight, later than the low and moderate campaign. "
+                  "The directory reconstructions vary the displayed date and minute. Counting each failed agent "
+                  f"session once, {day_changes['measured']} showed a calendar-day change during the policy trials "
+                  f"and {day_changes['calibration']} during calibration. The time of collection therefore differs systematically by load. "
+                  "The design cannot isolate how much of the change in replay reliability came from CPU demand. "
+                  "These post-run checks leave all recorded trial verdicts intact."]
     return lines
 
 
@@ -253,7 +318,10 @@ def heavy_report(snapshot, analysis, output, source, analyses, figure_base):
         lines.append(f"| {policy} | {' | '.join(fields)} |")
     lines += ["", "The checks and kernel counts below cover the additional high-contention campaign. "
               f"The [earlier report]({PREVIOUS_REPORT}) contains corresponding receipts for low and moderate.",
-              "", *validation_summary(snapshot, output), *failures(snapshot, prior), "",
+              "", *validation_summary(snapshot, output),
+              *diagnostic_findings(snapshot, analysis.get("source_snapshot_sha256"), output,
+                                   source.with_name("failure-diagnostics.json")),
+              *failures(snapshot, prior), "",
               "A timing observation requires a complete five-agent trial that passes replay, exact patch "
               "acceptance, scheduling-class enrollment and cleanup. Agents in a trial share CPU conditions. "
               "Three planned repetitions per policy and a single host limit precision. A B1 reference uses "

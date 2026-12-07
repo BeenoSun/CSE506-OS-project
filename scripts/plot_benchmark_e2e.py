@@ -63,6 +63,10 @@ def make_figure(analysis):
         for level_index, (level, center) in enumerate(zip(levels, centers, strict=True)):
             if level_index:
                 ax.axvline((centers[level_index - 1] + center) / 2, color="#dedfe2", linewidth=0.65)
+            if three_levels and not any(any(cells[composition, level, p].values()) for p in POLICIES):
+                ax.text(center, 0.72, "No normalized\ntimings", transform=ax.get_xaxis_transform(),
+                        ha="center", va="center", fontsize=8, color="#465666",
+                        bbox={"facecolor": "white", "edgecolor": "none", "pad": 1.5})
             for offset, policy in enumerate(POLICIES, -1):
                 x = center + offset
                 local = cells[composition, level, policy]
