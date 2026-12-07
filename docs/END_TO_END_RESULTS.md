@@ -2,85 +2,81 @@
 
 **No policy trials completed.** All 54 planned trials remain unmeasured. The snapshot provides no policy performance comparison.
 
-The controller recorded state `stopped`. [Screened controller snapshot](evidence/followup08/snapshot.json) · [Portable trial data and references](evidence/followup08/analysis.json)
+The controller recorded state `measuring`. [Screened controller snapshot](evidence/followup08/snapshot.json) · [Portable trial data and references](evidence/followup08/analysis.json)
 
 ## Experimental settings
 
 The Linux host ran kernel `7.0.0-43-generic` on `x86_64`. CPUs 0, 2, 4, 6, 8, 10 represent distinct physical cores. The controller allocated CPUs 2, 4 to the workload and CPUs 0, 6, 8, 10 to services.
 
-B1 uses default EEVDF without preference hooks. B2 runs the custom scheduler with preference disabled. B3 runs the same scheduler with refined preference enabled. The design rotates policy order so each policy occupies each of the three positions once per composition and load. The policy-comparison roster covers 4 of the ten frozen trajectories, with 2 concurrent agents per trial. Set-up and independent grading fall outside the timed interval.
+B1 uses default EEVDF without preference hooks. B2 runs the custom scheduler with preference disabled. B3 runs the same scheduler with refined preference enabled. The design rotates policy order so each policy occupies each of the three positions once per composition and load. The policy-comparison roster covers 10 of the ten frozen trajectories, with 5 concurrent agents per trial. Set-up and independent grading fall outside the timed interval.
 
 The workload names are relative to the Follow-up 07 cohort. Its tool-intensive trajectories used 3.576–5.515% of agent wall time as local tool CPU and had 18.431–33.290 transitions/min. The transition-intensive group used 2.463–3.228% and had 23.929–27.125 transitions/min. The transition rates overlap. [Frozen workload characterization](BENCHMARK_WORKLOAD_RESULTS.md)
 
 | Composition | Concurrent instances in each repetition |
 | --- | --- |
-| Tool-intensive | `astropy__astropy-6938`, `sympy__sympy-18189` |
-| Transition-intensive | `scikit-learn__scikit-learn-13779`, `pytest-dev__pytest-9359` |
-| Mixed | `astropy__astropy-6938`, `pytest-dev__pytest-9359` |
+| Tool-intensive | `matplotlib__matplotlib-23987`, `pytest-dev__pytest-5495`, `astropy__astropy-6938`, `astropy__astropy-14995`, `sympy__sympy-18189` |
+| Transition-intensive | `scikit-learn__scikit-learn-13779`, `pytest-dev__pytest-5692`, `sphinx-doc__sphinx-8713`, `pytest-dev__pytest-9359`, `scikit-learn__scikit-learn-15535` |
+| Mixed | `matplotlib__matplotlib-23987`, `pytest-dev__pytest-5692`, `astropy__astropy-6938`, `pytest-dev__pytest-9359`, `sympy__sympy-18189` |
 
 The controller pinned scheduler revision `9d2bd66b0773977395d56948ef1464b68d4b0d29`, Codex binary SHA-256 `b452ca20f838a8855a88a41050ee4a694033fff4ea3ecdad5633e6e0e8d13f2b` and Follow-up 07 inventory SHA-256 `46a37ab6561f3a66b81216cc7858dc3b32dcd71df1c4150cbefa41c62eaae7bf`.
 
-### Workload admission
+### Earlier contention protocol
 
-After two failed baseline calibration attempts, the admission procedure checks the five remaining frozen instances on EEVDF. The decision uses replay, correctness, timing interval, offline transport and recording identity before any policy comparison.
+The earlier campaign recorded 0 policy trials before the two-core protocol began. The screened snapshot retains its original rosters, decisions, per-agent outcomes and full pressure receipts in `shared_core.previous`.
 
-The complementary baseline trial verified 4 / 5 replays and 5 / 5 patches. Its relay journals recorded 0 outbound POST attempts.
+| Earlier B1 setting | Attempt | CPUs | Full-run verdict | Replay verified | Accepted patches | Reasons |
+| --- | ---: | --- | --- | ---: | ---: | --- |
+| natural_one | 1 | 2 | Failed | 2 / 3 | 3 / 3 | `calibration_trajectory_validation_failed`, 1 × `offline_relay_failed` |
+| natural_one | 2 | 2 | Failed | 0 / 3 | 2 / 3 | `calibration_trajectory_validation_failed`, 3 × `offline_relay_failed` |
+| natural_one | 3 | 2 | Failed | 0 / 2 | 1 / 2 | `calibration_trajectory_validation_failed`, 2 × `offline_relay_failed` |
+| natural_two | 1 | 2, 4 | Failed | 2 / 5 | 4 / 5 | 1 × `native_workflow_failed`, 2 × `offline_relay_failed` |
+| natural_two | 2 | 2, 4 | Failed | 4 / 5 | 4 / 5 | `calibration_trajectory_validation_failed`, 1 × `offline_relay_failed` |
+| natural_two | 3 | 2, 4 | Passed | 3 / 3 | 3 / 3 | — |
+| natural_two | 4 | 2, 4 | Passed | 3 / 3 | 3 / 3 | — |
+| natural_two | 5 | 2, 4 | Passed | 2 / 2 | 2 / 2 | — |
 
-The initial admission selected 3 agents per composition. Within each category, the controller retains qualified recordings in frozen rank order up to the common concurrency.
+### Two-core workload qualification
 
-| Frozen instance | Category | Rank | Baseline source | Qualified | Selected | Recorded reason |
-| --- | --- | ---: | --- | --- | --- | --- |
-| `matplotlib__matplotlib-23987` | tool_intensive | 1 | `mixed` | Yes | Yes | selected |
-| `pytest-dev__pytest-5495` | tool_intensive | 2 | `complement` | Yes | Yes | selected |
-| `astropy__astropy-6938` | tool_intensive | 3 | `mixed` | Yes | Yes | selected |
-| `astropy__astropy-14995` | tool_intensive | 4 | `complement` | Yes | No | outside_balanced_prefix |
-| `sympy__sympy-18189` | tool_intensive | 5 | `mixed` | Yes | No | outside_balanced_prefix |
-| `scikit-learn__scikit-learn-13779` | transition_intensive | 1 | `complement` | Yes | Yes | selected |
-| `pytest-dev__pytest-5692` | transition_intensive | 2 | `mixed` | No | No | replay_unverified |
-| `sphinx-doc__sphinx-8713` | transition_intensive | 3 | `complement` | Yes | Yes | selected |
-| `pytest-dev__pytest-9359` | transition_intensive | 4 | `mixed` | Yes | Yes | selected |
-| `scikit-learn__scikit-learn-15535` | transition_intensive | 5 | `complement` | No | No | replay_unverified |
+EEVDF replays first cover two complementary five-agent groups on the two workload CPUs. Each initially unqualified instance can receive one individual retry. Qualification precedes contention selection and uses the recorded replay, patch, enrollment, interval, tape and offline-transport checks.
 
-#### Roster revision after `cal-natural_one`, attempt 1
+| Qualification trial | Assigned instances | Verified replays | Accepted patches | Outbound POST attempts |
+| --- | --- | ---: | ---: | ---: |
+| qualify-patches-mixed | `matplotlib__matplotlib-23987`, `pytest-dev__pytest-5692`, `astropy__astropy-6938`, `pytest-dev__pytest-9359`, `sympy__sympy-18189` | 4 / 5 | 5 / 5 | 0 |
+| qualify-patches-complement | `scikit-learn__scikit-learn-13779`, `pytest-dev__pytest-5495`, `sphinx-doc__sphinx-8713`, `astropy__astropy-14995`, `scikit-learn__scikit-learn-15535` | 4 / 5 | 5 / 5 | 0 |
+| qualify-patches-single-pytest-dev--pytest-5692 | `pytest-dev__pytest-5692` | 1 / 1 | 1 / 1 | 0 |
+| qualify-patches-single-scikit-learn--scikit-learn-15535 | `scikit-learn__scikit-learn-15535` | 1 / 1 | 1 / 1 | 0 |
 
-The baseline trial verified 2 / 3 replays and 3 / 3 patches. The controller excluded `matplotlib__matplotlib-23987` (`calibration_replay_diverged`).
+| Frozen instance | Category | Rank | Attempts | Latest source | Qualified | Selected | Reason |
+| --- | --- | ---: | ---: | --- | --- | --- | --- |
+| `matplotlib__matplotlib-23987` | tool_intensive | 1 | 1 | mixed | Yes | Yes | selected |
+| `pytest-dev__pytest-5495` | tool_intensive | 2 | 1 | complement | Yes | Yes | selected |
+| `astropy__astropy-6938` | tool_intensive | 3 | 1 | mixed | Yes | Yes | selected |
+| `astropy__astropy-14995` | tool_intensive | 4 | 1 | complement | Yes | Yes | selected |
+| `sympy__sympy-18189` | tool_intensive | 5 | 1 | mixed | Yes | Yes | selected |
+| `scikit-learn__scikit-learn-13779` | transition_intensive | 1 | 1 | complement | Yes | Yes | selected |
+| `pytest-dev__pytest-5692` | transition_intensive | 2 | 2 | single | Yes | Yes | selected |
+| `sphinx-doc__sphinx-8713` | transition_intensive | 3 | 1 | complement | Yes | Yes | selected |
+| `pytest-dev__pytest-9359` | transition_intensive | 4 | 1 | mixed | Yes | Yes | selected |
+| `scikit-learn__scikit-learn-15535` | transition_intensive | 5 | 2 | single | Yes | Yes | selected |
 
-The revised roster contains 3 agents per composition.
+The original inventory could classify 10 of 10 recordings. These contained 14 native patch actions with 0 sealed original results.
 
-| Composition | Removed | Added | Revised order |
-| --- | --- | --- | --- |
-| Tool-intensive | `matplotlib__matplotlib-23987` | `astropy__astropy-14995` | `pytest-dev__pytest-5495`, `astropy__astropy-6938`, `astropy__astropy-14995` |
-| Transition-intensive | — | — | `scikit-learn__scikit-learn-13779`, `sphinx-doc__sphinx-8713`, `pytest-dev__pytest-9359` |
-| Mixed | `matplotlib__matplotlib-23987`, `astropy__astropy-6938` | `pytest-dev__pytest-5495`, `astropy__astropy-14995` | `pytest-dev__pytest-5495`, `sphinx-doc__sphinx-8713`, `astropy__astropy-14995` |
-
-#### Roster revision after `cal-natural_one`, attempt 2
-
-The baseline trial verified 0 / 3 replays and 2 / 3 patches. The controller excluded `pytest-dev__pytest-5495` (`calibration_replay_diverged`), `astropy__astropy-14995` (`calibration_replay_diverged`), `sphinx-doc__sphinx-8713` (`calibration_replay_diverged`).
-
-The revised roster contains 2 agents per composition.
-
-| Composition | Removed | Added | Revised order |
-| --- | --- | --- | --- |
-| Tool-intensive | `pytest-dev__pytest-5495`, `astropy__astropy-14995` | `sympy__sympy-18189` | `astropy__astropy-6938`, `sympy__sympy-18189` |
-| Transition-intensive | `sphinx-doc__sphinx-8713` | — | `scikit-learn__scikit-learn-13779`, `pytest-dev__pytest-9359` |
-| Mixed | `pytest-dev__pytest-5495`, `sphinx-doc__sphinx-8713`, `astropy__astropy-14995` | `astropy__astropy-6938`, `pytest-dev__pytest-9359` | `astropy__astropy-6938`, `pytest-dev__pytest-9359` |
+The frozen patch evidence covers 10 of 10 inventory instances with 14 qualified patch-result observations. These observations support replay checks of recorded patch outputs.
 
 ## Contention characterization
 
-Baseline calibration uses the mixed composition on EEVDF. The prospective criterion requires an increase of at least 0.20 waiting tasks per workload CPU, together with either a 12-percentage-point increase in busy time or an increase in mean runqueue delay of at least 100 µs and 25%. The controller tries natural contention before adding CPU workers.
+All candidates share the same two workload CPUs. The natural setting has no extra workers. The three higher-load candidates use four synchronized ordinary CPU workers, each busy for 10, 15 or 20 ms of each 40 ms period. The low and high settings must differ by at least 0.20 waiting tasks per CPU and either 12 percentage points of busy time or at least 100 µs and 25% in mean runqueue delay.
 
-| Candidate | Agent receipts | Workload CPUs | Workers | Outcome | Samples | Busy (%) | Waiting per CPU | Sampled excess runnable per CPU | Mean runqueue delay (µs) |
-| --- | ---: | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
-| natural_two (attempt 1) | 5 | 2, 4 | 0 | Failed (1 × `native_workflow_failed`, 2 × `offline_relay_failed`) | 859 | 17.2 | 0.125 | 0.108 | 168.452 |
-| natural_two (attempt 2) | 5 | 2, 4 | 0 | Failed (`calibration_trajectory_validation_failed`, 1 × `offline_relay_failed`) | 858 | 17.6 | 0.125 | 0.074 | 167.778 |
-| natural_two (attempt 3) | 3 | 2, 4 | 0 | Passed under an earlier roster | 832 | 12.8 | 0.073 | 0.046 | 130.467 |
-| natural_two (attempt 4) | 3 | 2, 4 | 0 | Passed under an earlier roster | 534 | 17.6 | 0.086 | 0.067 | 121.215 |
-| natural_two (attempt 5) | 2 | 2, 4 | 0 | Passed | 496 | 11.9 | 0.124 | 0.021 | 244.916 |
-| natural_one (attempt 1) | 3 | 2 | 0 | Failed (`calibration_trajectory_validation_failed`, 1 × `offline_relay_failed`) | 549 | 27.4 | 0.435 | 0.369 | 491.246 |
-| natural_one (attempt 2) | 3 | 2 | 0 | Failed (`calibration_trajectory_validation_failed`, 3 × `offline_relay_failed`) | 371 | 26.2 | 0.797 | 0.665 | 913.943 |
-| natural_one (attempt 3) | 2 | 2 | 0 | Failed (`calibration_trajectory_validation_failed`, 2 × `offline_relay_failed`) | 388 | 16.4 | 0.236 | 0.198 | 398.588 |
+The native EEVDF trials measure pressure in a fixed 12-second window. Window eligibility and full-trajectory replay are checked separately. Only whole validated policy trials supply completion times and makespans.
 
-The snapshot contains no frozen contention pair. Comparative results are unavailable.
+### Concurrent native agents
+
+| Candidate | Workers | Busy ms / period ms | Window (s) | Pressure eligible | Samples | CPU busy (%) | Waiting per CPU | Sampled excess per CPU | Runqueue delay (µs) | Whole native trial | Full-run replay | Accepted patches |
+| --- | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: |
+| shared_natural | 0 | — | 12.001 | Yes | 119 | 44.5 | 0.867 | 0.723 | 404.183 | Passed | 5 / 5 | 5 / 5 |
+| shared_10 | 4 | 10 / 40 | 12.001 | Yes | 119 | 60.4 | 1.325 | 1.105 | 685.801 | Passed | 5 / 5 | 5 / 5 |
+
+The controller froze **shared_natural** and **shared_10** from the concurrent native replay measurements. The high setting increased `mean_waiting_per_cpu` by 0.459 and changed CPU busy time by 15.9 percentage points.
 
 ## Completion time and makespan
 
@@ -96,29 +92,19 @@ Each replay runs in its own fresh workspace with a separate offline session. The
 
 | Policy | Trial receipts | Agents matching offline replay | Accepted patches | Observer confirmed scheduler | Enrollment passed | External tool witnessed | Clean scheduler after trial |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| B1 | 1 | 2 / 2 | 2 / 2 | 1 / 1 | 1 / 1 | 1 / 1 | 1 / 1 |
+| B1 | 2 | 10 / 10 | 10 / 10 | 2 / 2 | 2 / 2 | 2 / 2 | 2 / 2 |
 
 Fractions count passed checks among receipts containing that check. The enrollment observer samples agent, tool and worker threads and checks task scheduling class, CPU affinity and kernel enrollment. Short-lived tools can exit between samples.
 
 | Policy | Agent thread checks | Tool thread checks | Worker thread checks | Off-workload service thread checks | Mismatched checks across all roles |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| B1 | 1990 | 26 | 0 | 280 | 0 |
+| B1 | 12284 | 195 | 352 | 2004 | 0 |
 
-The local relay journals recorded 0 outbound POST attempts across 2 agent receipts.
+The local relay journals recorded 0 outbound POST attempts across 10 agent receipts.
 
-The controller confirmed cleanup of 2 of 2 recorded workspaces.
+The controller confirmed cleanup of 10 of 10 recorded workspaces.
 
-### Earlier attempts
-
-| Trial | Attempt | Recorded reason | Agent receipts | Replays verified | Accepted patches | Outbound POST attempts | Scheduler cleanup |
-| --- | ---: | --- | ---: | ---: | ---: | ---: | --- |
-| `cal-natural_two` | 1 | 1 × `native_workflow_failed`, 2 × `offline_relay_failed` | 5 | 2 / 5 | 4 / 5 | 0 | 1 / 1 |
-| `cal-natural_two` | 2 | `calibration_trajectory_validation_failed`, 1 × `offline_relay_failed` | 5 | 4 / 5 | 4 / 5 | 0 | 1 / 1 |
-| `cal-natural_one` | 1 | `calibration_trajectory_validation_failed`, 1 × `offline_relay_failed` | 3 | 2 / 3 | 3 / 3 | 0 | 1 / 1 |
-| `cal-natural_two` | 3 | — | 3 | 3 / 3 | 3 / 3 | 0 | 1 / 1 |
-| `cal-natural_one` | 2 | `calibration_trajectory_validation_failed`, 3 × `offline_relay_failed` | 3 | 0 / 3 | 2 / 3 | 0 | 1 / 1 |
-| `cal-natural_two` | 4 | — | 3 | 3 / 3 | 3 / 3 | 0 | 1 / 1 |
-| `cal-natural_one` | 3 | `calibration_trajectory_validation_failed`, 2 × `offline_relay_failed` | 2 | 0 / 2 | 1 / 2 | 0 | 1 / 1 |
+The controller had opened attempt 1 of `r1-tool_only-low-B1` at the time of this snapshot. Its terminal receipt is pending.
 
 The portable data retains each planned trial’s status, per-agent workload type, launch and finish timestamps where recorded, raw elapsed times, fixed B1 reference times and available normalized values. An invalid or incomplete trial cannot supply a timing reference. Sample sizes refer to observations on this host, and agents within a trial share CPU conditions. The design evaluates offline replay on the frozen recordings. The results cannot establish performance on arbitrary hosted workloads.
 
@@ -128,7 +114,7 @@ From the repository root on the prepared Linux host, run the controller and copy
 
 ```sh
 python3 scripts/benchmark_e2e_policy.py --build-frozen
-pkexec /usr/bin/python3 -I "$PWD/scripts/run_benchmark_e2e.py" --run
+pkexec /usr/bin/python3 -I "$PWD/scripts/run_benchmark_e2e.py" --shared-cores --run
 mkdir -p docs/evidence/followup08
 cp /var/lib/cse506-followup08/status.json docs/evidence/followup08/snapshot.json
 python3 -m venv /tmp/cse506-followup08-figure-venv
