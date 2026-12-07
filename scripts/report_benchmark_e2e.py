@@ -139,8 +139,8 @@ def shared_contention(snapshot):
             continue
         lines += ["", f"### {title}", "",
                   "| Candidate | Workers | Busy ms / period ms | Window (s) | Pressure eligible | Samples | "
-                  "CPU busy (%) | Waiting per CPU | Sampled excess per CPU | Runqueue delay (µs) | Full-run replay | Accepted patches |",
-                  "| --- | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
+                  "CPU busy (%) | Waiting per CPU | Sampled excess per CPU | Runqueue delay (µs) | Whole native trial | Full-run replay | Accepted patches |",
+                  "| --- | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: |"]
         observations = pressure_observations(snapshot, method)
         for r, obs in zip(rows, observations, strict=True):
             pressure = obs.get("pressure") or {}
@@ -149,12 +149,13 @@ def shared_contention(snapshot):
             duty = f"{profile['busy_ms']} / {profile['period_ms']}" if profile else ABSENT
             duration = window.get("elapsed_ns") if method == "native_window" else pressure.get("elapsed_ns")
             verified = "Yes" if obs["eligible"] else f"No ({label(window.get('reason') or r.get('reason'))})"
+            full = ("Passed" if r["ok"] else "Failed") if method == "native_window" else ABSENT
             busy = pressure.get("busy_fraction")
             lines.append(f"| {label(obs['setting'])} | {obs['workers']} | {duty} | {scaled(duration, NS)} | "
                          f"{verified} | {pressure.get('sample_count', ABSENT)} | "
                          f"{fmt(busy * 100 if busy is not None else None, 1)} | {fmt(pressure.get('mean_waiting_per_cpu'))} | "
                          f"{fmt(pressure.get('sampled_excess_runnable_per_cpu'))} | "
-                         f"{scaled(pressure.get('mean_runqueue_delay_ns'), 1000)} | "
+                         f"{scaled(pressure.get('mean_runqueue_delay_ns'), 1000)} | {full} | "
                          f"{passed(r.get('agents', []), 'replay_ok')} | {passed(r.get('agents', []), 'grade_ok')} |")
     frozen = snapshot.get("freeze")
     if frozen:
