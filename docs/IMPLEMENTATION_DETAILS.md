@@ -1244,6 +1244,8 @@ After the client exits, the verifier rechecks the changed request positions agai
 
 The pilot launches the two mixed-roster clients implicated in earlier failures under EEVDF on the two workload CPUs with four continuous workers. The controller requires overlapping execution, both accepted patches and both complete replay receipts before starting five-agent qualification. The five assigned qualification settings, 27 clean timing runs, and separate passive-tracing runs retain their existing order and definitions. The pilot has its own checkpoint and contributes no policy timing sample. The protocol fingerprint binds dispatch, replay, verification and instrumentation for the entire campaign. Earlier checkpoints remain independently reproducible. [Pilot and qualification](../scripts/followup09/campaign.py) · [Linux runner](../scripts/followup09/run.py)
 
+Before dispatch, the controller checkpoints the assigned roster, policy and attempt. If power or an operator interrupts a run, the next invocation records that attempt as interrupted and retries its assigned cell with a fresh session. Completed trials retain their original receipts. The endpoint and wakeup analyses draw their observations from completed trial exports. [Checkpoint validation and retry logic](../scripts/followup09/campaign.py)
+
 On the prepared Linux host, the following commands show the assignment, run or resume it under the invoking account, and regenerate the grouped end-to-end results.
 
 ```sh

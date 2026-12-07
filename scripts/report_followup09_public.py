@@ -387,10 +387,22 @@ def markdown(result, aggregate_link="scheduling-aggregate.json"):
                   "The first protocol’s retained measurements are available in a separate aggregate. "
                   f"[First protocol measurements]({earlier})"]
     if result.get("fixed_trajectory"):
-        finished = result["source_totals"].get("F09 diagnostic", {}).get("trial_sessions", 0)
+        totals = result["source_totals"].get("F09 diagnostic", {})
+        finished = totals.get("trial_sessions", 0)
         if result["high_gate"] is True and finished < 18:
             lines += ["", f"The checkpoint includes {finished} of 18 planned mixed-roster diagnostics. "
                       "A policy and load need three contributing repetitions for a timing distribution."]
+        if finished == 18:
+            coverage = []
+            for load in ("moderate", "high"):
+                diagnostic = [c for c in cells if c["source"] == "F09 diagnostic" and c["contention"] == load]
+                observed = [c.get("observer_files", {}).get("passive_wakes", {}) for c in diagnostic]
+                valid = sum(v.get("exported", 0) - v.get("partial", 0) for v in observed)
+                coverage.append(f"{valid} of {sum(c['trials'] for c in diagnostic)} at {load} contention")
+            lines += ["", f"{totals['whole_verified']} of 18 mixed-roster diagnostics passed five-agent replay validation. "
+                      f"The endpoint records contain {totals['M2']:,} post-response intervals and "
+                      f"{totals['M3']:,} tool-to-request intervals across the two loads. The common passive observer "
+                      f"produced valid traces in {' and '.join(coverage)}."]
         lines += ["", "The fixed-trajectory run checks each real native action and its outcome, and allows ordinary "
                   "tool-result text to vary across policies. The two-agent high-contention pilot contributes no "
                   "transition or wakeup timing samples. Earlier epochs have their own qualification and diagnostic data. "

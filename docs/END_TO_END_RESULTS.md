@@ -86,13 +86,18 @@ Each trial sums native tool CPU service across five clients and divides it by th
 
 ## Diagnostic runs
 
-This checkpoint includes 1 of 18 scheduled mixed-roster diagnostics. The remaining assignments resume from the host checkpoint.
+1 diagnostic attempt was interrupted before completion. The table and timing statistics count completed runs.
 
 The separate mixed-roster runs used passive wakeup tracing. Each cell had three assigned repetitions. The scheduling report includes events captured before divergence.
 
 | Load | Policy | Validated trials / completed | Verified replays / agents | Accepted patches / agents |
 | --- | --- | ---: | ---: | ---: |
-| high | B1 | 1 / 1 | 5 / 5 | 5 / 5 |
+| high | B1 | 3 / 3 | 15 / 15 | 15 / 15 |
+| high | B2 | 3 / 3 | 15 / 15 | 15 / 15 |
+| high | B3 | 3 / 3 | 15 / 15 | 15 / 15 |
+| moderate | B1 | 3 / 3 | 15 / 15 | 15 / 15 |
+| moderate | B2 | 3 / 3 | 15 / 15 | 15 / 15 |
+| moderate | B3 | 3 / 3 | 15 / 15 | 15 / 15 |
 
 ## Comparability with Follow-up 08
 

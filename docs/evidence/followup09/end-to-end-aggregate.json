@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "state": "diagnosing",
+  "state": "completed",
   "gate_passed": true,
   "qualification": [
     {
@@ -154,28 +154,145 @@
     {
       "contention": "high",
       "policy": "B1",
-      "attempted": 1,
-      "passed": 1,
-      "agents": 5,
-      "verified_replays": 5,
-      "accepted_patches": 5,
+      "attempted": 3,
+      "passed": 3,
+      "agents": 15,
+      "verified_replays": 15,
+      "accepted_patches": 15,
       "agent_failure_reasons": {},
       "verified_agents_with_correction_counters": 0,
       "verified_corrected_actions": 0,
       "verified_corrected_exchanges": 0,
-      "agents_with_outbound_counts": 5,
+      "agents_with_outbound_counts": 15,
       "outbound_posts": 0,
       "fixed_work": {
-        "matching_tool_calls": 56,
-        "matching_exit_codes": 48,
-        "matching_patch_actions": 8,
-        "fixed_varied_results": 14,
-        "fixed_varied_requests": 36,
-        "matching_raw_output_digests": 42
+        "matching_tool_calls": 168,
+        "matching_exit_codes": 144,
+        "matching_patch_actions": 24,
+        "fixed_varied_results": 40,
+        "fixed_varied_requests": 108,
+        "matching_raw_output_digests": 128
+      }
+    },
+    {
+      "contention": "high",
+      "policy": "B2",
+      "attempted": 3,
+      "passed": 3,
+      "agents": 15,
+      "verified_replays": 15,
+      "accepted_patches": 15,
+      "agent_failure_reasons": {},
+      "verified_agents_with_correction_counters": 0,
+      "verified_corrected_actions": 0,
+      "verified_corrected_exchanges": 0,
+      "agents_with_outbound_counts": 15,
+      "outbound_posts": 0,
+      "fixed_work": {
+        "matching_tool_calls": 168,
+        "matching_exit_codes": 144,
+        "matching_patch_actions": 24,
+        "fixed_varied_results": 41,
+        "fixed_varied_requests": 108,
+        "matching_raw_output_digests": 127
+      }
+    },
+    {
+      "contention": "high",
+      "policy": "B3",
+      "attempted": 3,
+      "passed": 3,
+      "agents": 15,
+      "verified_replays": 15,
+      "accepted_patches": 15,
+      "agent_failure_reasons": {},
+      "verified_agents_with_correction_counters": 0,
+      "verified_corrected_actions": 0,
+      "verified_corrected_exchanges": 0,
+      "agents_with_outbound_counts": 15,
+      "outbound_posts": 0,
+      "fixed_work": {
+        "matching_tool_calls": 168,
+        "matching_exit_codes": 144,
+        "matching_patch_actions": 24,
+        "fixed_varied_results": 41,
+        "fixed_varied_requests": 108,
+        "matching_raw_output_digests": 127
+      }
+    },
+    {
+      "contention": "moderate",
+      "policy": "B1",
+      "attempted": 3,
+      "passed": 3,
+      "agents": 15,
+      "verified_replays": 15,
+      "accepted_patches": 15,
+      "agent_failure_reasons": {},
+      "verified_agents_with_correction_counters": 0,
+      "verified_corrected_actions": 0,
+      "verified_corrected_exchanges": 0,
+      "agents_with_outbound_counts": 15,
+      "outbound_posts": 0,
+      "fixed_work": {
+        "matching_tool_calls": 168,
+        "matching_exit_codes": 144,
+        "matching_patch_actions": 24,
+        "fixed_varied_results": 36,
+        "fixed_varied_requests": 108,
+        "matching_raw_output_digests": 132
+      }
+    },
+    {
+      "contention": "moderate",
+      "policy": "B2",
+      "attempted": 3,
+      "passed": 3,
+      "agents": 15,
+      "verified_replays": 15,
+      "accepted_patches": 15,
+      "agent_failure_reasons": {},
+      "verified_agents_with_correction_counters": 0,
+      "verified_corrected_actions": 0,
+      "verified_corrected_exchanges": 0,
+      "agents_with_outbound_counts": 15,
+      "outbound_posts": 0,
+      "fixed_work": {
+        "matching_tool_calls": 168,
+        "matching_exit_codes": 144,
+        "matching_patch_actions": 24,
+        "fixed_varied_results": 38,
+        "fixed_varied_requests": 108,
+        "matching_raw_output_digests": 130
+      }
+    },
+    {
+      "contention": "moderate",
+      "policy": "B3",
+      "attempted": 3,
+      "passed": 3,
+      "agents": 15,
+      "verified_replays": 15,
+      "accepted_patches": 15,
+      "agent_failure_reasons": {},
+      "verified_agents_with_correction_counters": 0,
+      "verified_corrected_actions": 0,
+      "verified_corrected_exchanges": 0,
+      "agents_with_outbound_counts": 15,
+      "outbound_posts": 0,
+      "fixed_work": {
+        "matching_tool_calls": 168,
+        "matching_exit_codes": 144,
+        "matching_patch_actions": 24,
+        "fixed_varied_results": 39,
+        "fixed_varied_requests": 108,
+        "matching_raw_output_digests": 129
       }
     }
   ],
-  "interruptions": {},
+  "interruptions": {
+    "diagnostics": 1
+  },
   "pilot": {
     "qualified": true,
     "attempted": 1,
@@ -198,6 +315,7 @@
       "matching_raw_output_digests": 19
     }
   },
+  "interrupted_diagnostic_attempts": 1,
   "tool_cpu_sanity": [
     {
       "composition": "tool_only",

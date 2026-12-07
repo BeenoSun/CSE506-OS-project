@@ -96,6 +96,8 @@ def epoch(state):
     if state.get("fixed_trajectory"):
         pilots = [r for r in state.get("pilot_attempts", []) if "ok" in r]
         result["pilot"] = dict(qualified=any(r.get("qualified") for r in pilots), **stage_counts(pilots))
+        result["interrupted_diagnostic_attempts"] = sum(
+            r.get("stage") == "diagnostics" and r.get("reason") == "interrupted" for r in state["prior_attempts"])
         result["tool_cpu_sanity"] = []
         for comp in NAMES:
             for policy in ("B1", "B2", "B3"):
@@ -314,6 +316,9 @@ def report(data):
             lines.append(f"| {NAMES[row['composition']]} | {row['policy']} | {row['trials']} | "
                          f"{row['median_replay_to_record_ratio']:.3f} |")
     lines += ["", "## Diagnostic runs", ""]
+    if paused := data.get("interrupted_diagnostic_attempts", 0):
+        label = "diagnostic attempt was" if paused == 1 else "diagnostic attempts were"
+        lines += [f"{paused} {label} interrupted before completion. The table and timing statistics count completed runs.", ""]
     if data["gate_passed"] is True and (finished := sum(c["attempted"] for c in diagnostics)) < 18:
         lines += [f"This checkpoint includes {finished} of 18 scheduled mixed-roster diagnostics. "
                   "The remaining assignments resume from the host checkpoint.", ""]
