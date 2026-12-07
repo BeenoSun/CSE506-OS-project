@@ -41,11 +41,11 @@ class OriginalPatchResultsTests(unittest.TestCase):
     def test_invalid_seal_reports_unknown_not_zero_and_fixed_ten_only(self):
         ids = [f"repo__package-{i + 1}" for i in range(10)]
         valid = {"instance_id": ids[1], "sidecar": "absent", **inventory.coverage([], [], {})}
-        runner = Mock()
+        runner = Mock(jobs=Path("/fixed/private/tasks"))
         with patch.object(inventory, "compositions", return_value={"tool_only": ids[:5], "transition_only": ids[5:]}), \
                 patch.object(inventory, "inspect_recording", side_effect=[ValueError("private raw")] + [valid] * 9):
             result = inventory.inspect_inventory(runner)
-        self.assertEqual(runner.prepare.call_count, 10)
+        runner.prepare.assert_not_called()
         self.assertFalse(result["ok"])
         self.assertEqual(result["instances"][0], {"instance_id": ids[0], "sidecar": "unverified"})
         self.assertEqual(result["totals"]["sidecars"], {"absent": 9, "unverified": 1})

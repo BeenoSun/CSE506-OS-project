@@ -10,7 +10,7 @@ from benchmark_result_match import EXIT_HEADER, _patch_output
 from benchmark_tape import PRACTICAL_PROFILE, read_tape_with_digest
 from benchmark_tool_result_evidence import FILENAME, _text, recorded_tool_results
 from replay_tape import EXEC_PREFIX
-from run_benchmark_cohort import read
+from run_benchmark_cohort import Paths, read
 
 
 def result_shape(entry):
@@ -94,7 +94,11 @@ def inspect_inventory(runner):
     rows = []
     for instance in instances:
         try:
-            rows.append(inspect_recording(runner.prepare(instance)))
+            task = runner.jobs / instance
+            work = task / "work"
+            # The inventory never materializes a missing task or opens its grader state.
+            paths = Paths(instance, task, work / "state", work, work / "workspace")
+            rows.append(inspect_recording(paths))
         except (OSError, ValueError, KeyError, TypeError, RuntimeError):
             # Missing or invalid recordings are unknown, never zero-filled as missing original results.
             rows.append({"instance_id": instance, "sidecar": "unverified"})
