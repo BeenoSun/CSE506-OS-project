@@ -1,6 +1,6 @@
 # Follow-up 08 — End-to-end performance evaluation
 
-**No policy trials completed.** All 54 planned trials remain unmeasured. The snapshot provides no policy performance comparison.
+**Partial evaluation.** Of 54 planned policy trials, 11 passed, 7 failed and 36 have no receipt. Only whole validated trials enter the timing comparison.
 
 The controller recorded state `measuring`. [Screened controller snapshot](evidence/followup08/snapshot.json) · [Portable trial data and references](evidence/followup08/analysis.json)
 
@@ -80,9 +80,36 @@ The controller froze **shared_natural** and **shared_10** from the concurrent na
 
 ## Completion time and makespan
 
-No whole policy trial passed validation. There are no completion-time or makespan estimates.
+Individual time runs from native agent launch to completion and includes replayed model waits. Makespan runs from the first launch to the last completion in the same trial. Times below use seconds. Individual ratios use each instance’s B1 median within its composition and contention level. Makespan ratios use the corresponding B1 trial median. Lower ratios indicate faster completion. A dash denotes a missing measurement or baseline.
 
-A normalized figure requires validated observations with matching B1 references. None are available in this export.
+| Composition | Load | Policy | Trials passed / failed / missing | Agents with B1 reference | Median individual (s) | Individual geometric mean (× B1) | Median makespan (s) | Median makespan (× B1) |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Tool-intensive | low | B1 | 1 / 0 / 2 | 5 | 47.694 | 1.000 | 86.516 | 1.000 |
+| Tool-intensive | low | B2 | 1 / 0 / 2 | 5 | 47.732 | 0.998 | 84.808 | 0.980 |
+| Tool-intensive | low | B3 | 1 / 0 / 2 | 5 | 47.981 | 0.998 | 84.522 | 0.977 |
+| Tool-intensive | high | B1 | 1 / 0 / 2 | 5 | 49.139 | 1.000 | 88.282 | 1.000 |
+| Tool-intensive | high | B2 | 0 / 1 / 2 | 0 | — | — | — | — |
+| Tool-intensive | high | B3 | 1 / 0 / 2 | 5 | 49.252 | 1.001 | 87.494 | 0.991 |
+| Transition-intensive | low | B1 | 1 / 0 / 2 | 5 | 47.276 | 1.000 | 54.822 | 1.000 |
+| Transition-intensive | low | B2 | 0 / 1 / 2 | 0 | — | — | — | — |
+| Transition-intensive | low | B3 | 0 / 1 / 2 | 0 | — | — | — | — |
+| Transition-intensive | high | B1 | 1 / 0 / 2 | 5 | 47.992 | 1.000 | 56.029 | 1.000 |
+| Transition-intensive | high | B2 | 0 / 1 / 2 | 0 | — | — | — | — |
+| Transition-intensive | high | B3 | 0 / 1 / 2 | 0 | — | — | — | — |
+| Mixed | low | B1 | 0 / 1 / 2 | 0 | — | — | — | — |
+| Mixed | low | B2 | 1 / 0 / 2 | 0 | 51.244 | — | 86.525 | — |
+| Mixed | low | B3 | 1 / 0 / 2 | 0 | 51.195 | — | 84.412 | — |
+| Mixed | high | B1 | 1 / 0 / 2 | 5 | 52.207 | 1.000 | 88.162 | 1.000 |
+| Mixed | high | B2 | 0 / 1 / 2 | 0 | — | — | — | — |
+| Mixed | high | B3 | 1 / 0 / 2 | 5 | 51.732 | 0.988 | 85.280 | 0.967 |
+
+### Effect of refined preference
+
+No setting has three verified repetitions for every policy. The available timing estimates describe successful trials only. If replay failure rates differ by policy, that can affect which trials enter the comparison.
+
+![Individual normalized times and trial makespans across policies](evidence/followup08/normalized-times.svg)
+
+Boxes cover the interquartile range of individual times with Tukey whiskers. Diamonds mark median normalized makespans with whiskers spanning the observed repetitions. The horizontal line marks the B1 reference of 1.0. [PDF](evidence/followup08/normalized-times.pdf) · [PNG](evidence/followup08/normalized-times.png)
 
 ## Validation and limitations
 
@@ -104,7 +131,47 @@ The local relay journals recorded 0 outbound POST attempts across 10 agent recei
 
 The controller confirmed cleanup of 10 of 10 recorded workspaces.
 
-The controller had opened attempt 1 of `r1-tool_only-low-B1` at the time of this snapshot. Its terminal receipt is pending.
+### Policy comparison evidence
+
+| Policy | Trial receipts | Agents matching offline replay | Accepted patches | Observer confirmed scheduler | Enrollment passed | External tool witnessed | Clean scheduler after trial |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| B1 | 6 | 29 / 30 | 30 / 30 | 6 / 6 | 6 / 6 | 6 / 6 | 6 / 6 |
+| B2 | 6 | 26 / 30 | 28 / 30 | 6 / 6 | 6 / 6 | 6 / 6 | 6 / 6 |
+| B3 | 6 | 28 / 30 | 30 / 30 | 6 / 6 | 6 / 6 | 6 / 6 | 6 / 6 |
+
+Fractions count passed checks among receipts containing that check. The enrollment observer samples agent, tool and worker threads and checks task scheduling class, CPU affinity and kernel enrollment. Short-lived tools can exit between samples.
+
+| Policy | Agent thread checks | Tool thread checks | Worker thread checks | Off-workload service thread checks | Mismatched checks across all roles |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| B1 | 35550 | 571 | 932 | 5500 | 0 |
+| B2 | 30567 | 447 | 780 | 5074 | 0 |
+| B3 | 32140 | 463 | 920 | 5420 | 0 |
+
+The local relay journals recorded 0 outbound POST attempts across 90 agent receipts.
+
+The controller confirmed cleanup of 90 of 90 recorded workspaces.
+
+### Observed policy modes
+
+| Policy | Observed mode (trial count) | Passed trials | Failed trials | Complete kernel accounting / available trials | Preferred admissions (sum) | Admissions from failed trials |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| B1 | EEVDF without hooks (6) | 5 | 1 | — | — | — |
+| B2 | off (6) | 2 | 4 | 6 / 6 | 0 | 0 |
+| B3 | refined (6) | 4 | 2 | 6 / 6 | 130,920 | 36,512 |
+
+B2 and B3 modes come from the scheduler attachment receipts. Admission totals cover complete kernel accounting receipts from both passed and failed policy trials. A dash marks an inapplicable or unavailable count. B1 runs EEVDF without design hooks.
+
+The controller had opened attempt 1 of `r2-mixed-low-B3` at the time of this snapshot. Its terminal receipt is pending.
+
+| Failed trial | Completed native intervals | Recorded reason |
+| --- | ---: | --- |
+| `r1-transition_only-high-B3` | 5 | 1 × `offline_relay_failed` |
+| `r1-transition_only-high-B2` | 5 | 1 × `offline_relay_failed` |
+| `r1-mixed-low-B1` | 5 | 1 × `offline_relay_failed` |
+| `r1-tool_only-high-B2` | 5 | 1 × `offline_relay_failed` |
+| `r1-transition_only-low-B3` | 5 | 1 × `offline_relay_failed` |
+| `r1-transition_only-low-B2` | 5 | 1 × `offline_relay_failed` |
+| `r1-mixed-high-B2` | 5 | 1 × `offline_relay_failed` |
 
 The portable data retains each planned trial’s status, per-agent workload type, launch and finish timestamps where recorded, raw elapsed times, fixed B1 reference times and available normalized values. An invalid or incomplete trial cannot supply a timing reference. Sample sizes refer to observations on this host, and agents within a trial share CPU conditions. The design evaluates offline replay on the frozen recordings. The results cannot establish performance on arbitrary hosted workloads.
 
