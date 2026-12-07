@@ -47,6 +47,20 @@ def save_screened(path, value):
     path.chmod(0o444)
 
 
+def smoke_receipt(output, private, uid, cpu, stamp):
+    """Reuse the preflight only for the exact protocol that produced it."""
+    from followup09.wake_smoke import smoke
+
+    target = output / ('wake-smoke-' + stamp + '.json')
+    if not target.exists():
+        try:
+            result = smoke(private, uid, cpu)
+        except Exception as exc:
+            result = log_failure(private, 'wake-smoke', exc)
+        save_screened(target, {**result, 'protocol_sha256': stamp})
+    save_screened(output / 'wake-smoke.json', read(target))
+
+
 def export_events(directory_path, session, value):
     """Publish the complete gzip receipt atomically and return its exact file digest."""
     if not SESSION.fullmatch(session):
@@ -164,6 +178,12 @@ def load_state(target, archives, revised, heavy, stamp):
         if len(list(archives.glob('*.json'))) >= campaign.MAX_PROTOCOLS - 1:
             raise ValueError('protocol revision budget exhausted')
         save_screened(past, state)
+    smoke_file = target.parent / 'wake-smoke.json'
+    old_smoke = target.parent / ('wake-smoke-' + previous_stamp + '.json')
+    if smoke_file.exists() and not old_smoke.exists():
+        prior_smoke = read(smoke_file)
+        if prior_smoke.get('protocol_sha256', previous_stamp) == previous_stamp:
+            save_screened(old_smoke, {**prior_smoke, 'protocol_sha256': previous_stamp})
     return campaign.new_campaign(revised, heavy, stamp)
 
 
@@ -209,13 +229,8 @@ def run(uid, *, qualify_only=False):
             save_screened(output / 'witness-inventory.json', source_inventory())
         except Exception as exc:
             save_screened(output / 'witness-inventory-error.json', log_failure(private, 'witness-inventory', exc))
-        if not qualify_only and not (output / 'wake-smoke.json').exists():
-            try:
-                from followup09.wake_smoke import smoke
-                wake_smoke = smoke(private, account.pw_uid, host['service_cpus'][0])
-            except Exception as exc:
-                wake_smoke = log_failure(private, 'wake-smoke', exc)
-            save_screened(output / 'wake-smoke.json', wake_smoke)
+        if not qualify_only:
+            smoke_receipt(output, private, account.pw_uid, host['service_cpus'][0], stamp)
         try:
             dispatch = prepare_native(account, revised, host, private, events, stamp)
             campaign.execute(state, save, dispatch, qualify_only=qualify_only)

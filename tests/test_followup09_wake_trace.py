@@ -4,10 +4,12 @@ import os
 from pathlib import Path
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from followup09.wake_trace import decode, export_wakes, phase_windows, program
+from followup09.wake_trace import decode, export_wakes, phase_windows, program, WakeTrace
 
 
 class PassiveWakeTests(unittest.TestCase):
@@ -93,3 +95,38 @@ class PassiveWakeTests(unittest.TestCase):
             self.assertIn("rawtracepoint:"+tracepoint, script)
         with self.assertRaises(ValueError):
             program(identities[:4], 100)
+
+    def test_diagnostic_text_and_blank_lines_do_not_mix_with_wake_records(self):
+        identities = [(1000+i, 8000+i, 1000) for i in range(5)]
+        service = min(os.sched_getaffinity(0))
+        def launch(argv, **options):
+            options["stdout"].write(b"stdin:5:12: WARNING: compiler diagnostic\n")
+            options["stderr"].write(b"diagnostic on stderr\n")
+            target = Path(argv[argv.index("-o") + 1])
+            self.assertTrue(target.is_file())
+            records = [json.dumps({"type": "printf", "data": v}) for v in
+                       ("READY\n", "W 120 1000 8000 1077 100 1040 30 3", "U 120 1077 100 126",
+                        "R 120 1077 100 150", "END 1 1 1 0")]
+            target.write_text("\n" + "\n\n".join(records) + "\n")
+            process = mock.Mock(returncode=0, pid=os.getpid())
+            process.poll.return_value = None
+            return process
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            observer = WakeTrace(directory, [r[0] for r in identities], service_cpu=service)
+            with (mock.patch("followup09.wake_trace.os.geteuid", return_value=0),
+                  mock.patch("followup09.wake_trace.os.sched_getaffinity", return_value={service}),
+                  mock.patch("followup09.wake_trace.identity", side_effect=identities),
+                  mock.patch("followup09.wake_trace.subprocess.Popen", side_effect=launch),
+                  mock.patch.object(Path, "stat", wraps=Path.stat, autospec=True) as fake_stat):
+                real_stat = os.stat
+                fake_stat.side_effect = lambda path, *a, **kw: (SimpleNamespace(st_uid=0, st_mode=0o700)
+                    if path == directory else real_stat(path, *a, **kw))
+                with observer:
+                    self.assertEqual(observer.report["reason"], "passive_collecting")
+            self.assertTrue(observer.report["ok"], observer.report)
+            self.assertEqual(observer.report["switches"], 1)
+            self.assertIn("WARNING", (directory / "passive-bpftrace.stderr").read_text())
+        for record in ('{"type":"printf","data":"W 1', '[]', 'WARNING: compiler diagnostic'):
+            with self.subTest(record=record), self.assertRaises(ValueError):
+                decode([record], io.StringIO(), self.roster)

@@ -114,7 +114,7 @@ def _restore(source, changes, workspace, instance, model, key):
 
 
 def _recovered(instance, stamp, exchanges, index, pos, model, key, shape, workspace, observed):
-    from followup09.witness import RECORDINGS, TARGETS, recovered_entry
+    from benchmark_f09_witness import RECORDINGS, TARGETS, recovered_entry
     require(instance in TARGETS and RECORDINGS[instance] == stamp and type(model) is int
             and model == TARGETS[instance][0] and model < index < len(exchanges)
             and type(pos) is int and 0 <= pos < len(exchanges[index]["request"]["input"])

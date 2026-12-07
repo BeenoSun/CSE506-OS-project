@@ -90,6 +90,17 @@ END {{
 """
 
 
+def trace_record(raw):
+    if len(raw) > MAX_LINE:
+        raise ValueError("oversize_passive_record")
+    if not raw.strip():
+        return None
+    record = json.loads(raw)
+    if not isinstance(record, dict) or not isinstance(record.get("type"), str):
+        raise ValueError("unexpected_passive_record")
+    return record
+
+
 def decode(source, target, allowed):
     """Keep only numeric task identities, times and classified stack categories."""
     counts = dict(wakes=0, wakeups=0, switches=0, lost=0, unresolved_stacks=0)
@@ -98,9 +109,9 @@ def decode(source, target, allowed):
     classes = {}
     target_pids = {(pid, ticks) for pid, ticks, _ in allowed}
     for raw in source:
-        if len(raw) > MAX_LINE:
-            raise ValueError("oversize_passive_record")
-        record = json.loads(raw)
+        record = trace_record(raw)
+        if record is None:
+            continue
         kind, value = record["type"], record.get("data")
         if kind in ("attached_probes", "map"):
             continue
@@ -159,7 +170,7 @@ class WakeTrace:
     """The coordinator starts this optional observer once all five native clients are gated."""
     def __init__(self, directory, pids, *, service_cpu):
         self.directory, self.pids, self.service_cpu = Path(directory), list(pids), service_cpu
-        self.proc = self.output = self.errors = None
+        self.proc = self.errors = None
         self.report = {"ok": False, "reason": "passive_not_started"}
 
     def __enter__(self):
@@ -170,21 +181,26 @@ class WakeTrace:
                 raise ValueError("invalid_passive_placement")
             self.members = [identity(p) for p in self.pids]
             text = program(self.members, os.sysconf("SC_CLK_TCK"))
-            self.output = (self.directory / "passive-bpftrace.ndjson").open("xb")
+            raw = self.directory / "passive-bpftrace.ndjson"
+            # bpftrace also prints compiler diagnostics to stdout in JSON mode. Its -o
+            # stream contains only structured tracer output, including loss reports.
+            raw.touch(mode=0o600, exist_ok=False)
             self.errors = (self.directory / "passive-bpftrace.stderr").open("xb")
             self.proc = subprocess.Popen(
                 ["/usr/bin/taskset", "-c", str(self.service_cpu), "/usr/bin/bpftrace", "-B", "line",
-                 "-f", "json", "-e", text], stdin=subprocess.DEVNULL, stdout=self.output, stderr=self.errors,
+                 "-f", "json", "-o", str(raw), "-e", text], stdin=subprocess.DEVNULL, stdout=self.errors, stderr=self.errors,
                 env={"PATH": "/usr/sbin:/usr/bin", "LC_ALL": "C", "BPFTRACE_COLOR": "never"}, cwd="/",
                 start_new_session=True)
             deadline = time.monotonic() + 12
-            with (self.directory / "passive-bpftrace.ndjson").open("rb") as check:
+            with raw.open("rb") as check:
                 while time.monotonic() < deadline and self.proc.poll() is None:
                     where = check.tell()
                     line = check.readline(MAX_LINE + 1)
+                    if len(line) > MAX_LINE:
+                        raise ValueError("oversize_passive_record")
                     if line.endswith(b"\n"):
-                        record = json.loads(line)
-                        if record.get("type") == "printf" and record.get("data", "").strip() == "READY":
+                        record = trace_record(line)
+                        if record and record["type"] == "printf" and record.get("data") in ("READY", "READY\n"):
                             if os.sched_getaffinity(self.proc.pid) != {self.service_cpu}:
                                 raise ValueError("passive_service_cpu_mismatch")
                             self.report = {"ok": False, "reason": "passive_collecting"}
@@ -206,9 +222,8 @@ class WakeTrace:
             except subprocess.TimeoutExpired:
                 self.proc.kill()
                 self.proc.wait()
-        for file in (self.output, self.errors):
-            if file:
-                file.close()
+        if self.errors:
+            self.errors.close()
 
     def __exit__(self, *exc):
         try:

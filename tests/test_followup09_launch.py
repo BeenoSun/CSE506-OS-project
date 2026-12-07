@@ -55,8 +55,16 @@ class Followup09LaunchTests(unittest.TestCase):
             failed = run.campaign.new_campaign(revised, heavy, old)
             failed['state'] = 'stopped'
             run.save_screened(target, failed)
+            run.save_screened(output / 'wake-smoke.json', {'ok': False, 'reason': 'JSONDecodeError'})
             current = run.load_state(target, past, revised, heavy, new)
             self.assertEqual(run.read(past / (old + '.json')), failed)
+            self.assertEqual(run.read(output / ('wake-smoke-' + old + '.json'))['reason'], 'JSONDecodeError')
+            with patch('followup09.wake_smoke.smoke', return_value={'ok': True}) as smoke:
+                for _ in range(2):
+                    run.smoke_receipt(output, output, 1000, 0, new)
+                smoke.assert_called_once_with(output, 1000, 0)
+            self.assertEqual(run.read(output / 'wake-smoke.json'), {'ok': True, 'protocol_sha256': new})
+            self.assertFalse(run.read(output / ('wake-smoke-' + old + '.json'))['ok'])
             self.assertEqual(current['protocol_sha256'], new)
             current['state'] = 'stopped'
             run.save_screened(target, current)
