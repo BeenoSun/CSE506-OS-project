@@ -571,7 +571,7 @@ def validation_summary(snapshot, output):
     return lines
 
 
-def replay_reliability(snapshot, comparison, output):
+def replay_reliability(snapshot, comparison, output, source_sha256=None):
     original = comparison["original"]
     revised = comparison["revised"]
     old_report = f"https://github.com/BeenoSun/CSE506-OS-project/blob/{ORIGINAL_COMMIT}/docs/END_TO_END_RESULTS.md"
@@ -696,6 +696,13 @@ def replay_reliability(snapshot, comparison, output):
             lines.append(f"| `{label(row['trial_id'])}` | `{label(agent['instance_id'])}` | "
                          f"{relay.get('exchange_count', ABSENT)} | {reasons or label(agent.get('reason'))} | "
                          f"{fields} | {grade} |")
+        evidence = REVISED_EVIDENCE / "remaining-failures.json"
+        if source_sha256 and evidence.is_file():
+            diagnosis = json.loads(evidence.read_text())
+            if diagnosis["source_snapshot_sha256"] == source_sha256:
+                for finding in diagnosis["findings"]:
+                    lines += ["", finding]
+                lines[-1] += f" [Post-run diagnostic evidence]({link(output, evidence)})"
     return lines
 
 
@@ -746,7 +753,8 @@ def render(snapshot, analysis, output, source, analyses, figure_base=None):
     reason = label(snapshot.get("reason") or snapshot.get("error_type"))
     lines += ["", f"The controller recorded state `{state}`." + (f" The recorded stop reason is `{reason}`." if reason != ABSENT else "") +
               f" [Screened controller snapshot]({link(output, source)}) · [Portable trial data and references]({link(output, analyses)})",
-              *(replay_reliability(snapshot, analysis["replay_reliability"], output) if "reliability" in snapshot else []),
+              *(replay_reliability(snapshot, analysis["replay_reliability"], output,
+                                   analysis.get("source_snapshot_sha256")) if "reliability" in snapshot else []),
               "", "## Experimental settings", "",
               f"The Linux host ran kernel `{label(host.get('kernel'))}` on `{label(host.get('machine'))}`. "
               f"CPUs {cpu_list(host.get('physical_core_representatives'))} represent distinct physical cores. "

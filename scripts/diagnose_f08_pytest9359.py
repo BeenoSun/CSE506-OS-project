@@ -123,6 +123,97 @@ def changes(body, target, confirms):
     return {"status":"no_match","candidates":attempts,"line_families":dict(Counter(line_family(l) for l in lines))}
 
 
+def revised_changes(body, command, target, confirms):
+    """Probe the two archived revised failures without proposing runtime equivalence."""
+    from benchmark_gnu_stream_order import _operands, diagnostic_kind
+    raw = body.encode("ascii")
+    lines = raw.splitlines(keepends=True)
+    operands = _operands(command)
+    diagnostics = [i for i, line in enumerate(lines) if diagnostic_kind(line.decode("ascii"), operands) == "ls"]
+    if len(lines) > 256 or len(raw) > 20000 or len(diagnostics) != 1:
+        return {"status": "outside_search_bounds"}
+    row, = diagnostics
+    attempts = Counter()
+    structural = {"declared_ls_line": row, "traceback_headers": [i for i, s in enumerate(lines) if s.startswith(b"Traceback ")],
+                  "python_locations": [i for i, s in enumerate(lines) if s.startswith(b'  File "')],
+                  "git_diff_headers": [i for i, s in enumerate(lines) if s.startswith(b"diff --git ")]}
+    def check(candidate, hypothesis, **facts):
+        attempts[hypothesis] += 1
+        if sha256(candidate).digest() == target:
+            return {"status": "matched_both_digests" if confirms(candidate.decode("ascii")) else "raw_digest_only",
+                    "hypothesis": hypothesis, **facts, "candidate_counts": dict(attempts), "source_shape": structural}
+
+    # A pipe reader can split a stdout line at its byte-buffer boundary. Preserve all
+    # bytes and try the independent ls line, the leading traceback, and both together.
+    leading = [(row, row + 1)]
+    for begin in structural["traceback_headers"]:
+        if begin < row:
+            leading.extend(((begin, row), (begin, row + 1)))
+    for start, stop in dict.fromkeys(leading):
+        before, moved = b"".join(lines[:start]), b"".join(lines[start:stop])
+        stationary = before + b"".join(lines[stop:])
+        for pos in range(len(stationary) + 1):
+            if pos != len(before):
+                candidate = stationary[:pos] + moved + stationary[pos:]
+                found = check(candidate, "move_complete_diagnostics_to_byte_offset", first_line=start, limit_line=stop,
+                              destination_byte=pos, splits_line=pos not in (0, len(stationary)) and stationary[pos-1] != 10)
+                if found:
+                    return found
+
+    # GNU can write its program prefix, diagnostic body, errno text and newline
+    # separately. Preserve their byte order while allowing stdout between two
+    # pieces. At least one position must be the old location, an edge, or a
+    # 4096-byte boundary. Candidate destinations are otherwise complete lines.
+    ordinary = lines[:row] + lines[row+1:]
+    stdout, error = b"".join(ordinary), lines[row]
+    anchors = {0, len(b"".join(lines[:row])), len(stdout), *range(4096, len(stdout), 4096)}
+    cuts, end = set(anchors), 0
+    for line in ordinary:
+        end += len(line)
+        cuts.add(end)
+    pairs = sorted({tuple(sorted((fixed, boundary))) for fixed in anchors for boundary in cuts if fixed != boundary})
+    for at in range(1, min(512, len(error))):
+        for a, b in pairs:
+            candidate = stdout[:a] + error[:at] + stdout[a:b] + error[at:] + stdout[b:]
+            found = check(candidate, "stdout_between_ls_diagnostic_bytes", diagnostic_split_byte=at,
+                          first_destination_byte=a, second_destination_byte=b)
+            if found:
+                return found
+
+    # For a traceback ending before ls's diagnostic, consider both stderr writes
+    # individually among stdout lines and common native read-buffer boundaries.
+    for start in structural["traceback_headers"]:
+        if start >= row:
+            continue
+        trace, error = b"".join(lines[start:row]), lines[row]
+        ordinary = [*lines[:start], *lines[row+1:]]
+        stdout = b"".join(ordinary)
+        cuts, end = {0}, 0
+        for line in ordinary:
+            end += len(line)
+            cuts.add(end)
+        cuts.update(range(512, len(stdout), 512))
+        ordered = sorted(cuts)
+        for i, first in enumerate(ordered):
+            for second in ordered[i:]:
+                candidate = stdout[:first] + trace + stdout[first:second] + error + stdout[second:]
+                found = check(candidate, "separate_traceback_and_ls", traceback_begin=start,
+                              traceback_destination_byte=first, ls_destination_byte=second)
+                if found:
+                    return found
+
+    # Compare substantive line edits and block reordering, starting from both full
+    # outputs authenticated during the original study.
+    moved_last = b"".join(lines[:row] + lines[row+1:] + [lines[row]])
+    for label, source in (("frozen_original", raw), ("prior_ls_line_last", moved_last)):
+        result = changes(source.decode("ascii"), target, confirms)
+        attempts[label] += result.get("candidates", 0)
+        if result["status"] in {"matched_both_digests", "raw_digest_only"}:
+            return {"status": result["status"], "hypothesis": label, "change": result,
+                    "candidate_counts": dict(attempts), "source_shape": structural}
+    return {"status": "no_match", "candidate_counts": dict(attempts), "source_shape": structural}
+
+
 def read(path, *, lines=False):
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     with os.fdopen(fd, "rb") as stream:
@@ -179,7 +270,7 @@ def scope_stamps():
     return pins
 
 
-def inspect():
+def inspect(*, revised=False):
     task = protocol_layout(SPOOL, STABLE_HOME_PROFILE).jobs / INSTANCE
     work = task / "work"
     workspace = str(work / "workspace")
@@ -238,9 +329,13 @@ def inspect():
                       header_recognized=header is not None,
                       final_pytest_summary=bool(FOOTER.fullmatch(out.rstrip("\r\n").rsplit("\n",1)[-1])),
                       body_features=[k for k,pat in FEATURES.items() if re.search(pat, out)])
-    status = read(Path("/var/lib/cse506-followup08/status.json"))
+    base = Path("/var/lib/cse506-followup08")
+    status = read((base / "reliability-v2" if revised else base) / "status.json")
+    selected = {"r2-transition_only-high-B2", "r2-transition_only-high-B3"}
     failures, raw_hashes, wire_hashes, exits, verified = 0, set(), set(), Counter(), Counter()
     for trial in status["trials"]:
+        if revised and trial["trial_id"] not in selected:
+            continue
         agents = [r for r in trial["agents"] if r["instance_id"] == INSTANCE and not r["ok"]]
         if not agents:
             continue
@@ -248,6 +343,11 @@ def inspect():
         if not re.fullmatch(r"r[1-3]-(?:mixed|transition_only)-(?:low|high)-B[123]", trial_id) or type(trial["attempt"]) is not int:
             raise ValueError("unexpected trial")
         label = "e2e-" + trial_id.replace("_", "-") + "-a" + str(trial["attempt"])
+        if revised:
+            expected = "v2-" + label.removeprefix("e2e-")
+            if trial.get("session_id") != expected or trial.get("reliability_v2") is not True or agents[0]["grade"] != "accepted":
+                raise ValueError("unexpected revised trial")
+            label = "e2e-" + expected
         rows = read(task / (label+"-relay/journal.jsonl"), lines=True)
         failed = [row for row in rows if row.get("type") == "divergence" and row.get("index") == REQUEST]
         if len(failed)!=1 or f"input[{INPUT}]" not in failed[0].get("fields", []):
@@ -256,6 +356,11 @@ def inspect():
         completed = native(work / (label+"-client/native-tools.jsonl"),cmd)
         if not completed or len(actual)!=1:
             raise ValueError("unbound failed action")
+        if revised and (rows[-1].get("outbound_post_attempts") != 0 or
+                        failed[0].get("reason") != "request_signature_mismatch" or
+                        agents[0]["relay"]["categories"].get("residual_signature_mismatch_fields") !=
+                        {f"input[{INPUT}]": 1, "tool_results": 1}):
+            raise ValueError("unexpected revised failure evidence")
         failures += 1
         raw_hashes.add(completed["output_sha256"])
         wire_hashes.add(actual[0]["output_sha256"])
@@ -266,6 +371,11 @@ def inspect():
     report.update(failures=failures, distinct_failed_cli_outputs=len(raw_hashes),
                   distinct_failed_wire_outputs=len(wire_hashes), failed_action_exit_counts=dict(exits),
                   comparisons=dict(verified))
+    if revised:
+        if failures != len(selected) or len(raw_hashes) != 1 or len(wire_hashes) != 1:
+            raise ValueError("incomplete revised evidence")
+        report.update(trials=sorted(selected), failed_native_sha256=next(iter(raw_hashes)),
+                      failed_model_result_sha256=next(iter(wire_hashes)))
     if (len(raw_hashes)==len(wire_hashes)==1 and entry is not None and header and out.isascii()
             and report["original_body_matches_full_cli"]):
         def confirms(body):
@@ -296,13 +406,17 @@ def inspect():
                         practical_request(projected_request, workspace)[0]["input"][INPUT] == ex["request"]["input"][INPUT])
                     break
             return check["output_sha256"] in wire_hashes and check["status"] == receipt[0]["status"]
-        report["bounded_comparison"] = changes(out, bytes.fromhex(next(iter(raw_hashes))), confirms)
+        target = bytes.fromhex(next(iter(raw_hashes)))
+        report["bounded_comparison"] = revised_changes(out, cmd, target, confirms) if revised else changes(out, target, confirms)
     return report
 
 
 if __name__ == "__main__":
     try:
-        print(json.dumps(scope_stamps() if sys.argv[1:] == ["--scope-stamps"] else inspect(), sort_keys=True))
+        if sys.argv[1:] not in ([], ["--scope-stamps"], ["--revised"]):
+            raise ValueError("unknown diagnostic scope")
+        print(json.dumps(scope_stamps() if sys.argv[1:] == ["--scope-stamps"]
+                         else inspect(revised=sys.argv[1:] == ["--revised"]), sort_keys=True))
     except (ValueError, TypeError, KeyError, IndexError, OSError, RuntimeError) as e:
         print(json.dumps({"ok": False, "error_type": type(e).__name__}))
         sys.exit(1)

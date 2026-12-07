@@ -1,0 +1,201 @@
+{
+  "source_snapshot_sha256": "13f02a52b302ba734857e9ded69467cec831062c886a1987a6f9e6d215814345",
+  "scope": "Read-only post-campaign diagnosis. The three failed trials retain their measured verdicts.",
+  "pytest9359": {
+    "body_features": [
+      "traceback"
+    ],
+    "bounded_comparison": {
+      "candidate_counts": {
+        "move_complete_diagnostics_to_byte_offset": 12558,
+        "stdout_between_ls_diagnostic_bytes": 2991
+      },
+      "diagnostic_split_byte": 4,
+      "first_destination_byte": 1272,
+      "hypothesis": "stdout_between_ls_diagnostic_bytes",
+      "second_destination_byte": 5005,
+      "source_shape": {
+        "declared_ls_line": 15,
+        "git_diff_headers": [],
+        "python_locations": [
+          1,
+          2,
+          3,
+          4,
+          6,
+          8,
+          10,
+          12
+        ],
+        "traceback_headers": [
+          0
+        ]
+      },
+      "status": "matched_both_digests"
+    },
+    "command_features": [
+      "PYTEST_DISABLE_PLUGIN_AUTOLOAD",
+      "PYTHONPATH",
+      "git diff"
+    ],
+    "command_flags": [
+      "-q",
+      "-m"
+    ],
+    "command_programs": [
+      "pytest",
+      "python3",
+      "git",
+      "ls",
+      "diff"
+    ],
+    "command_shell_shapes": {
+      "and": false,
+      "environment_assignment": true,
+      "heredoc": false,
+      "newline": false,
+      "pipeline": false,
+      "sequence": true
+    },
+    "comparisons": {
+      "same_cli_output": 0,
+      "same_wire_output": 0,
+      "same_wire_status": 2
+    },
+    "distinct_failed_cli_outputs": 1,
+    "distinct_failed_wire_outputs": 1,
+    "failed_action_exit_counts": {
+      "2": 2
+    },
+    "failed_model_result_sha256": "8da70d56011dee88e15655970615042733a81419f3f6ec41c3b80c2d01135ce5",
+    "failed_native_sha256": "9fdb5a1f78d1b3e3d9cfcbccc8e2bb559c14e20b68d92064b641ea294ab7bf53",
+    "failures": 2,
+    "final_pytest_summary": false,
+    "header_recognized": true,
+    "input_index": 29,
+    "instance_id": "pytest-dev__pytest-9359",
+    "new_results_from_preceding_calls": 1,
+    "ordinary_shell": true,
+    "original_body_matches_full_cli": true,
+    "original_diagnostic": {
+      "ascii_quoted": true,
+      "declared_operand_kind": "ls",
+      "denied": false,
+      "missing_path": true,
+      "unicode_quoted": false
+    },
+    "original_exit": 2,
+    "original_first_receiving_index": 9,
+    "original_lines": 213,
+    "original_model_index": 8,
+    "original_model_visible_value_available": true,
+    "original_printable_ascii": true,
+    "original_receipt_status": "executed_failure",
+    "originals_bound_to_position": 1,
+    "preceding_sealed_call_types": {
+      "function_call": 1
+    },
+    "recognized_pytest_invocation": false,
+    "request_index": 9,
+    "trials": [
+      "r2-transition_only-high-B2",
+      "r2-transition_only-high-B3"
+    ],
+    "typed_item_projection_verified": false,
+    "typed_order_proved": false,
+    "unique_new_call_at_failed_request": true,
+    "verified_sidecar": true
+  },
+  "sphinx8713": {
+    "action": 4,
+    "body_matches_recorded_native_hash": false,
+    "candidates_hashed": 0,
+    "collection_error_present": false,
+    "command_sha256": "e052153d462a29c287a7e053bf9e279cfe607bff681b921067440879562dd814",
+    "command_shape": [
+      {
+        "program": "sed",
+        "recognized_option_tokens": [
+          "-n"
+        ]
+      },
+      {
+        "program": "sed",
+        "recognized_option_tokens": [
+          "-n"
+        ]
+      },
+      {
+        "program": "sed",
+        "recognized_option_tokens": [
+          "-n"
+        ]
+      },
+      {
+        "program": "sed",
+        "recognized_option_tokens": [
+          "-n"
+        ]
+      },
+      {
+        "program": "sed",
+        "recognized_option_tokens": [
+          "-n"
+        ]
+      },
+      {
+        "program": "grep",
+        "recognized_option_tokens": []
+      },
+      {
+        "operand_classes": [
+          "other"
+        ],
+        "program": "ls",
+        "recognized_option_tokens": []
+      },
+      {
+        "program": "python",
+        "recognized_option_tokens": [
+          "--version",
+          "-m"
+        ]
+      },
+      {
+        "program": "git",
+        "recognized_option_tokens": [],
+        "subcommand": "status"
+      }
+    ],
+    "exit_code": 0,
+    "instance_id": "sphinx-doc__sphinx-8713",
+    "long_listing_rows": 0,
+    "missing_module_present": false,
+    "model_visible_body_bytes": 10106,
+    "model_visible_body_lines": 303,
+    "native_stdout_changed": true,
+    "numbered_search_lines": 0,
+    "observed_model_sha256": "91790c9050e6529bfd8048e201b02b5886bd7cdf0f164ee0d3743d9c27eed5d8",
+    "observed_native_sha256": "4e157cdf51f2d14ced4bf6ed295d2a3081be6f7858564da0be358a1b6a3e186c",
+    "only_selected_signed_result_changed": true,
+    "original_container": "native_shell",
+    "outbound_post_attempts": 0,
+    "path_only_lines": 5,
+    "pytest_summary_present": false,
+    "python_traceback_present": false,
+    "recorded_model_sha256": "40476b661d1d9403382da4a430396b9afac9e34eadc75ec8d84646f54cc20d0d",
+    "recorded_native_sha256": "7106efc098b1dcc3658a4bb27326e5ecb1bb7d883a146b51b651cf2153f3df60",
+    "same_exit_status": true,
+    "sealed_original": "verified",
+    "shell_missing_program_lines": 1,
+    "trial": "v2-r3-transition-only-high-B1",
+    "truncation_header_present": true,
+    "utility_diagnostic_prefix_counts": {},
+    "utility_missing_path_suffix_counts": {},
+    "verified_reordering": null
+  },
+  "findings": [
+    "The two pytest 9359 failures produced the independently accepted patch. In both, ordinary output appeared between the first four bytes and the remainder of one GNU ls error message. That reconstruction matched the native output digest and the signed model result. The frozen rule admits changes in whole-line order, so it rejected these byte-level splits.",
+    "The Sphinx 8713 failure occurred after four delivered exchanges. The shell command and exit status matched the recording, but both the complete native output digest and its clipped model-visible result differed. The retained clip includes a missing-executable diagnostic. It does not establish what changed in the complete output. The run also failed the final patch check."
+  ]
+}

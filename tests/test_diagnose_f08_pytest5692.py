@@ -57,14 +57,19 @@ class CappedMissingProgramDiagnosticTests(unittest.TestCase):
                   patch.object(diagnostic, "read_tape_with_digest", return_value=(exchanges, stamp)),
                   patch.object(diagnostic, "_sealed_calls", return_value={key: call}),
                   patch.object(diagnostic, "frozen_reference", return_value=(stamp, {})),
+                  # The fixture has no archived production witness. Keep the real adapter's pin checks.
+                  patch("benchmark_e2e_shell_witness.load_shell_witness", return_value={}) as load_witness,
                   patch.object(diagnostic, "rows", side_effect=rows)):
-                return diagnostic.diagnose({})
+                result = diagnostic.diagnose({})
+                self.assertEqual(load_witness.call_count, int(result["failed_model_receipt_verified"]))
+                return result
 
     def test_original_and_failed_native_and_clipped_result_all_bound(self):
         result = self.diagnose()
         self.assertTrue(result["original_full_native_verified"] and result["original_wire_verified"])
         self.assertTrue(result["visible_clipped"] and result["original_clipping_reproduced"])
         self.assertTrue(result["failed_native_order_verified"] and result["failed_model_receipt_verified"])
+        self.assertIs(result["archived_item_adapter_confirmed"], False)
         self.assertEqual((result["original_position"], result["failed_position"]), (98, 96))
         self.assertEqual(result["family"], "bash_missing_python")
         self.assertIn("archive_sha256", result)

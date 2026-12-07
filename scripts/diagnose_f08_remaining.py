@@ -29,6 +29,10 @@ CASES = (
     ("pytest-dev__pytest-5692", "r3-mixed-high-B1", 3, "bbdd58f8d9b6d7daff3015d8e56c909577f9a92ba284b1f49174270a879c6e8f"),
     ("scikit-learn__scikit-learn-15535", "r3-transition-only-high-B1", 1, "c7781277a9400ef98dba352912397776659195ef3ac3f7fa2ab01de50cc009fb"),
 )
+REVISED_CASES = (
+    ("sphinx-doc__sphinx-8713", "v2-r3-transition-only-high-B1", 4,
+     "e052153d462a29c287a7e053bf9e279cfe607bff681b921067440879562dd814"),
+)
 PROGRAMS = frozenset("rg grep egrep git head tail cat sed awk ls find stat sort cut wc printf echo pwd cd "
                      "python python3 pytest diff xargs env uname nproc which true false nl tree tr "
                      "basename dirname readlink du date time lscpu getconf tac uniq tee bash sh".split())
@@ -339,7 +343,7 @@ def analyze(original_value, call, workspace, old_raw, new_raw, signed):
     return report
 
 
-def inspect(instance, trial, count, command_digest):
+def inspect(instance, trial, count, command_digest, *, revised=False):
     task = TASKS / instance
     work = task / "work"
     name = "e2e-" + trial + "-a1"
@@ -371,6 +375,19 @@ def inspect(instance, trial, count, command_digest):
     checked(raw[0][1:] == raw[1][1:] and raw[0][0] != raw[1][0])
     report = {"instance_id": instance, "trial": trial, "action": count, "command_shape": command_shape(cmd),
               "exit_code": raw[0][1], "same_exit_status": True, "native_stdout_changed": True}
+    if revised:
+        expected = exchanges[count]["request_components"]["tool_results"]
+        observed = diffs[0]["request_components"]["tool_results"]
+        original, = [r for r in expected if r["call_id_sha256"] == key]
+        changed_keys = [a["call_id_sha256"] for a, b in zip(expected, observed) if a != b]
+        checked(len(expected) == len(observed) and
+                [r["call_id_sha256"] for r in expected] == [r["call_id_sha256"] for r in observed] and
+                changed_keys == [key] and original["status"] == signed["status"] and
+                original["output_sha256"] != signed["output_sha256"])
+        report.update(only_selected_signed_result_changed=True, outbound_post_attempts=0,
+                      command_sha256=command_digest, recorded_native_sha256=raw[0][0],
+                      observed_native_sha256=raw[1][0], recorded_model_sha256=original["output_sha256"],
+                      observed_model_sha256=signed["output_sha256"])
     if not tape.with_name("tool-results.json").is_file():
         return dict(report, sealed_original="unavailable")
     try:
@@ -386,12 +403,13 @@ def inspect(instance, trial, count, command_digest):
 
 
 def main():
-    if os.geteuid() != 0 or len(sys.argv) != 1:
+    if os.geteuid() != 0 or sys.argv[1:] not in ([], ["--revised"]):
         return 2
+    revised = sys.argv[1:] == ["--revised"]
     reports = []
-    for case in CASES:
+    for case in REVISED_CASES if revised else CASES:
         try:
-            reports.append(inspect(*case))
+            reports.append(inspect(*case, revised=revised))
         except (ValueError, OSError, KeyError, TypeError, IndexError, RuntimeError):
             reports.append({"instance_id": case[0], "trial": case[1], "status": "evidence_unavailable"})
     print(json.dumps({"cases": reports}, sort_keys=True))

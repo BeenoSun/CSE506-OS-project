@@ -1,8 +1,8 @@
 # Follow-up 08 — End-to-end performance evaluation
 
-**Partial evaluation.** Of 54 planned policy trials, 18 passed, 0 failed and 36 have no receipt. Only whole validated trials enter the timing comparison.
+**All 54 planned policy trials ran.** 51 passed every check and 3 failed validation. The passing trials supplied 255 individual completion times and 51 makespans for the timing comparison.
 
-The controller recorded state `measuring`. [Screened controller snapshot](evidence/followup08-reliability/snapshot.json) · [Portable trial data and references](evidence/followup08-reliability/analysis.json)
+The controller recorded state `completed_with_failures`. [Screened controller snapshot](evidence/followup08-reliability/snapshot.json) · [Portable trial data and references](evidence/followup08-reliability/analysis.json)
 
 ## Replay reliability
 
@@ -18,9 +18,9 @@ For eligible frozen shell results, the revised matcher can reconcile the positio
 
 | Policy | Original verified / attempted | Original pass rate | Revised verified / attempted | Revised pass rate | Change (percentage points) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| B1 | 13 / 18 | 72.2% | 6 / 6 | 100.0% | +27.8 |
-| B2 | 11 / 18 | 61.1% | 6 / 6 | 100.0% | +38.9 |
-| B3 | 11 / 18 | 61.1% | 6 / 6 | 100.0% | +38.9 |
+| B1 | 13 / 18 | 72.2% | 17 / 18 | 94.4% | +22.2 |
+| B2 | 11 / 18 | 61.1% | 17 / 18 | 94.4% | +33.3 |
+| B3 | 11 / 18 | 61.1% | 17 / 18 | 94.4% | +33.3 |
 
 ### Concurrent validation
 
@@ -35,7 +35,7 @@ The verifier counts distinct shell actions requiring a GNU tool diagnostic or a 
 | Phase | Agent receipts with counters / observed | Actions with reordered GNU or Bash diagnostics | Receiving exchanges |
 | --- | ---: | ---: | ---: |
 | Concurrent validation | 5 / 5 | 0 | 0 |
-| Policy comparison | 90 / 90 | 4 | 20 |
+| Policy comparison | 267 / 270 | 10 | 62 |
 
 ### Replay failures by workload
 
@@ -43,12 +43,25 @@ Counts below show failed individual replay checks among the available agent rece
 
 | Workload | Original failed / checked | Revised failed / checked |
 | --- | ---: | ---: |
-| `astropy__astropy-14995` | 1 / 18 | 0 / 6 |
-| `astropy__astropy-6938` | 1 / 36 | 0 / 12 |
-| `matplotlib__matplotlib-23987` | 7 / 36 | 0 / 12 |
-| `pytest-dev__pytest-5692` | 1 / 36 | 0 / 12 |
-| `pytest-dev__pytest-9359` | 9 / 36 | 0 / 12 |
-| `scikit-learn__scikit-learn-15535` | 2 / 18 | 0 / 6 |
+| `astropy__astropy-14995` | 1 / 18 | 0 / 18 |
+| `astropy__astropy-6938` | 1 / 36 | 0 / 36 |
+| `matplotlib__matplotlib-23987` | 7 / 36 | 0 / 36 |
+| `pytest-dev__pytest-5692` | 1 / 36 | 0 / 36 |
+| `pytest-dev__pytest-9359` | 9 / 36 | 2 / 36 |
+| `scikit-learn__scikit-learn-15535` | 2 / 18 | 0 / 18 |
+| `sphinx-doc__sphinx-8713` | 0 / 18 | 1 / 18 |
+
+Each row below identifies a failed revised policy replay. Served exchanges count locally delivered responses. Residual fields come from the relay after its permitted comparisons. A dash marks an unavailable receipt.
+
+| Trial | Workload | Served exchanges | Recorded reason | Residual request fields | Exact accepted patch |
+| --- | --- | ---: | --- | --- | --- |
+| `r2-transition_only-high-B2` | `pytest-dev__pytest-9359` | 9 | `request_signature_mismatch` | `input[29]`, `tool_results` | Yes |
+| `r2-transition_only-high-B3` | `pytest-dev__pytest-9359` | 9 | `request_signature_mismatch` | `input[29]`, `tool_results` | Yes |
+| `r3-transition_only-high-B1` | `sphinx-doc__sphinx-8713` | 4 | `request_signature_mismatch` | — | No |
+
+The two pytest 9359 failures produced the independently accepted patch. In both, ordinary output appeared between the first four bytes and the remainder of one GNU ls error message. That reconstruction matched the native output digest and the signed model result. The frozen rule admits changes in whole-line order, so it rejected these byte-level splits.
+
+The Sphinx 8713 failure occurred after four delivered exchanges. The shell command and exit status matched the recording, but both the complete native output digest and its clipped model-visible result differed. The retained clip includes a missing-executable diagnostic. It does not establish what changed in the complete output. The run also failed the final patch check. [Post-run diagnostic evidence](evidence/followup08-reliability/remaining-failures.json)
 
 ## Experimental settings
 
@@ -130,28 +143,45 @@ Individual time runs from native agent launch to completion and includes replaye
 
 | Composition | Load | Policy | Trials passed / failed / missing | Agents with B1 reference | Median individual (s) | Individual geometric mean (× B1) | Median makespan (s) | Median makespan (× B1) |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Tool-intensive | low | B1 | 1 / 0 / 2 | 5 | 47.700 | 1.000 | 85.251 | 1.000 |
-| Tool-intensive | low | B2 | 1 / 0 / 2 | 5 | 47.305 | 1.005 | 86.434 | 1.014 |
-| Tool-intensive | low | B3 | 1 / 0 / 2 | 5 | 48.230 | 1.010 | 86.530 | 1.015 |
-| Tool-intensive | high | B1 | 1 / 0 / 2 | 5 | 49.263 | 1.000 | 88.382 | 1.000 |
-| Tool-intensive | high | B2 | 1 / 0 / 2 | 5 | 48.974 | 0.991 | 87.696 | 0.992 |
-| Tool-intensive | high | B3 | 1 / 0 / 2 | 5 | 48.876 | 0.991 | 87.778 | 0.993 |
-| Transition-intensive | low | B1 | 1 / 0 / 2 | 5 | 46.931 | 1.000 | 54.717 | 1.000 |
-| Transition-intensive | low | B2 | 1 / 0 / 2 | 5 | 47.005 | 1.003 | 54.974 | 1.005 |
-| Transition-intensive | low | B3 | 1 / 0 / 2 | 5 | 46.936 | 1.001 | 54.806 | 1.002 |
-| Transition-intensive | high | B1 | 1 / 0 / 2 | 5 | 48.316 | 1.000 | 56.115 | 1.000 |
-| Transition-intensive | high | B2 | 1 / 0 / 2 | 5 | 47.663 | 0.990 | 55.622 | 0.991 |
-| Transition-intensive | high | B3 | 1 / 0 / 2 | 5 | 48.012 | 0.993 | 55.641 | 0.992 |
-| Mixed | low | B1 | 1 / 0 / 2 | 5 | 51.116 | 1.000 | 86.560 | 1.000 |
-| Mixed | low | B2 | 1 / 0 / 2 | 5 | 51.104 | 1.000 | 86.402 | 0.998 |
-| Mixed | low | B3 | 1 / 0 / 2 | 5 | 50.926 | 0.996 | 86.331 | 0.997 |
-| Mixed | high | B1 | 1 / 0 / 2 | 5 | 52.259 | 1.000 | 88.305 | 1.000 |
-| Mixed | high | B2 | 1 / 0 / 2 | 5 | 52.331 | 0.993 | 87.778 | 0.994 |
-| Mixed | high | B3 | 1 / 0 / 2 | 5 | 52.084 | 0.987 | 86.047 | 0.974 |
+| Tool-intensive | low | B1 | 3 / 0 / 0 | 15 | 47.700 | 0.999 | 86.327 | 1.000 |
+| Tool-intensive | low | B2 | 3 / 0 / 0 | 15 | 47.620 | 1.000 | 86.434 | 1.001 |
+| Tool-intensive | low | B3 | 3 / 0 / 0 | 15 | 47.845 | 1.002 | 86.530 | 1.002 |
+| Tool-intensive | high | B1 | 3 / 0 / 0 | 15 | 49.263 | 1.001 | 86.595 | 1.000 |
+| Tool-intensive | high | B2 | 3 / 0 / 0 | 15 | 48.918 | 0.995 | 87.656 | 1.012 |
+| Tool-intensive | high | B3 | 3 / 0 / 0 | 15 | 48.876 | 0.994 | 86.002 | 0.993 |
+| Transition-intensive | low | B1 | 3 / 0 / 0 | 15 | 47.021 | 1.000 | 54.774 | 1.000 |
+| Transition-intensive | low | B2 | 3 / 0 / 0 | 15 | 46.999 | 0.998 | 54.558 | 0.996 |
+| Transition-intensive | low | B3 | 3 / 0 / 0 | 15 | 46.903 | 0.998 | 54.714 | 0.999 |
+| Transition-intensive | high | B1 | 2 / 1 / 0 | 10 | 48.338 | 1.000 | 56.069 | 1.000 |
+| Transition-intensive | high | B2 | 2 / 1 / 0 | 10 | 48.142 | 0.995 | 55.928 | 0.997 |
+| Transition-intensive | high | B3 | 2 / 1 / 0 | 10 | 48.111 | 0.996 | 55.814 | 0.995 |
+| Mixed | low | B1 | 3 / 0 / 0 | 15 | 51.159 | 1.001 | 86.560 | 1.000 |
+| Mixed | low | B2 | 3 / 0 / 0 | 15 | 51.104 | 0.997 | 86.369 | 0.998 |
+| Mixed | low | B3 | 3 / 0 / 0 | 15 | 50.926 | 0.998 | 86.450 | 0.999 |
+| Mixed | high | B1 | 3 / 0 / 0 | 15 | 52.101 | 1.001 | 88.140 | 1.000 |
+| Mixed | high | B2 | 3 / 0 / 0 | 15 | 52.331 | 0.998 | 87.772 | 0.996 |
+| Mixed | high | B3 | 3 / 0 / 0 | 15 | 52.084 | 0.995 | 87.676 | 0.995 |
 
 ### Effect of refined preference
 
-No setting has three verified repetitions for every policy. The available timing estimates describe successful trials only. Across 6 of 6 planned settings, successful-trial B3 versus B2 differences ranged from -0.60% to +0.53% for individual geometric means and from -1.97% to +0.11% for median makespans. If replay failure rates differ by policy, that can affect which trials enter the comparison.
+Each difference compares the B3 time with the named control in the same fully measured composition and load. Negative values indicate faster completion. The B3-to-B2 comparison measures the change associated with enabling refined preference.
+
+| Composition | Load | Control | Individual geometric mean change (%) | Median makespan change (%) |
+| --- | --- | --- | ---: | ---: |
+| Tool-intensive | low | B1 | +0.33 | +0.23 |
+| Tool-intensive | low | B2 | +0.25 | +0.11 |
+| Tool-intensive | high | B1 | -0.66 | -0.69 |
+| Tool-intensive | high | B2 | -0.14 | -1.89 |
+| Transition-intensive | low | B1 | -0.15 | -0.11 |
+| Transition-intensive | low | B2 | -0.01 | +0.29 |
+| Mixed | low | B1 | -0.26 | -0.13 |
+| Mixed | low | B2 | +0.13 | +0.09 |
+| Mixed | high | B1 | -0.57 | -0.53 |
+| Mixed | high | B2 | -0.34 | -0.11 |
+
+Across the 5 fully measured settings, enabling preference reduced the observed individual geometric mean in 3 and the observed median makespan in 2. Each setting has three repetitions per policy. These descriptive comparisons do not quantify statistical uncertainty.
+
+If replay failure rates differ by policy, that can affect which trials enter the comparison.
 
 ![Individual normalized times and trial makespans across policies](evidence/followup08-reliability/normalized-times.svg)
 
@@ -181,33 +211,37 @@ The controller confirmed cleanup of 10 of 10 recorded workspaces.
 
 | Policy | Trial receipts | Agents matching offline replay | Accepted patches | Observer confirmed scheduler | Enrollment passed | External tool witnessed | Clean scheduler after trial |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| B1 | 6 | 30 / 30 | 30 / 30 | 6 / 6 | 6 / 6 | 6 / 6 | 6 / 6 |
-| B2 | 6 | 30 / 30 | 30 / 30 | 6 / 6 | 6 / 6 | 6 / 6 | 6 / 6 |
-| B3 | 6 | 30 / 30 | 30 / 30 | 6 / 6 | 6 / 6 | 6 / 6 | 6 / 6 |
+| B1 | 18 | 89 / 90 | 89 / 90 | 18 / 18 | 18 / 18 | 18 / 18 | 18 / 18 |
+| B2 | 18 | 89 / 90 | 90 / 90 | 18 / 18 | 18 / 18 | 18 / 18 | 18 / 18 |
+| B3 | 18 | 89 / 90 | 90 / 90 | 18 / 18 | 18 / 18 | 18 / 18 | 18 / 18 |
 
 Fractions count passed checks among receipts containing that check. The enrollment observer samples agent, tool and worker threads and checks task scheduling class, CPU affinity and kernel enrollment. Short-lived tools can exit between samples.
 
 | Policy | Agent thread checks | Tool thread checks | Worker thread checks | Off-workload service thread checks | Mismatched checks across all roles |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| B1 | 35293 | 494 | 936 | 5517 | 0 |
-| B2 | 32749 | 481 | 928 | 5511 | 0 |
-| B3 | 32614 | 461 | 920 | 5493 | 0 |
+| B1 | 106088 | 1528 | 2768 | 16423 | 0 |
+| B2 | 98090 | 1385 | 2792 | 16497 | 0 |
+| B3 | 97903 | 1402 | 2756 | 16444 | 0 |
 
-The local relay journals recorded 0 outbound POST attempts across 90 agent receipts.
+The local relay journals recorded 0 outbound POST attempts across 270 agent receipts.
 
-The controller confirmed cleanup of 90 of 90 recorded workspaces.
+The controller confirmed cleanup of 270 of 270 recorded workspaces.
 
 ### Observed policy modes
 
 | Policy | Observed mode (trial count) | Passed trials | Failed trials | Complete kernel accounting / available trials | Preferred admissions (sum) | Admissions from failed trials |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| B1 | EEVDF without hooks (6) | 6 | 0 | — | — | — |
-| B2 | off (6) | 6 | 0 | 6 / 6 | 0 | — |
-| B3 | refined (6) | 6 | 0 | 6 / 6 | 132,053 | — |
+| B1 | EEVDF without hooks (18) | 17 | 1 | — | — | — |
+| B2 | off (18) | 17 | 1 | 18 / 18 | 0 | 0 |
+| B3 | refined (18) | 17 | 1 | 18 / 18 | 395,990 | 18,066 |
 
 B2 and B3 modes come from the scheduler attachment receipts. Admission totals cover complete kernel accounting receipts from both passed and failed policy trials. A dash marks an inapplicable or unavailable count. B1 runs EEVDF without design hooks.
 
-The controller had opened attempt 1 of `r2-mixed-low-B3` at the time of this snapshot. Its terminal receipt is pending.
+| Failed trial | Completed native intervals | Recorded reason |
+| --- | ---: | --- |
+| `r2-transition_only-high-B2` | 5 | 1 × `offline_relay_failed` |
+| `r2-transition_only-high-B3` | 5 | 1 × `offline_relay_failed` |
+| `r3-transition_only-high-B1` | 5 | 1 × `offline_relay_failed` |
 
 The portable data retains each planned trial’s status, per-agent workload type, launch and finish timestamps where recorded, raw elapsed times, fixed B1 reference times and available normalized values. An invalid or incomplete trial cannot supply a timing reference. Sample sizes refer to observations on this host, and agents within a trial share CPU conditions. The design evaluates offline replay on the frozen recordings. The results cannot establish performance on arbitrary hosted workloads.
 
