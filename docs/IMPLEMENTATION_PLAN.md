@@ -329,3 +329,11 @@ Write `docs/END_TO_END_RESULTS.md` with contention characterization, experimenta
 - Identify the causes of divergence and improve replay reliability. Choose practical remedies freely; tolerate verified behaviorally irrelevant differences, but preserve real local tool execution, equivalent workloads, correctness checks and all applicable safety and permission controls.
 - Validate the fixes under concurrent execution. Retain the frozen workload pool, contention settings and scheduler policies. Rerun affected comparisons using the same corrected replay protocol across B1/B2/B3; repeat previously successful trials where necessary to maintain comparability. Use offline replay only.
 - Report remaining failures, validation rates by policy, and updated completion-time and makespan results and figures in `docs/END_TO_END_RESULTS.md`. Preserve original evidence and document protocol changes. Prioritize practical reliability over exhaustive fidelity; report unresolved limitations rather than silently excluding divergent runs.
+
+### Update — Heavy CPU contention (2026-12-06)
+
+Retain the existing low and higher-load settings, relabeling the latter as moderate. Add a third, genuinely high-contention setting.
+
+- Characterize stronger background CPU demand under EEVDF, targeting sustained utilization near 90–100% of the allocated CPUs together with substantial runnable pressure and scheduling delay. Report both full-run and active-window measurements. Choose and freeze the setting independently of B2/B3 performance.
+- Keep the frozen trajectories, five-agent rosters, two workload CPUs, scheduler policies and corrected replay protocol unchanged. Adjust background worker demand as needed. Run all three compositions and policies with three repetitions (27 additional trials), using offline replay only.
+- Extend the existing figure and results in `docs/END_TO_END_RESULTS.md` to cover low, moderate and high contention. Preserve earlier measurements, apply the same normalization and validation rules, and report failures and limitations.
