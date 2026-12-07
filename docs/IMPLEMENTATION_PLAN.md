@@ -337,3 +337,33 @@ Retain the existing low and higher-load settings, relabeling the latter as moder
 - Characterize stronger background CPU demand under EEVDF, targeting sustained utilization near 90–100% of the allocated CPUs together with substantial runnable pressure and scheduling delay. Report both full-run and active-window measurements. Choose and freeze the setting independently of B2/B3 performance.
 - Keep the frozen trajectories, five-agent rosters, two workload CPUs, scheduler policies and corrected replay protocol unchanged. Adjust background worker demand as needed. Run all three compositions and policies with three repetitions (27 additional trials), using offline replay only.
 - Extend the existing figure and results in `docs/END_TO_END_RESULTS.md` to cover low, moderate and high contention. Preserve earlier measurements, apply the same normalization and validation rules, and report failures and limitations.
+
+---
+
+## Follow-up 09 — Scheduling Effectiveness and High-Contention Evaluation (2026-12-07)
+
+### High-contention evaluation
+
+Resolve the remaining replay failures from [Follow-up 08](END_TO_END_RESULTS.md), including irrelevant tool-output timing, date and ordering differences. Choose practical remedies freely while preserving real tool execution, equivalent workloads, correctness and existing safety and permission controls.
+
+Require successful full five-agent concurrent replay validation under the frozen high-contention setting before launching another comparative campaign. Check each workload composition and the custom scheduler's compatibility. If validation remains unsuccessful, stop the full high-contention campaign and report the blocker; continue feasible diagnostic measurements at moderate contention.
+
+Retain the ten frozen trajectories, five-agent rosters, two workload CPUs, four continuous background workers and unchanged scheduler policies. Complete the 27 high-contention trials (three compositions × three policies × three repetitions) using a consistent corrected replay protocol. Preserve earlier results; check comparability with low/moderate runs and repeat them only if necessary. Retain the clean B1 baseline and Follow-up 08 completion-time and makespan definitions. Use offline replay only.
+
+### Scheduling and transition measurements
+
+Reuse existing measurements and new high-contention runs wherever comparable. For additional diagnostic runs, prioritize the mixed roster under high contention and include moderate/low contention as practical. Target three repetitions per diagnostic setting; adjust scope to available time. Compare B2/B3, and include EEVDF with equivalent passive diagnostic instrumentation if practical. Keep diagnostic runs separate from clean end-to-end baseline measurements.
+
+Collect the following:
+
+- **Wakeup-to-running latency:** elapsed time from a qualifying thread wakeup to its first subsequent execution, separately for RESPONSE_READY and REQUEST_READY. Include all classified wakeups, not just preferred admissions or the first TCP wake. Use consistent classification and timing boundaries across policies; see [Linux wakeup latency measurement](https://docs.kernel.org/trace/histogram.html).
+- **M1 (response-to-tool):** first response event sent by the replay endpoint to initiation of the corresponding first local tool.
+- **M2 (post-response):** response completion event sent by the replay endpoint to initiation of that tool. Report early tool starts separately rather than treating them as positive post-response latency. See [Responses streaming events](https://developers.openai.com/api/reference/resources/responses/streaming-events).
+- **M3 (tool-to-request):** completion of the last tool in a consecutive local-tool batch to receipt of the next model request at the replay endpoint.
+- **Supporting measurements:** preferred and normal queue lengths (including when both are nonempty), preferred admission coverage for classified wakeups, and CPU contention. Retain background-worker CPU service and progress counters for later interference analysis.
+
+Use actual event timestamps and consistent tool lifecycle boundaries (document any hook-based proxies). Match events to their agent and request/tool phase; do not condition transition measurements on successful preference admission. M2 and M3 are primary transition metrics; M1 provides streaming context. Choose measurement methods freely, validate coverage, and report unmatched events, trace losses and excluded transitions. Retain raw per-event/per-agent/per-trial data with sample counts and median/p95 summaries by policy, contention and workload composition.
+
+### Deliverables
+
+Update `docs/END_TO_END_RESULTS.md` and its data with the high-contention outcomes. Write `docs/SCHEDULING_EFFECTIVENESS_RESULTS.md` with the diagnostic settings, measurements, validation, limitations and reproduction commands. Preserve original evidence and report failed trials. Prioritize data collection; defer final figure design and detailed overhead/interference analysis.
