@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import sys
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -77,13 +78,27 @@ class HeavyContentionTests(unittest.TestCase):
         self.assertEqual(s["heavy"]["source_sha256"],
                          "13f02a52b302ba734857e9ded69467cec831062c886a1987a6f9e6d215814345")
         self.assertEqual(s["heavy"]["replay_protocol_sha256"], self.source["reliability"]["protocol_sha256"])
-        self.assertRegex(s["heavy"]["protocol_sha256"], r"^[0-9a-f]{64}$")
+        measured = json.loads((ROOT / "docs/evidence/followup08-heavy/snapshot.json").read_bytes())
+        self.assertEqual(s["heavy"], measured["heavy"])
+        self.assertEqual(s["design"], measured["design"])
         self.assertEqual(s["design"]["order"], heavy_order())
         self.assertEqual(s["design"]["compositions"], self.source["design"]["compositions"])
         self.assertEqual(s["design"]["settings"], self.candidates)
         self.assertEqual(s["state"], "planned")
         self.assertIsNone(s["freeze"])
         self.assertEqual((s["characterization"], s["trials"]), ([], []))
+
+    def test_native_run_refuses_changed_runtime_before_creating_state(self):
+        from heavy import run
+
+        with patch.object(run.os, "geteuid", return_value=0), patch.object(run, "directory") as directory:
+            with patch.object(run.heavy, "protocol_digest", return_value=PROTOCOL):
+                with self.assertRaisesRegex(ValueError, "checkout 184eb77"):
+                    run.campaign(1000)
+            with patch.object(run.heavy, "protocol_digest", side_effect=ValueError("changed replay")):
+                with self.assertRaisesRegex(ValueError, "checkout 184eb77"):
+                    run.campaign(1000)
+            directory.assert_not_called()
 
     def test_interrupted_session_and_infrastructure_failure_resume_into_new_directories(self):
         import benchmark_e2e_heavy as campaign

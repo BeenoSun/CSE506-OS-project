@@ -117,6 +117,25 @@ def _stream_failure(handler, exc):
 
 
 def _tool_projection(session, request, observed, exchange, residual):
+    if getattr(session, "followup09", False) and session.count > 0:
+        from benchmark_f09_result import project_results
+        changed = project_results(request, session.workspace, session.sealed_directory_results,
+                                  session.exchanges, session.count, session.workload, session.tape_sha256,
+                                  historical=session.listing_witnesses, witnessed=session.diagnostic_witnesses)
+        if changed is not None:
+            projected, observations = changed
+            intermediate = practical_request(projected, session.workspace)
+            expected = exchange["request"], exchange["request_components"]
+            after = {} if intermediate == expected else _reliability_projection(
+                session, projected, intermediate, exchange, residual)
+            if after is not None:
+                return {**after, "followup09_observations": observations,
+                        "followup09_observed_signature": observed[0], "followup09_observed_components": observed[1],
+                        "followup09_observed_sha256": hashlib.sha256(encode_request(observed[0])).hexdigest()}
+    return _reliability_projection(session, request, observed, exchange, residual)
+
+
+def _reliability_projection(session, request, observed, exchange, residual):
     """Check stream order first, then independently reconcile earlier patch/listing projections."""
     if getattr(session, "reliability_v2", False):
         from benchmark_e2e_gnu_result import project_gnu_results

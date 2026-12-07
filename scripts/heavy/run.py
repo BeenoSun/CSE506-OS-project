@@ -27,6 +27,9 @@ from run_benchmark_cohort import CODEX, SPOOL, directory, read, write
 from run_benchmark_e2e import CODEX_SHA256, OUTPUT, digest, initial, topology
 
 
+PUBLISHED_PROTOCOL_SHA256 = "2a89a448a5764f4e0b4c34dddec75dab5b625074169adb9ca2389dc012220406"
+
+
 def prepare_native(account, source, host, private, stamp):
     inventory = candidate_inventory(40)["candidates"]
     args = SimpleNamespace(profile=NATIVE_PROFILE, protocol=STABLE_HOME_PROFILE,
@@ -72,6 +75,12 @@ def prepare_native(account, source, host, private, stamp):
 def campaign(uid):
     if os.geteuid() != 0 or uid < 1000:
         raise ValueError("run requires administrator handoff and an ordinary workload UID")
+    try:
+        stamp = heavy.protocol_digest()
+    except ValueError as exc:
+        raise ValueError("use the published Follow-up 08 checkout 184eb77 for a native heavy run") from exc
+    if stamp != PUBLISHED_PROTOCOL_SHA256:
+        raise ValueError("use the published Follow-up 08 checkout 184eb77 for a native heavy run")
     account = pwd.getpwuid(uid)
     os.umask(0o077)
     directory(OUTPUT, 0, 0, 0o711)
@@ -86,7 +95,6 @@ def campaign(uid):
         host = topology()
         if host != source["host"] or initial(host)["design"]["pool"] != source["design"]["pool"]:
             raise ValueError("host placement or frozen recordings changed")
-        stamp = heavy.protocol_digest()
         state = read(target) if target.exists() else heavy.new_campaign(source, protocol_sha256=stamp)
         heavy.validate_snapshot(state, source, stamp)
 
@@ -121,12 +129,12 @@ def campaign(uid):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     action = parser.add_mutually_exclusive_group(required=True)
-    action.add_argument("--plan", action="store_true", help="print the prospective design without privilege")
+    action.add_argument("--plan", action="store_true", help="print the published Follow-up 08 design without privilege")
     action.add_argument("--run", action="store_true", help="run or resume the bounded offline experiment")
     parser.add_argument("--uid", type=int, default=1000, help="ordinary workload account UID")
     options = parser.parse_args()
     if options.plan:
-        state = heavy.new_campaign(load_revised(), protocol_sha256=heavy.protocol_digest())
+        state = heavy.new_campaign(load_revised(), protocol_sha256=PUBLISHED_PROTOCOL_SHA256)
         print(json.dumps(state, indent=2))
         return 0
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))

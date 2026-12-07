@@ -119,7 +119,7 @@ def verify_relay(instance, exchanges, mode, journal, client, *, evaluation=None)
     evidence = {"reliability_v2", "initial_git_enrichment", "patch_display_order", "patch_observed_signature",
                 "patch_observed_components", "patch_observed_sha256", "patch_timing_observations",
                 "patch_timing_observed_signature", "patch_timing_observed_components", "patch_timing_observed_sha256"}
-    require(evaluation is not None or all(evidence.isdisjoint(row) and not any(k.startswith("gnu_order_") for k in row)
+    require(evaluation is not None or all(evidence.isdisjoint(row) and not any(k.startswith(("gnu_order_", "followup09")) for k in row)
                                           for row in rows),
             "evaluation-only observations in historical trial")
     if evaluation is not None:

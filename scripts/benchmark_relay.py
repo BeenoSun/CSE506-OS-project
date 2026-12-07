@@ -86,6 +86,10 @@ class BenchmarkSession(Session):
         self.workload = args.instance
         self.initial_git_head = getattr(args, "initial_git_head", None)
         self.reliability_v2 = getattr(args, "reliability_v2", False)
+        self.followup09 = getattr(args, "followup09", False)
+        if (type(self.followup09) is not bool or self.followup09 and
+                (self.reliability_v2 is not True or self.mode != "replay")):
+            raise ValueError("Follow-up 09 requires corrected offline replay")
         if self.reliability_v2 and (self.public_api or self.workflow_profile != PRACTICAL_PROFILE
                 or self.initial_git_head is None or getattr(args, "capture_patch_originals", False)):
             raise ValueError("reliability v2 requires a measured offline replay")
@@ -268,6 +272,7 @@ def main(argv=None):
     parser.add_argument("--diagnose-shell-commands", help="private capture for fixed historical shell commands")
     parser.add_argument("--shell-witness-fd", type=int)
     parser.add_argument("--reliability-v2", action="store_true", help="check the revised offline evaluation protocol")
+    parser.add_argument("--followup09", action="store_true", help="compare verified tool presentation in Follow-up 09")
     qualification.add_argument("--capture-patch-originals", action="store_true")
     qualification.add_argument("--qualified-patch-witness-fd", type=int)
     parser.add_argument("--retain-tool-results", action="store_true",
@@ -280,6 +285,8 @@ def main(argv=None):
     if args.reliability_v2 and (args.mode != "replay" or args.workflow_profile != PRACTICAL_PROFILE
             or args.initial_git_head is None or args.capture_patch_originals):
         parser.error("--reliability-v2 requires measured native replay and a verified initial source")
+    if args.followup09 and not args.reliability_v2:
+        parser.error("--followup09 requires --reliability-v2")
     from benchmark_e2e_shell_witness import SOURCES as HISTORICAL_SHELLS
     if args.shell_witness_fd is not None and (not args.reliability_v2 or args.instance not in HISTORICAL_SHELLS
             or args.shell_witness_fd < 3 or args.shell_witness_fd in (args.qualified_patch_witness_fd,
@@ -346,6 +353,8 @@ def main(argv=None):
                               "sealed_directory_matcher_version": DIRECTORY_MATCHER_VERSION}
         if args.reliability_v2:
             directory_mode["reliability_v2"] = True
+        if args.followup09:
+            directory_mode["followup09"] = True
         if args.capture_patch_originals:
             directory_mode["capture_patch_originals"] = True
         if args.qualified_patch_witness_fd is not None:

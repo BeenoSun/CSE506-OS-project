@@ -37,6 +37,43 @@ def relay_args(mode, profile, *, reliability=True, initial=True):
 
 
 class ReliabilityGateTests(unittest.TestCase):
+    def test_ordinary_exact_replay_publishes_zero_followup09_projections(self):
+        receipt = dict(followup09=True, reliability_v2=True, matching_model_requests=11, matching_shell_actions=7)
+        totals = native.verified_comparisons(receipt)
+        self.assertEqual((totals["verified_followup09_actions"], totals["verified_followup09_exchanges"]), (0, 0))
+        with self.assertRaises(ValueError):
+            native.verified_comparisons(dict(receipt, verified_followup09_actions=8))
+
+    def test_followup09_transport_rejects_unmeasured_or_paid_modes(self):
+        for mode, v2, header, admitted in (("replay", True, True, True),
+                                           ("replay", False, True, False),
+                                           ("replay", True, False, False),
+                                           ("record", True, True, False)):
+            with self.subTest(mode=mode, v2=v2, header=header):
+                args = [*relay_args(mode, NATIVE_PROFILE, reliability=v2, initial=header), "--followup09"]
+                with (patch.object(relay, "protect_api_relay", side_effect=AssertionError),
+                      patch.object(relay.os, "umask", side_effect=ReachedSetup) as setup,
+                      redirect_stderr(StringIO()), self.assertRaises(ReachedSetup if admitted else SystemExit)):
+                    relay.main(args)
+                self.assertEqual(setup.called, admitted)
+
+    def test_followup09_keeps_clean_and_diagnostic_sessions_disjoint(self):
+        runner = SimpleNamespace(protocol=STABLE_HOME_PROFILE, profile=NATIVE_PROFILE)
+        for name, v2, enabled, trace, admitted in (
+                ("v2-old", True, True, False, False), ("v2-f09-run", True, False, False, False),
+                ("v2-f09-run", False, True, False, False), ("v2-f09-run", True, True, False, True),
+                ("v2-f09-run", True, True, True, False), ("v2-f09-diag-test", True, True, False, False),
+                ("v2-f09-diag-test", True, True, True, True)):
+            with self.subTest(name=name, v2=v2, enabled=enabled, trace=trace):
+                with (patch.object(native.os, "getuid", return_value=0),
+                      patch.object(native.os, "geteuid", return_value=0),
+                      patch.object(native.Path, "resolve", side_effect=ReachedSetup) as setup,
+                      self.assertRaises(ReachedSetup if admitted else ValueError)):
+                    native.run_trial(runner, [INSTANCE], trial_id=name, policy="B1", workload_cpus=[1, 2],
+                                     service_cpus=[3], workers=4, directory="/private/fixture/new",
+                                     reliability_v2=v2, followup09=enabled, followup09_diagnostics=trace)
+                self.assertEqual(setup.called, admitted)
+
     def test_pair_verification_requires_an_explicit_evaluation_before_reading_the_tape(self):
         fields = dict.fromkeys(("record_journal", "replay_journal", "record_client", "replay_client",
                                 "record_hooks", "replay_hooks", "record_grade", "replay_grade"))

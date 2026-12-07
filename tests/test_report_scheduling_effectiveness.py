@@ -1,0 +1,61 @@
+import gzip
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import report_scheduling_effectiveness as report
+
+
+class SchedulingEffectivenessReportTests(unittest.TestCase):
+    def test_early_starts_do_not_enter_post_response_time(self):
+        sample = report.transition_samples({"events": [
+            {"m1_ns": 10, "m2_signed_ns": -2, "m3_ns": None},
+            {"m1_ns": 12, "m2_signed_ns": 0, "m3_ns": 4},
+            {"m1_ns": 18, "m2_signed_ns": 7, "m3_ns": 8},
+        ]})
+        self.assertEqual(sample, {"M1": [10, 12, 18], "M2": [0, 7], "early_M2_lead": [2], "M3": [4, 8]})
+        self.assertEqual(report.stats(sample["M2"]), {"n": 2, "median": 3.5, "p95": 7})
+        self.assertEqual(report.stats(list(range(100)))["p95"], 94)
+
+    def test_queue_histograms_weight_dispatches_and_keep_overflow(self):
+        value = report.histogram_stats([[1, 0, 0], [0, 7, 2]])
+        self.assertEqual(value, {"n": 10, "median_bin": 1, "p95_bin": 2, "overflow_bin": 2})
+        self.assertIsNone(report.histogram_stats([[0, 0, 0]])["median_bin"])
+        with self.assertRaises(ValueError):
+            report.histogram_stats([[1, 3, 4], [2, 1]])
+
+    def test_wake_result_includes_normal_and_unmatched_eligible(self):
+        receipt = {"session_id": "one", "agents": [{"instance_id": "a"}]}
+        traced = {"instance_id": "a", "phase": "RESPONSE_READY", "waking_ns": 10}
+        archive = {"scheduler": {"wake_events": [
+            dict(traced, running_ns=25, latency_ns=15, preferred=False),
+            dict(traced, running_ns=45, latency_ns=35, preferred=True),
+            dict(traced, running_ns=None, latency_ns=None, preferred=False)],
+            "phase_counts": {"RESPONSE_READY": {"classified": 3, "preferred": 1, "matched": 2}}}}
+        row = report.wake_summary([(receipt, archive)], passive=False)["phases"]["RESPONSE_READY"]
+        self.assertEqual((row["n"], row["median"], row["p95"], row["counts"]["classified"]), (2, 25, 35, 3))
+        archive["scheduler"]["wake_events"][0]["latency_ns"] = 14
+        with self.assertRaises(ValueError):
+            report.wake_summary([(receipt, archive)], passive=False)
+
+    def test_archive_hash_binds_source_and_native_trial(self):
+        receipt = {"trial_id": "one", "session_id": "session", "policy": "B1", "composition": "mixed",
+                   "ok": True, "agents": [{"instance_id": "a"}]}
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "session.json.gz"
+            body = dict(receipt, contention="moderate", source_snapshot_sha256="abcd")
+            path.write_bytes(gzip.compress(json.dumps(body).encode()))
+            _, digest = report.read(path)
+            _, identity = report.event_evidence(path, receipt, "moderate", "archive", digest, "abcd")
+            self.assertEqual(identity["sha256"], digest)
+            for import_digest, source, contention in (("0000", "abcd", "moderate"), (digest, "dcba", "moderate"),
+                                                       (digest, "abcd", "high")):
+                with self.assertRaises(ValueError):
+                    report.event_evidence(path, receipt, contention, "archive", import_digest, source)
+
+
+if __name__ == "__main__":
+    unittest.main()

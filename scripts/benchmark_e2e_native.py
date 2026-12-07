@@ -124,7 +124,8 @@ class Participant:
     active: Path | None = None
 
 
-def prepare_slot(runner, slot, name, campaign_dir, resources, policy, cpus, arm, label, capture, witness_directory, reliability_v2, diagnose_reliability):
+def prepare_slot(runner, slot, name, campaign_dir, resources, policy, cpus, arm, label, capture, witness_directory,
+                 reliability_v2, diagnose_reliability, followup09=False):
     paths = slot.paths
     account = runner.account
     active = paths.work / "active-client"
@@ -147,7 +148,7 @@ def prepare_slot(runner, slot, name, campaign_dir, resources, policy, cpus, arm,
         "replay", paths.instance, paths.workspace, relay_dir, paths.tape, runner.relay.pw_uid,
         slot.service_cpu, runner.args.max_requests, "screening", None, scripts_dir=runner.scripts,
         initial_git_head=slot.head, capture_patch_originals=capture, qualified_patch_witness_fd=witness_fd,
-        reliability_v2=reliability_v2, diagnostic_commands=diagnostic_commands, shell_witness_fd=shell_fd,
+        reliability_v2=reliability_v2, followup09=followup09, diagnostic_commands=diagnostic_commands, shell_witness_fd=shell_fd,
         **replay_settings(paths)))
     # The observer uses the original launcher path because it is also part of signed native hook configuration.
     control, child = pair()
@@ -183,6 +184,7 @@ VERIFIER_MODULES = frozenset({
     "benchmark_directory_fidelity", "benchmark_directory_result_fidelity", "benchmark_e2e_git_metadata",
     "benchmark_e2e_patch_result", "benchmark_listing_match", "verify_real_demo",
     "benchmark_e2e_policy", "benchmark_e2e_launch", "benchmark_e2e_observe", "benchmark_relay_process",
+    "benchmark_f09_result", "benchmark_f09_fidelity",
 })
 
 
@@ -219,6 +221,13 @@ def verified_comparisons(receipt):
             if type(value) is not int or not 0 <= value <= limit:
                 raise ValueError("invalid verified stream-order count")
             counts[key] = value
+    if receipt.get("followup09") is True:
+        for key, limit in (("verified_followup09_actions", receipt["matching_shell_actions"]),
+                           ("verified_followup09_exchanges", maximum)):
+            value = receipt.get(key, 0)
+            if type(value) is not int or not 0 <= value <= limit:
+                raise ValueError("invalid Follow-up 09 comparison count")
+            counts[key] = value
     if "verified_patch_timing_actions" in receipt:
         bound = receipt["matching_direct_patch_actions"]
         if type(bound) is not int or bound < 0:
@@ -233,7 +242,7 @@ def verified_comparisons(receipt):
     return counts
 
 
-def collect(slot, runner, name, policy, cpus, private, witness_directory=None, reliability_v2=False):
+def collect(slot, runner, name, policy, cpus, private, witness_directory=None, reliability_v2=False, followup09=False):
     paths, result, summary = slot.paths, slot.result, slot.receipt
     diagnostic = relay_diagnostics(paths.task / (name + "-relay/journal.jsonl"))
     summary["relay"] = diagnostic
@@ -278,6 +287,7 @@ def collect(slot, runner, name, policy, cpus, private, witness_directory=None, r
                                replay_hooks=paths.work / (name + "-client/hooks.jsonl"),
                                record_grade=read(paths.work / "record-grade/result.json"), replay_grade=grade,
                                evaluation_patch_witnesses=witness_fd, reliability_v2=reliability_v2, shell_witness_fd=shell_fd,
+                               followup09=followup09,
                                evaluation={"policy": scheduling_class(policy), "cpus": cpus, "service_cpu": slot.service_cpu})
     if (verified["ok"] is not True or verified["replay_outbound_requests"] != 0
             or slot.stamp != grade["recording_sha256"] or slot.stamp != verified["recording_sha256"]):
@@ -289,7 +299,7 @@ def collect(slot, runner, name, policy, cpus, private, witness_directory=None, r
 
 def run_trial(runner, instances, *, trial_id, policy, workload_cpus, service_cpus, workers, directory,
               worker_profile=None, calibration_window=False, capture_patch_originals=False, qualified_patch_directory=None,
-              reliability_v2=False, diagnose_reliability=False):
+              reliability_v2=False, diagnose_reliability=False, followup09=False, followup09_diagnostics=False):
     """Measure each native process from gated exec to pidfd exit, then check streams and completed diffs."""
     cpus, services = tuple(sorted(set(workload_cpus))), tuple(service_cpus)
     if (type(diagnose_reliability) is not bool or not isinstance(trial_id, str)
@@ -299,6 +309,11 @@ def run_trial(runner, instances, *, trial_id, policy, workload_cpus, service_cpu
     if (type(reliability_v2) is not bool or trial_id.startswith("v2-") != (reliability_v2 or diagnose_reliability)
             or reliability_v2 and capture_patch_originals):
         raise ValueError("revised reliability trials require fresh v2 names and immutable replay evidence")
+    if (type(followup09) is not bool or trial_id.startswith("v2-f09-") != followup09
+            or followup09 and not reliability_v2):
+        raise ValueError("Follow-up 09 requires a distinct corrected offline session")
+    if type(followup09_diagnostics) is not bool or trial_id.startswith("v2-f09-diag-") != followup09_diagnostics:
+        raise ValueError("Follow-up 09 diagnostics require a named diagnostic session")
     worker_profile = validate_worker_profile(worker_profile)
     if (type(capture_patch_originals) is not bool or capture_patch_originals and (
             policy != "B1" or len(cpus) != 2 or workers != 0 or qualified_patch_directory is not None
@@ -333,10 +348,14 @@ def run_trial(runner, instances, *, trial_id, policy, workload_cpus, service_cpu
         report.update(diagnose_reliability=True, matplotlib_exchange6_original_verified=False)
     if reliability_v2:
         report["reliability_v2"] = True
+    if followup09:
+        report["followup09"] = True
+    if followup09_diagnostics:
+        report["followup09_diagnostics"] = True
     if capture_patch_originals:
         report["capture_patch_originals"] = True
     account, duration = runner.account, min(3600, runner.args.timeout + 180)
-    observer, arm, background = None, None, None
+    observer, arm, background, wake_trace = None, None, None, None
     window_data = None
     stage = "restore"
     try:
@@ -356,7 +375,12 @@ def run_trial(runner, instances, *, trial_id, policy, workload_cpus, service_cpu
             stage = "native_setup"
             for i, slot in enumerate(slots):
                 prepare_slot(runner, slot, name, directory, resources, policy, cpus, arm, i,
-                             capture_patch_originals, qualified_patch_directory, reliability_v2, diagnose_reliability)
+                             capture_patch_originals, qualified_patch_directory, reliability_v2, diagnose_reliability, followup09)
+            if followup09_diagnostics:
+                from followup09.wake_trace import WakeTrace
+                stage = "wake_trace"
+                wake_trace = WakeTrace(directory, [slot.child.proc.pid for slot in slots], service_cpu=services[0])
+                resources.enter_context(wake_trace)
             stage = "contention"
             background = BackgroundWorkers(policy, cpus, workers, account.pw_uid, account.pw_gid, duration,
                                            worker_profile=worker_profile)
@@ -402,13 +426,15 @@ def run_trial(runner, instances, *, trial_id, policy, workload_cpus, service_cpu
         report.update(reason=stage + "_failed", infrastructure_error=True)
     if arm:
         report["policy_evidence"] = arm.evidence
+    if wake_trace is not None:
+        report["passive_wake"] = wake_trace.report
     if observer and observer.report is not None:
         report.update(observer=observer.report, pressure=observer.report["pressure"])
     if background:
         report["background"] = background.evidence
     for slot in slots:
         try:
-            collect(slot, runner, name, policy, cpus, directory, qualified_patch_directory, reliability_v2)
+            collect(slot, runner, name, policy, cpus, directory, qualified_patch_directory, reliability_v2, followup09)
         except (OSError, ValueError, TypeError, KeyError, RuntimeError, subprocess.SubprocessError) as exc:
             (directory / (slot.paths.instance + "-verification-error.log")).write_text(traceback.format_exc())
             slot.receipt.update(reason="trajectory_verification_failed", verification_site=verification_site(exc))

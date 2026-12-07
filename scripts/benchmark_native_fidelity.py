@@ -249,11 +249,14 @@ def verify_record(instance, tape_path, *, record_journal, record_client, record_
 
 
 def verify_pair(instance, tape_path, *, record_journal, replay_journal, record_client, replay_client,
-                record_hooks, replay_hooks, record_grade, replay_grade, evaluation=None, evaluation_patch_witnesses=None, reliability_v2=False, shell_witness_fd=None):
+                record_hooks, replay_hooks, record_grade, replay_grade, evaluation=None,
+                evaluation_patch_witnesses=None, reliability_v2=False, shell_witness_fd=None, followup09=False):
     from benchmark_directory_fidelity import directory_or_historical_receipt
     from benchmark_e2e_git_metadata import verified_git_exchanges
     require(type(reliability_v2) is bool and (not reliability_v2 or evaluation is not None),
             "revised reliability verification requires an evaluated replay")
+    require(type(followup09) is bool and (not followup09 or reliability_v2),
+            "Follow-up 09 verification requires the corrected evaluated replay")
     from benchmark_e2e_shell_witness import SOURCES as HISTORICAL_SHELLS
     require(shell_witness_fd is None or reliability_v2 and instance in HISTORICAL_SHELLS,
             "unexpected historic shell witness")
@@ -280,6 +283,13 @@ def verify_pair(instance, tape_path, *, record_journal, replay_journal, record_c
         journal = read_jsonl(replay_journal)
         require((journal[0].get("reliability_v2") is True if reliability_v2 else "reliability_v2" not in journal[0]),
                 "relay protocol differs from trusted evaluation")
+        if followup09:
+            require(journal[0].get("followup09") is True and all("followup09" not in r for r in journal[1:]),
+                    "Follow-up 09 must be identified by its own replay session")
+            evaluation_checks["followup09"] = True
+        else:
+            require(not any(k.startswith("followup09") for row in journal for k in row),
+                    "Follow-up 09 comparison evidence in an earlier replay protocol")
         if reliability_v2:
             evaluation_checks["reliability_v2"] = True
         else:
@@ -290,7 +300,8 @@ def verify_pair(instance, tape_path, *, record_journal, replay_journal, record_c
         retained = {}
         patch_proofs = any("patch_display_order" in row or PROOF.intersection(row) for row in journal)
         order_proofs = reliability_v2 and any("gnu_order_observations" in row for row in journal)
-        if (patch_proofs or order_proofs) and Path(tape_path).with_name(FILENAME).is_file():
+        new_proofs = followup09 and any("followup09_observations" in row for row in journal)
+        if (patch_proofs or order_proofs or new_proofs) and Path(tape_path).with_name(FILENAME).is_file():
             retained = recorded_tool_results(tape_path, instance, workspace)
         if evaluation_patch_witnesses is not None:
             from benchmark_e2e_witness import load_witness_fd
@@ -303,7 +314,7 @@ def verify_pair(instance, tape_path, *, record_journal, replay_journal, record_c
             from benchmark_e2e_gnu_fidelity import verify_gnu_rows
             from benchmark_listing_fidelity import _load_witnesses
             historical = {}
-            if order_proofs and (Path(tape_path).parent.parent / "listing-proof.json").is_file():
+            if (order_proofs or new_proofs) and (Path(tape_path).parent.parent / "listing-proof.json").is_file():
                 historical = _load_witnesses(tape_path, stamp, exchanges)
             if shell_witness_fd is not None:
                 from benchmark_e2e_shell_witness import load_shell_witness
@@ -312,6 +323,14 @@ def verify_pair(instance, tape_path, *, record_journal, replay_journal, record_c
             counted, intermediate_hashes = verify_gnu_rows(instance, stamp, exchanges, journal, original,
                 repeated, workspace, retained, historical=historical, witnessed=diagnostic_witnesses)
             evaluation_checks.update(counted)
+            if followup09:
+                from benchmark_f09_fidelity import verify_rows
+                counts09, restored = verify_rows(instance, stamp, exchanges, journal, original, repeated, workspace,
+                                                  retained, historical=historical, witnessed=diagnostic_witnesses)
+                require(restored.keys().isdisjoint(intermediate_hashes),
+                        "one native output was claimed by both Follow-up 09 and GNU comparison stages")
+                intermediate_hashes.update(restored)
+                evaluation_checks.update(counts09)
         evaluation_checks.update(verify_patch_display(instance, stamp, exchanges, journal, original, repeated,
                                                       workspace, evaluation, retained=retained))
         evaluation_checks.update(verify_patch_timing(instance, stamp, exchanges, journal, original, repeated,
