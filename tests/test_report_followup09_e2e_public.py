@@ -52,6 +52,23 @@ class PublicEndToEnd(unittest.TestCase):
         self.assertIn("| 1 | moderate | B2 | 0 / 1 | 0 / 0 |", rendered)
         self.assertIn("The checkpoint contains zero completed diagnostic runs", rendered)
 
+    def test_fixed_pilot_uses_counts_and_cpu_ratios_require_three_verified_repetitions(self):
+        agent = dict(ok=True, replay_ok=True, grade_ok=True, fixed_trajectory=True, matching_tool_calls=2,
+                     matching_exit_codes=1, matching_patch_actions=1, matching_raw_output_digests=0,
+                     fixed_varied_results=1, fixed_varied_requests=3,
+                     fixed_replay_tool_cpu_ns=5, fixed_record_tool_cpu_ns=4)
+        run = dict(ok=True, agents=[agent], composition="mixed", policy="B1")
+        state = dict(state="measuring", fixed_trajectory=True, pilot_attempts=[dict(run, qualified=True)],
+                     gate_ok=True, validation=[], diagnostics=[], prior_attempts=[],
+                     trials=[dict(run, repetition=i) for i in (1, 2)])
+        sample = epoch(state)
+        self.assertEqual(sample["pilot"]["fixed_work"]["fixed_varied_requests"], 3)
+        self.assertNotIn("fixed_record_tool_cpu_ns", json.dumps(sample))
+        self.assertEqual(sample["tool_cpu_sanity"], [])
+        state["trials"].append(dict(run, repetition=3))
+        self.assertEqual(epoch(state)["tool_cpu_sanity"], [
+            dict(composition="mixed", policy="B1", trials=3, median_replay_to_record_ratio=1.25)])
+
     def test_first_rejection_checks_digest_and_distinguishes_carried_signed_output(self):
         row = dict(session_id="example", protocol_sha256="a" * 64, composition="mixed", contention="high",
                    policy="B1", stage="validation", trial_id="trial")

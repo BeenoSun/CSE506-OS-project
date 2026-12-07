@@ -268,7 +268,12 @@ def serve_practical(handler):
                     diagnostics[PROOF] = witness
                     signature = exchange["request"]
             if signature != exchange["request"] or components != exchange["request_components"]:
-                proof = _tool_projection(session, request, (signature, components), exchange, residual)
+                fixed = getattr(session, "fixed_trajectory", None)
+                if fixed is None:
+                    proof = _tool_projection(session, request, (signature, components), exchange, residual)
+                else:
+                    match = fixed.match(session.count, exchange, request, signature, components)
+                    proof = {"fixed_trajectory_match": match} if match is not None else None
                 if proof is not None:
                     diagnostics.update(proof)
                     signature, components = exchange["request"], exchange["request_components"]

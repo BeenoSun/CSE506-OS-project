@@ -87,6 +87,10 @@ class BenchmarkSession(Session):
         self.initial_git_head = getattr(args, "initial_git_head", None)
         self.reliability_v2 = getattr(args, "reliability_v2", False)
         self.followup09 = getattr(args, "followup09", False)
+        fixed_outcomes = getattr(args, "fixed_trajectory_outcomes", None)
+        self.fixed_trajectory = None
+        if fixed_outcomes is not None and (not self.followup09 or self.mode != "replay"):
+            raise ValueError("fixed trajectories require an offline Follow-up 09 evaluation")
         if (type(self.followup09) is not bool or self.followup09 and
                 (self.reliability_v2 is not True or self.mode != "replay")):
             raise ValueError("Follow-up 09 requires corrected offline replay")
@@ -124,6 +128,9 @@ class BenchmarkSession(Session):
         else:
             self.exchanges, tape_hash = read_tape_with_digest(self.path, self.workload, workflow_profile=self.workflow_profile)
             self.tape_sha256 = tape_hash
+            if fixed_outcomes is not None:
+                from benchmark_fixed_trajectory import FixedTrajectory
+                self.fixed_trajectory = FixedTrajectory(self.exchanges, json.loads(fixed_outcomes))
             if getattr(args, "diagnose_shell_commands", None):
                 from benchmark_e2e_shell_capture import ShellCapture
                 self.shell_capture = ShellCapture(self.workload, self.exchanges, self.workspace,
@@ -273,6 +280,7 @@ def main(argv=None):
     parser.add_argument("--shell-witness-fd", type=int)
     parser.add_argument("--reliability-v2", action="store_true", help="check the revised offline evaluation protocol")
     parser.add_argument("--followup09", action="store_true", help="compare verified tool presentation in Follow-up 09")
+    parser.add_argument("--fixed-trajectory-outcomes", help="recorded native outcome codes for an offline fixed trajectory")
     qualification.add_argument("--capture-patch-originals", action="store_true")
     qualification.add_argument("--qualified-patch-witness-fd", type=int)
     parser.add_argument("--retain-tool-results", action="store_true",
@@ -287,6 +295,8 @@ def main(argv=None):
         parser.error("--reliability-v2 requires measured native replay and a verified initial source")
     if args.followup09 and not args.reliability_v2:
         parser.error("--followup09 requires --reliability-v2")
+    if args.fixed_trajectory_outcomes is not None and not args.followup09:
+        parser.error("fixed trajectories require --followup09")
     from benchmark_e2e_shell_witness import SOURCES as HISTORICAL_SHELLS
     if args.shell_witness_fd is not None and (not args.reliability_v2 or args.instance not in HISTORICAL_SHELLS
             or args.shell_witness_fd < 3 or args.shell_witness_fd in (args.qualified_patch_witness_fd,
@@ -355,6 +365,8 @@ def main(argv=None):
             directory_mode["reliability_v2"] = True
         if args.followup09:
             directory_mode["followup09"] = True
+        if session.fixed_trajectory is not None:
+            directory_mode["fixed_trajectory"] = True
         if args.capture_patch_originals:
             directory_mode["capture_patch_originals"] = True
         if args.qualified_patch_witness_fd is not None:

@@ -125,7 +125,7 @@ class Participant:
 
 
 def prepare_slot(runner, slot, name, campaign_dir, resources, policy, cpus, arm, label, capture, witness_directory,
-                 reliability_v2, diagnose_reliability, followup09=False):
+                 reliability_v2, diagnose_reliability, followup09=False, fixed_outcomes=None):
     paths = slot.paths
     account = runner.account
     active = paths.work / "active-client"
@@ -139,7 +139,7 @@ def prepare_slot(runner, slot, name, campaign_dir, resources, policy, cpus, arm,
     slot.active = active
     owned_directory(relay_dir, runner.relay.pw_uid, runner.relay.pw_gid, 0o700)
     witness_fd = resources.enter_context(open_frozen_witness(witness_directory, paths.instance, slot.stamp))
-    shell_fd = resources.enter_context(open_shell_witness(paths.instance, enabled=reliability_v2))
+    shell_fd = resources.enter_context(open_shell_witness(paths.instance, enabled=reliability_v2 and fixed_outcomes is None))
     diagnostic_commands = ()
     if diagnose_reliability:
         from benchmark_e2e_shell_capture import targets
@@ -149,7 +149,8 @@ def prepare_slot(runner, slot, name, campaign_dir, resources, policy, cpus, arm,
         slot.service_cpu, runner.args.max_requests, "screening", None, scripts_dir=runner.scripts,
         initial_git_head=slot.head, capture_patch_originals=capture, qualified_patch_witness_fd=witness_fd,
         reliability_v2=reliability_v2, followup09=followup09, diagnostic_commands=diagnostic_commands, shell_witness_fd=shell_fd,
-        **replay_settings(paths)))
+        fixed_outcomes=fixed_outcomes,
+        **(replay_settings(paths) if fixed_outcomes is None else {"workflow_profile": NATIVE_PROFILE})))
     # The observer uses the original launcher path because it is also part of signed native hook configuration.
     control, child = pair()
     resources.enter_context(control)
@@ -184,7 +185,7 @@ VERIFIER_MODULES = frozenset({
     "benchmark_directory_fidelity", "benchmark_directory_result_fidelity", "benchmark_e2e_git_metadata",
     "benchmark_e2e_patch_result", "benchmark_listing_match", "verify_real_demo",
     "benchmark_e2e_policy", "benchmark_e2e_launch", "benchmark_e2e_observe", "benchmark_relay_process",
-    "benchmark_f09_result", "benchmark_f09_fidelity",
+    "benchmark_f09_result", "benchmark_f09_fidelity", "benchmark_fixed_trajectory",
 })
 
 
@@ -207,6 +208,15 @@ def verified_comparisons(receipt):
     maximum = receipt["matching_model_requests"]
     if type(maximum) is not int or maximum < 1:
         raise ValueError("invalid verified model count")
+    if receipt.get("fixed_trajectory") is True:
+        keys = ("matching_tool_calls", "matching_exit_codes", "matching_shell_actions", "matching_patch_actions",
+                "matching_action_statuses", "matching_raw_output_digests", "fixed_varied_results",
+                "fixed_varied_requests", "fixed_record_tool_cpu_ns", "fixed_replay_tool_cpu_ns")
+        if (any(type(receipt.get(k)) is not int or receipt[k] < 0 for k in keys)
+                or receipt["fixed_varied_results"] > receipt["matching_tool_calls"]
+                or receipt["fixed_varied_requests"] > maximum):
+            raise ValueError("invalid fixed trajectory verification counts")
+        return {"fixed_trajectory": True, **{k: receipt[k] for k in keys}}
     counts = {}
     for key, bound in (("verified_initial_git_enrichments", 1), ("verified_patch_display_order_actions", 1),
                        ("verified_patch_display_order_exchanges", maximum)):
@@ -242,7 +252,8 @@ def verified_comparisons(receipt):
     return counts
 
 
-def collect(slot, runner, name, policy, cpus, private, witness_directory=None, reliability_v2=False, followup09=False):
+def collect(slot, runner, name, policy, cpus, private, witness_directory=None, reliability_v2=False, followup09=False,
+            fixed_trajectory=False):
     paths, result, summary = slot.paths, slot.result, slot.receipt
     diagnostic = relay_diagnostics(paths.task / (name + "-relay/journal.jsonl"))
     summary["relay"] = diagnostic
@@ -278,7 +289,7 @@ def collect(slot, runner, name, policy, cpus, private, witness_directory=None, r
             summary["pid"], summary["started_ns"], summary["finished_ns"]):
         raise ValueError("mismatched native lifetime receipt")
     with (open_frozen_witness(witness_directory, paths.instance, slot.stamp) as witness_fd,
-          open_shell_witness(paths.instance, enabled=reliability_v2) as shell_fd):
+          open_shell_witness(paths.instance, enabled=reliability_v2 and not fixed_trajectory) as shell_fd):
         verified = verify_pair(paths.instance, paths.tape,
                                record_journal=paths.task / "record-relay/journal.jsonl",
                                replay_journal=paths.task / (name + "-relay/journal.jsonl"),
@@ -287,7 +298,7 @@ def collect(slot, runner, name, policy, cpus, private, witness_directory=None, r
                                replay_hooks=paths.work / (name + "-client/hooks.jsonl"),
                                record_grade=read(paths.work / "record-grade/result.json"), replay_grade=grade,
                                evaluation_patch_witnesses=witness_fd, reliability_v2=reliability_v2, shell_witness_fd=shell_fd,
-                               followup09=followup09,
+                               followup09=followup09, fixed_trajectory=fixed_trajectory,
                                evaluation={"policy": scheduling_class(policy), "cpus": cpus, "service_cpu": slot.service_cpu})
     if (verified["ok"] is not True or verified["replay_outbound_requests"] != 0
             or slot.stamp != grade["recording_sha256"] or slot.stamp != verified["recording_sha256"]):
@@ -299,7 +310,8 @@ def collect(slot, runner, name, policy, cpus, private, witness_directory=None, r
 
 def run_trial(runner, instances, *, trial_id, policy, workload_cpus, service_cpus, workers, directory,
               worker_profile=None, calibration_window=False, capture_patch_originals=False, qualified_patch_directory=None,
-              reliability_v2=False, diagnose_reliability=False, followup09=False, followup09_diagnostics=False):
+              reliability_v2=False, diagnose_reliability=False, followup09=False, followup09_diagnostics=False,
+              fixed_outcomes=None):
     """Measure each native process from gated exec to pidfd exit, then check streams and completed diffs."""
     cpus, services = tuple(sorted(set(workload_cpus))), tuple(service_cpus)
     if (type(diagnose_reliability) is not bool or not isinstance(trial_id, str)
@@ -314,6 +326,8 @@ def run_trial(runner, instances, *, trial_id, policy, workload_cpus, service_cpu
         raise ValueError("Follow-up 09 requires a distinct corrected offline session")
     if type(followup09_diagnostics) is not bool or trial_id.startswith("v2-f09-diag-") != followup09_diagnostics:
         raise ValueError("Follow-up 09 diagnostics require a named diagnostic session")
+    if fixed_outcomes is not None and (not followup09 or qualified_patch_directory is not None):
+        raise ValueError("fixed trajectories require a distinct offline evaluation without output witnesses")
     worker_profile = validate_worker_profile(worker_profile)
     if (type(capture_patch_originals) is not bool or capture_patch_originals and (
             policy != "B1" or len(cpus) != 2 or workers != 0 or qualified_patch_directory is not None
@@ -350,6 +364,8 @@ def run_trial(runner, instances, *, trial_id, policy, workload_cpus, service_cpu
         report["reliability_v2"] = True
     if followup09:
         report["followup09"] = True
+    if fixed_outcomes is not None:
+        report["fixed_trajectory"] = True
     if followup09_diagnostics:
         report["followup09_diagnostics"] = True
     if capture_patch_originals:
@@ -375,7 +391,8 @@ def run_trial(runner, instances, *, trial_id, policy, workload_cpus, service_cpu
             stage = "native_setup"
             for i, slot in enumerate(slots):
                 prepare_slot(runner, slot, name, directory, resources, policy, cpus, arm, i,
-                             capture_patch_originals, qualified_patch_directory, reliability_v2, diagnose_reliability, followup09)
+                             capture_patch_originals, qualified_patch_directory, reliability_v2, diagnose_reliability,
+                             followup09, None if fixed_outcomes is None else fixed_outcomes[slot.paths.instance])
             if followup09_diagnostics:
                 from followup09.wake_trace import WakeTrace
                 stage = "wake_trace"
@@ -434,7 +451,8 @@ def run_trial(runner, instances, *, trial_id, policy, workload_cpus, service_cpu
         report["background"] = background.evidence
     for slot in slots:
         try:
-            collect(slot, runner, name, policy, cpus, directory, qualified_patch_directory, reliability_v2, followup09)
+            collect(slot, runner, name, policy, cpus, directory, qualified_patch_directory, reliability_v2, followup09,
+                    fixed_trajectory=fixed_outcomes is not None)
         except (OSError, ValueError, TypeError, KeyError, RuntimeError, subprocess.SubprocessError) as exc:
             (directory / (slot.paths.instance + "-verification-error.log")).write_text(traceback.format_exc())
             slot.receipt.update(reason="trajectory_verification_failed", verification_site=verification_site(exc))

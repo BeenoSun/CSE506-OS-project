@@ -224,6 +224,15 @@ def executed_tool_groups(exchanges, record_hooks, record_client):
     return result
 
 
+def fixed_recording_outcomes(instance, tape_path, record_hooks, record_client, expected_stamp):
+    """Prepare the isolated relay's content-free outcomes from the attested recording."""
+    from benchmark_fixed_trajectory import recorded_outcomes
+    exchanges, stamp = read_tape_with_digest(tape_path, instance, workflow_profile=NATIVE_PROFILE)
+    require(stamp == expected_stamp, "fixed trajectory recording changed")
+    _, sequence = _native_evidence(exchanges, record_hooks, record_client)
+    return recorded_outcomes(exchanges, sequence)
+
+
 def _stage(instance, exchanges, mode, journal, client, hooks, grade, *, evaluation=None):
     verify_grade(instance, grade, evaluation=evaluation)
     if "runtime_image" in client:
@@ -250,13 +259,16 @@ def verify_record(instance, tape_path, *, record_journal, record_client, record_
 
 def verify_pair(instance, tape_path, *, record_journal, replay_journal, record_client, replay_client,
                 record_hooks, replay_hooks, record_grade, replay_grade, evaluation=None,
-                evaluation_patch_witnesses=None, reliability_v2=False, shell_witness_fd=None, followup09=False):
+                evaluation_patch_witnesses=None, reliability_v2=False, shell_witness_fd=None, followup09=False,
+                fixed_trajectory=False):
     from benchmark_directory_fidelity import directory_or_historical_receipt
     from benchmark_e2e_git_metadata import verified_git_exchanges
     require(type(reliability_v2) is bool and (not reliability_v2 or evaluation is not None),
             "revised reliability verification requires an evaluated replay")
     require(type(followup09) is bool and (not followup09 or reliability_v2),
             "Follow-up 09 verification requires the corrected evaluated replay")
+    require(type(fixed_trajectory) is bool and (not fixed_trajectory or followup09),
+            "fixed trajectories require evaluated native replay")
     from benchmark_e2e_shell_witness import SOURCES as HISTORICAL_SHELLS
     require(shell_witness_fd is None or reliability_v2 and instance in HISTORICAL_SHELLS,
             "unexpected historic shell witness")
@@ -276,11 +288,32 @@ def verify_pair(instance, tape_path, *, record_journal, replay_journal, record_c
     intermediate_hashes, diagnostic_witnesses = {}, {}
     require(evaluation is not None or evaluation_patch_witnesses is None,
             "patch result witnesses are restricted to evaluated replays")
-    if evaluation is not None:
+    if fixed_trajectory:
+        from benchmark_fixed_trajectory import FixedTrajectory, recorded_outcomes
+        journal = read_jsonl(replay_journal)
+        require(all(journal[0].get(k) is True for k in ("reliability_v2", "followup09", "fixed_trajectory"))
+                and not any("fixed_trajectory" in r for r in journal[1:])
+                and all("fixed_trajectory_match" not in r for r in (journal[0], journal[-1])),
+                "fixed trajectory journal mode differs")
+        verifier = FixedTrajectory(exchanges, recorded_outcomes(exchanges, original))
+        varied, varied_requests = set(), 0
+        for i, (ex, row) in enumerate(zip(exchanges, journal[1:-1], strict=True)):
+            if "fixed_trajectory_match" in row:
+                varied.update(verifier.verify(i, ex, row["fixed_trajectory_match"]))
+                varied_requests += 1
+        evaluation_checks.update(fixed_trajectory=True, fixed_varied_results=len(varied),
+                                 fixed_varied_requests=varied_requests,
+                                 fixed_record_tool_cpu_ns=record_client["tool_cpu_ns"],
+                                 fixed_replay_tool_cpu_ns=replay_client["tool_cpu_ns"],
+                                 verified_initial_git_enrichments=verified_git_exchanges(
+                                     exchanges, journal, workspace, record_grade.get("base_commit"), evaluation))
+    if evaluation is not None and not fixed_trajectory:
         from benchmark_e2e_patch_fidelity import PROOF, verify_patch_timing
         from benchmark_e2e_patch_result import verify_patch_display
         from benchmark_tool_result_evidence import FILENAME, recorded_tool_results
         journal = read_jsonl(replay_journal)
+        require(not any("fixed_trajectory" in row or "fixed_trajectory_match" in row for row in journal),
+                "workload-only comparison appeared in a strict-output replay")
         require((journal[0].get("reliability_v2") is True if reliability_v2 else "reliability_v2" not in journal[0]),
                 "relay protocol differs from trusted evaluation")
         if followup09:
@@ -357,6 +390,6 @@ def verify_pair(instance, tape_path, *, record_journal, replay_journal, record_c
             "matching_raw_output_digests": same_outputs, "matching_patch": True, "independent_grades": 2,
             "replay_outbound_requests": 0, "usage": usage, **placement, **evaluation_checks,
             **verify_stream_pair(recorded, replayed),
-            **directory_or_historical_receipt(instance, tape_path, stamp, exchanges, replay_journal, original, repeated,
+            **({} if fixed_trajectory else directory_or_historical_receipt(instance, tape_path, stamp, exchanges, replay_journal, original, repeated,
                                               Path(record_hooks).parent.parent / "workspace",
-                                              intermediate_hashes=intermediate_hashes)}
+                                              intermediate_hashes=intermediate_hashes))}

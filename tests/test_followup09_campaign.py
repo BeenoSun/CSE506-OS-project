@@ -36,6 +36,34 @@ class Followup09CampaignTests(unittest.TestCase):
     def checked(self):
         campaign.validate_snapshot(self.state, self.revised, self.heavy, self.state['protocol_sha256'])
 
+    def test_high_pilot_checks_both_frozen_clients_and_precedes_any_five_agent_work(self):
+        self.state['fixed_trajectory'] = True
+        def dispatch(intent, ids, setting):
+            roster = self.state['design']['compositions']['mixed']
+            self.assertEqual(ids, roster[:2])
+            self.assertEqual((intent['policy'], setting['workers'], len(setting['workload_cpus'])), ('B1', 4, 2))
+            data = self.native(intent, roster, setting)
+            data['fixed_trajectory'] = True
+            data['agents'] = data['agents'][:2]
+            data['cleanup'] = dict.fromkeys(ids, True)
+            for a in data['agents']:
+                n = a['tool_calls']
+                a.update(fixed_trajectory=True, matching_tool_calls=n, matching_action_statuses=n,
+                         matching_exit_codes=n-1, matching_shell_actions=n-1, matching_patch_actions=1,
+                         fixed_record_tool_cpu_ns=9, fixed_replay_tool_cpu_ns=17)
+            return data
+        self.assertTrue(campaign.run_pilot(self.state, lambda _: None, dispatch))
+        self.assertTrue(campaign.run_pilot(self.state, lambda _: None, self.fail))
+        self.checked()
+        pilot, = self.state['pilot_attempts']
+        pilot['agents'][1]['matching_exit_codes'] -= 1
+        with self.assertRaisesRegex(ValueError, 'pilot receipt'):
+            self.checked()
+        self.state.pop('pilot_attempts')
+        self.state['active'] = campaign.assignment(self.state, campaign.gate_order()[0], 1)
+        with self.assertRaisesRegex(ValueError, 'without the high-contention pilot'):
+            self.checked()
+
     def test_all_five_gates_required_before_27_comparisons_and_18_diagnostics(self):
         campaign.execute(self.state, lambda _: None, self.native, qualify_only=True)
         self.checked()

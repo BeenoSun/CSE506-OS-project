@@ -198,6 +198,11 @@ def reduce(folder):
     result = {"schema": 1, "minimum_repetitions": MIN_REPETITIONS, "high_gate": gate,
               "source_totals": dict(totals), "cells": cells}
     result["prior_protocols"] = len(list((folder / "previous-epochs").glob("*.json")))
+    if (folder / "snapshot.json").is_file():
+        snapshot, _ = read(folder / "snapshot.json")
+        if snapshot.get("fixed_trajectory") is True:
+            result["fixed_trajectory"] = True
+            result["two_agent_pilot_passed"] = any(r.get("qualified") is True for r in snapshot.get("pilot_attempts", []))
     smoke_path = folder / "wake-smoke.json"
     if smoke_path.is_file():
         smoke, _ = read(smoke_path)
@@ -381,6 +386,16 @@ def markdown(result, aggregate_link="scheduling-aggregate.json"):
         lines += ["", "The Follow-up 09 rows use the latest replay and observation protocol. "
                   "The first protocol’s retained measurements are available in a separate aggregate. "
                   f"[First protocol measurements]({earlier})"]
+    if result.get("fixed_trajectory"):
+        finished = result["source_totals"].get("F09 diagnostic", {}).get("trial_sessions", 0)
+        if result["high_gate"] is True and finished < 18:
+            lines += ["", f"The checkpoint includes {finished} of 18 planned mixed-roster diagnostics. "
+                      "A policy and load need three contributing repetitions for a timing distribution."]
+        lines += ["", "The fixed-trajectory run checks each real native action and its outcome, and allows ordinary "
+                  "tool-result text to vary across policies. The two-agent high-contention pilot contributes no "
+                  "transition or wakeup timing samples. Earlier epochs have their own qualification and diagnostic data. "
+                  "[Previous corrected-protocol measurements](https://github.com/BeenoSun/CSE506-OS-project/blob/"
+                  "58bc161440c0a9861c0ab0a507e8038a53a7d3e2/docs/SCHEDULING_EFFECTIVENESS_RESULTS.md)"]
     lines += ["", "Five agents share two workload CPUs. Low contention adds no workers, moderate adds four duty-cycled "
               "workers, and high adds four continuously runnable workers. B1 uses EEVDF. B2 disables preference on the "
               "custom scheduler and B3 enables refined preference. Each diagnostic uses the mixed roster and the same "
@@ -510,6 +525,7 @@ def markdown(result, aggregate_link="scheduling-aggregate.json"):
                     for k in ("all_normal", "all_preferred", "both_normal", "both_preferred")]
             fraction = 100 * q["both_nonempty"] / q["samples"]
             lines.append(f"| {c['source']} | {c['contention']} | {c['policy']} | {fraction:.2f} | " + " | ".join(bins) + " |")
+    folder = "../followup09-local-evidence/fixed-trajectory" if result.get("fixed_trajectory") else "../followup09-local-evidence"
     lines += ["", "## Reproduction", "",
               "Run the following command from the repository root to regenerate the Markdown from the grouped JSON.", "",
               "```sh", "python3 scripts/report_followup09_public.py render --aggregate docs/evidence/followup09/scheduling-aggregate.json --output docs/SCHEDULING_EFFECTIVENESS_RESULTS.md",
@@ -517,9 +533,9 @@ def markdown(result, aggregate_link="scheduling-aggregate.json"):
               "On the measurement host, the `reduce` subcommand reads the local full scheduling analysis and its "
               "source archives. It emits only aggregate cells and source totals. Individual observations and event "
               "identifiers stay on the measurement host.", "",
-              "```sh", "python3 scripts/report_scheduling_effectiveness.py --evidence ../followup09-local-evidence "
-              "--output ../followup09-local-evidence/local-scheduling-report.md --analysis ../followup09-local-evidence/scheduling-analysis.json",
-              "python3 scripts/report_followup09_public.py reduce --local ../followup09-local-evidence --output /tmp/scheduling-aggregate.json", "```"]
+              "```sh", f"python3 scripts/report_scheduling_effectiveness.py --evidence {folder} "
+              f"--output {folder}/local-scheduling-report.md --analysis {folder}/scheduling-analysis.json",
+              f"python3 scripts/report_followup09_public.py reduce --local {folder} --output /tmp/scheduling-aggregate.json", "```"]
     return "\n".join(lines)+"\n"
 
 

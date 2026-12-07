@@ -192,6 +192,34 @@ class PracticalHTTPTests(unittest.TestCase):
                     self.assertNotIn(b"response.", wire)
         self.provider.assert_not_called()
 
+    def test_fixed_trajectory_serves_sealed_frames_only_after_matching_actual_request(self):
+        from benchmark_fixed_trajectory import FixedTrajectory
+        from replay_tape import frame_bytes
+        from test_benchmark_native_fidelity import exchange, shell_call
+        call = shell_call("call_example", "ls")
+        prefix = "Process exited with code 0\nOutput:\n"
+        def body(output):
+            return {"model": "gpt-6.2-sol", "stream": True, "input": [
+                call, {"type": "function_call_output", "call_id": call["call_id"], "output": output}]}
+        first = {"model": "gpt-6.2-sol", "stream": True, "input": []}
+        tape = [exchange([call], prior=[]), exchange([], prior=body(prefix + "first")["input"])]
+        with patch("benchmark_relay.read_tape_with_digest", return_value=(tape, "a" * 64)):
+            for fixed, changed, accepted in ((True, prefix + "second", True), (False, prefix + "second", False),
+                                             (True, "approval required", False)):
+                replay = self.session("replay")
+                if fixed:
+                    replay.fixed_trajectory = FixedTrajectory(tape, [0])
+                self.assertEqual(post(replay, first)[0], 200)
+                status, wire = post(replay, body(changed))
+                self.assertEqual(status, 200 if accepted else 409)
+                if accepted:
+                    self.assertEqual(wire, b"".join(frame for _, frame in frame_bytes(tape[1])))
+                    self.assertIn("fixed_trajectory_match", rows(replay)[1])
+                    self.assertTrue(replay.finish())
+                else:
+                    self.assertNotIn(b"response.", wire)
+        self.provider.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

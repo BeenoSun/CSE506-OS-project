@@ -97,14 +97,51 @@ def assignment(state, desc, attempt):
             'worker_profile': setting.get('worker_profile'), 'setting': setting['name']}
 
 
+def pilot_assignment(state, attempt):
+    desc = dict(stage='pilot', trial_id='f09-pilot-mixed-B1', composition='mixed',
+                contention='high', policy='B1', repetition=1, order=0)
+    row = assignment(state, desc, attempt)
+    ids = ['matplotlib__matplotlib-23987', 'pytest-dev__pytest-5692']
+    if not set(ids) <= set(row['assigned_ids']):
+        raise ValueError('pilot trajectory outside frozen mixed roster')
+    return dict(row, assigned_ids=ids)
+
+
+def run_pilot(state, save, dispatch):
+    """Checkpoint the two-workload test before any qualification or timing measurement."""
+    history = state.setdefault('pilot_attempts', [])
+    if history and history[-1].get('qualified') is True:
+        return True
+    if history and 'ok' not in history[-1]:
+        history[-1].update(ok=False, qualified=False, reason='interrupted', infrastructure_error=True)
+        save(state)
+    while (not history or history[-1].get('infrastructure_error')) and len(history) < MAX_ATTEMPTS:
+        intent = pilot_assignment(state, len(history) + 1)
+        history.append(intent)
+        state['state'] = 'piloting'
+        save(state)
+        result = dispatch(intent, intent['assigned_ids'], state['freeze']['high'])
+        if any(k in result and result[k] != v for k, v in intent.items()) or type(result.get('ok')) is not bool:
+            raise ValueError('pilot assignment changed')
+        row = {**result, **intent}
+        row['qualified'] = full_validation(state, row)
+        history[-1] = row
+        save(state)
+        if row['qualified']:
+            return True
+    state['state'] = 'pilot_failed'
+    save(state)
+    return False
+
+
 def full_validation(state, row):
-    """Require an actual common five-agent native interval with the frozen outputs and kernel policy."""
+    """Require overlapping verified native clients, the frozen placement and the actual kernel policy."""
     agents = row.get('agents', [])
     ids, cpus, policy = row['assigned_ids'], row['workload_cpus'], row['policy']
     arm, observer = row.get('policy_evidence', {}), row.get('observer', {})
     kernel_class = 0 if policy == 'B1' else 7
     if (row.get('ok') is not True or row.get('infrastructure_error') or row.get('reliability_v2') is not True
-            or len(ids) != 5 or [a.get('instance_id') for a in agents] != ids
+            or len(ids) != (2 if row.get('stage') == 'pilot' else 5) or [a.get('instance_id') for a in agents] != ids
             or row.get('cleanup') != dict.fromkeys(ids, True) or arm.get('policy') != policy
             or arm.get('cleanup_ok') is not True or arm.get('design_hooks_enabled') is not (policy != 'B1')
             or arm.get('before', {}).get('state') != 'disabled' or arm.get('after', {}).get('state') != 'disabled'
@@ -128,6 +165,15 @@ def full_validation(state, row):
                 or relay.get('journal_status') != 'complete' or relay.get('divergence_count') != 0
                 or relay.get('exchange_count') != ref['model_requests'] or type(agent.get('started_ns')) is not int
                 or type(agent.get('finished_ns')) is not int or not 0 < agent['started_ns'] < agent['finished_ns']):
+            return False
+        if state.get('fixed_trajectory') and (
+                row.get('fixed_trajectory') is not True or agent.get('fixed_trajectory') is not True
+                or agent.get('matching_tool_calls') != ref['tool_calls']
+                or agent.get('matching_action_statuses') != ref['tool_calls']
+                or agent.get('matching_exit_codes') != agent.get('matching_shell_actions')
+                or agent.get('matching_shell_actions', -1) + agent.get('matching_patch_actions', -1) != ref['tool_calls']
+                or any(type(agent.get(k)) is not int or agent[k] < 0
+                       for k in ('fixed_record_tool_cpu_ns', 'fixed_replay_tool_cpu_ns'))):
             return False
     if max(a['started_ns'] for a in agents) >= min(a['finished_ns'] for a in agents):
         return False
@@ -163,6 +209,18 @@ def validate_snapshot(state, revised, heavy, protocol_sha256):
     for key in ('schema', 'host', 'design', 'freeze', 'source_sha256', 'revised_sha256', 'protocol_sha256'):
         if state[key] != original[key]:
             raise ValueError(f'frozen Follow-up 09 campaign differs at {key}')
+    if state.get('fixed_trajectory'):
+        pilots = state.get('pilot_attempts', [])
+        if len(pilots) > MAX_ATTEMPTS:
+            raise ValueError('too many pilot attempts')
+        for i, row in enumerate(pilots, 1):
+            if (any(row.get(k) != v for k, v in pilot_assignment(state, i).items())
+                    or i < len(pilots) and not row.get('infrastructure_error')
+                    or 'ok' in row and row.get('qualified') is not full_validation(state, row)):
+                raise ValueError('invalid fixed trajectory pilot receipt')
+        if (state['validation'] or state['trials'] or state['diagnostics'] or state['active'] or state['gate_ok'] is not None
+            ) and not (pilots and pilots[-1].get('qualified') is True):
+            raise ValueError('five-agent experiment started without the high-contention pilot')
     stages = ('validation', 'trials', 'diagnostics')
     schedules = dict(validation=gate_order(), trials=state['design']['order'], diagnostics=diag_order(state['gate_ok'] is True))
     descriptors = {desc['trial_id']: desc for batch in schedules.values() for desc in batch}

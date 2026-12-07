@@ -91,7 +91,7 @@ def running_relay(mode, candidate, workspace, private, tape, relay_uid, cpu, max
                   phase, ledger_path, *, scripts_dir=None, workflow_profile=None, retain_tool_results=False,
                   listing_proof=None, compare_retained_directories=False, initial_git_head=None,
                   capture_patch_originals=False, qualified_patch_witness_fd=None, reliability_v2=False,
-                  diagnostic_commands=(), shell_witness_fd=None, followup09=False):
+                  diagnostic_commands=(), shell_witness_fd=None, followup09=False, fixed_outcomes=None):
     """Yield a live loopback endpoint. After exit the handle contains its final status.
 
     The supervisor supplies only descriptor numbers in recorder argv, closes its
@@ -111,6 +111,8 @@ def running_relay(mode, candidate, workspace, private, tape, relay_uid, cpu, max
         raise RelayProcessError("invalid_reliability_replay_configuration")
     if type(followup09) is not bool or followup09 and not reliability_v2:
         raise RelayProcessError("invalid_followup09_replay_configuration")
+    if fixed_outcomes is not None and not followup09:
+        raise RelayProcessError("fixed outcomes require an offline Follow-up 09 session")
     if initial_git_head is not None and (mode != "replay" or workflow_profile != NATIVE_PROFILE
             or not isinstance(initial_git_head, str) or not re.fullmatch("[0-9a-f]{40}", initial_git_head)):
         raise RelayProcessError("invalid_evaluation_initial_checkout")
@@ -170,6 +172,8 @@ def running_relay(mode, candidate, workspace, private, tape, relay_uid, cpu, max
         command.append("--reliability-v2")
     if followup09:
         command.append("--followup09")
+    if fixed_outcomes is not None:
+        command.extend(("--fixed-trajectory-outcomes", json.dumps(fixed_outcomes, separators=(",", ":"))))
     if capture_patch_originals:
         command.append("--capture-patch-originals")
     if retain_tool_results:

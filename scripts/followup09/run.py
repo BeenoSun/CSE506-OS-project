@@ -20,7 +20,8 @@ sys.path[:0] = [str(HERE), str(SCRIPTS)]
 
 from followup09 import campaign
 from benchmark_e2e_native import EvaluationRunner, run_trial
-from benchmark_e2e_witness import freeze_witnesses
+from benchmark_e2e_grade import frozen_reference
+from benchmark_native_fidelity import fixed_recording_outcomes
 from benchmark_grader import candidate_inventory
 from benchmark_protocol import NATIVE_PROFILE, STABLE_HOME_PROFILE, STABLE_NATIVE_HOME_LAYOUT
 from run_benchmark_cohort import CODEX, SPOOL, directory, read, write
@@ -118,23 +119,15 @@ def prepare_native(account, revised, host, private, events, stamp):
                            commits={row['instance_id']: row['base_commit'] for row in inventory})
     runner = EvaluationRunner(args, account, SPOOL)
     paths = {}
+    outcomes = {}
     for instance in sorted({i for roster in revised['design']['compositions'].values() for i in roster}):
         job = runner.prepare(instance)
         if (not (job.state / 'base.git').is_dir() or not (job.state / 'dataset.json').is_file()
                 or not (job.state / 'prompt.txt').is_file() or not job.tape.is_file()):
             raise ValueError('missing local benchmark state for offline evaluation')
         paths[instance] = job
-    original = PREVIOUS / 'private'
-    frozen = original / 'shared-two-patch-witnesses'
-    shared = revised['shared_core']
-    if not frozen.is_dir():
-        raise ValueError('frozen qualification witness directory is missing')
-    qualifications = []
-    for row in shared['qualification']:
-        name = re.sub(r'[^A-Za-z0-9-]', '-', row['trial_id']) + f'-a{row["attempt"]}'
-        qualifications.append((original / name, row))
-    if freeze_witnesses(runner, qualifications, frozen) != shared['patch_witnesses']:
-        raise ValueError('original qualification witnesses changed')
+        outcomes[instance] = fixed_recording_outcomes(instance, job.tape, job.work / 'record-client/hooks.jsonl',
+                                                      read(job.task / 'record-client.json'), frozen_reference(instance)[0])
 
     def dispatch(intent, ids, setting):
         session = intent['session_id']
@@ -145,14 +138,15 @@ def prepare_native(account, revised, host, private, events, stamp):
         result = run_trial(runner, ids, trial_id=session, policy=intent['policy'],
                            workload_cpus=setting['workload_cpus'], service_cpus=host['service_cpus'],
                            workers=setting['workers'], worker_profile=setting.get('worker_profile'),
-                           directory=destination, qualified_patch_directory=frozen, reliability_v2=True,
+                           directory=destination, fixed_outcomes=outcomes, reliability_v2=True,
                            followup09=True, followup09_diagnostics=intent['stage'] == 'diagnostics')
         if campaign.protocol_digest() != stamp:
             raise ValueError('runtime changed during measurement')
-        try:
-            result['event_export'] = collect_events(intent, result, paths, destination, events)
-        except Exception as exc:
-            result['event_export'] = log_failure(private, 'event-export', exc)
+        if intent['stage'] != 'pilot':
+            try:
+                result['event_export'] = collect_events(intent, result, paths, destination, events)
+            except Exception as exc:
+                result['event_export'] = log_failure(private, 'event-export', exc)
         return result
 
     return dispatch
@@ -206,6 +200,7 @@ def run(uid, *, qualify_only=False):
             raise ValueError('current host placement or frozen recordings differ')
         stamp = campaign.protocol_digest()
         state = load_state(target, archives, revised, heavy, stamp)
+        state['fixed_trajectory'] = True
 
         def save(snapshot):
             save_screened(target, snapshot)
@@ -224,16 +219,12 @@ def run(uid, *, qualify_only=False):
             export_archives()
         except Exception as exc:
             save_screened(output / 'archive-error.json', log_failure(private, 'archive-export', exc))
-        try:
-            from followup09.witness import source_inventory
-            save_screened(output / 'witness-inventory.json', source_inventory())
-        except Exception as exc:
-            save_screened(output / 'witness-inventory-error.json', log_failure(private, 'witness-inventory', exc))
         if not qualify_only:
             smoke_receipt(output, private, account.pw_uid, host['service_cpus'][0], stamp)
         try:
             dispatch = prepare_native(account, revised, host, private, events, stamp)
-            campaign.execute(state, save, dispatch, qualify_only=qualify_only)
+            if campaign.run_pilot(state, save, dispatch):
+                campaign.execute(state, save, dispatch, qualify_only=qualify_only)
             campaign.validate_snapshot(state, revised, heavy, stamp)
         except Exception as exc:
             state.update(state='stopped', failure=log_failure(private, 'failure', exc))
@@ -253,6 +244,7 @@ def main():
     if options.plan:
         state = campaign.new_campaign(*campaign.load_sources(), campaign.protocol_digest())
         print(json.dumps({'host': state['host'], 'freeze': state['freeze'], 'protocol_sha256': state['protocol_sha256'],
+                          'fixed_trajectory': True, 'pilot': campaign.pilot_assignment(state, 1),
                           'validation': campaign.gate_order(), 'comparison': state['design']['order'],
                           'diagnostics_if_qualified': campaign.diag_order(True),
                           'diagnostics_if_blocked': campaign.diag_order(False)}, indent=2))

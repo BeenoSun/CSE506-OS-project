@@ -1,16 +1,21 @@
 # Follow-up 09 — Scheduling effectiveness
 
-**Five-agent qualification failed at high contention.** The controller retained the failed attempts and ran the mixed-roster diagnostics at moderate contention. The high-load observations here come from Follow-up 08. [End-to-end outcomes](END_TO_END_RESULTS.md)
+**All five high-contention qualification checks passed.** The clean comparative campaign and the separate instrumented diagnostic runs use the same frozen trajectories. [End-to-end outcomes](END_TO_END_RESULTS.md)
 
 The public evidence groups measurements by source, workload composition, CPU contention and scheduling policy. Each timing entry gives the event count and the median / nearest-rank p95. A timing distribution requires at least three contributing repetitions. [Grouped measurements](evidence/followup09/scheduling-aggregate.json)
 
 | Source | Attempted trial sessions | Sessions in eligible cells | Verified sessions in eligible cells |
 | --- | ---: | ---: | ---: |
 | F08 policy | 81 | 81 | 51 |
-| F09 qualification | 10 | 0 | 0 |
-| F09 diagnostic | 9 | 9 | 0 |
+| F09 qualification | 5 | 0 | 0 |
+| F09 policy | 27 | 27 | 27 |
+| F09 diagnostic | 1 | 0 | 0 |
 
 The Follow-up 09 rows use the latest replay and observation protocol. The first protocol’s retained measurements are available in a separate aggregate. [First protocol measurements](evidence/followup09/first-protocol/scheduling-aggregate.json)
+
+The checkpoint includes 1 of 18 planned mixed-roster diagnostics. A policy and load need three contributing repetitions for a timing distribution.
+
+The fixed-trajectory run checks each real native action and its outcome, and allows ordinary tool-result text to vary across policies. The two-agent high-contention pilot contributes no transition or wakeup timing samples. Earlier epochs have their own qualification and diagnostic data. [Previous corrected-protocol measurements](https://github.com/BeenoSun/CSE506-OS-project/blob/58bc161440c0a9861c0ab0a507e8038a53a7d3e2/docs/SCHEDULING_EFFECTIVENESS_RESULTS.md)
 
 Five agents share two workload CPUs. Low contention adds no workers, moderate adds four duty-cycled workers, and high adds four continuously runnable workers. B1 uses EEVDF. B2 disables preference on the custom scheduler and B3 enables refined preference. Each diagnostic uses the mixed roster and the same passive observer across all three policies. A trial may contribute measurements before a replay divergence. The five qualification assignments and any same-repetition retries supply no three-repetition timing estimates.
 
@@ -49,9 +54,15 @@ M1 starts at the replay endpoint’s first sent response event. M2 starts at its
 | F08 policy | mixed | high | B1 | 109 · 535.42 / 773.15 | 0 · — | 99 · 397.43 / 702.78 | 109 · 2393.2 / 6841.23 |
 | F08 policy | mixed | high | B2 | 111 · 635.51 / 927.47 | 0 · — | 102 · 475.25 / 725.41 | 111 · 2480.36 / 7269.49 |
 | F08 policy | mixed | high | B3 | 111 · 626.23 / 868.48 | 0 · — | 102 · 430.25 / 668.3 | 111 · 2456.4 / 7105.36 |
-| F09 diagnostic | mixed | moderate | B1 | 144 · 248.15 / 370.32 | 0 · — | 141 · 148.63 / 270.77 | 144 · 2152.21 / 8152.11 |
-| F09 diagnostic | mixed | moderate | B2 | 144 · 242.97 / 348 | 0 · — | 141 · 139.53 / 212.36 | 144 · 2139.2 / 8113.58 |
-| F09 diagnostic | mixed | moderate | B3 | 144 · 238.14 / 328.77 | 0 · — | 141 · 138.75 / 198.23 | 144 · 2129.94 / 8114.22 |
+| F09 policy | tool_only | high | B1 | 174 · 672.24 / 1012.94 | 0 · — | 174 · 460.84 / 788.77 | 174 · 2627.95 / 11440.3 |
+| F09 policy | tool_only | high | B2 | 174 · 683.63 / 972.07 | 0 · — | 174 · 516.32 / 685.44 | 174 · 2611.64 / 11529.8 |
+| F09 policy | tool_only | high | B3 | 174 · 672.26 / 947.56 | 0 · — | 174 · 496.81 / 675.43 | 174 · 2606.82 / 11534.5 |
+| F09 policy | transition_only | high | B1 | 147 · 631.35 / 904.63 | 0 · — | 147 · 426.91 / 623.91 | 147 · 2725.56 / 9471.1 |
+| F09 policy | transition_only | high | B2 | 147 · 682.25 / 1001.92 | 0 · — | 147 · 522.19 / 712.52 | 147 · 2850.08 / 9456.39 |
+| F09 policy | transition_only | high | B3 | 147 · 673.47 / 1019.55 | 0 · — | 147 · 492.42 / 704.55 | 147 · 2812.56 / 9398.34 |
+| F09 policy | mixed | high | B1 | 168 · 611.97 / 833.15 | 0 · — | 168 · 431.95 / 619.39 | 168 · 2634.84 / 11539.5 |
+| F09 policy | mixed | high | B2 | 168 · 680.7 / 963.03 | 0 · — | 168 · 507.25 / 683.53 | 168 · 2683.25 / 11588.8 |
+| F09 policy | mixed | high | B3 | 168 · 669.33 / 959.06 | 0 · — | 168 · 495.71 / 656.44 | 168 · 2677.12 / 11550.9 |
 
 ### Effect of preference in the mixed roster
 
@@ -62,7 +73,7 @@ The percent change compares the pooled B3 median with B2 under the same protocol
 | F08 policy | low | custom | -0.5% | +0.5% | +3.0% | +15.3% |
 | F08 policy | moderate | custom | -0.8% | -2.2% | +5.3% | -25.8% |
 | F08 policy | high | custom | -1.5% | -9.5% | -75.5% | -99.0% |
-| F09 diagnostic | moderate | passive | -2.0% | -0.6% | +2.1% | +81.0% |
+| F09 policy | high | custom | -1.7% | -2.3% | -74.8% | -98.9% |
 
 ### Matching and exclusions
 
@@ -71,11 +82,11 @@ Counts cover the policy or diagnostic cells with three independent repetitions. 
 | Source | Expected / delivered exchanges | Tool-issuing exchanges / matched batches | Matched / unmatched native actions | Early M2 | Missing / unverified next request | Negative M3 excluded |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | F08 policy | 4,806 / 4,309 | 3,976 / 3,976 | 3,976 / 0 | 0 | 72 / 0 | 0 |
-| F09 diagnostic | 549 / 468 | 432 / 432 | 432 / 0 | 0 | 9 / 0 | 0 |
+| F09 policy | 1,602 / 1,602 | 1,467 / 1,467 | 1,467 / 0 | 0 | 0 / 0 | 0 |
 
 F08 policy had 333 complete, 72 partial, 0 excluded and 0 unavailable agent extractions.
 
-F09 diagnostic had 36 complete, 9 partial, 0 excluded and 0 unavailable agent extractions.
+F09 policy had 135 complete, 0 partial, 0 excluded and 0 unavailable agent extractions.
 
 ## Wakeup to first execution
 
@@ -121,28 +132,22 @@ The passive observer pairs a successful `sched_wakeup` with the first `sched_swi
 | F08 policy | mixed | high | B2 | kernel_wakes | REQUEST_READY | 96 · 5424 / 9646.88 | 0 / 96 |
 | F08 policy | mixed | high | B3 | kernel_wakes | RESPONSE_READY | 11,906 · 1073.51 / 3477.01 | 11,906 / 11,906 |
 | F08 policy | mixed | high | B3 | kernel_wakes | REQUEST_READY | 91 · 53.47 / 2621.12 | 91 / 91 |
-| F09 diagnostic | mixed | moderate | B1 | passive_wakes | RESPONSE_READY | 20,969 · 8.79 / 3476.4 | — |
-| F09 diagnostic | mixed | moderate | B1 | passive_wakes | REQUEST_READY | 144 · 7 / 3092.02 | — |
-| F09 diagnostic | mixed | moderate | B2 | kernel_wakes | RESPONSE_READY | 19,453 · 54.46 / 5243.82 | 0 / 19,453 |
-| F09 diagnostic | mixed | moderate | B2 | kernel_wakes | REQUEST_READY | 140 · 42.84 / 5354.27 | 0 / 140 |
-| F09 diagnostic | mixed | moderate | B2 | passive_wakes | RESPONSE_READY | 20,178 · 28.92 / 5204.82 | — |
-| F09 diagnostic | mixed | moderate | B2 | passive_wakes | REQUEST_READY | 140 · 22.11 / 5333.54 | — |
-| F09 diagnostic | mixed | moderate | B3 | kernel_wakes | RESPONSE_READY | 19,968 · 58.37 / 2553.46 | 19,968 / 19,968 |
-| F09 diagnostic | mixed | moderate | B3 | kernel_wakes | REQUEST_READY | 139 · 57.1 / 446.63 | 139 / 139 |
-| F09 diagnostic | mixed | moderate | B3 | passive_wakes | RESPONSE_READY | 20,733 · 29.53 / 2517.04 | — |
-| F09 diagnostic | mixed | moderate | B3 | passive_wakes | REQUEST_READY | 139 · 40.01 / 423.05 | — |
+| F09 policy | tool_only | high | B2 | kernel_wakes | RESPONSE_READY | 21,064 · 4632.32 / 7579.3 | 0 / 21,064 |
+| F09 policy | tool_only | high | B2 | kernel_wakes | REQUEST_READY | 152 · 5463.95 / 8549.64 | 0 / 152 |
+| F09 policy | tool_only | high | B3 | kernel_wakes | RESPONSE_READY | 26,032 · 1136.42 / 3773.13 | 26,032 / 26,032 |
+| F09 policy | tool_only | high | B3 | kernel_wakes | REQUEST_READY | 141 · 56.37 / 2705.82 | 141 / 141 |
+| F09 policy | transition_only | high | B2 | kernel_wakes | RESPONSE_READY | 16,208 · 4777.24 / 7279.49 | 0 / 16,208 |
+| F09 policy | transition_only | high | B2 | kernel_wakes | REQUEST_READY | 117 · 5527.26 / 9207.77 | 0 / 117 |
+| F09 policy | transition_only | high | B3 | kernel_wakes | RESPONSE_READY | 19,972 · 1194.34 / 4366.52 | 19,972 / 19,972 |
+| F09 policy | transition_only | high | B3 | kernel_wakes | REQUEST_READY | 121 · 53.7 / 2542.89 | 121 / 121 |
+| F09 policy | mixed | high | B2 | kernel_wakes | RESPONSE_READY | 21,386 · 4634.82 / 7337.19 | 0 / 21,386 |
+| F09 policy | mixed | high | B2 | kernel_wakes | REQUEST_READY | 141 · 5499.59 / 8361.3 | 0 / 141 |
+| F09 policy | mixed | high | B3 | kernel_wakes | RESPONSE_READY | 26,541 · 1169.57 / 3953.34 | 26,541 / 26,541 |
+| F09 policy | mixed | high | B3 | kernel_wakes | REQUEST_READY | 144 · 58.31 / 2702.26 | 144 / 144 |
 
 F08 policy, custom scheduler trace. Of 54 trials, 54 passed trace extraction, 0 had a partial trace and 0 lacked this observer. Across released cells there were 395,204 classified enqueues, 0 missing runs and 0 invalid pairs. The runtime trace dropped 8 records and its per-window observation cap omitted 73,022 observations. The stack classifier recognized 152 additional candidates after enqueue. They lack matching classified pairs.
 
-F09 diagnostic, passive trace. Of 9 trials, 9 passed trace extraction, 0 had a partial trace and 0 lacked this observer. Across released cells, 560,859 waking events included 168,134 outside the hook windows, 0 with an unknown stack and 330,422 with a different path or opener. 62,303 qualified and 62,303 paired. Missing wakeup and switch edges among classified wakes numbered 0 and 0. Across all wakings, missing switches totaled 143. The observer counted 143 pending wakes overwritten by a new wake for the same thread before its first switch. Reported transport losses totaled 0.
-
-F09 diagnostic, custom scheduler trace. Of 6 trials, 6 passed trace extraction, 0 had a partial trace and 0 lacked this observer. Across released cells there were 39,700 classified enqueues, 0 missing runs and 0 invalid pairs. The runtime trace dropped 1 records and its per-window observation cap omitted 3,698 observations. The stack classifier recognized 20 additional candidates after enqueue. They lack matching classified pairs.
-
-| Passive diagnostic | Policy | All waking events | All missing first switch | Classified missing first switch | Pending wakes overwritten | Transport loss |
-| --- | --- | ---: | ---: | ---: | ---: | ---: |
-| moderate | B1 | 196,415 | 16 | 0 | 16 | 0 |
-| moderate | B2 | 182,958 | 69 | 0 | 69 | 0 |
-| moderate | B3 | 181,486 | 58 | 0 | 58 | 0 |
+F09 policy, custom scheduler trace. Of 18 trials, 18 passed trace extraction, 0 had a partial trace and 0 lacked this observer. Across released cells there were 132,019 classified enqueues, 0 missing runs and 0 invalid pairs. The runtime trace dropped 1 records and its per-window observation cap omitted 724 observations. The stack classifier recognized 21 additional candidates after enqueue. They lack matching classified pairs.
 
 ## CPU contention and scheduler queues
 
@@ -177,9 +182,15 @@ CPU busy and waiting tasks per CPU are medians across trials. Queue samples coun
 | F08 policy | mixed | high | B1 | 3 | 100.0 | 1.72 | — | — | — |
 | F08 policy | mixed | high | B2 | 3 | 100.0 | 2.73 | 711,784 | 0 | 0 |
 | F08 policy | mixed | high | B3 | 3 | 100.0 | 2.57 | 702,651 | 144,019 | 28,967 |
-| F09 diagnostic | mixed | moderate | B1 | 3 | 46.1 | 0.65 | — | — | — |
-| F09 diagnostic | mixed | moderate | B2 | 3 | 45.1 | 0.76 | 749,827 | 0 | 0 |
-| F09 diagnostic | mixed | moderate | B3 | 3 | 45.3 | 0.74 | 739,854 | 95,481 | 50,824 |
+| F09 policy | tool_only | high | B1 | 3 | 100.0 | 1.76 | — | — | — |
+| F09 policy | tool_only | high | B2 | 3 | 100.0 | 2.99 | 1,009,247 | 0 | 0 |
+| F09 policy | tool_only | high | B3 | 3 | 100.0 | 2.71 | 1,050,531 | 279,268 | 60,390 |
+| F09 policy | transition_only | high | B1 | 3 | 100.0 | 1.97 | — | — | — |
+| F09 policy | transition_only | high | B2 | 3 | 100.0 | 3.5 | 781,323 | 0 | 0 |
+| F09 policy | transition_only | high | B3 | 3 | 100.0 | 3.21 | 792,365 | 227,202 | 50,741 |
+| F09 policy | mixed | high | B1 | 3 | 100.0 | 1.73 | — | — | — |
+| F09 policy | mixed | high | B2 | 3 | 100.0 | 2.92 | 1,036,836 | 0 | 0 |
+| F09 policy | mixed | high | B3 | 3 | 100.0 | 2.69 | 1,045,103 | 285,766 | 61,514 |
 
 ### Queue depth in the mixed roster
 
@@ -193,8 +204,8 @@ Each entry gives the pooled median / p95 number of tasks. Both-nonempty samples 
 | F08 policy | moderate | B3 | 12.90 | 1 / 9 | 0 / 2 | 3 / 8 | 1 / 4 |
 | F08 policy | high | B2 | 0.00 | 5 / 15 | 0 / 0 | — | — |
 | F08 policy | high | B3 | 20.50 | 4 / 14 | 0 / 2 | 3 / 11 | 1 / 4 |
-| F09 diagnostic | moderate | B2 | 0.00 | 1 / 10 | 0 / 0 | — | — |
-| F09 diagnostic | moderate | B3 | 12.91 | 1 / 10 | 0 / 2 | 3 / 7 | 1 / 4 |
+| F09 policy | high | B2 | 0.00 | 6 / 15 | 0 / 0 | — | — |
+| F09 policy | high | B3 | 27.34 | 5 / 14 | 0 / 3 | 4 / 12 | 1 / 4 |
 
 ## Reproduction
 
@@ -207,6 +218,6 @@ python3 scripts/report_followup09_public.py render --aggregate docs/evidence/fol
 On the measurement host, the `reduce` subcommand reads the local full scheduling analysis and its source archives. It emits only aggregate cells and source totals. Individual observations and event identifiers stay on the measurement host.
 
 ```sh
-python3 scripts/report_scheduling_effectiveness.py --evidence ../followup09-local-evidence --output ../followup09-local-evidence/local-scheduling-report.md --analysis ../followup09-local-evidence/scheduling-analysis.json
-python3 scripts/report_followup09_public.py reduce --local ../followup09-local-evidence --output /tmp/scheduling-aggregate.json
+python3 scripts/report_scheduling_effectiveness.py --evidence ../followup09-local-evidence/fixed-trajectory --output ../followup09-local-evidence/fixed-trajectory/local-scheduling-report.md --analysis ../followup09-local-evidence/fixed-trajectory/scheduling-analysis.json
+python3 scripts/report_followup09_public.py reduce --local ../followup09-local-evidence/fixed-trajectory --output /tmp/scheduling-aggregate.json
 ```

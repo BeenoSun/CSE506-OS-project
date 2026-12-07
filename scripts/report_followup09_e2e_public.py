@@ -34,7 +34,7 @@ def stage_counts(rows):
             failures["other_or_unverified_replay"] += 1
         else:
             failures["other_acceptance_failure"] += 1
-    return dict(attempted=len(rows), passed=sum(r.get("ok") is True for r in rows),
+    summary = dict(attempted=len(rows), passed=sum(r.get("ok") is True for r in rows),
                 agents=len(agents), verified_replays=sum(a.get("replay_ok") is True for a in agents),
                 accepted_patches=sum(a.get("grade_ok") is True for a in agents),
                 agent_failure_reasons=dict(sorted(failures.items())),
@@ -43,6 +43,12 @@ def stage_counts(rows):
                 verified_corrected_exchanges=sum(a["verified_followup09_exchanges"] for a in audited),
                 agents_with_outbound_counts=sum(type(n) is int for n in posts),
                 outbound_posts=sum(n for n in posts if type(n) is int))
+    fixed = [a for a in agents if a.get("fixed_trajectory") is True and a.get("replay_ok") is True]
+    if fixed:
+        fields = ("matching_tool_calls", "matching_exit_codes", "matching_patch_actions", "fixed_varied_results",
+                  "fixed_varied_requests", "matching_raw_output_digests")
+        summary["fixed_work"] = {k: sum(a[k] for a in fixed) for k in fields}
+    return summary
 
 
 def gate_cells(state):
@@ -84,9 +90,24 @@ def epoch(state):
             rows = [r for r in state["diagnostics"] if (r["contention"], r["policy"]) == (load, policy)]
             if rows:
                 diagnostics.append(dict(contention=load, policy=policy, **stage_counts(rows)))
-    return dict(state=state["state"], gate_passed=state["gate_ok"], qualification=gate_cells(state),
+    result = dict(state=state["state"], gate_passed=state["gate_ok"], qualification=gate_cells(state),
                 clean_policy=stage_counts(state["trials"]), diagnostics=diagnostics,
                 interruptions=dict(sorted(Counter(r["stage"] for r in state["prior_attempts"]).items())))
+    if state.get("fixed_trajectory"):
+        pilots = [r for r in state.get("pilot_attempts", []) if "ok" in r]
+        result["pilot"] = dict(qualified=any(r.get("qualified") for r in pilots), **stage_counts(pilots))
+        result["tool_cpu_sanity"] = []
+        for comp in NAMES:
+            for policy in ("B1", "B2", "B3"):
+                rows = [r for r in state["trials"] if r["ok"] and (r["composition"], r["policy"]) == (comp, policy)]
+                if len({r["repetition"] for r in rows}) < MIN_REPETITIONS:
+                    continue
+                pairs = [(sum(a["fixed_replay_tool_cpu_ns"] for a in r["agents"]),
+                          sum(a["fixed_record_tool_cpu_ns"] for a in r["agents"])) for r in rows]
+                if all(record > 0 for _, record in pairs):
+                    result["tool_cpu_sanity"].append(dict(composition=comp, policy=policy, trials=len(rows),
+                        median_replay_to_record_ratio=round(median(replay / record for replay, record in pairs), 3)))
+    return result
 
 
 def rejection_counts(rows, events):
@@ -186,8 +207,22 @@ def report(data):
     else:
         lines.append(f"Qualification is incomplete. The checkpoint records {qualified} of five required settings passing.")
     lines += ["", "[Grouped end-to-end data](evidence/followup09/end-to-end-aggregate.json) · "
-              "[Scheduling and transition measurements](SCHEDULING_EFFECTIVENESS_RESULTS.md)", "",
-              "## Concurrent replay qualification", "",
+              "[Scheduling and transition measurements](SCHEDULING_EFFECTIVENESS_RESULTS.md)"]
+    if "pilot" in data:
+        p = data["pilot"]
+        attempts = "attempt" if p["attempted"] == 1 else "attempts"
+        lines += ["", "## Fixed-trajectory pilot", "",
+                  "Two native clients shared the high-contention CPUs with four continuously runnable workers under EEVDF. "
+                  f"The pilot completed {p['attempted']} {attempts}, verified {p['verified_replays']} of {p['agents']} "
+                  f"agent replays and accepted {p['accepted_patches']} final patches. "
+                  f"The offline relays reported {p['outbound_posts']} outbound requests. "
+                  "The pilot contributes no policy timing samples."]
+        if p.get("fixed_work"):
+            w = p["fixed_work"]
+            lines += ["", f"The verifier checked {w['matching_exit_codes']} shell exits and "
+                      f"{w['matching_patch_actions']} native patch actions. {w['fixed_varied_results']} distinct "
+                      f"tool results had different ordinary output across {w['fixed_varied_requests']} receiving requests."]
+    lines += ["", "## Concurrent replay qualification", "",
               "Five native agents shared two workload CPUs with four continuously runnable workers. A pass required "
               "a common five-agent execution interval, matching offline request histories, accepted patches, the "
               "assigned scheduler and successful cleanup. Each setting had up to two attempts.", "",
@@ -233,6 +268,14 @@ def report(data):
         lines += ["", f"Across qualification and clean policy trials, {n_audited} verified agent runs supplied "
                   f"correction counters. The independent verifier confirmed {actions} corrected local tool results "
                   f"across {exchanges} receiving requests. [Verification code](../scripts/benchmark_f09_fidelity.py)"]
+    if "pilot" in data:
+        work = [r["fixed_work"] for r in receipts if "fixed_work" in r]
+        if work:
+            lines += ["", f"Verified qualification and clean replays matched {sum(w['matching_exit_codes'] for w in work)} "
+                      f"shell exits and {sum(w['matching_patch_actions'] for w in work)} patch actions. "
+                      f"{sum(w['fixed_varied_results'] for w in work)} distinct result instances varied in ordinary output "
+                      f"across {sum(w['fixed_varied_requests'] for w in work)} receiving requests, including repeated histories. "
+                      "[Replay verifier](../scripts/benchmark_native_fidelity.py)"]
     lines += ["", "## Clean high-contention comparisons", "",
               "The design assigned three rosters × three policies × three repetitions. B1 uses Linux EEVDF. "
               "B2 and B3 use the same custom scheduler, with preference disabled in B2 and enabled in B3. "
@@ -261,7 +304,19 @@ def report(data):
                   "values indicate faster completion with preference enabled. The ratios use rounded group statistics.", "",
                   "| Roster | Change in individual geometric mean | Change in median makespan |",
                   "| --- | ---: | ---: |", *effects]
+    if data.get("tool_cpu_sanity"):
+        lines += ["", "### Tool CPU service", "",
+                  "Each trial sums native tool CPU service across five clients and divides it by the sum for their "
+                  "frozen recordings. The table gives the median of three verified repetitions per cell. CPU service "
+                  "is a workload sanity measurement. Tool identity, arguments, outcomes and final patches determine acceptance.",
+                  "", "| Roster | Policy | Repetitions | Replay / recording tool CPU |", "| --- | --- | ---: | ---: |"]
+        for row in data["tool_cpu_sanity"]:
+            lines.append(f"| {NAMES[row['composition']]} | {row['policy']} | {row['trials']} | "
+                         f"{row['median_replay_to_record_ratio']:.3f} |")
     lines += ["", "## Diagnostic runs", ""]
+    if data["gate_passed"] is True and (finished := sum(c["attempted"] for c in diagnostics)) < 18:
+        lines += [f"This checkpoint includes {finished} of 18 scheduled mixed-roster diagnostics. "
+                  "The remaining assignments resume from the host checkpoint.", ""]
     if diagnostics:
         lines += ["The separate mixed-roster runs used passive wakeup tracing. Each cell had three assigned repetitions. "
                   "The scheduling report includes events captured before divergence.", "",
@@ -299,8 +354,12 @@ def report(data):
               f"The archived low and moderate campaign verified {lower['passed']} of {lower['attempted']} trials. "
               f"The earlier heavy campaign verified {high['passed']} of {high['attempted']}. Both rounds use the same "
               "ten recordings, five-agent rosters, two workload CPUs, worker definitions, scheduler policies and timing "
-              "boundaries. The corrected verifier checks native output, process exit status and signed tool results "
-              "when handling eligible date, duration and diagnostic ordering differences. The verifier and collection "
+              "boundaries. " + ("The fixed-trajectory verifier allows ordinary tool output to vary while checking the "
+              "ordered requests and tool decisions, real shell exits, native patch effects and accepted final diff. "
+              "Previously verified low and moderate trials already met those native workload checks. Their original "
+              "exclusions remain, so absolute comparisons across loads also reflect which trials qualified. "
+              if "pilot" in data else "The corrected verifier checks native output, process exit status and signed tool results "
+              "when handling eligible date, duration and diagnostic ordering differences. ") + "The verifier and collection "
               "period differ between rounds. The earlier low and moderate within-load policy comparisons retain their "
               f"original B1 references. [Archived end-to-end results]({F08_REPORT}) · "
               "[Original timing data](evidence/followup08-heavy/analysis.json)", "",
