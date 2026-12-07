@@ -65,9 +65,41 @@ def initial(host):
             "characterization": [], "freeze": None, "trials": [], "prior_attempts": []}
 
 
+def revise_after_calibration(snapshot):
+    """Replace a divergent mixed workload by frozen rank before policy comparisons."""
+    admission = snapshot.get("admission", {})
+    rows = snapshot["prior_attempts"]
+    if (not admission.get("decision") or snapshot["freeze"] or snapshot["trials"] or not rows):
+        return False
+    latest = rows[-1]
+    if (latest.get("ok") is not False or latest.get("infrastructure_error")
+            or latest.get("reason") != "calibration_trajectory_validation_failed"):
+        return False
+    design = snapshot["design"]
+    if [a["instance_id"] for a in latest.get("agents", [])] != design["compositions"]["mixed"]:
+        return False
+    from benchmark_e2e_admission import revise_rosters
+    revisions = admission.get("revisions", [])
+    previous = revisions[-1]["decision"] if revisions else admission["decision"]
+    decision = revise_rosters(design, previous, latest)
+    admission.setdefault("revisions", []).append({"trial_id": latest["trial_id"],
+                                                "attempt": latest["attempt"], "decision": decision})
+    # Calibration pressure is specific to its exact set of simultaneous agents.
+    rows.extend(snapshot["characterization"])
+    snapshot["characterization"] = []
+    if decision["ok"]:
+        design["compositions"] = decision["compositions"]
+        snapshot["state"] = "characterizing"
+    else:
+        snapshot["state"] = "insufficient_validated_workloads"
+    return True
+
+
 def execute(snapshot, save, run_trial):
     """Checkpoint each intent and receipt, including failures, before advancing."""
     design = snapshot["design"]
+    if snapshot["state"] == "insufficient_validated_workloads":
+        return
     snapshot.pop("error_type", None)
     snapshot.pop("reason", None)
     if snapshot["active"] is not None:
@@ -104,6 +136,10 @@ def execute(snapshot, save, run_trial):
     if snapshot["freeze"] is None:
         snapshot["state"] = "characterizing"
         while snapshot["freeze"] is None:
+            if revise_after_calibration(snapshot):
+                save(snapshot)
+                if snapshot["state"] == "insufficient_validated_workloads":
+                    return
             # Resolve a repeatable replay shortfall on baseline data alone. The
             # prospective comparison schedule and per-trial placements stay fixed.
             unsuccessful = [r for r in snapshot["prior_attempts"]
@@ -148,6 +184,9 @@ def execute(snapshot, save, run_trial):
                 snapshot["prior_attempts"].append(measured)
                 snapshot["state"] = "characterization_failed"
                 save(snapshot)
+                if ("original_compositions" in design and not measured.get("infrastructure_error")
+                        and measured.get("agents")):
+                    continue
                 if (setting["name"] == "natural_two" and unsuccessful and not measured.get("infrastructure_error")
                         and "original_compositions" not in design and measured.get("agents")):
                     continue
@@ -171,7 +210,7 @@ def execute(snapshot, save, run_trial):
     save(snapshot)
 
 
-def native_factory(account, host):
+def native_factory(account, host, *, shared=False):
     from benchmark_e2e_native import EvaluationRunner, run_trial
     from benchmark_grader import candidate_inventory
 
@@ -187,16 +226,41 @@ def native_factory(account, host):
         if (not (job.state / "base.git").is_dir() or not (job.state / "dataset.json").is_file()
                 or not (job.state / "prompt.txt").is_file() or not job.tape.is_file()):
             raise ValueError("missing local benchmark state for offline evaluation")
+    def trial_name(descriptor):
+        return re.sub("[^a-zA-Z0-9-]", "-", descriptor["trial_id"]) + f'-a{descriptor["attempt"]}'
+
+    frozen_directory = OUTPUT / "private/shared-two-patch-witnesses"
+
     def run(descriptor, instances, setting):
-        trial_id = re.sub("[^a-zA-Z0-9-]", "-", descriptor["trial_id"]) + f'-a{descriptor["attempt"]}'
-        private = OUTPUT / "private" / trial_id
+        trial_id = trial_name(descriptor)
+        options = {}
+        if shared:
+            qualify = trial_id.startswith("qualify-patches-")
+            options.update(worker_profile=setting.get("worker_profile"), capture_patch_originals=qualify,
+                           calibration_window=trial_id.startswith("cal-shared-"),
+                           qualified_patch_directory=None if qualify else frozen_directory)
         return run_trial(runner, instances, trial_id=trial_id, policy=descriptor["policy"],
                          workload_cpus=setting["workload_cpus"], service_cpus=host["service_cpus"],
-                         workers=setting["workers"], directory=private)
-    return run
+                         workers=setting["workers"], directory=OUTPUT / "private" / trial_id, **options)
+    if not shared:
+        return run
+
+    from benchmark_e2e_patch_inventory import inspect_inventory
+    from benchmark_e2e_witness import freeze_witnesses
+    from benchmark_e2e_load_control import load_control
+
+    def freeze(rows):
+        sources = [(OUTPUT / "private" / trial_name(row), row) for row in rows]
+        return freeze_witnesses(runner, sources, frozen_directory)
+
+    def control(setting):
+        return load_control(setting["workload_cpus"], host["service_cpus"][0], account,
+                            setting["workers"], setting.get("worker_profile"))
+
+    return run, freeze, control, lambda: inspect_inventory(runner)
 
 
-def campaign(uid):
+def campaign(uid, *, shared=False):
     if os.geteuid() != 0 or uid < 1000:
         raise ValueError("run requires an administrator handoff and an ordinary workload UID")
     account = pwd.getpwuid(uid)
@@ -210,19 +274,31 @@ def campaign(uid):
         host = topology()
         expected = initial(host)
         snapshot = read(target) if target.exists() else expected
-        check_design = dict(snapshot["design"])
-        if "original_compositions" in check_design:
-            from benchmark_e2e_admission import reduced_rosters
-            active_rosters = check_design["compositions"]
-            check_design["compositions"] = check_design.pop("original_compositions")
-            original_failures = [r for r in snapshot["prior_attempts"] if r["trial_id"] == "cal-natural_two"
-                                 and not r["ok"] and r.get("agents") and not r.get("infrastructure_error")
-                                 and len(r["agents"]) == len(check_design["compositions"]["mixed"])]
-            decision = reduced_rosters(check_design, original_failures[-1], snapshot["admission"]["complement"])
-            if decision != snapshot["admission"]["decision"] or active_rosters != decision["compositions"]:
-                raise ValueError("evaluation roster differs from the recorded baseline qualification")
+        shared = shared or "shared_core" in snapshot
+        if "shared_core" in snapshot:
+            from benchmark_e2e_shared_design import shared_decision, shared_settings
+            check_design = dict(snapshot["design"], settings=expected["design"]["settings"],
+                                compositions=expected["design"]["compositions"])
+            if snapshot["design"]["settings"] != shared_settings(host["workload_cpus"]):
+                raise ValueError("shared CPU settings changed since qualification")
+            stored = snapshot["shared_core"].get("decision")
+            if stored:
+                decision = shared_decision(expected["design"], snapshot["shared_core"]["qualification"])
+                if decision != stored or (decision["ok"] and decision["compositions"] != snapshot["design"]["compositions"]):
+                    raise ValueError("qualified roster differs from EEVDF receipts")
+        else:
+            check_design = dict(snapshot["design"])
+            if "original_compositions" in check_design:
+                from benchmark_e2e_admission import verified_decision
+                check_design["compositions"] = check_design.pop("original_compositions")
+                verified_decision(snapshot)
         if check_design != expected["design"] or any(snapshot[k] != expected[k] for k in ("host", "schema")):
             raise ValueError("campaign design or host changed after admission")
+        if shared and "shared_core" not in snapshot:
+            from benchmark_e2e_shared import open_protocol
+            snapshot = open_protocol(snapshot, initial(host))
+            write(target, snapshot)
+            target.chmod(0o444)
         def save(data):
             write(target, data)
             target.chmod(0o444)
@@ -242,7 +318,15 @@ def campaign(uid):
             # The child gate explicitly enrolls workloads. Everything else inherits
             # the physical service cores, including an idle supervisor or reaper.
             os.sched_setaffinity(0, host["service_cpus"])
-            execute(snapshot, save, native_factory(account, host))
+            if shared:
+                from benchmark_e2e_shared import execute_shared
+                run_trial, freeze, control, inventory = native_factory(account, host, shared=True)
+                if "original_patch_inventory" not in snapshot["shared_core"]:
+                    snapshot["shared_core"]["original_patch_inventory"] = inventory()
+                    save(snapshot)
+                execute_shared(snapshot, save, run_trial, freeze, control)
+            else:
+                execute(snapshot, save, native_factory(account, host))
         except Exception as exc:
             # Private diagnostics may contain paths or subprocess output.
             with (private / f"failure-{time.time_ns()}.log").open("x") as log:
@@ -264,13 +348,18 @@ def main():
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--plan", action="store_true", help="print the prospective matrix without privilege")
     action.add_argument("--run", action="store_true", help="run or resume the bounded offline experiment")
+    parser.add_argument("--shared-cores", action="store_true", help="hold the workload CPU mask fixed across load levels")
     parser.add_argument("--uid", type=int, default=1000, help="ordinary workload account UID")
     options = parser.parse_args()
     if options.plan:
-        print(json.dumps(initial(topology()), indent=2))
+        design = initial(topology())
+        if options.shared_cores:
+            from benchmark_e2e_shared import open_protocol
+            design = open_protocol({}, design)
+        print(json.dumps(design, indent=2))
         return 0
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
-    return campaign(options.uid)
+    return campaign(options.uid, shared=options.shared_cores)
 
 
 if __name__ == "__main__":

@@ -10,7 +10,7 @@ TURN = "x-codex-turn-metadata"
 PROOF = "initial_git_enrichment"
 ENUMS = {"sandbox": {"seccomp", "none"}, "sandbox_mode": {"workspace-write", "read-only"},
          "agent_name": {"/root"}, "thread_source": {"user"}, "request_kind": {"turn"}, "history_initialization": {"new"},
-         "turn_trigger": {"user", "user_input"}, "model": {"gpt-6.2-sol"},
+         "turn_trigger": {"exec"}, "model": {"gpt-6.2-sol"},
          "reasoning_effort": {"medium"}}
 BOOLS = {"auto_review_enabled", "node_repl_auto_review_required", "node_repl_disabled",
          "history_ingest_requested", "analytics_enabled"}

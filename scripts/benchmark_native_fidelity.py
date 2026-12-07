@@ -183,6 +183,9 @@ def _native_evidence(exchanges, hooks_path, client, *, evaluation=None):
                "patch_actions", "measured_actions", "shell_cpu_ns", "patch_cpu_ns", "cpu_resolution_ns",
                "method", "accounting", "C", "F")
     require(all(client[k] == metrics[k] for k in checked), "reported CPU service or transitions differ from evidence")
+    if evaluation is not None:
+        require(client.get("unavailable_cli_cpu_samples", 0) == metrics["unavailable_cli_cpu_samples"],
+                "unavailable CLI CPU count differs from evidence")
     windows = [row["entry_ns"] for row in hooks if row["event"] == "PreModelRequest"]
     require(len(windows) == len(exchanges) == client["model_requests"], "model window count differs from captured stream")
     workspace = Path(hooks_path).parent.parent / "workspace"
@@ -246,7 +249,7 @@ def verify_record(instance, tape_path, *, record_journal, record_client, record_
 
 
 def verify_pair(instance, tape_path, *, record_journal, replay_journal, record_client, replay_client,
-                record_hooks, replay_hooks, record_grade, replay_grade, evaluation=None):
+                record_hooks, replay_hooks, record_grade, replay_grade, evaluation=None, evaluation_patch_witnesses=None):
     from benchmark_directory_fidelity import directory_or_historical_receipt
     from benchmark_e2e_git_metadata import verified_git_exchanges
     exchanges, stamp = read_tape_with_digest(tape_path, instance, workflow_profile=NATIVE_PROFILE)
@@ -262,17 +265,30 @@ def verify_pair(instance, tape_path, *, record_journal, replay_journal, record_c
                                     evaluation=evaluation, tape_sha256=stamp)
     workspace = Path(record_hooks).parent.parent / "workspace"
     evaluation_checks = {}
+    require(evaluation is not None or evaluation_patch_witnesses is None,
+            "patch result witnesses are restricted to evaluated replays")
     if evaluation is not None:
+        from benchmark_e2e_patch_fidelity import PROOF, verify_patch_timing
         from benchmark_e2e_patch_result import verify_patch_display
         from benchmark_tool_result_evidence import FILENAME, recorded_tool_results
         journal = read_jsonl(replay_journal)
         evaluation_checks["verified_initial_git_enrichments"] = verified_git_exchanges(
             exchanges, journal, workspace, record_grade.get("base_commit"), evaluation)
-        retained = None
-        if any("patch_display_order" in row for row in journal) and Path(tape_path).with_name(FILENAME).is_file():
+        retained = {}
+        patch_proofs = any("patch_display_order" in row or PROOF.intersection(row) for row in journal)
+        if patch_proofs and Path(tape_path).with_name(FILENAME).is_file():
             retained = recorded_tool_results(tape_path, instance, workspace)
+        if evaluation_patch_witnesses is not None:
+            from benchmark_e2e_witness import load_witness_fd
+            witnesses = load_witness_fd(evaluation_patch_witnesses, instance=instance, tape_sha256=stamp,
+                                        exchanges=exchanges, workspace=workspace)
+            require(all(retained[key] == witnesses[key] for key in retained.keys() & witnesses.keys()),
+                    "independent original patch evidence differs")
+            retained = {**retained, **witnesses}
         evaluation_checks.update(verify_patch_display(instance, stamp, exchanges, journal, original, repeated,
                                                       workspace, evaluation, retained=retained))
+        evaluation_checks.update(verify_patch_timing(instance, stamp, exchanges, journal, original, repeated,
+                                                     workspace, evaluation, retained=retained))
     same_outputs = 0
     for old, new in zip(original, repeated, strict=True):
         require(all(old[k] == new[k] for k in ("call_id_sha256", "actual_kind", "model_index", "status")),

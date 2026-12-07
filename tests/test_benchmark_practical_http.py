@@ -170,6 +170,28 @@ class PracticalHTTPTests(unittest.TestCase):
         self.provider.return_value.request.assert_called_once()
         self.assertFalse(self.tape.exists())
 
+    def test_qualification_captures_only_fully_matched_receiving_requests(self):
+        from benchmark_e2e_patch_capture import PatchCapture
+        from test_benchmark_e2e_patch_timing import CALL, body, value
+        from test_benchmark_native_fidelity import exchange
+        first = {"model": "gpt-6.2-sol", "input": [], "stream": True}
+        second = {**first, "input": body(value("0.1"))["input"]}
+        tape = [exchange([CALL], prior=first["input"]), exchange([], prior=second["input"])]
+        with patch("benchmark_relay.read_tape_with_digest", return_value=(tape, "a" * 64)):
+            for enabled, changed in ((True, False), (True, True), (False, False)):
+                replay = self.session("replay")
+                replay.initial_git_head = "b" * 40
+                if enabled:
+                    replay.patch_capture = PatchCapture(tape)
+                self.assertEqual(post(replay, first)[0], 200)
+                received = {**second, "instructions": "modified instruction"} if changed else second
+                code, wire = post(replay, received)
+                self.assertEqual(code, 409 if changed else 200)
+                self.assertEqual("patch_capture_observations" in rows(replay)[-1], enabled and not changed)
+                if changed:
+                    self.assertNotIn(b"response.", wire)
+        self.provider.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

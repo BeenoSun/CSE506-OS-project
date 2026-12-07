@@ -117,7 +117,8 @@ def verify_relay(instance, exchanges, mode, journal, client, *, evaluation=None)
     rows = read_jsonl(journal)
     start, end = rows[0], rows[-1]
     evidence = {"initial_git_enrichment", "patch_display_order", "patch_observed_signature",
-                "patch_observed_components", "patch_observed_sha256"}
+                "patch_observed_components", "patch_observed_sha256", "patch_timing_observations",
+                "patch_timing_observed_signature", "patch_timing_observed_components", "patch_timing_observed_sha256"}
     require(evaluation is not None or all(evidence.isdisjoint(row) for row in rows),
             "evaluation-only observations in historical trial")
     if evaluation is not None:

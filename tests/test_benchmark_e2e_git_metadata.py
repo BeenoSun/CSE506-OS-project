@@ -96,6 +96,23 @@ class GitEnrichmentTests(unittest.TestCase):
         changed["functions"]["functions"]["view_image"]["direct"] = False
         self.assertIsNone(compare(old, request(True, {"tool_namespaces_info": changed}))[0])
 
+    def test_exec_turn_trigger_is_preserved_in_both_signed_requests(self):
+        # Pinned Codex exec/src/lib.rs sets this literal on the first user turn.
+        trigger = {"turn_trigger": "exec"}
+        for enriched in (False, True):
+            old = request(enriched, trigger)
+            proof, exchange = compare(old, request(not enriched, trigger))
+            self.assertEqual(proof["template"][TURN]["turn_trigger"], "exec")
+            verify_initial_git(proof, exchange["request"], ROOT, HEAD)
+            del proof["template"][TURN]["turn_trigger"]
+            with self.assertRaises(ValueError):
+                verify_initial_git(proof, exchange["request"], ROOT, HEAD)
+            self.assertIsNone(compare(old, request(not enriched))[0])
+            for unsupported in ("user", "user_input", "daemon_recovery"):
+                other = {"turn_trigger": unsupported}
+                self.assertIsNone(compare(old, request(not enriched, other))[0])
+                self.assertIsNone(compare(request(enriched, other), request(not enriched, other))[0])
+
     def test_duplicate_nested_keys_and_malformed_workspace_refused(self):
         same = request(True)
         duplicate = same["client_metadata"][TURN][:-1] + ',"auto_review_enabled":false}'

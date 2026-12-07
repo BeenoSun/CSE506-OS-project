@@ -17,7 +17,8 @@ from benchmark_diagnostics import relay_diagnostics
 from benchmark_e2e_grade import evaluate_patch, frozen_reference
 from benchmark_e2e_launch import NativeChild, PYTHON, pair
 from benchmark_e2e_observe import TrialObserver
-from benchmark_e2e_policy import BackgroundWorkers, SchedulerArm, scheduling_class
+from benchmark_e2e_witness import SESSION as QUALIFICATION_SESSION, open_frozen_witness
+from benchmark_e2e_policy import BackgroundWorkers, SchedulerArm, scheduling_class, validate_worker_profile
 from benchmark_native_fidelity import verify_pair
 from benchmark_protocol import NATIVE_PROFILE, PILOTS, STABLE_HOME_PROFILE, STABLE_NATIVE_HOME_LAYOUT
 from benchmark_relay_process import running_relay
@@ -122,7 +123,7 @@ class Participant:
     active: Path | None = None
 
 
-def prepare_slot(runner, slot, name, campaign_dir, resources, policy, cpus, arm, label):
+def prepare_slot(runner, slot, name, campaign_dir, resources, policy, cpus, arm, label, capture, witness_directory):
     paths = slot.paths
     account = runner.account
     active = paths.work / "active-client"
@@ -135,10 +136,12 @@ def prepare_slot(runner, slot, name, campaign_dir, resources, policy, cpus, arm,
     os.chown(active, account.pw_uid, account.pw_gid, follow_symlinks=False)
     slot.active = active
     owned_directory(relay_dir, runner.relay.pw_uid, runner.relay.pw_gid, 0o700)
+    witness_fd = resources.enter_context(open_frozen_witness(witness_directory, paths.instance, slot.stamp))
     slot.relay = resources.enter_context(running_relay(
         "replay", paths.instance, paths.workspace, relay_dir, paths.tape, runner.relay.pw_uid,
         slot.service_cpu, runner.args.max_requests, "screening", None, scripts_dir=runner.scripts,
-        initial_git_head=slot.head, **replay_settings(paths)))
+        initial_git_head=slot.head, capture_patch_originals=capture, qualified_patch_witness_fd=witness_fd,
+        **replay_settings(paths)))
     # The observer uses the original launcher path because it is also part of signed native hook configuration.
     control, child = pair()
     resources.enter_context(control)
@@ -170,6 +173,7 @@ VERIFIER_MODULES = frozenset({
     "benchmark_native_metrics", "benchmark_native_actions", "benchmark_tape", "benchmark_stream",
     "benchmark_directory_fidelity", "benchmark_directory_result_fidelity", "benchmark_e2e_git_metadata",
     "benchmark_e2e_patch_result", "benchmark_listing_match", "verify_real_demo",
+    "benchmark_e2e_policy", "benchmark_e2e_launch", "benchmark_e2e_observe", "benchmark_relay_process",
 })
 
 
@@ -199,10 +203,21 @@ def verified_comparisons(receipt):
         if type(value) is not int or not 0 <= value <= bound:
             raise ValueError("invalid verified comparison count")
         counts[key] = value
+    if "verified_patch_timing_actions" in receipt:
+        bound = receipt["matching_direct_patch_actions"]
+        if type(bound) is not int or bound < 0:
+            raise ValueError("invalid verified patch count")
+        for key, limit in (("verified_patch_timing_actions", bound), ("verified_patch_timing_exchanges", maximum),
+                           ("verified_patch_duration_changes", receipt["verified_patch_timing_actions"]),
+                           ("verified_patch_path_order_changes", receipt["verified_patch_timing_actions"])):
+            value = receipt[key]
+            if type(value) is not int or not 0 <= value <= limit:
+                raise ValueError("invalid verified patch presentation count")
+            counts[key] = value
     return counts
 
 
-def collect(slot, runner, name, policy, cpus, private):
+def collect(slot, runner, name, policy, cpus, private, witness_directory=None):
     paths, result, summary = slot.paths, slot.result, slot.receipt
     diagnostic = relay_diagnostics(paths.task / (name + "-relay/journal.jsonl"))
     summary["relay"] = diagnostic
@@ -237,14 +252,15 @@ def collect(slot, runner, name, policy, cpus, private):
     if (result["pid"], result["started_ns"], result["finished_ns"]) != (
             summary["pid"], summary["started_ns"], summary["finished_ns"]):
         raise ValueError("mismatched native lifetime receipt")
-    verified = verify_pair(paths.instance, paths.tape,
-                           record_journal=paths.task / "record-relay/journal.jsonl",
-                           replay_journal=paths.task / (name + "-relay/journal.jsonl"),
-                           record_client=read(paths.task / "record-client.json"), replay_client=result,
-                           record_hooks=paths.work / "record-client/hooks.jsonl",
-                           replay_hooks=paths.work / (name + "-client/hooks.jsonl"),
-                           record_grade=read(paths.work / "record-grade/result.json"), replay_grade=grade,
-                           evaluation={"policy": scheduling_class(policy), "cpus": cpus, "service_cpu": slot.service_cpu})
+    with open_frozen_witness(witness_directory, paths.instance, slot.stamp) as witness_fd:
+        verified = verify_pair(paths.instance, paths.tape,
+                               record_journal=paths.task / "record-relay/journal.jsonl",
+                               replay_journal=paths.task / (name + "-relay/journal.jsonl"),
+                               record_client=read(paths.task / "record-client.json"), replay_client=result,
+                               record_hooks=paths.work / "record-client/hooks.jsonl",
+                               replay_hooks=paths.work / (name + "-client/hooks.jsonl"),
+                               record_grade=read(paths.work / "record-grade/result.json"), replay_grade=grade,
+                               evaluation_patch_witnesses=witness_fd, evaluation={"policy": scheduling_class(policy), "cpus": cpus, "service_cpu": slot.service_cpu})
     if (verified["ok"] is not True or verified["replay_outbound_requests"] != 0
             or slot.stamp != grade["recording_sha256"] or slot.stamp != verified["recording_sha256"]):
         raise ValueError("replay differs from frozen trajectory")
@@ -253,12 +269,19 @@ def collect(slot, runner, name, policy, cpus, private):
                    frames=verified.get("frames"), matching_patch=True, **verified_comparisons(verified))
 
 
-def run_trial(runner, instances, *, trial_id, policy, workload_cpus, service_cpus, workers, directory):
+def run_trial(runner, instances, *, trial_id, policy, workload_cpus, service_cpus, workers, directory,
+              worker_profile=None, calibration_window=False, capture_patch_originals=False, qualified_patch_directory=None):
     """Measure each native process from gated exec to pidfd exit, then check streams and completed diffs."""
     cpus, services = tuple(sorted(set(workload_cpus))), tuple(service_cpus)
+    worker_profile = validate_worker_profile(worker_profile)
+    if (type(capture_patch_originals) is not bool or capture_patch_originals and (
+            policy != "B1" or len(cpus) != 2 or workers != 0 or qualified_patch_directory is not None
+            or not QUALIFICATION_SESSION.fullmatch(trial_id))):
+        raise ValueError("only pre-comparison EEVDF qualification may collect a patch witness")
     unique = tuple(instances)
     directory = Path(directory)
-    if (os.getuid() or os.geteuid() or runner.protocol != STABLE_HOME_PROFILE or runner.profile != NATIVE_PROFILE
+    if (type(calibration_window) is not bool or (calibration_window and (policy != "B1" or not trial_id.startswith("cal-")))
+            or os.getuid() or os.geteuid() or runner.protocol != STABLE_HOME_PROFILE or runner.profile != NATIVE_PROFILE
             or policy not in ("B1", "B2", "B3") or not re.fullmatch(r"[A-Za-z0-9-]{1,96}", trial_id)
             or not 1 <= len(unique) <= 10 or len(set(unique)) != len(unique)
             or not cpus or not services or set(cpus) & set(services) or len(set(services)) != len(services)
@@ -278,8 +301,13 @@ def run_trial(runner, instances, *, trial_id, policy, workload_cpus, service_cpu
         receipt = {"instance_id": instance, "ok": False, "replay_ok": False, "grade_ok": False}
         slots.append(Participant(runner.prepare(instance), relay_cpus[i % len(relay_cpus)], stamp, receipt))
     report = {"ok": False, "agents": [s.receipt for s in slots], "pressure": {}, "cleanup": {}}
+    if worker_profile is not None:
+        report["worker_profile"] = worker_profile
+    if capture_patch_originals:
+        report["capture_patch_originals"] = True
     account, duration = runner.account, min(3600, runner.args.timeout + 180)
     observer, arm, background = None, None, None
+    window_data = None
     stage = "restore"
     try:
         def restore(slot):
@@ -297,9 +325,11 @@ def run_trial(runner, instances, *, trial_id, policy, workload_cpus, service_cpu
         with arm, ExitStack() as resources:
             stage = "native_setup"
             for i, slot in enumerate(slots):
-                prepare_slot(runner, slot, name, directory, resources, policy, cpus, arm, i)
+                prepare_slot(runner, slot, name, directory, resources, policy, cpus, arm, i,
+                             capture_patch_originals, qualified_patch_directory)
             stage = "contention"
-            background = BackgroundWorkers(policy, cpus, workers, account.pw_uid, account.pw_gid, duration)
+            background = BackgroundWorkers(policy, cpus, workers, account.pw_uid, account.pw_gid, duration,
+                                           worker_profile=worker_profile)
             observer = TrialObserver(cpus, policy, monitor_cpu=services[0])
             with background, observer:
                 for i, slot in enumerate(slots):
@@ -310,14 +340,25 @@ def run_trial(runner, instances, *, trial_id, policy, workload_cpus, service_cpu
                     observer.add_worker(i, pid)
                 arm.check()
                 stage = "native_execution"
-                with ThreadPoolExecutor(max_workers=len(slots)) as pool:
+                with ThreadPoolExecutor(max_workers=len(slots) + int(calibration_window)) as pool:
                     observer.begin_interval()
                     for slot in slots:
                         slot.child.release()
                     for slot in slots:
                         slot.child.started()
+                    if calibration_window:
+                        from benchmark_e2e_window import WindowError, sample_window
+                        window_future = pool.submit(sample_window, cpus, services[0],
+                                                    [slot.child.proc.pid for slot in slots] + background.pids)
                     list(pool.map(lambda slot: slot.child.reap(runner.args.timeout + 10), slots))
                     observer.end_interval()
+                    if calibration_window:
+                        try:
+                            window_data = window_future.result()
+                        except WindowError as exc:
+                            window_data = exc
+                        except (OSError, ValueError, RuntimeError):
+                            pass  # Preserve the full trial independently of its optional calibration window.
                 arm.check()
             stage = "native_receipt"
             for slot in slots:
@@ -325,7 +366,8 @@ def run_trial(runner, instances, *, trial_id, policy, workload_cpus, service_cpu
                 if data:
                     slot.result = json.loads(data)
             stage = "scheduler_cleanup"
-    except (OSError, ValueError, TypeError, KeyError, RuntimeError, subprocess.SubprocessError):
+    except (OSError, ValueError, TypeError, KeyError, RuntimeError, subprocess.SubprocessError) as error:
+        report["infrastructure_site"] = verification_site(error)
         (directory / "infrastructure.log").write_text(traceback.format_exc())
         report.update(reason=stage + "_failed", infrastructure_error=True)
     if arm:
@@ -336,7 +378,7 @@ def run_trial(runner, instances, *, trial_id, policy, workload_cpus, service_cpu
         report["background"] = background.evidence
     for slot in slots:
         try:
-            collect(slot, runner, name, policy, cpus, directory)
+            collect(slot, runner, name, policy, cpus, directory, qualified_patch_directory)
         except (OSError, ValueError, TypeError, KeyError, RuntimeError, subprocess.SubprocessError) as exc:
             (directory / (slot.paths.instance + "-verification-error.log")).write_text(traceback.format_exc())
             slot.receipt.update(reason="trajectory_verification_failed", verification_site=verification_site(exc))
@@ -350,6 +392,9 @@ def run_trial(runner, instances, *, trial_id, policy, workload_cpus, service_cpu
     if not report.get("infrastructure_error") and not (observer and observer.report and observer.report["ok"]):
         report.update(reason="enrollment_or_pressure_unverified", infrastructure_error=True)
     report["ok"] = not report.get("infrastructure_error") and all(slot.receipt["ok"] for slot in slots)
+    if calibration_window:
+        from benchmark_e2e_window import window_receipt
+        report["calibration_window"] = window_receipt(window_data, observer, report, slots, name, workers)
     return report
 
 

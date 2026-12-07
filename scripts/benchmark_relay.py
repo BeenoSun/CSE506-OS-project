@@ -91,7 +91,11 @@ class BenchmarkSession(Session):
         self.exchanges = []
         self.listing_witnesses = {}
         self.sealed_directory_results = {}
-        self.sealed_directory_enabled = getattr(args, "compare_retained_directories", False)
+        self.qualified_patch_results = {}
+        self.patch_capture = None
+        open_sidecar = getattr(args, "compare_retained_directories", False)
+        self.sealed_sidecar_available = False
+        self.sealed_directory_enabled = open_sidecar and getattr(args, "listing_proof_fd", None) is None
         self.directory_projected_exchanges = 0
         self.retain_results = getattr(args, "retain_tool_results", False)
         self.result_evidence = None
@@ -116,13 +120,28 @@ class BenchmarkSession(Session):
                 if self.workflow_profile != PRACTICAL_PROFILE or self.workload != "matplotlib__matplotlib-23987":
                     raise ValueError("unsupported historical listing proof")
                 self.listing_witnesses = load_listing_proof(fd, tape_hash, self.exchanges)
-            elif self.sealed_directory_enabled:
+            if open_sidecar:
                 from benchmark_tool_result_evidence import load_sealed_tool_results
                 self.sealed_directory_results = load_sealed_tool_results(
                     tape_hash, self.exchanges, self.workload, self.workspace,
                     results_fd=args.tool_results_fd, journal_fd=args.record_journal_fd)
+                self.sealed_sidecar_available = True
+            witness_fd = getattr(args, "qualified_patch_witness_fd", None)
+            if witness_fd is not None:
+                from benchmark_e2e_witness import load_witness_fd
+                self.qualified_patch_results = load_witness_fd(
+                    witness_fd, instance=self.workload, tape_sha256=tape_hash, exchanges=self.exchanges,
+                    workspace=self.workspace)
+                for key in self.qualified_patch_results.keys() & self.sealed_directory_results.keys():
+                    if self.qualified_patch_results[key] != self.sealed_directory_results[key]:
+                        raise ValueError("original and qualification patch witnesses disagree")
+            if getattr(args, "capture_patch_originals", False):
+                from benchmark_e2e_patch_capture import PatchCapture
+                self.patch_capture = PatchCapture(self.exchanges)
 
     def reject(self, reason, **details):
+        if self.mode == "replay":
+            details["rejected_ns"] = time.monotonic_ns()
         if self.last_error_parameter in API_ERROR_PARAMETERS:
             details["api_error_parameter"] = self.last_error_parameter
         if self.api_budget and self.api_budget.error:
@@ -230,13 +249,18 @@ def main(argv=None):
     parser.add_argument("--phase", choices=("feasibility", "screening"), default="feasibility")
     parser.add_argument("--workflow-profile", choices=("legacy", PRACTICAL_PROFILE), default="legacy")
     parser.add_argument("--initial-git-head", help="EEVDF/evaluation supervisor's verified clean initial checkout")
+    qualification = parser.add_mutually_exclusive_group()
+    qualification.add_argument("--capture-patch-originals", action="store_true")
+    qualification.add_argument("--qualified-patch-witness-fd", type=int)
     parser.add_argument("--retain-tool-results", action="store_true",
                         help="retain bounded local tool-result evidence in this recording directory")
     args = parser.parse_args(argv)
     comparison_fds = (args.tool_results_fd, args.record_journal_fd)
     if args.compare_retained_directories:
-        if (args.mode != "replay" or args.workflow_profile != PRACTICAL_PROFILE or args.listing_proof_fd is not None
-                or any(fd is None or fd < 3 for fd in comparison_fds) or len(set(comparison_fds)) != 2):
+        if (args.mode != "replay" or args.workflow_profile != PRACTICAL_PROFILE
+                or (args.listing_proof_fd is not None and args.initial_git_head is None)
+                or any(fd is None or fd < 3 for fd in comparison_fds) or len(set(comparison_fds)) != 2
+                or args.listing_proof_fd in comparison_fds):
             parser.error("retained directory comparison requires an original native replay and separate evidence descriptors")
     elif any(fd is not None for fd in comparison_fds):
         parser.error("evidence descriptors require an enabled replay comparison")
@@ -250,6 +274,11 @@ def main(argv=None):
     if args.initial_git_head is not None and (args.mode != "replay" or args.workflow_profile != PRACTICAL_PROFILE
             or not re.fullmatch("[0-9a-f]{40}", args.initial_git_head)):
         parser.error("initial checkout metadata requires offline native evaluation")
+    if (args.capture_patch_originals or args.qualified_patch_witness_fd is not None) and args.initial_git_head is None:
+        parser.error("patch qualification requires an offline evaluation checkout")
+    if args.qualified_patch_witness_fd is not None and (
+            args.qualified_patch_witness_fd < 3 or args.qualified_patch_witness_fd in (*comparison_fds, args.listing_proof_fd)):
+        parser.error("patch qualification witness requires a separate read-only descriptor")
     if not args.workspace.is_absolute():
         parser.error("provide the absolute workspace path used by native Codex")
     if not 1 <= args.max_requests <= MAX_EXCHANGES:
@@ -285,6 +314,10 @@ def main(argv=None):
             from benchmark_practical_match import DIRECTORY_MATCHER_VERSION
             directory_mode = {"sealed_directory_comparison": True,
                               "sealed_directory_matcher_version": DIRECTORY_MATCHER_VERSION}
+        if args.capture_patch_originals:
+            directory_mode["capture_patch_originals"] = True
+        if args.qualified_patch_witness_fd is not None:
+            directory_mode["qualified_patch_witnesses"] = True
         with HTTPServer(("127.0.0.1", 0), BenchmarkHandler) as server:
             server.session = session
             prefix = "/" + secrets.token_hex(16) + "/v1"

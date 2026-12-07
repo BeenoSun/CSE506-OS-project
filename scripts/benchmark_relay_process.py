@@ -1,6 +1,7 @@
 """Start one unprivileged benchmark relay and authenticate its private readiness receipt."""
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -88,7 +89,8 @@ def _ready(directory, process, uid, cpu):
 @contextmanager
 def running_relay(mode, candidate, workspace, private, tape, relay_uid, cpu, max_requests,
                   phase, ledger_path, *, scripts_dir=None, workflow_profile=None, retain_tool_results=False,
-                  listing_proof=None, compare_retained_directories=False, initial_git_head=None):
+                  listing_proof=None, compare_retained_directories=False, initial_git_head=None,
+                  capture_patch_originals=False, qualified_patch_witness_fd=None):
     """Yield a live loopback endpoint. After exit the handle contains its final status.
 
     The supervisor supplies only descriptor numbers in recorder argv, closes its
@@ -98,6 +100,18 @@ def running_relay(mode, candidate, workspace, private, tape, relay_uid, cpu, max
     if initial_git_head is not None and (mode != "replay" or workflow_profile != NATIVE_PROFILE
             or not isinstance(initial_git_head, str) or not re.fullmatch("[0-9a-f]{40}", initial_git_head)):
         raise RelayProcessError("invalid_evaluation_initial_checkout")
+    if (capture_patch_originals or qualified_patch_witness_fd is not None) and (
+            initial_git_head is None or (capture_patch_originals and qualified_patch_witness_fd is not None)):
+        raise RelayProcessError("invalid_qualification_witness_configuration")
+    if qualified_patch_witness_fd is not None:
+        fd = qualified_patch_witness_fd
+        if type(fd) is not int or fd < 3:
+            raise RelayProcessError("invalid_qualification_witness_descriptor")
+        info = os.fstat(fd)
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_nlink != 1
+                or stat.S_IMODE(info.st_mode) not in (0o400, 0o600) or not 0 < info.st_size <= 1024 * 1024
+                or fcntl.fcntl(fd, fcntl.F_GETFL) & os.O_ACCMODE != os.O_RDONLY):
+            raise RelayProcessError("invalid_qualification_witness_descriptor")
     if compare_retained_directories and (mode != "replay" or workflow_profile != NATIVE_PROFILE):
         raise RelayProcessError("invalid_replay_directory_evidence")
     if listing_proof is not None and (mode != "replay" or workflow_profile != NATIVE_PROFILE
@@ -136,6 +150,8 @@ def running_relay(mode, candidate, workspace, private, tape, relay_uid, cpu, max
         command.extend(("--workflow-profile", workflow_profile))
     if initial_git_head is not None:
         command.extend(("--initial-git-head", initial_git_head))
+    if capture_patch_originals:
+        command.append("--capture-patch-originals")
     if retain_tool_results:
         command.append("--retain-tool-results")
     with ExitStack() as scope:
@@ -171,6 +187,9 @@ def running_relay(mode, candidate, workspace, private, tape, relay_uid, cpu, max
                         raise RelayProcessError("invalid_replay_directory_evidence")
                     descriptors += (fd,)
                     command += [option, str(fd)]
+            if qualified_patch_witness_fd is not None:
+                descriptors += (qualified_patch_witness_fd,)
+                command += ["--qualified-patch-witness-fd", str(qualified_patch_witness_fd)]
             process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
                                        env={"HOME": str(private), "PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"},
                                        cwd=private, close_fds=True, pass_fds=descriptors,

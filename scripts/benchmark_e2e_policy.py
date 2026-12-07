@@ -287,7 +287,7 @@ class SchedulerArm:
 _WORKER = """
 import json, os, signal, sys, time
 cpus = {int(cpu) for cpu in sys.argv[1].split(",")}
-cls, seconds = map(int, sys.argv[2:])
+cls, seconds, worker_index, worker_count, period_ms, busy_ms = map(int, sys.argv[2:])
 if os.geteuid() == 0 or os.getuid() == 0:
     sys.exit(2)
 os.sched_setaffinity(0, cpus)
@@ -300,36 +300,89 @@ signal.signal(signal.SIGTERM, finish)
 started = time.monotonic_ns()
 cpu_start = time.process_time_ns()
 deadline = started + seconds * 1_000_000_000
-print(json.dumps({"pid": os.getpid(), "uid": os.getuid(), "affinity": sorted(os.sched_getaffinity(0)),
-                  "policy": os.sched_getscheduler(0), "started_ns": started}), flush=True)
+ready = {"pid": os.getpid(), "uid": os.getuid(), "affinity": sorted(os.sched_getaffinity(0)),
+         "policy": os.sched_getscheduler(0), "started_ns": started, "role": "ordinary_cpu_competitor",
+         "worker_index": worker_index, "worker_count": worker_count,
+         "load_mode": "periodic" if period_ms else "continuous",
+         "target_duty_fraction": busy_ms / period_ms if period_ms else 1.0}
+if period_ms:
+    ready.update(period_ms=period_ms, busy_ms=busy_ms, phase_clock="CLOCK_MONOTONIC", phase_origin_ns=0)
+print(json.dumps(ready), flush=True)
 iterations = 0
-while not stopping and time.monotonic_ns() < deadline:
-    sum(range(4096))
-    iterations += 1
-print(json.dumps({"iterations": iterations, "cpu_ns": time.process_time_ns() - cpu_start,
-                  "finished_ns": time.monotonic_ns(), "stopped_by_driver": stopping}), flush=True)
+periods_worked = 0
+if period_ms:
+    period_ns, busy_ns = period_ms * 1_000_000, busy_ms * 1_000_000
+    first_busy_ns = last_busy_ns = None
+    while not stopping and (now := time.monotonic_ns()) < deadline:
+        offset = now % period_ns
+        if offset < busy_ns:
+            cutoff = min(deadline, now - offset + busy_ns)
+            first_iteration = iterations
+            while not stopping and time.monotonic_ns() < cutoff:
+                sum(range(4096))
+                iterations += 1
+            if iterations > first_iteration:
+                periods_worked += 1
+                if first_busy_ns is None:
+                    first_busy_ns = now
+                last_busy_ns = now
+        else:
+            # Absolute phase shared by every worker. Missed windows do not create catch-up work.
+            wake = min(deadline, now - offset + period_ns)
+            time.sleep(max(0, wake - time.monotonic_ns()) / 1_000_000_000)
+else:
+    while not stopping and time.monotonic_ns() < deadline:
+        sum(range(4096))
+        iterations += 1
+finished = time.monotonic_ns()
+wall_ns = finished - started
+cpu_ns = time.process_time_ns() - cpu_start
+result = {"iterations": iterations, "cpu_ns": cpu_ns, "wall_ns": wall_ns,
+          "cpu_fraction": cpu_ns / wall_ns, "finished_ns": finished, "stopped_by_driver": stopping}
+if period_ms:
+    def scheduled_time(ts):
+        period, offset = divmod(ts, period_ns)
+        return period * busy_ns + min(offset, busy_ns)
+    result.update(busy_windows_worked=periods_worked, first_busy_ns=first_busy_ns, last_busy_ns=last_busy_ns,
+                  scheduled_busy_wall_ns=scheduled_time(finished) - scheduled_time(started))
+print(json.dumps(result), flush=True)
 """
+
+
+def validate_worker_profile(profile):
+    """None selects the original continuous loop. Durations are integer wall milliseconds."""
+    if profile is None:
+        return None
+    if not isinstance(profile, dict) or set(profile) != {"period_ms", "busy_ms"}:
+        raise ValueError("periodic worker profile requires period_ms and busy_ms")
+    period, busy = profile["period_ms"], profile["busy_ms"]
+    if type(period) is not int or type(busy) is not int or not 0 < busy < period <= 1000:
+        raise ValueError("expected 0 < busy_ms < period_ms <= 1000")
+    return {"period_ms": period, "busy_ms": busy}
 
 
 class BackgroundWorkers:
     """Ordinary, bounded CPU load with the same topology and work in every policy arm."""
 
-    def __init__(self, policy, cpus, count, uid, gid, duration):
+    def __init__(self, policy, cpus, count, uid, gid, duration, *, worker_profile=None):
         self.policy, self.cpus, self.count = policy, sorted(set(cpus)), count
         self.uid, self.gid, self.duration = uid, gid, int(duration)
+        self.worker_profile = validate_worker_profile(worker_profile)
         if not self.cpus or not 0 <= count <= 64 or uid <= 0 or gid < 0 or not 1 <= duration <= 3600:
             raise ValueError("invalid CPU worker settings")
         self.processes, self.pids, self.evidence = [], [], []
 
     def __enter__(self):
         try:
-            for _ in range(self.count):
+            profile = self.worker_profile or {"period_ms": 0, "busy_ms": 0}
+            for index in range(self.count):
                 identity = {"user": self.uid, "group": self.gid, "extra_groups": []} if os.geteuid() == 0 else {}
                 if not identity and (os.getuid(), os.getgid()) != (self.uid, self.gid):
                     raise PermissionError("worker identity differs")
                 proc = subprocess.Popen(["/usr/bin/setpriv", "--pdeathsig", "TERM", "--",
                                          sys.executable, "-I", "-c", _WORKER, ",".join(map(str, self.cpus)),
-                                         str(scheduling_class(self.policy)), str(self.duration)],
+                                         str(scheduling_class(self.policy)), str(self.duration), str(index),
+                                         str(self.count), str(profile["period_ms"]), str(profile["busy_ms"])],
                                         stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                         stderr=subprocess.DEVNULL, start_new_session=True, text=True,
                                         cwd="/", env={"PATH": os.defpath, "LANG": "C"}, **identity)
@@ -343,6 +396,10 @@ class BackgroundWorkers:
                 row["enrollment"] = verify_task(proc.pid, self.policy, self.cpus)
                 if row["pid"] != proc.pid or row["uid"] != self.uid or not row["enrollment"]["ok"]:
                     raise RuntimeError("CPU worker enrollment failed")
+                if (row["worker_index"] != index or row["worker_count"] != self.count or
+                        (self.worker_profile and (row.get("period_ms"), row.get("busy_ms")) !=
+                         (profile["period_ms"], profile["busy_ms"]))):
+                    raise RuntimeError("CPU worker load profile mismatch")
                 self.evidence.append(row)
             return self
         except BaseException:
@@ -367,6 +424,8 @@ class BackgroundWorkers:
                     self.evidence[i].update(report)
                     errors |= (proc.returncode != 0 or report["cpu_ns"] <= 0 or report["iterations"] <= 0
                                or report["stopped_by_driver"] is not True)
+                    if self.worker_profile:
+                        errors |= (report["busy_windows_worked"] <= 0 or report["scheduled_busy_wall_ns"] <= 0)
                 except (ValueError, KeyError, IndexError, TypeError):
                     errors = True
         if validate and errors:

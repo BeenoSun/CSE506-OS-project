@@ -116,6 +116,72 @@ def _stream_failure(handler, exc):
             pass
 
 
+def _tool_projection(session, request, observed, exchange, residual):
+    """Compose independently checkable result edits and require the full sealed request."""
+    expected = exchange["request"], exchange["request_components"]
+    evidence = {}
+    current, intermediate = request, observed
+    retained = getattr(session, "sealed_directory_results", None)
+    historical = getattr(session, "listing_witnesses", None)
+    evaluation = getattr(session, "initial_git_head", None) is not None
+    if evaluation and session.count > 0:
+        from benchmark_e2e_patch_timing import project_patch_displays
+        facts = {}
+        qualified = getattr(session, "qualified_patch_results", {})
+        entries = {**(retained or {}), **qualified} if qualified else retained or {}
+        patches = project_patch_displays(request, session.workspace, entries, exchange, session.count,
+                                         diagnostic=facts)
+        if facts.get("signed_result_mismatches", 0):
+            facts["source_sidecar_available"] = getattr(session, "sealed_sidecar_available", False)
+            facts["qualified_witness_available"] = bool(qualified)
+            residual["patch_timing_diagnostic"] = facts
+        if patches is not None:
+            evidence["patch_timing_diagnostic"] = facts
+            current, evidence["patch_timing_observations"] = patches
+            intermediate = practical_request(current, session.workspace)
+            evidence["patch_timing_observed_signature"], evidence["patch_timing_observed_components"] = observed
+            evidence["patch_timing_observed_sha256"] = hashlib.sha256(encode_request(observed[0])).hexdigest()
+            if intermediate == expected:
+                return evidence
+
+    listing = None
+    if historical:
+        from benchmark_listing_match import historical_request
+        listing = historical_request(current, session.workspace, historical, session.count)
+    elif retained:
+        from benchmark_practical_match import sealed_directory_request
+        listing = sealed_directory_request(current, session.workspace, retained, session.count)
+    if listing is not None:
+        if listing[:2] == expected:
+            evidence["observed_request_signature"], evidence["observed_request_components"] = intermediate
+            evidence["observed_request_sha256"] = hashlib.sha256(encode_request(intermediate[0])).hexdigest()
+            if historical:
+                evidence["historical_listing_raw"] = listing[2]
+                evidence["historical_listing_observations"] = len(listing[2])
+                evidence["historical_listing_call_ids"] = [row["call_id_sha256"] for row in listing[2]]
+            else:
+                evidence["sealed_directory_observations"] = listing[2]
+            return evidence
+        intermediate = listing[:2]
+    if intermediate != observed:
+        residual["residual_fields"] = (signature_differences(intermediate[0], expected[0])
+                                       + component_differences(intermediate[1], expected[1]))
+
+    # Preserve the earlier per-tape order-only match. It begins at the actual
+    # received request, so an unsuccessful intermediate projection cannot leak in.
+    if evaluation and session.workload == "pytest-dev__pytest-5692":
+        from benchmark_e2e_patch_result import TAPE, patch_display_diagnostic, patch_display_request
+        if session.tape_sha256 == TAPE:
+            order = patch_display_request(request, session.workspace, exchange, session.workload,
+                                          session.tape_sha256, retained)
+            if order is not None and order[:2] == expected:
+                return {"patch_display_order": order[2], "patch_observed_signature": observed[0],
+                        "patch_observed_components": observed[1],
+                        "patch_observed_sha256": hashlib.sha256(encode_request(observed[0])).hexdigest()}
+            residual["patch_display_diagnostic"] = patch_display_diagnostic(request, session.workspace, exchange, retained)
+    return None
+
+
 def serve_practical(handler):
     """Serve one strict, bounded native record/replay request. A mismatch sends no SSE."""
     session = handler.server.session
@@ -158,44 +224,10 @@ def serve_practical(handler):
                     diagnostics[PROOF] = witness
                     signature = exchange["request"]
             if signature != exchange["request"] or components != exchange["request_components"]:
-                projected = None
-                historical = getattr(session, "listing_witnesses", None)
-                retained = getattr(session, "sealed_directory_results", None)
-                if historical:
-                    from benchmark_listing_match import historical_request
-                    projected = historical_request(request, session.workspace, historical, session.count)
-                elif retained:
-                    from benchmark_practical_match import sealed_directory_request
-                    projected = sealed_directory_request(request, session.workspace, retained, session.count)
-                if (projected is not None and projected[0] == exchange["request"]
-                        and projected[1] == exchange["request_components"]):
-                    diagnostics["observed_request_sha256"] = hashlib.sha256(encode_request(signature)).hexdigest()
-                    diagnostics["observed_request_signature"] = signature
-                    diagnostics["observed_request_components"] = components
-                    if historical:
-                        diagnostics["historical_listing_raw"] = projected[2]
-                        diagnostics["historical_listing_observations"] = len(projected[2])
-                        diagnostics["historical_listing_call_ids"] = [row["call_id_sha256"] for row in projected[2]]
-                    else:
-                        diagnostics["sealed_directory_observations"] = projected[2]
-                    signature, components = projected[:2]
-                elif projected is not None:
-                    residual["residual_fields"] = (signature_differences(projected[0], exchange["request"])
-                                                   + component_differences(projected[1], exchange["request_components"]))
-                if initial_head is not None and session.workload == "pytest-dev__pytest-5692" and (
-                        signature != exchange["request"] or components != exchange["request_components"]):
-                    from benchmark_e2e_patch_result import TAPE, patch_display_diagnostic, patch_display_request
-                    if session.tape_sha256 == TAPE:
-                        matched = patch_display_request(request, session.workspace, exchange, session.workload,
-                                                        session.tape_sha256, retained)
-                        if matched is not None:
-                            diagnostics["patch_observed_sha256"] = hashlib.sha256(encode_request(signature)).hexdigest()
-                            diagnostics["patch_observed_signature"] = signature
-                            diagnostics["patch_observed_components"] = components
-                            signature, components, diagnostics["patch_display_order"] = matched
-                        else:
-                            residual["patch_display_diagnostic"] = patch_display_diagnostic(
-                                request, session.workspace, exchange, retained)
+                proof = _tool_projection(session, request, (signature, components), exchange, residual)
+                if proof is not None:
+                    diagnostics.update(proof)
+                    signature, components = exchange["request"], exchange["request_components"]
             if signature != exchange["request"] or components != exchange["request_components"]:
                 fields = signature_differences(signature, exchange["request"])
                 fields.extend(component_differences(components, exchange["request_components"]))
@@ -215,6 +247,10 @@ def serve_practical(handler):
         family = handler.media_observation.get("upstream_media_family")
         if isinstance(family, str) and family in ALLOWED["upstream_media_family"]:
             diagnostics["upstream_media_family"] = family
+        if session.mode == "replay" and getattr(session, "patch_capture", None) is not None:
+            observations = session.patch_capture.observe(request, session.workspace, exchange, session.count)
+            if observations:
+                diagnostics["patch_capture_observations"] = observations
         session.log("exchange", index=session.count, request_ns=start_ns, headers_ns=headers_ns,
                     request_sha256=hashlib.sha256(encode_request(signature)).hexdigest(),
                     request_components=components, complete_ns=complete_ns, frames=frames,

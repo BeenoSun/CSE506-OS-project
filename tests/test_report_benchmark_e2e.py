@@ -5,7 +5,9 @@ import unittest
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPTS))
-from benchmark_e2e_admission import complement, reduced_rosters
+from benchmark_e2e_admission import complement, reduced_rosters, revise_rosters
+from benchmark_e2e_shared import pressure_observations
+from benchmark_e2e_shared_design import select_shared, shared_decision, shared_settings
 from benchmark_e2e_design import analyze, characterization_settings, compositions, freeze_contention, trial_order
 from report_benchmark_e2e import build_analysis, render
 
@@ -101,7 +103,7 @@ class ResultsReportTests(unittest.TestCase):
             with self.subTest(changed=changed), self.assertRaises(ValueError):
                 analyze([], groups={**small, **changed})
 
-    def test_admission_table_reduced_denominators_and_binding_to_original_baselines(self):
+    def admit(self):
         design = self.snapshot["design"]
         original = design["compositions"]
         design["pool"] = {category: [{"instance_id": i, "recording_sha256": str(rank) * 64}
@@ -116,7 +118,7 @@ class ResultsReportTests(unittest.TestCase):
                 rows.append({"instance_id": i, "started_ns": 100, "finished_ns": 200, "ok": ok, "replay_ok": ok,
                              "grade_ok": ok, "grade": "accepted" if ok else "not_verified",
                              "recording_sha256": hashes[i], "replay_outbound_requests": 0,
-                             "relay": {"outbound_post_attempts": 0}})
+                             "relay": {"outbound_post_attempts": 0, "journal_status": "complete"}})
             return {"trial_id": "cal-natural_two" if group == "mixed" else "admit-complement", "attempt": 1,
                     "policy": "B1", "composition": group, "setting": "natural_two", "workload_cpus": [2, 4],
                     "workers": 0, "agents": rows, "ok": all(r["ok"] for r in rows),
@@ -131,6 +133,11 @@ class ResultsReportTests(unittest.TestCase):
         self.snapshot["prior_attempts"] = [primary, dict(primary, attempt=2)]
         self.snapshot["admission"] = {"complement": rest, "decision": decision}
         design.update(original_compositions=original, compositions=decision["compositions"])
+        return baseline
+
+    def test_admission_table_reduced_denominators_and_binding_to_original_baselines(self):
+        self.admit()
+        decision = self.snapshot["admission"]["decision"]
         self.freeze()
         self.snapshot["trials"] = [self.trial(d) for d in trial_order()]
         analysis = build_analysis(self.snapshot)
@@ -141,7 +148,115 @@ class ResultsReportTests(unittest.TestCase):
         self.assertIn("outside_balanced_prefix", text)
         self.assertIn("replay_unverified", text)
         self.assertIn("Across the 6 fully measured settings", text)
-        self.assertEqual({row["instance_id"] for row in decision["candidates"]}, set(hashes))
+        self.assertEqual({row["instance_id"] for row in decision["candidates"]},
+                         set(self.snapshot["design"]["original_compositions"]["tool_only"] +
+                             self.snapshot["design"]["original_compositions"]["transition_only"]))
         decision["candidates"][0]["reason"] = "unsubstantiated"
         with self.assertRaisesRegex(ValueError, "baseline qualification"):
+            self.markdown()
+
+    def test_revisions_show_actual_trigger_replacements_and_later_shortage(self):
+        baseline = self.admit()
+        design, admission = self.snapshot["design"], self.snapshot["admission"]
+        decision = admission["decision"]
+        changes = admission["revisions"] = []
+        for attempt, failed_index in [(1, 0), (2, 1)]:
+            ids = decision["compositions"]["mixed"]
+            failed = baseline("mixed", ids)
+            failed.update(trial_id="cal-natural_one", attempt=attempt, ok=False,
+                          setting="natural_one", workload_cpus=[2])
+            failed["agents"][failed_index].update(ok=False, replay_ok=False, grade_ok=False,
+                                                  grade="not_verified", reason="replay_patch_mismatch")
+            self.snapshot["prior_attempts"].append(failed)
+            revised = revise_rosters(design, decision, failed)
+            changes.append({"trial_id": failed["trial_id"], "attempt": attempt, "decision": revised})
+            if revised["ok"]:
+                design["compositions"] = revised["compositions"]
+                expected = revised["compositions"]["tool_only"][-1]
+                text = self.markdown()
+                self.assertIn("Roster revision after `cal-natural_one`, attempt 1", text)
+                self.assertIn(f"`{ids[0]}` (`calibration_patch_mismatch`)", text)
+                self.assertIn(f"| Tool-intensive | `{ids[0]}` | `{expected}` |", text)
+            decision = revised
+        self.assertFalse(decision["ok"])
+        text = self.markdown()
+        self.assertIn("Roster revision after `cal-natural_one`, attempt 2", text)
+        self.assertIn("No roster advanced to policy comparison", text)
+        self.assertNotIn("Concurrent instances in each repetition", text)
+        changes[0]["attempt"] = 4
+        with self.assertRaisesRegex(ValueError, "revision reference"):
+            self.markdown()
+
+    def shared_protocol(self, qualify=True):
+        baseline = self.admit()
+        old = deepcopy(self.snapshot)
+        design = self.snapshot["design"]
+        design["compositions"] = design.pop("original_compositions")
+        self.snapshot.pop("admission")
+        self.snapshot.update(host={"workload_cpus": [2, 4]}, prior_attempts=[])
+        design["settings"] = shared_settings([2, 4])
+        shared = self.snapshot["shared_core"] = {"previous": old, "qualification": [], "controls": []}
+        if qualify:
+            for kind, ids in (("mixed", design["compositions"]["mixed"]), ("complement", complement(design))):
+                row = baseline(kind, ids)
+                row.update(assigned_ids=ids.copy(), setting="shared_natural", trial_id="qualify-" + kind)
+                for a in row["agents"]:
+                    a.update(policy=0, affinity=[2, 4])
+                shared["qualification"].append(row)
+            decision = shared["decision"] = shared_decision(design, shared["qualification"])
+            design["compositions"] = decision["compositions"]
+        return design, shared
+
+    def add_pressures(self, method):
+        snap, shared = self.snapshot, self.snapshot["shared_core"]
+        saved = snap["characterization"] if method == "native_window" else shared["controls"]
+        ids = snap["design"]["compositions"]["mixed"] if method == "native_window" else []
+        for index, setting in enumerate(snap["design"]["settings"][:2]):
+            pressure = {"elapsed_ns": 12_000_000_000, "sample_count": 24, "busy_fraction": 0.2 + 0.3 * index,
+                        "mean_waiting_per_cpu": 0.1 + index, "mean_runqueue_delay_ns": 100_000}
+            r = {**setting, "trial_id": method + setting["name"], "setting": setting["name"], "assigned_ids": ids,
+                 "policy": "B1", "ok": method == "load_control"}
+            if method == "native_window":
+                r.update(agents=[{"instance_id": i, "replay_ok": False, "grade_ok": True} for i in ids],
+                         calibration_window={"eligible": True, "reason": "verified_calibration_window", "pressure": pressure,
+                                             "start_ns": 100, "end_ns": 12_000_000_100, "duration_ns": 12_000_000_000,
+                                             "elapsed_ns": 12_000_000_000, "agents": [
+                                                 {"instance_id": i, "verified_initial_exchange": True, "zero_outbound": True,
+                                                  "native_covered_window": True} for i in ids]})
+            else:
+                r.update(pressure=pressure, scope="stressor_only", agent_count=0, requested_duration_seconds=12,
+                         worker_enrollment={"ok": True}, monitor_enrollment={"ok": True}, scheduler={"ok": True},
+                         cleanup={"workers_reaped": True, "scheduler_unchanged": True})
+            saved.append(r)
+        shared["pressure_method"] = method
+        snap["freeze"] = select_shared(snap["design"]["settings"], pressure_observations(snap, method))
+
+    def test_shared_pending_qualification_does_not_claim_a_roster_or_result(self):
+        self.shared_protocol(qualify=False)
+        text = self.markdown()
+        self.assertIn("has not committed a two-core workload roster", text)
+        self.assertIn("shared_core.previous", text)
+        self.assertIn("--shared-cores --run", text)
+        self.assertNotIn("Concurrent instances in each repetition", text)
+        self.assertNotIn("![", text)
+
+    def test_native_pressure_window_can_validate_even_when_full_workflow_fails(self):
+        self.shared_protocol()
+        self.add_pressures("native_window")
+        text = self.markdown()
+        self.assertIn("from the concurrent native replay measurements", text)
+        self.assertIn("0 / 2 | 2 / 2", text)
+        self.assertIn("All 54 planned trials remain unmeasured", text)
+        self.snapshot["characterization"][0]["calibration_window"]["agents"][0]["zero_outbound"] = False
+        with self.assertRaisesRegex(ValueError, "offline evidence"):
+            self.markdown()
+
+    def test_worker_only_pressure_requires_full_worker_verification(self):
+        self.shared_protocol()
+        self.add_pressures("load_control")
+        text = self.markdown()
+        self.assertIn("from the stressor-only control measurements", text)
+        self.assertIn("without native agents", text)
+        self.snapshot["shared_core"]["controls"][0]["cleanup"]["workers_reaped"] = False
+        with self.assertRaisesRegex(ValueError, "cleanup evidence"):
             self.markdown()

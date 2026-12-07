@@ -85,6 +85,34 @@ class NativePhaseMetricsTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "CPU capacity"):
             metrics.summarize_rows(hooks, items, START, END, evaluation_cpus=(2, 4))
 
+    def test_only_evaluation_reconciles_unstable_nonboundary_cli_sample(self):
+        hooks, items = patch_trace(True)
+        for row in hooks:
+            row["affinity"] = [2]
+        original = metrics.summarize_rows(hooks, items, START, END, evaluation_cpus=(2,))
+        stamp = {"unavailable": "unstable_tree", "root_pid": 219, "root_start_ticks": 9601,
+                 "sample_ns": items[0]["ts_ns"]}
+        items[0]["native_cpu"] = stamp
+        observed = metrics.summarize_rows(hooks, items, START, END, evaluation_cpus=(2,))
+        self.assertEqual(observed["unavailable_cli_cpu_samples"], 1)
+        self.assertEqual(observed["tool_cpu_ns"], original["tool_cpu_ns"])
+        self.assertEqual(observed["tool_calls"], 1)
+        with self.assertRaises(ValueError):
+            metrics.summarize_rows(hooks, items, START, END)
+        stamp["root_start_ticks"] += 1
+        with self.assertRaises(ValueError):
+            metrics.summarize_rows(hooks, items, START, END, evaluation_cpus=(2,))
+
+    def test_unstable_cli_needed_to_partition_local_actions_fails(self):
+        hooks, items = patch_trace(False)
+        for row in hooks:
+            row["affinity"] = [2]
+        items += action("file_change", "item_2", 200, 210, 85, 90)
+        items[2]["native_cpu"] = {"unavailable": "unstable_tree", "root_pid": 219,
+                                   "root_start_ticks": 9601, "sample_ns": items[2]["ts_ns"]}
+        with self.assertRaisesRegex(ValueError, "required action boundary"):
+            metrics.summarize_rows(hooks, items, START, END, evaluation_cpus=(2,))
+
     def test_patch_with_and_without_shell_opening(self):
         for opened in (False, True):
             with self.subTest(intercepted_shell=opened):

@@ -9,7 +9,7 @@ import threading
 import time
 
 import restricted_hook as hooks
-from benchmark_native_metrics import sample_tree, summarize_native
+from benchmark_native_metrics import UnstableNativeTree, sample_tree, summarize_native, unavailable_cli_sample
 from run_real_demo import stop_group
 
 
@@ -169,7 +169,7 @@ def native_hook(expected, directory):
     return int(failed)
 
 
-def observe_output(stream, directory, workspace, pid, totals):
+def observe_output(stream, directory, workspace, pid, totals, *, evaluation=False):
     from benchmark_native_actions import action_row
 
     site = "cli_read"
@@ -195,7 +195,15 @@ def observe_output(stream, directory, workspace, pid, totals):
             action = action_row(parsed, workspace, received)
             if action is not None:
                 site = "cli_sample"
-                action["native_cpu"] = sample_tree(pid)
+                try:
+                    action["native_cpu"] = sample_tree(pid)
+                except UnstableNativeTree:
+                    if not evaluation:
+                        raise
+                    # A CLI event is genuine even when its optional process-tree
+                    # snapshot races with forks/exits. Required phase endpoints
+                    # still need real counters in the independent verifier.
+                    action["native_cpu"] = unavailable_cli_sample(pid)
                 site = "cli_write"
                 hooks.probe.append_record(directory / "native-tools.jsonl", action)
             site = "cli_read"
@@ -220,7 +228,8 @@ def execute(*, command, workspace, prompt, run_dir, env, restrict, timeout, envi
             from benchmark_e2e_launch import remote_launch
             proc = remote_launch(evaluation_fd, command, env, input_stream)
             started = proc.started_ns
-        reader = threading.Thread(target=observe_output, args=(proc.stdout, run_dir, workspace, proc.pid, totals))
+        reader = threading.Thread(target=observe_output, args=(proc.stdout, run_dir, workspace, proc.pid, totals),
+                                  kwargs={"evaluation": evaluation_fd is not None})
         reader.start()
         timeout_hit = False
         deadline = time.monotonic() + timeout

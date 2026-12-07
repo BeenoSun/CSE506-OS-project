@@ -14,7 +14,7 @@ import sys
 import tempfile
 from urllib.parse import quote
 
-from benchmark_e2e_admission import reduced_rosters
+from benchmark_e2e_admission import verified_decision
 from benchmark_e2e_design import COMPOSITIONS, POLICIES, analyze, compositions, freeze_contention, trial_order
 
 
@@ -76,6 +76,8 @@ def upstream_count(agents):
 
 
 def contention_table(snapshot):
+    if "shared_core" in snapshot:
+        return shared_contention(snapshot)
     lines = ["## Contention characterization", "",
              "Baseline calibration uses the mixed composition on EEVDF. The prospective criterion "
              "requires an increase of at least 0.20 waiting tasks per workload CPU, together with either a "
@@ -86,18 +88,21 @@ def contention_table(snapshot):
     observations = sorted([*snapshot.get("characterization", []), *excluded],
                           key=lambda r: (list(settings).index(r["setting"]), r.get("attempt", 1)))
     if observations:
-        lines += ["| Candidate | Workload CPUs | Workers | Outcome | Samples | Busy (%) | Waiting per CPU | "
+        lines += ["| Candidate | Agent receipts | Workload CPUs | Workers | Outcome | Samples | Busy (%) | Waiting per CPU | "
                   "Sampled excess runnable per CPU | Mean runqueue delay (µs) |",
-                  "| --- | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |"]
+                  "| --- | ---: | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |"]
         for obs in observations:
             name = obs["setting"]
             setting = settings.get(name, {})
             pressure = obs.get("pressure", {})
             success = "Passed" if obs["ok"] else "Failed"
+            if obs["ok"] and obs in excluded:
+                success = "Passed under an earlier roster"
             if not obs["ok"] and failure_reason(obs) != ABSENT:
                 success += f" ({failure_reason(obs)})"
             busy = pressure.get("busy_fraction")
-            lines.append(f"| {label(name)} (attempt {obs.get('attempt', 1)}) | {cpu_list(setting.get('workload_cpus'))} | "
+            lines.append(f"| {label(name)} (attempt {obs.get('attempt', 1)}) | {len(obs['agents']) if 'agents' in obs else ABSENT} | "
+                         f"{cpu_list(setting.get('workload_cpus'))} | "
                          f"{setting.get('workers', ABSENT)} | {success} | {pressure.get('sample_count', ABSENT)} | "
                          f"{fmt(100 * busy if busy is not None else None, 1)} | {fmt(pressure.get('mean_waiting_per_cpu'))} | "
                          f"{fmt(pressure.get('sampled_excess_runnable_per_cpu'))} | "
@@ -114,6 +119,139 @@ def contention_table(snapshot):
     else:
         lines += ["", "The snapshot contains no frozen contention pair. Comparative results are unavailable."]
     return lines
+
+
+def shared_contention(snapshot):
+    from benchmark_e2e_shared import pressure_observations
+    shared = snapshot["shared_core"]
+    lines = ["## Contention characterization", "",
+             "All candidates share the same two workload CPUs. The natural setting has no extra workers. "
+             "The three higher-load candidates use four synchronized ordinary CPU workers, each busy for "
+             "10, 15 or 20 ms of each 40 ms period. The low and high settings must differ by at least "
+             "0.20 waiting tasks per CPU and either 12 percentage points of busy time or at least "
+             "100 µs and 25% in mean runqueue delay.", "",
+             "The native EEVDF trials measure pressure in a fixed 12-second window. Window eligibility "
+             "and full-trajectory replay are checked separately. Only whole validated policy trials "
+             "supply completion times and makespans."]
+    for method, title, rows in (("native_window", "Concurrent native agents", snapshot["characterization"]),
+                                ("load_control", "Stressor-only control", shared.get("controls", []))):
+        if not rows:
+            continue
+        lines += ["", f"### {title}", "",
+                  "| Candidate | Workers | Busy ms / period ms | Window (s) | Pressure eligible | Samples | "
+                  "CPU busy (%) | Waiting per CPU | Sampled excess per CPU | Runqueue delay (µs) | Full-run replay | Accepted patches |",
+                  "| --- | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
+        observations = pressure_observations(snapshot, method)
+        for r, obs in zip(rows, observations, strict=True):
+            pressure = obs.get("pressure") or {}
+            window = r.get("calibration_window") or {}
+            profile = obs.get("worker_profile")
+            duty = f"{profile['busy_ms']} / {profile['period_ms']}" if profile else ABSENT
+            duration = window.get("elapsed_ns") if method == "native_window" else pressure.get("elapsed_ns")
+            verified = "Yes" if obs["eligible"] else f"No ({label(window.get('reason') or r.get('reason'))})"
+            busy = pressure.get("busy_fraction")
+            lines.append(f"| {label(obs['setting'])} | {obs['workers']} | {duty} | {scaled(duration, NS)} | "
+                         f"{verified} | {pressure.get('sample_count', ABSENT)} | "
+                         f"{fmt(busy * 100 if busy is not None else None, 1)} | {fmt(pressure.get('mean_waiting_per_cpu'))} | "
+                         f"{fmt(pressure.get('sampled_excess_runnable_per_cpu'))} | "
+                         f"{scaled(pressure.get('mean_runqueue_delay_ns'), 1000)} | "
+                         f"{passed(r.get('agents', []), 'replay_ok')} | {passed(r.get('agents', []), 'grade_ok')} |")
+    frozen = snapshot.get("freeze")
+    if frozen:
+        source = {"native_window": "concurrent native replay", "load_control": "stressor-only control"}
+        change = frozen["comparison"]
+        lines += ["", f"The controller froze **{label(frozen['low']['name'])}** and **{label(frozen['high']['name'])}** "
+                  f"from the {source[frozen['method']]} measurements. The high setting increased "
+                  f"`{label(change['pressure_metric'])}` by {fmt(change['waiting_increase'])} and changed CPU busy time "
+                  f"by {fmt(100 * change['busy_fraction_increase'], 1)} percentage points."]
+        if frozen["method"] == "load_control":
+            lines += ["", "The worker-only tests establish load separation without native agents. "
+                      "The native replay windows did not establish a qualifying pressure comparison."]
+    else:
+        lines += ["", "The snapshot contains no frozen shared-core contention pair."]
+    return lines
+
+
+def shared_admission(snapshot):
+    shared = snapshot["shared_core"]
+    previous = shared["previous"]
+    earlier = previous.get("prior_attempts", []) + previous.get("characterization", [])
+    lines = ["", "### Earlier contention protocol", "",
+             f"The earlier campaign recorded {len(previous.get('trials', []))} policy trials before the "
+             "two-core protocol began. The screened snapshot retains its original rosters, decisions, "
+             "per-agent outcomes and full pressure receipts in `shared_core.previous`."]
+    if earlier:
+        lines += ["", "| Earlier B1 setting | Attempt | CPUs | Full-run verdict | Replay verified | Accepted patches | Reasons |",
+                  "| --- | ---: | --- | --- | ---: | ---: | --- |"]
+        for r in sorted(earlier, key=lambda r: (r.get("setting", ""), r.get("attempt", 1))):
+            agents = r.get("agents", [])
+            lines.append(f"| {label(r.get('setting'))} | {r.get('attempt', ABSENT)} | {cpu_list(r.get('workload_cpus'))} | "
+                         f"{'Passed' if r['ok'] else 'Failed'} | {passed(agents, 'replay_ok')} | "
+                         f"{passed(agents, 'grade_ok')} | {failure_reason(r)} |")
+    qualification = shared.get("qualification", [])
+    lines += ["", "### Two-core workload qualification", "",
+              "EEVDF replays first cover two complementary five-agent groups on the two workload CPUs. Each "
+              "initially unqualified instance can receive one individual retry. Qualification precedes contention "
+              "selection and uses the recorded replay, patch, enrollment, interval, tape and offline-transport checks."]
+    if qualification:
+        lines += ["", "| Qualification trial | Assigned instances | Verified replays | Accepted patches | Outbound POST attempts |",
+                  "| --- | --- | ---: | ---: | ---: |"]
+        for row in qualification:
+            agents = row.get("agents", [])
+            lines.append(f"| {label(row['trial_id'])} | {member_list(row['assigned_ids'])} | {passed(agents, 'replay_ok')} | "
+                         f"{passed(agents, 'grade_ok')} | {upstream_count(agents)} |")
+    decision = shared.get("decision")
+    if decision:
+        lines += ["", "| Frozen instance | Category | Rank | Attempts | Latest source | Qualified | Selected | Reason |",
+                  "| --- | --- | ---: | ---: | --- | --- | --- | --- |"]
+        for row in decision["candidates"]:
+            lines.append(f"| `{label(row['instance_id'])}` | {label(row['category'])} | {row['rank']} | "
+                         f"{len(row['attempts'])} | {label(row['source'])} | {'Yes' if row['qualified'] else 'No'} | "
+                         f"{'Yes' if row['selected'] else 'No'} | {label(row.get('reason'))} |")
+    else:
+        lines += ["", "The controller has not committed a two-core workload roster."]
+    inventory = shared.get("original_patch_inventory")
+    if inventory:
+        totals = inventory["totals"]
+        verified = sum(r.get("sidecar") != "unverified" for r in inventory["instances"])
+        lines += ["", f"The original inventory could classify {verified} of {len(inventory['instances'])} "
+                  f"recordings. These contained {totals['patch_actions']} native patch actions with "
+                  f"{totals['sealed_patch_results']} sealed original results."]
+    witnesses = shared.get("patch_witnesses")
+    if witnesses:
+        entries = list(witnesses["instances"].values())
+        lines += ["", f"The frozen patch evidence covers {sum(r['entries'] > 0 for r in entries)} of "
+                  f"{len(entries)} inventory instances with {sum(r['entries'] for r in entries)} qualified "
+                  "patch-result observations. These observations support replay checks of recorded patch outputs."]
+    return lines
+
+
+def check_shared_pressure(snapshot, method):
+    from benchmark_e2e_shared import pressure_observations
+    from benchmark_e2e_window import CLOCK_TOLERANCE_NS, DURATION_NS
+    observations = pressure_observations(snapshot, method)
+    native = method == "native_window"
+    rows = snapshot["characterization"] if native else snapshot["shared_core"]["controls"]
+    for row, obs in zip(rows, observations, strict=True):
+        if native and row["assigned_ids"] != snapshot["design"]["compositions"]["mixed"]:
+            raise ValueError("native pressure trial differs from the qualified mixed roster")
+        if not obs["eligible"]:
+            continue
+        if native:
+            window = row["calibration_window"]
+            start, end = window.get("start_ns"), window.get("end_ns")
+            agents = window.get("agents", [])
+            if (type(start) is not int or type(end) is not int or window.get("duration_ns") != DURATION_NS
+                    or window.get("elapsed_ns") != end - start or not DURATION_NS <= end - start <= DURATION_NS + CLOCK_TOLERANCE_NS
+                    or [a["instance_id"] for a in agents] != row["assigned_ids"] or any(
+                        a.get(k) is not True for a in agents for k in ("verified_initial_exchange", "zero_outbound", "native_covered_window"))):
+                raise ValueError("eligible pressure window lacks matched native interval or offline evidence")
+        else:
+            if (row.get("scope") != "stressor_only" or row.get("agent_count") != 0 or row.get("requested_duration_seconds") != 12
+                    or any(row.get(k, {}).get("ok") is not True for k in ("worker_enrollment", "monitor_enrollment", "scheduler"))
+                    or any(row.get("cleanup", {}).get(k) is not True for k in ("workers_reaped", "scheduler_unchanged"))):
+                raise ValueError("eligible stressor control lacks enrollment or cleanup evidence")
+    return observations
 
 
 def result_table(analysis):
@@ -180,39 +318,47 @@ def build_analysis(snapshot):
     expected = compositions()
     if design.get("original_compositions", expected) != expected or design.get("order") != trial_order():
         raise ValueError("controller design differs from the frozen workloads or trial order")
-    decision = snapshot.get("admission", {}).get("decision")
-    if decision:
-        original = dict(design, compositions=expected)
-        mixed_ids = set(expected["mixed"])
-        previous = [r for r in snapshot.get("prior_attempts", [])
-                    if r.get("trial_id") == "cal-natural_two" and r.get("ok") is False
-                    and not r.get("infrastructure_error") and any(a.get("ok") is False for a in r.get("agents", [])) and
-                    {a["instance_id"] for a in r.get("agents", [])} == mixed_ids]
-        ordinals = [r.get("attempt") for r in previous]
-        if (len(ordinals) < 2 or any(type(n) is not int or n < 1 for n in ordinals)
-                or ordinals != sorted(set(ordinals)) or
-                decision != reduced_rosters(original, previous[-1], snapshot["admission"]["complement"])):
-            raise ValueError("admission decision differs from baseline qualification receipts")
-        if decision["ok"] and (decision["compositions"] != design["compositions"]
-                               or decision["concurrency"] != len(design["compositions"]["mixed"])):
-            raise ValueError("active workload roster differs from admission decision")
-        if not decision["ok"] and (snapshot.get("freeze") or snapshot.get("trials")):
-            raise ValueError("policy comparison requires a successful roster admission")
-    if snapshot.get("freeze") is not None:
-        frozen = freeze_contention(design["settings"], snapshot["characterization"])
-        if frozen != snapshot["freeze"]:
+    frozen = snapshot.get("freeze")
+    if "shared_core" in snapshot:
+        from benchmark_e2e_shared_design import select_shared, shared_decision, shared_settings
+        shared = snapshot["shared_core"]
+        if design["settings"] != shared_settings(snapshot["host"]["workload_cpus"]):
+            raise ValueError("shared CPU settings differ from the prospective design")
+        decision = shared.get("decision")
+        if decision:
+            original = dict(design, compositions=expected)
+            if shared_decision(original, shared["qualification"]) != decision:
+                raise ValueError("shared roster differs from the qualification receipts")
+            if decision["ok"] and decision["compositions"] != design["compositions"]:
+                raise ValueError("active shared roster differs from the qualification decision")
+        if (snapshot.get("trials") or frozen) and (not decision or not decision["ok"]):
+            raise ValueError("shared policy comparison requires a qualified roster")
+        if frozen:
+            method = shared["pressure_method"]
+            native = check_shared_pressure(snapshot, "native_window")
+            controls = check_shared_pressure(snapshot, "load_control")
+            if (method not in ("native_window", "load_control") or method != frozen.get("method")
+                    or frozen != select_shared(design["settings"], native + controls)):
+                raise ValueError("frozen contention differs from verified shared-core pressure")
+    else:
+        if snapshot.get("admission", {}).get("decision"):
+            verified_decision(snapshot)
+        if frozen and frozen != freeze_contention(design["settings"], snapshot["characterization"]):
             raise ValueError("frozen contention differs from the recorded baseline characterization")
+    if frozen:
         for receipt in snapshot.get("trials", []):
             setting = frozen[receipt["contention"]]
             if (receipt.get("setting") != setting["name"] or receipt.get("workers") != setting["workers"]
-                    or receipt.get("workload_cpus") != setting["workload_cpus"]):
+                    or receipt.get("workload_cpus") != setting["workload_cpus"]
+                    or receipt.get("worker_profile") != setting.get("worker_profile")):
                 raise ValueError("trial configuration differs from frozen contention")
     elif snapshot.get("trials"):
         raise ValueError("policy trials require a preceding frozen contention pair")
     return analyze(snapshot.get("trials", []), groups=design["compositions"])
 
 
-def admission_summary(admission):
+def admission_summary(snapshot):
+    admission = snapshot.get("admission")
     if admission is None:
         return []
     lines = ["", "### Workload admission", "",
@@ -229,7 +375,7 @@ def admission_summary(admission):
     if not decision:
         return lines + ["", "The snapshot contains no final roster decision."]
     if decision["ok"]:
-        lines += ["", f"The admitted design uses {decision['concurrency']} agents per composition. "
+        lines += ["", f"The initial admission selected {decision['concurrency']} agents per composition. "
                   "Within each category, the controller retains qualified recordings in frozen rank order "
                   "up to the common concurrency."]
     else:
@@ -242,7 +388,33 @@ def admission_summary(admission):
         lines.append(f"| `{label(row['instance_id'])}` | {label(row['category'])} | {row['rank']} | "
                      f"`{label(row['source'])}` | {yes[row['qualified']]} | {yes[row['selected']]} | "
                      f"{label(row.get('reason'))} |")
+    for revision in admission.get("revisions", []):
+        revised = revision["decision"]
+        trial, attempt = revision["trial_id"], revision["attempt"]
+        receipt = next(r for r in snapshot["prior_attempts"]
+                       if r["trial_id"] == trial and r["attempt"] == attempt)
+        lines += ["", f"#### Roster revision after `{label(trial)}`, attempt {attempt}", "",
+                  f"The baseline trial verified {passed(receipt['agents'], 'replay_ok')} replays and "
+                  f"{passed(receipt['agents'], 'grade_ok')} patches. The controller excluded "
+                  + ", ".join(f"`{label(r['instance_id'])}` (`{label(r['reason'])}`)"
+                              for r in revised["candidates"] if r["instance_id"] in revised["excluded_now"]) + "."]
+        if not revised["ok"]:
+            lines += ["", f"The remaining qualified recordings could not fill two slots in each category "
+                      f"(`{label(revised.get('reason'))}`). No roster advanced to policy comparison."]
+        else:
+            lines += ["", f"The revised roster contains {revised['concurrency']} agents per composition.", "",
+                      "| Composition | Removed | Added | Revised order |", "| --- | --- | --- | --- |"]
+            for group in COMPOSITIONS:
+                previous = decision["compositions"][group]
+                current = revised["compositions"][group]
+                lines.append(f"| {NAMES[group]} | {member_list(i for i in previous if i not in current)} | "
+                             f"{member_list(i for i in current if i not in previous)} | {member_list(current)} |")
+        decision = revised
     return lines
+
+
+def member_list(ids):
+    return ", ".join(f"`{label(i)}`" for i in ids) or ABSENT
 
 
 def validation_summary(snapshot, output):
@@ -323,6 +495,18 @@ def render(snapshot, analysis, output, source, analyses, figure_base=None):
     state = label(snapshot.get("state"))
     groups = snapshot["design"]["compositions"]
     concurrency = len(groups["mixed"])
+    admission = snapshot.get("admission", {})
+    revisions = admission.get("revisions", [])
+    current = revisions[-1]["decision"] if revisions else admission.get("decision")
+    shared = snapshot.get("shared_core")
+    if shared is not None:
+        current = shared.get("decision")
+    pending = shared is not None and current is None
+    admitted = not pending and (current is None or current["ok"])
+    roster = (f"The policy-comparison roster covers {len(set(groups['tool_only'] + groups['transition_only']))} "
+              f"of the ten frozen trajectories, with {concurrency} concurrent agents per trial." if admitted else
+              "The controller is qualifying the frozen recordings for the common two-core roster." if pending else
+              "The remaining qualified recordings could not fill a balanced policy-comparison roster.")
     lines = ["# Follow-up 08 — End-to-end performance evaluation", ""]
     if not attempted:
         lines.append(f"**No policy trials completed.** All {planned} planned trials remain unmeasured. "
@@ -349,21 +533,23 @@ def render(snapshot, analysis, output, source, analyses, figure_base=None):
               "", "B1 uses default EEVDF without preference hooks. B2 runs the custom scheduler with preference "
               "disabled. B3 runs the same scheduler with refined preference enabled. The design rotates policy "
               "order so each policy occupies each of the three positions once per composition and load. "
-              f"The policy trials use {concurrency} concurrent agents. "
+              f"{roster} "
               "Set-up and independent grading fall outside the timed interval.", "",
               "The workload names are relative to the Follow-up 07 cohort. Its tool-intensive trajectories used "
               "3.576–5.515% of agent wall time as local tool CPU and had 18.431–33.290 transitions/min. The "
               "transition-intensive group used 2.463–3.228% and had 23.929–27.125 transitions/min. "
               "The transition rates overlap. [Frozen workload characterization](" + link(output, DOCS / "BENCHMARK_WORKLOAD_RESULTS.md") + ")",
-              "", "| Composition | Concurrent instances in each repetition |", "| --- | --- |"]
-    for group in COMPOSITIONS:
-        lines.append(f"| {NAMES[group]} | " + ", ".join(f"`{instance}`" for instance in groups[group]) + " |")
+              ""]
+    if admitted:
+        lines += ["| Composition | Concurrent instances in each repetition |", "| --- | --- |"]
+        for group in COMPOSITIONS:
+            lines.append(f"| {NAMES[group]} | {member_list(groups[group])} |")
     provenance = snapshot["design"]
     if provenance.get("scheduler_revision") and provenance.get("codex_sha256") and provenance.get("snapshot_sha256"):
         lines += ["", f"The controller pinned scheduler revision `{label(provenance['scheduler_revision'])}`, "
                   f"Codex binary SHA-256 `{label(provenance['codex_sha256'])}` and "
                   f"Follow-up 07 inventory SHA-256 `{label(provenance['snapshot_sha256'])}`."]
-    lines += [*admission_summary(snapshot.get("admission")), "", *contention_table(snapshot),
+    lines += [*(shared_admission(snapshot) if shared is not None else admission_summary(snapshot)), "", *contention_table(snapshot),
               "", *result_table(analysis), *policy_comparisons(analysis, groups)]
     if figure_base:
         lines += ["", f"![Individual normalized times and trial makespans across policies]({link(output, figure_base.with_suffix('.svg'))})",
@@ -393,7 +579,7 @@ def render(snapshot, analysis, output, source, analyses, figure_base=None):
               "Matplotlib 3.11.2. "
               "Offline plot generation can be done without scheduler privileges.", "",
               "```sh", "python3 scripts/benchmark_e2e_policy.py --build-frozen",
-              'pkexec /usr/bin/python3 -I "$PWD/scripts/run_benchmark_e2e.py" --run',
+              'pkexec /usr/bin/python3 -I "$PWD/scripts/run_benchmark_e2e.py" ' + ('--shared-cores ' if shared is not None else '') + '--run',
               "mkdir -p docs/evidence/followup08",
               "cp /var/lib/cse506-followup08/status.json docs/evidence/followup08/snapshot.json",
               "python3 -m venv /tmp/cse506-followup08-figure-venv",

@@ -42,6 +42,9 @@ MAX_LINE = 8 * 1024 * 1024
 SIGNATURE_LABELS = KNOWN_FIELDS | COMPONENT_LABELS | {"other_fields", "prompt_cache_key", "input_type", "input_length", "signature"}
 INPUT_POSITION = re.compile(r"input\[(0|[1-9][0-9]{0,3})\]")
 MAX_SIGNATURE_LABELS = 64
+PATCH_TIMING_COUNTS = ("direct_patch_results", "signed_result_mismatches", "missing_originals",
+                       "unrecognized_current", "unrecognized_original", "unrelated_differences",
+                       "proved_durations", "proved_orders", "projected_results")
 
 
 def _count_signature_fields(report, fields, category="signature_mismatch_fields"):
@@ -98,6 +101,23 @@ def _e2e_divergence(report, row):
     report["patch_display_diagnostic_count"] = report.get("patch_display_diagnostic_count", 0) + 1
 
 
+def _count_patch_comparisons(report, row):
+    raw = row.get("patch_timing_diagnostic")
+    if not isinstance(raw, dict):
+        return
+    counts = report.setdefault("patch_timing_diagnostic", {})
+    available = raw.get("source_sidecar_available")
+    if type(available) is bool:
+        key = "exchanges_with_sidecar" if available else "exchanges_without_sidecar"
+        counts[key] = counts.get(key, 0) + 1
+    if raw.get("qualified_witness_available") is True:
+        counts["exchanges_with_qualification_witness"] = counts.get("exchanges_with_qualification_witness", 0) + 1
+    for key in PATCH_TIMING_COUNTS:
+        value = raw.get(key)
+        if type(value) is int and 0 <= value <= 4096:
+            counts[key] = counts.get(key, 0) + value
+
+
 def relay_diagnostics(journal_path):
     """Only a consistent final summary can establish the outbound request count."""
     categories = defaultdict(Counter)
@@ -141,12 +161,21 @@ def relay_diagnostics(journal_path):
                                              ("patch_display_order", "relay_patch_display_matched_exchanges")):
                             if isinstance(row.get(proof), dict):
                                 report[tally] = report.get(tally, 0) + 1
+                        if isinstance(row.get("patch_timing_observations"), list) and row["patch_timing_observations"]:
+                            key = "relay_patch_timing_matched_exchanges"
+                            report[key] = report.get(key, 0) + 1
+                            _count_patch_comparisons(report, row)
+                        captures = row.get("patch_capture_observations")
+                        if isinstance(captures, list) and 0 < len(captures) <= 128:
+                            key = "qualification_signed_patch_items"
+                            report[key] = report.get(key, 0) + len(captures)
                 elif row.get("type") == "divergence":
                     report["divergence_count"] += 1
                     if mode == "replay" and row.get("reason") == "request_signature_mismatch":
                         _count_signature_fields(report, row.get("fields"))
                         if "initial_git_check" in row or "patch_display_diagnostic" in row:
                             _e2e_divergence(report, row)
+                        _count_patch_comparisons(report, row)
                         if "residual_fields" in row:
                             _count_signature_fields(report, row["residual_fields"], "residual_signature_mismatch_fields")
                     if "outbound_post_attempts" in row:

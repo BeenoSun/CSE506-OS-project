@@ -97,6 +97,11 @@ def add_native_metrics(summary, metrics):
         raise ValueError("inconsistent_native_accounting")
     summary.update({key: metrics[key] for key in counts})
     summary.update(method=METHOD, accounting=ACCOUNTING)
+    if "unavailable_cli_cpu_samples" in metrics:
+        missing = metrics["unavailable_cli_cpu_samples"]
+        if not nonnegative(missing) or missing > len(actions) * 2:
+            raise ValueError("invalid count of unavailable CLI CPU samples")
+        summary["unavailable_cli_cpu_samples"] = missing
 
 
 def client_summary(result):

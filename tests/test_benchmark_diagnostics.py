@@ -142,6 +142,23 @@ class BenchmarkDiagnosticsTests(unittest.TestCase):
         self.assertEqual((counts["input[0]"], counts["input[2]"]), (2, 1))
         self.assertEqual(result["signature_mismatch_omitted_count"], 1)
 
+    def test_patch_receipts_publish_only_bounded_counts_across_complete_and_failed_exchanges(self):
+        statuses = {"source_sidecar_available": True, "qualified_witness_available": True, "proved_durations": 2,
+                    "proved_orders": False, "unrecognized_original": 9000, "missing_originals": MARKER, MARKER: MARKER}
+        matched = {"type": "exchange", "mode": "replay", "patch_timing_observations": [{MARKER: MARKER}],
+                   "patch_capture_observations": [{"output": MARKER}], "patch_timing_diagnostic": statuses}
+        failed = {"type": "divergence", "mode": "replay", "reason": "request_signature_mismatch",
+                  "patch_timing_diagnostic": {"source_sidecar_available": False, "missing_originals": 1}}
+        self.write({**START, "mode": "replay", "source": "tape"}, matched, failed,
+                   {**summary(1, 1, 0), "mode": "replay"})
+        report = relay_diagnostics(self.path)
+        self.assertEqual(report["qualification_signed_patch_items"], 1)
+        self.assertEqual(report["relay_patch_timing_matched_exchanges"], 1)
+        self.assertEqual(report["patch_timing_diagnostic"], {"exchanges_with_sidecar": 1,
+                         "exchanges_without_sidecar": 1, "exchanges_with_qualification_witness": 1,
+                         "proved_durations": 2, "missing_originals": 1})
+        self.assertNotIn(MARKER, json.dumps(report))
+
     def test_summary_zero_cannot_contradict_a_divergence_post_count(self):
         self.write(START, {"type": "divergence", "mode": "record", "index": 0, "reason": "stream_error",
                            "outbound_post_attempts": 1}, summary(0, 1, 0))

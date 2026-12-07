@@ -137,6 +137,23 @@ class EvaluationClientTests(unittest.TestCase):
                                                 "observation_diagnostic": detail})
                 self.assertEqual(summary["observation_diagnostic"], detail)
 
+    def test_only_evaluation_preserves_cli_action_on_unstable_subtree(self):
+        packet = b'{"type":"item.started","item":{"type":"file_change","id":"item_1","status":"in_progress"}}\n'
+        for evaluation in (True, False):
+            with self.subTest(evaluation=evaluation), tempfile.TemporaryDirectory() as tmp:
+                run = Path(tmp)
+                with patch.object(native, "sample_tree", side_effect=native.UnstableNativeTree()):
+                    native.observe_output(io.BytesIO(packet), run, run, os.getpid(), {}, evaluation=evaluation)
+                if evaluation:
+                    row = json.loads((run / "native-tools.jsonl").read_text())
+                    self.assertEqual((row["event"], row["item_id"]), ("item.started", "item_1"))
+                    self.assertEqual(row["native_cpu"]["root_pid"], os.getpid())
+                    self.assertEqual(row["native_cpu"]["unavailable"], "unstable_tree")
+                    self.assertNotIn("cpu_ns", row["native_cpu"])
+                    self.assertFalse((run / "measurement-error").exists())
+                else:
+                    self.assertEqual((run / "measurement-error").read_text(), "native_observation_failed")
+
     def test_failed_model_hook_and_terminal_event_remain_a_failed_trial(self):
         with tempfile.TemporaryDirectory() as tmp:
             run = Path(tmp)

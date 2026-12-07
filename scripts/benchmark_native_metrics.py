@@ -51,6 +51,19 @@ def _proc_tree(root):
     return records
 
 
+class UnstableNativeTree(ValueError):
+    """The two procfs walks could not agree after bounded retries."""
+
+
+def unavailable_cli_sample(native_pid):
+    """Keep real coordinator identity and receipt time, with no inferred CPU value."""
+    fields = (Path("/proc") / str(native_pid) / "stat").read_bytes().rsplit(b") ", 1)[1].split()
+    if fields[0] in (b"Z", b"X"):
+        raise ProcessLookupError("native coordinator already exited")
+    return {"unavailable": "unstable_tree", "sample_ns": time.monotonic_ns(),
+            "root_pid": native_pid, "root_start_ticks": int(fields[19])}
+
+
 def sample_tree(native_pid):
     """Snapshot an existing coordinator without signals, ptrace, or kernel probes."""
     if type(native_pid) is not int or native_pid <= 0:
@@ -70,7 +83,7 @@ def sample_tree(native_pid):
                 "root_start_ticks": current[native_pid][0], "processes": len(current),
                 "quantum_ns": TICK_NS, "cpu_ns": sum(r[1] * TICK_NS + r[2] for r in current.values()),
                 "observer_cpu_ns": observer[2] if observer and os.getpid() != native_pid else 0}
-    raise ValueError("could not obtain stable native CPU tree")
+    raise UnstableNativeTree("could not obtain stable native CPU tree")
 
 
 def _stamp(row):
@@ -92,12 +105,21 @@ def summarize_native(run_dir, start_ns, end_ns, *, evaluation_cpus=None):
     return summarize_rows(hooks, items, start_ns, end_ns, evaluation_cpus=evaluation_cpus)
 
 
-def _validate_samples(rows, start_ns, end_ns):
+def _validate_samples(rows, start_ns, end_ns, *, allow_unstable_cli=False):
     identity = None
     for row in rows:
         sample = row.get("native_cpu")
         if not isinstance(sample, dict):
             raise ValueError("missing native CPU sample")
+        if "unavailable" in sample:
+            if (not allow_unstable_cli or row.get("event") not in ("item.started", "item.completed")
+                    or set(sample) != {"unavailable", "root_pid", "root_start_ticks", "sample_ns"}
+                    or sample["unavailable"] != "unstable_tree" or identity is None
+                    or any(type(sample[k]) is not int for k in ("root_pid", "root_start_ticks", "sample_ns"))
+                    or (sample["root_pid"], sample["root_start_ticks"]) != identity[:2]
+                    or not start_ns <= row["ts_ns"] <= sample["sample_ns"] <= end_ns):
+                raise ValueError("invalid unavailable CLI CPU sample")
+            continue
         fields = ("root_pid", "root_start_ticks", "quantum_ns", "processes", "cpu_ns")
         if (any(type(sample.get(k)) is not int for k in fields) or sample["cpu_ns"] < 0
                 or any(sample[k] <= 0 for k in fields[:4])):
@@ -131,6 +153,8 @@ def _window_cpu(opening, closing, hooks, quantum, cpu_count=1):
     begin, end = _sample_time(opening), _sample_time(closing)
     if begin >= end:
         raise ValueError("ambiguous local CPU phase timing")
+    if any("cpu_ns" not in row["native_cpu"] for row in (opening, closing)):
+        raise ValueError("missing CPU accounting at a required action boundary")
     raw = closing["native_cpu"]["cpu_ns"] - opening["native_cpu"]["cpu_ns"]
     # Kernel cutime and cstime are rounded down independently to user-HZ
     # ticks. Handing a process from a live high-resolution clock to its parent
@@ -162,7 +186,7 @@ def summarize_rows(hooks, items, start_ns, end_ns, *, evaluation_cpus=None):
                                     or not all(type(v) is int for v in h["affinity"]) for h in hooks)):
             raise ValueError("native hook affinity differs from the configured evaluation CPU set")
         cpu_count = len(evaluation_cpus)
-    quantum = _validate_samples([*hooks, *items], start_ns, end_ns)
+    quantum = _validate_samples([*hooks, *items], start_ns, end_ns, allow_unstable_cli=evaluation_cpus is not None)
     spans = execution_spans(items, hooks, start_ns, end_ns)
     if not spans:
         raise ValueError("no verified native tool action")
@@ -194,10 +218,13 @@ def summarize_rows(hooks, items, start_ns, end_ns, *, evaluation_cpus=None):
             clamped += rounded
     wall_ns = end_ns - start_ns
     tool_cpu = sum(cpu.values())
-    return {"method": METHOD, "accounting": ACCOUNTING, "tool_cpu_ns": tool_cpu, "wall_ns": wall_ns,
+    result = {"method": METHOD, "accounting": ACCOUNTING, "tool_cpu_ns": tool_cpu, "wall_ns": wall_ns,
             "tool_calls": len(spans), "measured_actions": len(spans),
             "shell_actions": counts["command_execution"], "patch_actions": counts["file_change"],
             "shell_cpu_ns": cpu["command_execution"], "patch_cpu_ns": cpu["file_change"],
             "hook_cpu_deducted_ns": overhead, "cpu_rounding_clamps": clamped,
             "cpu_resolution_ns": quantum, "llm_to_tool": len(batches), "tool_to_llm": returns,
             "C": tool_cpu / wall_ns, "F": (len(batches) + returns) * 60_000_000_000 / wall_ns}
+    if evaluation_cpus is not None:
+        result["unavailable_cli_cpu_samples"] = sum("unavailable" in row["native_cpu"] for row in items)
+    return result

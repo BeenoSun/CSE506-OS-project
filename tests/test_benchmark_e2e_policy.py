@@ -124,6 +124,46 @@ class PolicyTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "unrecognized"):
                 policy.sealed_loader(arbitrary.name)
 
+    def test_periodic_profile_uses_bounded_nonzero_integer_durations(self):
+        self.assertIsNone(policy.validate_worker_profile(None))
+        for busy in (10, 15, 20):
+            profile = {"period_ms": 40, "busy_ms": busy}
+            self.assertEqual(policy.validate_worker_profile(profile), profile)
+        for invalid in (True, {}, {"period_ms": 40}, {"period_ms": 40, "busy_ms": 10, "extra": 1},
+                        {"period_ms": 40, "busy_ms": 0}, {"period_ms": 40, "busy_ms": 40},
+                        {"period_ms": 40, "busy_ms": True}, {"period_ms": 1001, "busy_ms": 5}):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                policy.validate_worker_profile(invalid)
+
+    @unittest.skipUnless(Path("/proc/self/sched").exists() and os.getuid() != 0, "non-root Linux worker test")
+    def test_four_periodic_workers_share_phase_and_enroll_on_full_mask(self):
+        cpus = sorted(os.sched_getaffinity(0))[:2]
+        profile = {"period_ms": 40, "busy_ms": 10}
+        with policy.BackgroundWorkers("B1", cpus, 4, os.getuid(), os.getgid(), 5,
+                                      worker_profile=profile) as workers:
+            self.assertEqual(len(set(workers.pids)), 4)
+            time.sleep(0.25)
+        for i, row in enumerate(workers.evidence):
+            self.assertEqual((row["role"], row["worker_index"], row["worker_count"]),
+                             ("ordinary_cpu_competitor", i, 4))
+            self.assertEqual((row["affinity"], row["policy"], row["enrollment"]["ok"]), (cpus, 0, True))
+            self.assertEqual((row["phase_clock"], row["phase_origin_ns"]), ("CLOCK_MONOTONIC", 0))
+            self.assertEqual((row["period_ms"], row["busy_ms"], row["target_duty_fraction"]), (40, 10, 0.25))
+            self.assertGreater(row["busy_windows_worked"], 0)
+            self.assertGreater(row["cpu_ns"], 0)
+            self.assertAlmostEqual(row["cpu_fraction"], row["cpu_ns"] / row["wall_ns"])
+            self.assertEqual(row["wall_ns"], row["finished_ns"] - row["started_ns"])
+            for stamp in (row["first_busy_ns"], row["last_busy_ns"]):
+                self.assertTrue(row["started_ns"] <= stamp <= row["finished_ns"])
+                self.assertLess(stamp % 40_000_000, 10_000_000)
+            # Total scheduled busy wall time over the common absolute windows,
+            # including the two partial intervals at the ends of this worker's lifetime.
+            start, end = row["started_ns"], row["finished_ns"]
+            expected = sum(max(0, min(end, t + 10_000_000) - max(start, t))
+                           for t in range(start - start % 40_000_000, end, 40_000_000))
+            self.assertEqual(row["scheduled_busy_wall_ns"], expected)
+            self.assertTrue(row["stopped_by_driver"])
+
     @unittest.skipUnless(Path("/proc/self/sched").exists() and os.getuid() != 0, "non-root Linux worker test")
     def test_real_nonroot_ordinary_worker_and_no_load_control(self):
         cpus = sorted(os.sched_getaffinity(0))[:2]
@@ -136,6 +176,8 @@ class PolicyTests(unittest.TestCase):
             self.assertTrue(workers.evidence[0]["enrollment"]["ok"])
             time.sleep(0.03)
         self.assertGreater(workers.evidence[0]["cpu_ns"], 0)
+        self.assertEqual(workers.evidence[0]["load_mode"], "continuous")
+        self.assertEqual(workers.evidence[0]["target_duty_fraction"], 1.0)
         self.assertTrue(workers.evidence[0]["stopped_by_driver"])
 
 
