@@ -367,3 +367,14 @@ Use actual event timestamps and consistent tool lifecycle boundaries (document a
 ### Deliverables
 
 Update `docs/END_TO_END_RESULTS.md` and its data with the high-contention outcomes. Write `docs/SCHEDULING_EFFECTIVENESS_RESULTS.md` with the diagnostic settings, measurements, validation, limitations and reproduction commands. Preserve original evidence and report failed trials. Prioritize data collection; defer final figure design and detailed overhead/interference analysis.
+
+### Update — Fixed-trajectory workload replay (2026-12-07)
+
+**Goal:** reproduce comparable computational workloads across scheduler policies, not identical tool outputs or logically adaptive model decisions. Minimize changes to the existing replay pipeline; reuse the frozen recordings, native Codex runtime, workspaces, streaming mechanism and scheduler.
+
+- Serve the recorded model responses in order, triggered by the corresponding actual requests, preserving relative streaming timing. Execute the recorded local tools normally. Keep checks on request/turn sequence, tool identities and arguments, and non-output request fields.
+- Remove textual tool-output fingerprint equality as a requirement for both online request matching and offline acceptance, including earlier results repeated in conversation history. Do not require byte-level reconstruction or new output-specific normalization rules. Ordinary output differences alone must not stop replay.
+- Verify actual tool execution, completion and matching exit statuses or equivalent native action outcomes. Retain the existing accepted final-patch check and detect material workload divergence. Use readily available workload measurements for sanity checks, not exact CPU-time or duration equality. Do not substitute recorded outputs for real tool execution. Preserve all safety, authorization, approval and tool-permission checks; this relaxation applies only to ordinary tool-output content, not safety-relevant controls or execution failures.
+- Choose the simplest implementation and validation methods freely. Test the revised protocol on a small concurrent high-contention run before proceeding with the existing qualification gate and comparative experiments. Use one consistent protocol across policies; preserve earlier evidence and document remaining limitations.
+
+Continue the original Follow-up 09 measurements and deliverables once qualification succeeds. If it remains blocked, report the specific blocker rather than undertake a major redesign.
