@@ -210,7 +210,7 @@ def execute(snapshot, save, run_trial):
     save(snapshot)
 
 
-def native_factory(account, host, *, shared=False):
+def native_factory(account, host, *, shared=False, reliability_v2=False, diagnose_reliability=False):
     from benchmark_e2e_native import EvaluationRunner, run_trial
     from benchmark_grader import candidate_inventory
 
@@ -230,18 +230,40 @@ def native_factory(account, host, *, shared=False):
         return re.sub("[^a-zA-Z0-9-]", "-", descriptor["trial_id"]) + f'-a{descriptor["attempt"]}'
 
     frozen_directory = OUTPUT / "private/shared-two-patch-witnesses"
+    session_root = OUTPUT / "private"
+    if reliability_v2:
+        session_root = OUTPUT / "reliability-v2/private"
+    if diagnose_reliability:
+        if reliability_v2 or not shared:
+            raise ValueError("diagnostics require the original shared matcher")
+        session_root = OUTPUT / "reliability-diagnostics/private"
 
     def run(descriptor, instances, setting):
-        trial_id = trial_name(descriptor)
+        trial_id = descriptor["session_id"] if reliability_v2 or diagnose_reliability else trial_name(descriptor)
         options = {}
+        if reliability_v2:
+            from benchmark_e2e_reliability import protocol_digest, session_name
+            if (not shared or trial_id != session_name(descriptor["trial_id"], descriptor["attempt"])
+                    or protocol_digest() != descriptor["protocol_sha256"]):
+                raise ValueError("corrected replay implementation or session identity changed")
+            options["reliability_v2"] = True
+        if diagnose_reliability:
+            if trial_id not in ("v2-diagnose-mixed-high-a1", "v2-diagnose-mixed-high-a2"):
+                raise ValueError("unexpected diagnostic session")
+            options.update(diagnose_reliability=True, reliability_v2=False)
         if shared:
             qualify = trial_id.startswith("qualify-patches-")
             options.update(worker_profile=setting.get("worker_profile"), capture_patch_originals=qualify,
                            calibration_window=trial_id.startswith("cal-shared-"),
                            qualified_patch_directory=None if qualify else frozen_directory)
-        return run_trial(runner, instances, trial_id=trial_id, policy=descriptor["policy"],
-                         workload_cpus=setting["workload_cpus"], service_cpus=host["service_cpus"],
-                         workers=setting["workers"], directory=OUTPUT / "private" / trial_id, **options)
+        receipt = run_trial(runner, instances, trial_id=trial_id, policy=descriptor["policy"],
+                            workload_cpus=setting["workload_cpus"], service_cpus=host["service_cpus"],
+                            workers=setting["workers"], directory=session_root / trial_id, **options)
+        if reliability_v2 and protocol_digest() != descriptor["protocol_sha256"]:
+            raise ValueError("corrected replay implementation changed during the trial")
+        if diagnose_reliability:
+            write(session_root / trial_id / "diagnostic-trial.json", receipt)
+        return receipt
     if not shared:
         return run
 
@@ -250,6 +272,8 @@ def native_factory(account, host, *, shared=False):
     from benchmark_e2e_load_control import load_control
 
     def freeze(rows):
+        if (reliability_v2 or diagnose_reliability) and not frozen_directory.is_dir():
+            raise ValueError("original frozen qualification witness directory is missing")
         sources = [(OUTPUT / "private" / trial_name(row), row) for row in rows]
         return freeze_witnesses(runner, sources, frozen_directory)
 
@@ -260,20 +284,75 @@ def native_factory(account, host, *, shared=False):
     return run, freeze, control, lambda: inspect_inventory(runner)
 
 
-def campaign(uid, *, shared=False):
+def diagnostic_campaign(uid):
+    from benchmark_e2e_reliability import execute_diagnostic, load_original, new_diagnostic, validate_diagnostic
+    if os.geteuid() != 0 or uid < 1000:
+        raise ValueError("diagnostic requires administrator handoff and ordinary workload credentials")
+    account = pwd.getpwuid(uid)
+    os.umask(0o077)
+    lock = OUTPUT / "private/campaign.lock"
+    with lock.open("a") as ours, (SPOOL / "batch.lock").open("a") as source_lock:
+        for stream in (ours, source_lock):
+            fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        original = load_original(OUTPUT / "status.json")
+        expected = new_diagnostic(original)
+        host = topology()
+        if original["host"] != host or digest(CODEX) != CODEX_SHA256:
+            raise ValueError("original host placement or native client changed")
+        output = directory(OUTPUT / "reliability-diagnostics", 0, 0, 0o711)
+        private = directory(output / "private", 0, 0, 0o700)
+        target = output / "status.json"
+        state = read(target) if target.exists() else expected
+        validate_diagnostic(state, original)
+        if state["state"] in ("original_verified", "attempt_limit_reached"):
+            return 0
+        if Path("/sys/kernel/sched_ext/state").read_text().strip() != "disabled":
+            raise ValueError("original matcher diagnostic requires EEVDF")
+        def save(current):
+            write(target, current)
+            target.chmod(0o444)
+            print(json.dumps({"state": current["state"], "attempts": len(current["attempts"])}), flush=True)
+        if not target.exists():
+            save(state)
+        try:
+            os.sched_setaffinity(0, host["service_cpus"])
+            run, frozen_witnesses, _, _ = native_factory(account, host, shared=True, diagnose_reliability=True)
+            previous = original["shared_core"]
+            if frozen_witnesses(previous["qualification"]) != previous["patch_witnesses"]:
+                raise ValueError("diagnostic original witnesses differ")
+            execute_diagnostic(state, save, run)
+        except Exception:
+            with (private / f"failure-{time.time_ns()}.log").open("x") as log:
+                traceback.print_exc(file=log)
+            state["state"] = "stopped"
+            save(state)
+            return 2
+    return 0 if state["state"] in ("original_verified", "attempt_limit_reached") else 2
+
+
+def campaign(uid, *, shared=False, reliability_v2=False):
     if os.geteuid() != 0 or uid < 1000:
         raise ValueError("run requires an administrator handoff and an ordinary workload UID")
     account = pwd.getpwuid(uid)
     os.umask(0o077)
     directory(OUTPUT, 0, 0, 0o711)
-    private = directory(OUTPUT / "private", 0, 0, 0o700)
-    target = OUTPUT / "status.json"
-    with (private / "campaign.lock").open("a") as ours, (SPOOL / "batch.lock").open("a") as source_lock:
+    original_private = directory(OUTPUT / "private", 0, 0, 0o700)
+    output = directory(OUTPUT / "reliability-v2", 0, 0, 0o711) if reliability_v2 else OUTPUT
+    private = directory(output / "private", 0, 0, 0o700)
+    target = output / "status.json"
+    with (original_private / "campaign.lock").open("a") as ours, (SPOOL / "batch.lock").open("a") as source_lock:
         for lock in (ours, source_lock):
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         host = topology()
         expected = initial(host)
-        snapshot = read(target) if target.exists() else expected
+        if reliability_v2:
+            from benchmark_e2e_reliability import execute_reliability, load_original, new_campaign, protocol_digest, validate_snapshot
+            original = load_original(OUTPUT / "status.json")
+            stamp = protocol_digest()
+            snapshot = read(target) if target.exists() else new_campaign(original, protocol_sha256=stamp)
+            validate_snapshot(snapshot, original, stamp)
+        else:
+            snapshot = read(target) if target.exists() else expected
         shared = shared or "shared_core" in snapshot
         if "shared_core" in snapshot:
             from benchmark_e2e_shared_design import shared_decision, shared_settings
@@ -318,7 +397,14 @@ def campaign(uid, *, shared=False):
             # The child gate explicitly enrolls workloads. Everything else inherits
             # the physical service cores, including an idle supervisor or reaper.
             os.sched_setaffinity(0, host["service_cpus"])
-            if shared:
+            if reliability_v2:
+                dispatch, frozen_witnesses, _, _ = native_factory(account, host, shared=True, reliability_v2=True)
+                original_shared = original["shared_core"]
+                if frozen_witnesses(original_shared["qualification"]) != original_shared["patch_witnesses"]:
+                    raise ValueError("original patch witnesses differ from the frozen campaign")
+                execute_reliability(snapshot, save, dispatch)
+                validate_snapshot(snapshot, original, stamp)
+            elif shared:
                 from benchmark_e2e_shared import execute_shared
                 run_trial, freeze, control, inventory = native_factory(account, host, shared=True)
                 if "original_patch_inventory" not in snapshot["shared_core"]:
@@ -348,10 +434,22 @@ def main():
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--plan", action="store_true", help="print the prospective matrix without privilege")
     action.add_argument("--run", action="store_true", help="run or resume the bounded offline experiment")
-    parser.add_argument("--shared-cores", action="store_true", help="hold the workload CPU mask fixed across load levels")
+    protocol = parser.add_mutually_exclusive_group()
+    protocol.add_argument("--shared-cores", action="store_true", help="hold the workload CPU mask fixed across load levels")
+    protocol.add_argument("--reliability-v2", action="store_true", help="evaluate the corrected offline replay against the frozen matrix")
+    protocol.add_argument("--diagnose-reliability", action="store_true", help="observe the original matcher in at most two concurrent B1 runs")
     parser.add_argument("--uid", type=int, default=1000, help="ordinary workload account UID")
     options = parser.parse_args()
     if options.plan:
+        if options.diagnose_reliability:
+            from benchmark_e2e_reliability import load_original, new_diagnostic
+            print(json.dumps(new_diagnostic(load_original()), indent=2))
+            return 0
+        if options.reliability_v2:
+            from benchmark_e2e_reliability import load_original, new_campaign, protocol_digest
+            planned = new_campaign(load_original(), protocol_sha256=protocol_digest())
+            print(json.dumps({k: planned[k] for k in ("state", "host", "design", "freeze", "trials", "reliability")}, indent=2))
+            return 0
         design = initial(topology())
         if options.shared_cores:
             from benchmark_e2e_shared import open_protocol
@@ -359,7 +457,9 @@ def main():
         print(json.dumps(design, indent=2))
         return 0
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
-    return campaign(options.uid, shared=options.shared_cores)
+    if options.diagnose_reliability:
+        return diagnostic_campaign(options.uid)
+    return campaign(options.uid, shared=options.shared_cores, reliability_v2=options.reliability_v2)
 
 
 if __name__ == "__main__":

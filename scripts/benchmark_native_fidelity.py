@@ -249,9 +249,14 @@ def verify_record(instance, tape_path, *, record_journal, record_client, record_
 
 
 def verify_pair(instance, tape_path, *, record_journal, replay_journal, record_client, replay_client,
-                record_hooks, replay_hooks, record_grade, replay_grade, evaluation=None, evaluation_patch_witnesses=None):
+                record_hooks, replay_hooks, record_grade, replay_grade, evaluation=None, evaluation_patch_witnesses=None, reliability_v2=False, shell_witness_fd=None):
     from benchmark_directory_fidelity import directory_or_historical_receipt
     from benchmark_e2e_git_metadata import verified_git_exchanges
+    require(type(reliability_v2) is bool and (not reliability_v2 or evaluation is not None),
+            "revised reliability verification requires an evaluated replay")
+    from benchmark_e2e_shell_witness import SOURCES as HISTORICAL_SHELLS
+    require(shell_witness_fd is None or reliability_v2 and instance in HISTORICAL_SHELLS,
+            "unexpected historic shell witness")
     exchanges, stamp = read_tape_with_digest(tape_path, instance, workflow_profile=NATIVE_PROFILE)
     counts, original, recorded, usage = _stage(instance, exchanges, "record", record_journal, record_client,
                                                record_hooks, record_grade)
@@ -265,6 +270,7 @@ def verify_pair(instance, tape_path, *, record_journal, replay_journal, record_c
                                     evaluation=evaluation, tape_sha256=stamp)
     workspace = Path(record_hooks).parent.parent / "workspace"
     evaluation_checks = {}
+    intermediate_hashes, diagnostic_witnesses = {}, {}
     require(evaluation is not None or evaluation_patch_witnesses is None,
             "patch result witnesses are restricted to evaluated replays")
     if evaluation is not None:
@@ -272,11 +278,19 @@ def verify_pair(instance, tape_path, *, record_journal, replay_journal, record_c
         from benchmark_e2e_patch_result import verify_patch_display
         from benchmark_tool_result_evidence import FILENAME, recorded_tool_results
         journal = read_jsonl(replay_journal)
+        require((journal[0].get("reliability_v2") is True if reliability_v2 else "reliability_v2" not in journal[0]),
+                "relay protocol differs from trusted evaluation")
+        if reliability_v2:
+            evaluation_checks["reliability_v2"] = True
+        else:
+            require(not any(any(k.startswith("gnu_order_") for k in row) for row in journal),
+                    "revised stream proof appeared in an original-protocol replay")
         evaluation_checks["verified_initial_git_enrichments"] = verified_git_exchanges(
             exchanges, journal, workspace, record_grade.get("base_commit"), evaluation)
         retained = {}
         patch_proofs = any("patch_display_order" in row or PROOF.intersection(row) for row in journal)
-        if patch_proofs and Path(tape_path).with_name(FILENAME).is_file():
+        order_proofs = reliability_v2 and any("gnu_order_observations" in row for row in journal)
+        if (patch_proofs or order_proofs) and Path(tape_path).with_name(FILENAME).is_file():
             retained = recorded_tool_results(tape_path, instance, workspace)
         if evaluation_patch_witnesses is not None:
             from benchmark_e2e_witness import load_witness_fd
@@ -285,6 +299,19 @@ def verify_pair(instance, tape_path, *, record_journal, replay_journal, record_c
             require(all(retained[key] == witnesses[key] for key in retained.keys() & witnesses.keys()),
                     "independent original patch evidence differs")
             retained = {**retained, **witnesses}
+        if reliability_v2:
+            from benchmark_e2e_gnu_fidelity import verify_gnu_rows
+            from benchmark_listing_fidelity import _load_witnesses
+            historical = {}
+            if order_proofs and (Path(tape_path).parent.parent / "listing-proof.json").is_file():
+                historical = _load_witnesses(tape_path, stamp, exchanges)
+            if shell_witness_fd is not None:
+                from benchmark_e2e_shell_witness import load_shell_witness
+                diagnostic_witnesses = load_shell_witness(shell_witness_fd, instance=instance, tape_sha256=stamp,
+                    exchanges=exchanges, workspace=workspace, original=original)
+            counted, intermediate_hashes = verify_gnu_rows(instance, stamp, exchanges, journal, original,
+                repeated, workspace, retained, historical=historical, witnessed=diagnostic_witnesses)
+            evaluation_checks.update(counted)
         evaluation_checks.update(verify_patch_display(instance, stamp, exchanges, journal, original, repeated,
                                                       workspace, evaluation, retained=retained))
         evaluation_checks.update(verify_patch_timing(instance, stamp, exchanges, journal, original, repeated,
@@ -312,4 +339,5 @@ def verify_pair(instance, tape_path, *, record_journal, replay_journal, record_c
             "replay_outbound_requests": 0, "usage": usage, **placement, **evaluation_checks,
             **verify_stream_pair(recorded, replayed),
             **directory_or_historical_receipt(instance, tape_path, stamp, exchanges, replay_journal, original, repeated,
-                                              Path(record_hooks).parent.parent / "workspace")}
+                                              Path(record_hooks).parent.parent / "workspace",
+                                              intermediate_hashes=intermediate_hashes)}

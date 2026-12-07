@@ -90,13 +90,24 @@ def _ready(directory, process, uid, cpu):
 def running_relay(mode, candidate, workspace, private, tape, relay_uid, cpu, max_requests,
                   phase, ledger_path, *, scripts_dir=None, workflow_profile=None, retain_tool_results=False,
                   listing_proof=None, compare_retained_directories=False, initial_git_head=None,
-                  capture_patch_originals=False, qualified_patch_witness_fd=None):
+                  capture_patch_originals=False, qualified_patch_witness_fd=None, reliability_v2=False, diagnostic_commands=(), shell_witness_fd=None):
     """Yield a live loopback endpoint. After exit the handle contains its final status.
 
     The supervisor supplies only descriptor numbers in recorder argv, closes its
     copies before starting Codex, and never opens the key or ledger for replay.
     """
     workspace, private, tape = map(Path, (workspace, private, tape))
+    from benchmark_e2e_shell_witness import SOURCES as HISTORICAL_SHELLS
+    if shell_witness_fd is not None and (not reliability_v2 or candidate not in HISTORICAL_SHELLS
+            or mode != "replay" or type(shell_witness_fd) is not int or shell_witness_fd < 3):
+        raise RelayProcessError("invalid_reliability_shell_witness")
+    if diagnostic_commands and (mode != "replay" or workflow_profile != NATIVE_PROFILE or initial_git_head is None
+            or reliability_v2 or capture_patch_originals or not 1 <= len(diagnostic_commands) <= 2
+            or any(not re.fullmatch("[0-9a-f]{64}", c) for c in diagnostic_commands)):
+        raise RelayProcessError("invalid_diagnostic_configuration")
+    if type(reliability_v2) is not bool or reliability_v2 and (
+            mode != "replay" or workflow_profile != NATIVE_PROFILE or initial_git_head is None or capture_patch_originals):
+        raise RelayProcessError("invalid_reliability_replay_configuration")
     if initial_git_head is not None and (mode != "replay" or workflow_profile != NATIVE_PROFILE
             or not isinstance(initial_git_head, str) or not re.fullmatch("[0-9a-f]{40}", initial_git_head)):
         raise RelayProcessError("invalid_evaluation_initial_checkout")
@@ -150,6 +161,10 @@ def running_relay(mode, candidate, workspace, private, tape, relay_uid, cpu, max
         command.extend(("--workflow-profile", workflow_profile))
     if initial_git_head is not None:
         command.extend(("--initial-git-head", initial_git_head))
+    if diagnostic_commands:
+        command += ["--diagnose-shell-commands", ",".join(diagnostic_commands)]
+    if reliability_v2:
+        command.append("--reliability-v2")
     if capture_patch_originals:
         command.append("--capture-patch-originals")
     if retain_tool_results:
@@ -187,6 +202,9 @@ def running_relay(mode, candidate, workspace, private, tape, relay_uid, cpu, max
                         raise RelayProcessError("invalid_replay_directory_evidence")
                     descriptors += (fd,)
                     command += [option, str(fd)]
+            if shell_witness_fd is not None:
+                descriptors += (shell_witness_fd,)
+                command += ["--shell-witness-fd", str(shell_witness_fd)]
             if qualified_patch_witness_fd is not None:
                 descriptors += (qualified_patch_witness_fd,)
                 command += ["--qualified-patch-witness-fd", str(qualified_patch_witness_fd)]

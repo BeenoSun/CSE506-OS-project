@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "scope": "original_matcher_diagnostic",
+  "source_sha256": "ca7891bcac698756fcd35f6444989b24f5e9a7365a783530aef3b669f941aa9f",
+  "setting": {
+    "name": "shared_10",
+    "workload_cpus": [
+      2,
+      4
+    ],
+    "workers": 4,
+    "worker_profile": {
+      "period_ms": 40,
+      "busy_ms": 10
+    }
+  },
+  "assigned_ids": [
+    "matplotlib__matplotlib-23987",
+    "pytest-dev__pytest-5692",
+    "astropy__astropy-6938",
+    "pytest-dev__pytest-9359",
+    "sympy__sympy-18189"
+  ],
+  "state": "original_verified",
+  "active": null,
+  "attempts": [
+    {
+      "trial_id": "diagnose-mixed-high",
+      "attempt": 1,
+      "session_id": "v2-diagnose-mixed-high-a1",
+      "composition": "mixed",
+      "contention": "high",
+      "policy": "B1",
+      "assigned_ids": [
+        "matplotlib__matplotlib-23987",
+        "pytest-dev__pytest-5692",
+        "astropy__astropy-6938",
+        "pytest-dev__pytest-9359",
+        "sympy__sympy-18189"
+      ],
+      "setting": "shared_10",
+      "workload_cpus": [
+        2,
+        4
+      ],
+      "workers": 4,
+      "worker_profile": {
+        "period_ms": 40,
+        "busy_ms": 10
+      },
+      "ok": true,
+      "infrastructure_error": false,
+      "matplotlib_exchange6_original_verified": true
+    }
+  ]
+}

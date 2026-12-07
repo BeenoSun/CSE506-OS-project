@@ -1,0 +1,31 @@
+{
+  "action": 3,
+  "archive_sha256": "54ec2bb672a54bcada7372ee4cd40e58cde3a683c3fec504c59f74e3b16f255d",
+  "call_id_sha256": "779edeead60410184c157d601192275511291132ef361912e80a8bb5f2b138e0",
+  "command_sha256": "bbdd58f8d9b6d7daff3015d8e56c909577f9a92ba284b1f49174270a879c6e8f",
+  "failed_model_receipt_verified": true,
+  "failed_native_order_verified": true,
+  "failed_position": 363,
+  "family": "bash_missing_python",
+  "full_bytes": 10478,
+  "full_lines": 371,
+  "input_index": 10,
+  "instance_id": "pytest-dev__pytest-5692",
+  "linefeeds": 371,
+  "missing_python_lines": 1,
+  "original_clipping_reproduced": true,
+  "original_full_native_verified": true,
+  "original_item_sha256": "d40effaa572a084dc8b6ff62ff2fbb82ccf123bd804659e38862ef9d7d783642",
+  "original_position": 365,
+  "original_trial": "r3-mixed-high-B1",
+  "original_wire_verified": true,
+  "python_invocations": [
+    [
+      "--version",
+      "-m"
+    ]
+  ],
+  "recording_sha256": "3e2afcff33de7c86e1ea4aa0cd16e3417e4c7b83a2bba4f014f712ecbd9bcd6c",
+  "status": "checked",
+  "visible_clipped": true
+}

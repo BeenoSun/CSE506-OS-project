@@ -17,6 +17,7 @@ from benchmark_diagnostics import relay_diagnostics
 from benchmark_e2e_grade import evaluate_patch, frozen_reference
 from benchmark_e2e_launch import NativeChild, PYTHON, pair
 from benchmark_e2e_observe import TrialObserver
+from benchmark_e2e_shell_witness import open_shell_witness
 from benchmark_e2e_witness import SESSION as QUALIFICATION_SESSION, open_frozen_witness
 from benchmark_e2e_policy import BackgroundWorkers, SchedulerArm, scheduling_class, validate_worker_profile
 from benchmark_native_fidelity import verify_pair
@@ -123,7 +124,7 @@ class Participant:
     active: Path | None = None
 
 
-def prepare_slot(runner, slot, name, campaign_dir, resources, policy, cpus, arm, label, capture, witness_directory):
+def prepare_slot(runner, slot, name, campaign_dir, resources, policy, cpus, arm, label, capture, witness_directory, reliability_v2, diagnose_reliability):
     paths = slot.paths
     account = runner.account
     active = paths.work / "active-client"
@@ -137,10 +138,16 @@ def prepare_slot(runner, slot, name, campaign_dir, resources, policy, cpus, arm,
     slot.active = active
     owned_directory(relay_dir, runner.relay.pw_uid, runner.relay.pw_gid, 0o700)
     witness_fd = resources.enter_context(open_frozen_witness(witness_directory, paths.instance, slot.stamp))
+    shell_fd = resources.enter_context(open_shell_witness(paths.instance, enabled=reliability_v2))
+    diagnostic_commands = ()
+    if diagnose_reliability:
+        from benchmark_e2e_shell_capture import targets
+        diagnostic_commands = tuple(targets(paths))
     slot.relay = resources.enter_context(running_relay(
         "replay", paths.instance, paths.workspace, relay_dir, paths.tape, runner.relay.pw_uid,
         slot.service_cpu, runner.args.max_requests, "screening", None, scripts_dir=runner.scripts,
         initial_git_head=slot.head, capture_patch_originals=capture, qualified_patch_witness_fd=witness_fd,
+        reliability_v2=reliability_v2, diagnostic_commands=diagnostic_commands, shell_witness_fd=shell_fd,
         **replay_settings(paths)))
     # The observer uses the original launcher path because it is also part of signed native hook configuration.
     control, child = pair()
@@ -153,6 +160,8 @@ def prepare_slot(runner, slot, name, campaign_dir, resources, policy, cpus, arm,
                    "--timeout", runner.args.timeout, "--profile", NATIVE_PROFILE,
                    "--native-home-layout", STABLE_NATIVE_HOME_LAYOUT, "--evaluation-fd", child.fileno(),
                    "--evaluation-policy", policy, "--evaluation-cpus", ",".join(map(str, cpus))]
+        if diagnostic_commands:
+            command.extend(["--diagnose-shell-commands", ",".join(diagnostic_commands)])
         if arm.runtime_socket is not None:
             command.extend(["--evaluation-socket", arm.runtime_socket])
         stderr = resources.enter_context((campaign_dir / f"agent-{label}.stderr").open("xb"))
@@ -203,6 +212,13 @@ def verified_comparisons(receipt):
         if type(value) is not int or not 0 <= value <= bound:
             raise ValueError("invalid verified comparison count")
         counts[key] = value
+    if receipt.get("reliability_v2") is True:
+        for key, limit in (("verified_gnu_order_actions", receipt["matching_shell_actions"]),
+                           ("verified_gnu_order_exchanges", maximum)):
+            value = receipt.get(key, 0)
+            if type(value) is not int or not 0 <= value <= limit:
+                raise ValueError("invalid verified stream-order count")
+            counts[key] = value
     if "verified_patch_timing_actions" in receipt:
         bound = receipt["matching_direct_patch_actions"]
         if type(bound) is not int or bound < 0:
@@ -217,7 +233,7 @@ def verified_comparisons(receipt):
     return counts
 
 
-def collect(slot, runner, name, policy, cpus, private, witness_directory=None):
+def collect(slot, runner, name, policy, cpus, private, witness_directory=None, reliability_v2=False):
     paths, result, summary = slot.paths, slot.result, slot.receipt
     diagnostic = relay_diagnostics(paths.task / (name + "-relay/journal.jsonl"))
     summary["relay"] = diagnostic
@@ -252,7 +268,8 @@ def collect(slot, runner, name, policy, cpus, private, witness_directory=None):
     if (result["pid"], result["started_ns"], result["finished_ns"]) != (
             summary["pid"], summary["started_ns"], summary["finished_ns"]):
         raise ValueError("mismatched native lifetime receipt")
-    with open_frozen_witness(witness_directory, paths.instance, slot.stamp) as witness_fd:
+    with (open_frozen_witness(witness_directory, paths.instance, slot.stamp) as witness_fd,
+          open_shell_witness(paths.instance, enabled=reliability_v2) as shell_fd):
         verified = verify_pair(paths.instance, paths.tape,
                                record_journal=paths.task / "record-relay/journal.jsonl",
                                replay_journal=paths.task / (name + "-relay/journal.jsonl"),
@@ -260,7 +277,8 @@ def collect(slot, runner, name, policy, cpus, private, witness_directory=None):
                                record_hooks=paths.work / "record-client/hooks.jsonl",
                                replay_hooks=paths.work / (name + "-client/hooks.jsonl"),
                                record_grade=read(paths.work / "record-grade/result.json"), replay_grade=grade,
-                               evaluation_patch_witnesses=witness_fd, evaluation={"policy": scheduling_class(policy), "cpus": cpus, "service_cpu": slot.service_cpu})
+                               evaluation_patch_witnesses=witness_fd, reliability_v2=reliability_v2, shell_witness_fd=shell_fd,
+                               evaluation={"policy": scheduling_class(policy), "cpus": cpus, "service_cpu": slot.service_cpu})
     if (verified["ok"] is not True or verified["replay_outbound_requests"] != 0
             or slot.stamp != grade["recording_sha256"] or slot.stamp != verified["recording_sha256"]):
         raise ValueError("replay differs from frozen trajectory")
@@ -270,9 +288,17 @@ def collect(slot, runner, name, policy, cpus, private, witness_directory=None):
 
 
 def run_trial(runner, instances, *, trial_id, policy, workload_cpus, service_cpus, workers, directory,
-              worker_profile=None, calibration_window=False, capture_patch_originals=False, qualified_patch_directory=None):
+              worker_profile=None, calibration_window=False, capture_patch_originals=False, qualified_patch_directory=None,
+              reliability_v2=False, diagnose_reliability=False):
     """Measure each native process from gated exec to pidfd exit, then check streams and completed diffs."""
     cpus, services = tuple(sorted(set(workload_cpus))), tuple(service_cpus)
+    if (type(diagnose_reliability) is not bool or not isinstance(trial_id, str)
+            or bool(re.fullmatch(r"v2-diagnose-mixed-high-a[1-9][0-9]?", trial_id)) != diagnose_reliability
+            or diagnose_reliability and (policy != "B1" or reliability_v2 or capture_patch_originals)):
+        raise ValueError("private shell capture requires a named baseline diagnosis")
+    if (type(reliability_v2) is not bool or trial_id.startswith("v2-") != (reliability_v2 or diagnose_reliability)
+            or reliability_v2 and capture_patch_originals):
+        raise ValueError("revised reliability trials require fresh v2 names and immutable replay evidence")
     worker_profile = validate_worker_profile(worker_profile)
     if (type(capture_patch_originals) is not bool or capture_patch_originals and (
             policy != "B1" or len(cpus) != 2 or workers != 0 or qualified_patch_directory is not None
@@ -303,6 +329,10 @@ def run_trial(runner, instances, *, trial_id, policy, workload_cpus, service_cpu
     report = {"ok": False, "agents": [s.receipt for s in slots], "pressure": {}, "cleanup": {}}
     if worker_profile is not None:
         report["worker_profile"] = worker_profile
+    if diagnose_reliability:
+        report.update(diagnose_reliability=True, matplotlib_exchange6_original_verified=False)
+    if reliability_v2:
+        report["reliability_v2"] = True
     if capture_patch_originals:
         report["capture_patch_originals"] = True
     account, duration = runner.account, min(3600, runner.args.timeout + 180)
@@ -326,7 +356,7 @@ def run_trial(runner, instances, *, trial_id, policy, workload_cpus, service_cpu
             stage = "native_setup"
             for i, slot in enumerate(slots):
                 prepare_slot(runner, slot, name, directory, resources, policy, cpus, arm, i,
-                             capture_patch_originals, qualified_patch_directory)
+                             capture_patch_originals, qualified_patch_directory, reliability_v2, diagnose_reliability)
             stage = "contention"
             background = BackgroundWorkers(policy, cpus, workers, account.pw_uid, account.pw_gid, duration,
                                            worker_profile=worker_profile)
@@ -378,10 +408,21 @@ def run_trial(runner, instances, *, trial_id, policy, workload_cpus, service_cpu
         report["background"] = background.evidence
     for slot in slots:
         try:
-            collect(slot, runner, name, policy, cpus, directory, qualified_patch_directory)
+            collect(slot, runner, name, policy, cpus, directory, qualified_patch_directory, reliability_v2)
         except (OSError, ValueError, TypeError, KeyError, RuntimeError, subprocess.SubprocessError) as exc:
             (directory / (slot.paths.instance + "-verification-error.log")).write_text(traceback.format_exc())
             slot.receipt.update(reason="trajectory_verification_failed", verification_site=verification_site(exc))
+        if diagnose_reliability:
+            from benchmark_e2e_shell_capture import summarize_capture
+            try:
+                observed = summarize_capture(slot.paths, name, account.pw_uid, directory, private_write=write)
+                slot.receipt["diagnostic_commands"] = observed
+                if slot.paths.instance == "matplotlib__matplotlib-23987":
+                    report["matplotlib_exchange6_original_verified"] = any(
+                        r["action"] == 6 and r["original_verified"] for r in observed)
+            except (OSError, ValueError, TypeError, KeyError, RuntimeError):
+                (directory / (slot.paths.instance + "-diagnostic-error.log")).write_text(traceback.format_exc())
+                slot.receipt["diagnostic_capture_error"] = True
         if slot.inode is not None:
             try:
                 report["cleanup"][slot.paths.instance] = cleanup_workspace(slot.paths, slot.inode, account)

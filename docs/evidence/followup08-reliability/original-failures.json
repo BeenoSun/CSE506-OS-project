@@ -1,0 +1,865 @@
+{
+  "source": {
+    "path": "docs/evidence/followup08/snapshot.json",
+    "sha256": "ca7891bcac698756fcd35f6444989b24f5e9a7365a783530aef3b669f941aa9f"
+  },
+  "scope": "All scheduled original comparison trials. Calibration and prior attempts are excluded.",
+  "definitions": {
+    "grade": "Exact patch equality to previously accepted official benchmark grades. Tests were not rerun. not_verified means this equality was not established.",
+    "input_indices": "Zero-based positions in the request input. A null residual_fields means the journal did not publish a separate residual summary.",
+    "served_exchanges": "Local replay exchanges served before completion or divergence. Outbound posts are counted directly from complete relay journals.",
+    "limits": "The snapshot gives mismatch fields and grade outcomes. It contains no native command or output digests from which to identify a mismatched action or prove a cause."
+  },
+  "totals": {
+    "trials": 54,
+    "validated_trials": 35,
+    "failed_trials": 19,
+    "agent_runs": 270,
+    "validated_agent_runs": 249,
+    "failed_agent_runs": 21,
+    "grade_accepted": 258,
+    "failed_runs_with_accepted_grade": 9,
+    "complete_journals": 270,
+    "served_exchanges": 3090,
+    "divergences": 21,
+    "outbound_posts": 0
+  },
+  "failed_agent_journals": {
+    "complete_journals": 21,
+    "served_exchanges": 137,
+    "divergences": 21,
+    "outbound_posts": 0
+  },
+  "by_policy": {
+    "B1": {
+      "trials": 18,
+      "validated_trials": 13,
+      "failed_trials": 5,
+      "agent_runs": 90,
+      "validated_agent_runs": 84,
+      "failed_agent_runs": 6,
+      "grade_accepted": 85,
+      "failed_runs_with_accepted_grade": 1,
+      "complete_journals": 90,
+      "served_exchanges": 1023,
+      "divergences": 6,
+      "outbound_posts": 0
+    },
+    "B2": {
+      "trials": 18,
+      "validated_trials": 11,
+      "failed_trials": 7,
+      "agent_runs": 90,
+      "validated_agent_runs": 83,
+      "failed_agent_runs": 7,
+      "grade_accepted": 86,
+      "failed_runs_with_accepted_grade": 3,
+      "complete_journals": 90,
+      "served_exchanges": 1031,
+      "divergences": 7,
+      "outbound_posts": 0
+    },
+    "B3": {
+      "trials": 18,
+      "validated_trials": 11,
+      "failed_trials": 7,
+      "agent_runs": 90,
+      "validated_agent_runs": 82,
+      "failed_agent_runs": 8,
+      "grade_accepted": 87,
+      "failed_runs_with_accepted_grade": 5,
+      "complete_journals": 90,
+      "served_exchanges": 1036,
+      "divergences": 8,
+      "outbound_posts": 0
+    }
+  },
+  "by_task": {
+    "astropy__astropy-14995": {
+      "agent_runs": 18,
+      "validated_agent_runs": 17,
+      "failed_agent_runs": 1,
+      "grade_accepted": 17,
+      "failed_runs_with_accepted_grade": 0,
+      "complete_journals": 18,
+      "served_exchanges": 227,
+      "divergences": 1,
+      "outbound_posts": 0
+    },
+    "astropy__astropy-6938": {
+      "agent_runs": 36,
+      "validated_agent_runs": 35,
+      "failed_agent_runs": 1,
+      "grade_accepted": 35,
+      "failed_runs_with_accepted_grade": 0,
+      "complete_journals": 36,
+      "served_exchanges": 351,
+      "divergences": 1,
+      "outbound_posts": 0
+    },
+    "matplotlib__matplotlib-23987": {
+      "agent_runs": 36,
+      "validated_agent_runs": 29,
+      "failed_agent_runs": 7,
+      "grade_accepted": 29,
+      "failed_runs_with_accepted_grade": 0,
+      "complete_journals": 36,
+      "served_exchanges": 446,
+      "divergences": 7,
+      "outbound_posts": 0
+    },
+    "pytest-dev__pytest-5495": {
+      "agent_runs": 18,
+      "validated_agent_runs": 18,
+      "failed_agent_runs": 0,
+      "grade_accepted": 18,
+      "failed_runs_with_accepted_grade": 0,
+      "complete_journals": 18,
+      "served_exchanges": 198,
+      "divergences": 0,
+      "outbound_posts": 0
+    },
+    "pytest-dev__pytest-5692": {
+      "agent_runs": 36,
+      "validated_agent_runs": 35,
+      "failed_agent_runs": 1,
+      "grade_accepted": 35,
+      "failed_runs_with_accepted_grade": 0,
+      "complete_journals": 36,
+      "served_exchanges": 388,
+      "divergences": 1,
+      "outbound_posts": 0
+    },
+    "pytest-dev__pytest-9359": {
+      "agent_runs": 36,
+      "validated_agent_runs": 27,
+      "failed_agent_runs": 9,
+      "grade_accepted": 36,
+      "failed_runs_with_accepted_grade": 9,
+      "complete_journals": 36,
+      "served_exchanges": 378,
+      "divergences": 9,
+      "outbound_posts": 0
+    },
+    "scikit-learn__scikit-learn-13779": {
+      "agent_runs": 18,
+      "validated_agent_runs": 18,
+      "failed_agent_runs": 0,
+      "grade_accepted": 18,
+      "failed_runs_with_accepted_grade": 0,
+      "complete_journals": 18,
+      "served_exchanges": 180,
+      "divergences": 0,
+      "outbound_posts": 0
+    },
+    "scikit-learn__scikit-learn-15535": {
+      "agent_runs": 18,
+      "validated_agent_runs": 16,
+      "failed_agent_runs": 2,
+      "grade_accepted": 16,
+      "failed_runs_with_accepted_grade": 0,
+      "complete_journals": 18,
+      "served_exchanges": 166,
+      "divergences": 2,
+      "outbound_posts": 0
+    },
+    "sphinx-doc__sphinx-8713": {
+      "agent_runs": 18,
+      "validated_agent_runs": 18,
+      "failed_agent_runs": 0,
+      "grade_accepted": 18,
+      "failed_runs_with_accepted_grade": 0,
+      "complete_journals": 18,
+      "served_exchanges": 216,
+      "divergences": 0,
+      "outbound_posts": 0
+    },
+    "sympy__sympy-18189": {
+      "agent_runs": 36,
+      "validated_agent_runs": 36,
+      "failed_agent_runs": 0,
+      "grade_accepted": 36,
+      "failed_runs_with_accepted_grade": 0,
+      "complete_journals": 36,
+      "served_exchanges": 540,
+      "divergences": 0,
+      "outbound_posts": 0
+    }
+  },
+  "failed_trials": [
+    {
+      "trial_id": "r1-transition_only-high-B3",
+      "policy": "B3",
+      "composition": "transition_only",
+      "contention": "high",
+      "repetition": 1,
+      "failed_agents": [
+        {
+          "instance_id": "pytest-dev__pytest-9359",
+          "grade": "accepted",
+          "failure": "request_signature_mismatch",
+          "served_exchanges": 9,
+          "native_requests": 10,
+          "completed_native_actions": 9,
+          "signature_fields": {
+            "input_indices": [
+              12,
+              22,
+              25,
+              29
+            ],
+            "other_fields": [
+              "tool_results"
+            ]
+          },
+          "residual_fields": {
+            "input_indices": [
+              29
+            ],
+            "other_fields": [
+              "tool_results"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "trial_id": "r1-transition_only-high-B2",
+      "policy": "B2",
+      "composition": "transition_only",
+      "contention": "high",
+      "repetition": 1,
+      "failed_agents": [
+        {
+          "instance_id": "pytest-dev__pytest-9359",
+          "grade": "accepted",
+          "failure": "request_signature_mismatch",
+          "served_exchanges": 9,
+          "native_requests": 10,
+          "completed_native_actions": 9,
+          "signature_fields": {
+            "input_indices": [
+              12,
+              22,
+              29
+            ],
+            "other_fields": [
+              "tool_results"
+            ]
+          },
+          "residual_fields": {
+            "input_indices": [
+              29
+            ],
+            "other_fields": [
+              "tool_results"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "trial_id": "r1-mixed-low-B1",
+      "policy": "B1",
+      "composition": "mixed",
+      "contention": "low",
+      "repetition": 1,
+      "failed_agents": [
+        {
+          "instance_id": "pytest-dev__pytest-9359",
+          "grade": "accepted",
+          "failure": "request_signature_mismatch",
+          "served_exchanges": 9,
+          "native_requests": 10,
+          "completed_native_actions": 9,
+          "signature_fields": {
+            "input_indices": [
+              12,
+              29
+            ],
+            "other_fields": [
+              "tool_results"
+            ]
+          },
+          "residual_fields": {
+            "input_indices": [
+              29
+            ],
+            "other_fields": [
+              "tool_results"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "trial_id": "r1-tool_only-high-B2",
+      "policy": "B2",
+      "composition": "tool_only",
+      "contention": "high",
+      "repetition": 1,
+      "failed_agents": [
+        {
+          "instance_id": "astropy__astropy-14995",
+          "grade": "not_verified",
+          "failure": "request_signature_mismatch",
+          "served_exchanges": 6,
+          "native_requests": 7,
+          "completed_native_actions": 6,
+          "signature_fields": {
+            "input_indices": [
+              15,
+              18
+            ],
+            "other_fields": [
+              "tool_results"
+            ]
+          },
+          "residual_fields": {
+            "input_indices": [
+              18
+            ],
+            "other_fields": [
+              "tool_results"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "trial_id": "r1-transition_only-low-B3",
+      "policy": "B3",
+      "composition": "transition_only",
+      "contention": "low",
+      "repetition": 1,
+      "failed_agents": [
+        {
+          "instance_id": "pytest-dev__pytest-9359",
+          "grade": "accepted",
+          "failure": "request_signature_mismatch",
+          "served_exchanges": 9,
+          "native_requests": 10,
+          "completed_native_actions": 9,
+          "signature_fields": {
+            "input_indices": [
+              12,
+              29
+            ],
+            "other_fields": [
+              "tool_results"
+            ]
+          },
+          "residual_fields": {
+            "input_indices": [
+              29
+            ],
+            "other_fields": [
+              "tool_results"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "trial_id": "r1-transition_only-low-B2",
+      "policy": "B2",
+      "composition": "transition_only",
+      "contention": "low",
+      "repetition": 1,
+      "failed_agents": [
+        {
+          "instance_id": "pytest-dev__pytest-9359",
+          "grade": "accepted",
+          "failure": "request_signature_mismatch",
+          "served_exchanges": 9,
+          "native_requests": 10,
+          "completed_native_actions": 9,
+          "signature_fields": {
+            "input_indices": [
+              12,
+              29
+            ],
+            "other_fields": [
+              "tool_results"
+            ]
+          },
+          "residual_fields": {
+            "input_indices": [
+              29
+            ],
+            "other_fields": [
+              "tool_results"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "trial_id": "r1-mixed-high-B2",
+      "policy": "B2",
+      "composition": "mixed",
+      "contention": "high",
+      "repetition": 1,
+      "failed_agents": [
+        {
+          "instance_id": "matplotlib__matplotlib-23987",
+          "grade": "not_verified",
+          "failure": "request_signature_mismatch",
+          "served_exchanges": 6,
+          "native_requests": 7,
+          "completed_native_actions": 6,
+          "signature_fields": {
+            "input_indices": [
+              12,
+              14,
+              17
+            ],
+            "other_fields": [
+              "tool_results"
+            ]
+          },
+          "residual_fields": {
+            "input_indices": [
+              17
+            ],
+            "other_fields": [
+              "tool_results"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "trial_id": "r2-mixed-low-B2",
+      "policy": "B2",
+      "composition": "mixed",
+      "contention": "low",
+      "repetition": 2,
+      "failed_agents": [
+        {
+          "instance_id": "matplotlib__matplotlib-23987",
+          "grade": "not_verified",
+          "failure": "request_signature_mismatch",
+          "served_exchanges": 6,
+          "native_requests": 7,
+          "completed_native_actions": 6,
+          "signature_fields": {
+            "input_indices": [
+              12,
+              14,
+              17
+            ],
+            "other_fields": [
+              "tool_results"
+            ]
+          },
+          "residual_fields": {
+            "input_indices": [
+              17
+            ],
+            "other_fields": [
+              "tool_results"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "trial_id": "r2-tool_only-high-B1",
+      "policy": "B1",
+      "composition": "tool_only",
+      "contention": "high",
+      "repetition": 2,
+      "failed_agents": [
+        {
+          "instance_id": "astropy__astropy-6938",
+          "grade": "not_verified",
+          "failure": "request_signature_mismatch",
+          "served_exchanges": 1,
+          "native_requests": 2,
+          "completed_native_actions": 1,
+          "signature_fields": {
+            "input_indices": [
+              6
+            ],
+            "other_fields": [
+              "tool_results"
+            ]
+          },
+          "residual_fields": null
+        }
+      ]
+    },
+    {
+      "trial_id": "r2-transition_only-low-B3",
+      "policy": "B3",
+      "composition": "transition_only",
+      "contention": "low",
+      "repetition": 2,
+      "failed_agents": [
+        {
+          "instance_id": "pytest-dev__pytest-9359",
+          "grade": "accepted",
+          "failure": "request_signature_mismatch",
+          "served_exchanges": 9,
+          "native_requests": 10,
+          "completed_native_actions": 9,
+          "signature_fields": {
+            "input_indices": [
+              12,
+              29
+            ],
+            "other_fields": [
+              "tool_results"
+            ]
+          },
+          "residual_fields": {
+            "input_indices": [
+              29
+            ],
+            "other_fields": [
+              "tool_results"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "trial_id": "r2-tool_only-low-B3",
+      "policy": "B3",
+      "composition": "tool_only",
+      "contention": "low",
+      "repetition": 2,
+      "failed_agents": [
+        {
+          "instance_id": "matplotlib__matplotlib-23987",
+          "grade": "not_verified",
+          "failure": "request_signature_mismatch",
+          "served_exchanges": 5,
+          "native_requests": 6,
+          "completed_native_actions": 5,
+          "signature_fields": {
+            "input_indices": [
+              12,
+              14
+            ],
+            "other_fields": [
+              "tool_results"
+            ]
+          },
+          "residual_fields": {
+            "input_indices": [
+              14
+            ],
+            "other_fields": [
+              "tool_results"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "trial_id": "r3-transition_only-low-B3",
+      "policy": "B3",
+      "composition": "transition_only",
+      "contention": "low",
+      "repetition": 3,
+      "failed_agents": [
+        {
+          "instance_id": "pytest-dev__pytest-9359",
+          "grade": "accepted",
+          "failure": "request_signature_mismatch",
+          "served_exchanges": 9,
+          "native_requests": 10,
+          "completed_native_actions": 9,
+          "signature_fields": {
+            "input_indices": [
+              12,
+              29
+            ],
+            "other_fields": [
+              "tool_results"
+            ]
+          },
+          "residual_fields": {
+            "input_indices": [
+              29
+            ],
+            "other_fields": [
+              "tool_results"
+            ]
+          }
+        },
+        {
+          "instance_id": "scikit-learn__scikit-learn-15535",
+          "grade": "not_verified",
+          "failure": "request_signature_mismatch",
+          "served_exchanges": 5,
+          "native_requests": 6,
+          "completed_native_actions": 5,
+          "signature_fields": {
+            "input_indices": [
+              14
+            ],
+            "other_fields": [
+              "tool_results"
+            ]
+          },
+          "residual_fields": null
+        }
+      ]
+    },
+    {
+      "trial_id": "r3-mixed-high-B2",
+      "policy": "B2",
+      "composition": "mixed",
+      "contention": "high",
+      "repetition": 3,
+      "failed_agents": [
+        {
+          "instance_id": "pytest-dev__pytest-9359",
+          "grade": "accepted",
+          "failure": "request_signature_mismatch",
+          "served_exchanges": 9,
+          "native_requests": 10,
+          "completed_native_actions": 9,
+          "signature_fields": {
+            "input_indices": [
+              12,
+              22,
+              29
+            ],
+            "other_fields": [
+              "tool_results"
+            ]
+          },
+          "residual_fields": {
+            "input_indices": [
+              29
+            ],
+            "other_fields": [
+              "tool_results"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "trial_id": "r3-mixed-high-B1",
+      "policy": "B1",
+      "composition": "mixed",
+      "contention": "high",
+      "repetition": 3,
+      "failed_agents": [
+        {
+          "instance_id": "matplotlib__matplotlib-23987",
+          "grade": "not_verified",
+          "failure": "request_signature_mismatch",
+          "served_exchanges": 5,
+          "native_requests": 6,
+          "completed_native_actions": 5,
+          "signature_fields": {
+            "input_indices": [
+              12,
+              14
+            ],
+            "other_fields": [
+              "tool_results"
+            ]
+          },
+          "residual_fields": {
+            "input_indices": [
+              14
+            ],
+            "other_fields": [
+              "tool_results"
+            ]
+          }
+        },
+        {
+          "instance_id": "pytest-dev__pytest-5692",
+          "grade": "not_verified",
+          "failure": "request_signature_mismatch",
+          "served_exchanges": 3,
+          "native_requests": 4,
+          "completed_native_actions": 3,
+          "signature_fields": {
+            "input_indices": [
+              10
+            ],
+            "other_fields": [
+              "tool_results"
+            ]
+          },
+          "residual_fields": null
+        }
+      ]
+    },
+    {
+      "trial_id": "r3-mixed-high-B3",
+      "policy": "B3",
+      "composition": "mixed",
+      "contention": "high",
+      "repetition": 3,
+      "failed_agents": [
+        {
+          "instance_id": "pytest-dev__pytest-9359",
+          "grade": "accepted",
+          "failure": "request_signature_mismatch",
+          "served_exchanges": 9,
+          "native_requests": 10,
+          "completed_native_actions": 9,
+          "signature_fields": {
+            "input_indices": [
+              12,
+              22,
+              29
+            ],
+            "other_fields": [
+              "tool_results"
+            ]
+          },
+          "residual_fields": {
+            "input_indices": [
+              29
+            ],
+            "other_fields": [
+              "tool_results"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "trial_id": "r3-transition_only-high-B1",
+      "policy": "B1",
+      "composition": "transition_only",
+      "contention": "high",
+      "repetition": 3,
+      "failed_agents": [
+        {
+          "instance_id": "scikit-learn__scikit-learn-15535",
+          "grade": "not_verified",
+          "failure": "request_signature_mismatch",
+          "served_exchanges": 1,
+          "native_requests": 2,
+          "completed_native_actions": 1,
+          "signature_fields": {
+            "input_indices": [
+              6
+            ],
+            "other_fields": [
+              "tool_results"
+            ]
+          },
+          "residual_fields": null
+        }
+      ]
+    },
+    {
+      "trial_id": "r3-mixed-low-B2",
+      "policy": "B2",
+      "composition": "mixed",
+      "contention": "low",
+      "repetition": 3,
+      "failed_agents": [
+        {
+          "instance_id": "matplotlib__matplotlib-23987",
+          "grade": "not_verified",
+          "failure": "request_signature_mismatch",
+          "served_exchanges": 6,
+          "native_requests": 7,
+          "completed_native_actions": 6,
+          "signature_fields": {
+            "input_indices": [
+              12,
+              14,
+              17
+            ],
+            "other_fields": [
+              "tool_results"
+            ]
+          },
+          "residual_fields": {
+            "input_indices": [
+              17
+            ],
+            "other_fields": [
+              "tool_results"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "trial_id": "r3-mixed-low-B3",
+      "policy": "B3",
+      "composition": "mixed",
+      "contention": "low",
+      "repetition": 3,
+      "failed_agents": [
+        {
+          "instance_id": "matplotlib__matplotlib-23987",
+          "grade": "not_verified",
+          "failure": "request_signature_mismatch",
+          "served_exchanges": 6,
+          "native_requests": 7,
+          "completed_native_actions": 6,
+          "signature_fields": {
+            "input_indices": [
+              12,
+              14,
+              17
+            ],
+            "other_fields": [
+              "tool_results"
+            ]
+          },
+          "residual_fields": {
+            "input_indices": [
+              17
+            ],
+            "other_fields": [
+              "tool_results"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "trial_id": "r3-tool_only-high-B1",
+      "policy": "B1",
+      "composition": "tool_only",
+      "contention": "high",
+      "repetition": 3,
+      "failed_agents": [
+        {
+          "instance_id": "matplotlib__matplotlib-23987",
+          "grade": "not_verified",
+          "failure": "request_signature_mismatch",
+          "served_exchanges": 6,
+          "native_requests": 7,
+          "completed_native_actions": 6,
+          "signature_fields": {
+            "input_indices": [
+              12,
+              14,
+              17
+            ],
+            "other_fields": [
+              "tool_results"
+            ]
+          },
+          "residual_fields": {
+            "input_indices": [
+              17
+            ],
+            "other_fields": [
+              "tool_results"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

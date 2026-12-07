@@ -21,6 +21,8 @@ from benchmark_e2e_design import COMPOSITIONS, POLICIES, analyze, compositions, 
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
 EVIDENCE = DOCS / "evidence/followup08"
+REVISED_EVIDENCE = DOCS / "evidence/followup08-reliability"
+ORIGINAL_COMMIT = "2a41aacab160eb6676e5d7c3ab5cbe51ca4df3c7"
 NAMES = {"tool_only": "Tool-intensive", "transition_only": "Transition-intensive", "mixed": "Mixed"}
 NS = 1_000_000_000
 ABSENT = "—"
@@ -374,7 +376,29 @@ def build_analysis(snapshot):
                 raise ValueError("trial configuration differs from frozen contention")
     elif snapshot.get("trials"):
         raise ValueError("policy trials require a preceding frozen contention pair")
-    return analyze(snapshot.get("trials", []), groups=design["compositions"])
+    result = analyze(snapshot.get("trials", []), groups=design["compositions"])
+    if "reliability" in snapshot:
+        from benchmark_e2e_reliability import load_original, validate_snapshot
+        original = load_original()
+        protocol_sha256 = snapshot["reliability"]["protocol_sha256"]
+        validate_snapshot(snapshot, original, protocol_sha256)
+        comparison = {"source_commit": ORIGINAL_COMMIT, "source_sha256": snapshot["reliability"]["source_sha256"],
+                      "protocol_sha256": protocol_sha256}
+        for name, campaign in (("original", original), ("revised", snapshot)):
+            rates, failures = {}, {}
+            for policy in POLICIES:
+                trials = [r for r in campaign["trials"] if r["policy"] == policy]
+                rates[policy] = {"passed": sum(r["ok"] is True for r in trials), "attempted": len(trials)}
+                for r in trials:
+                    for agent in r.get("agents", []):
+                        if type(agent.get("replay_ok")) is bool:
+                            instance = agent["instance_id"]
+                            counts = failures.setdefault(instance, {"failed": 0, "checked": 0})
+                            counts["checked"] += 1
+                            counts["failed"] += int(not agent["replay_ok"])
+            comparison[name] = {"policies": rates, "agent_replays": failures}
+        result["replay_reliability"] = comparison
+    return result
 
 
 def admission_summary(snapshot):
@@ -547,6 +571,134 @@ def validation_summary(snapshot, output):
     return lines
 
 
+def replay_reliability(snapshot, comparison, output):
+    original = comparison["original"]
+    revised = comparison["revised"]
+    old_report = f"https://github.com/BeenoSun/CSE506-OS-project/blob/{ORIGINAL_COMMIT}/docs/END_TO_END_RESULTS.md"
+    lines = ["", "## Replay reliability", "",
+             "The revised offline campaign uses the original ten recordings, rosters, calibrated contention "
+             "settings, policy order and scheduler. Qualification and pressure calibration come from the original "
+             "campaign. The timing analysis and figure use only revised policy trials "
+             "and their matching revised B1 references. The original report and artifacts remain available. "
+             f"[Original report]({old_report}) · [Original snapshot]({link(output, EVIDENCE / 'snapshot.json')}) · "
+             f"[Original timing data]({link(output, EVIDENCE / 'analysis.json')}) · "
+             f"[Original SVG]({link(output, EVIDENCE / 'normalized-times.svg')}) · "
+             f"[Original PDF]({link(output, EVIDENCE / 'normalized-times.pdf')}) · "
+             f"[Original PNG]({link(output, EVIDENCE / 'normalized-times.png')})", "",
+             f"The revised replay protocol has SHA-256 `{comparison['protocol_sha256']}`. Each new session "
+             "executes the local tools, plays recorded model responses offline and checks the complete final patch "
+             "against both accepted Follow-up 07 patches. Each whole trial "
+             "must pass the replay, correctness, enrollment and cleanup checks to supply timing measurements.", "",
+             "The original campaign validated 35 of 54 whole trials (64.8%). The other 19 contained 21 failed "
+             "agent replay checks. Checking both the native and model-visible output hashes explains 21 of 21 "
+             "original divergences. All 19 failed trials retain their original verdicts. "
+             "All nine pytest 9359 failures produced the accepted patch. Moving one GNU "
+             "`ls` error line to the end of its 213-line shell output reproduces both observed digests "
+             "(native transcript and model-visible result). Every other byte and the exit code of 2 agree. "
+             "The seven Matplotlib 23987 failures stopped at two shell results before producing the accepted "
+             "patch. In two cases, moving one `ls` diagnostic and accounting for the previously verified "
+             "directory display times and `/proc` link count reproduces both output digests. A separate "
+             "concurrent EEVDF capture located one reordered GNU diagnostic in the 249-line output of the "
+             "other command and reproduced both hashes for all five remaining Matplotlib failures. All seven "
+             "commands retained their original exit status. "
+             f"[Concurrent diagnostic capture]({link(output, REVISED_EVIDENCE / 'concurrent-diagnostic.json')})", "",
+             "Four additional original failures in Astropy and scikit-learn arose from reordering either GNU "
+             "missing-file diagnostics or the shell's message that the `rg` executable was unavailable. In "
+             "pytest 5692, a single Bash message that `python` was unavailable moved two positions earlier in "
+             "the complete 371-line native output. The reconstruction matched the full native digest and "
+             "reproduced the original clipping, which also matched the signed model-visible result for the failed run. "
+             f"[pytest 5692 diagnostic]({link(output, REVISED_EVIDENCE / 'pytest-5692-diagnostic.json')}) · "
+             f"[Original failure inventory]({link(output, REVISED_EVIDENCE / 'original-failures.json')}) · "
+             f"[Action diagnostics]({link(output, REVISED_EVIDENCE / 'original-diagnostics.json')})", "",
+             "For eligible frozen shell results, the revised matcher can reconcile the position of a complete "
+             "GNU missing-file diagnostic or a Bash message that a specific program was unavailable. "
+             "It checks the operand or program against the recorded command, keeps the "
+             "diagnostics and remaining output in their respective orders, and validates the reconstructed "
+             "result against the native and model-facing receipts. Other command output and unrelated request "
+             "fields retain their existing checks. "
+             f"[GNU output comparison]({link(output, ROOT / 'scripts/benchmark_gnu_stream_order.py')}) · "
+             f"[Bash output comparison]({link(output, ROOT / 'scripts/benchmark_shell_missing_order.py')}) · "
+             f"[Independent verification]({link(output, ROOT / 'scripts/benchmark_e2e_gnu_fidelity.py')})", "",
+             "| Policy | Original verified / attempted | Original pass rate | Revised verified / attempted | "
+             "Revised pass rate | Change (percentage points) |", "| --- | ---: | ---: | ---: | ---: | ---: |"]
+    for policy in POLICIES:
+        old, new = original["policies"][policy], revised["policies"][policy]
+        old_rate = 100 * old["passed"] / old["attempted"]  # The completed, byte-pinned original has 18 per policy.
+        new_rate = 100 * new["passed"] / new["attempted"] if new["attempted"] else None
+        new_percent = f"{new_rate:.1f}%" if new_rate is not None else ABSENT
+        difference = f"{new_rate - old_rate:+.1f}" if new_rate is not None else ABSENT
+        lines.append(f"| {policy} | {old['passed']} / {old['attempted']} | {old_rate:.1f}% | "
+                     f"{new['passed']} / {new['attempted']} | {new_percent} | {difference} |")
+    lines += ["", "### Concurrent validation", "",
+              "The revised protocol first launches the five mixed-roster agents together on high contention "
+              "under EEVDF. These validation trials are excluded from all policy times and pass rates."]
+    validations = snapshot["reliability"]["validation"]
+    if validations:
+        from benchmark_e2e_reliability import PRIORITIES
+        lines += ["", "| Attempt | pytest 9359 replay / patch | Matplotlib 23987 replay / patch | "
+                  "Both priority workloads validated | Full trial | Verified replays | Accepted patches | "
+                  "Outbound POST attempts |", "| ---: | --- | --- | --- | --- | ---: | ---: | ---: |"]
+        for r in validations:
+            agents = r.get("agents", [])
+            by_id = {a["instance_id"]: a for a in agents}
+            checks = {True: "Passed", False: "Failed", None: ABSENT}
+            priority = [" / ".join(checks[by_id.get(instance, {}).get(k)] for k in ("replay_ok", "grade_ok"))
+                        for instance in PRIORITIES]
+            lines.append(f"| {r['attempt']} | {priority[0]} | {priority[1]} | {'Yes' if r['priority_validated'] else 'No'} | "
+                         f"{'Passed' if r['ok'] else 'Failed'} | {passed(agents, 'replay_ok')} | "
+                         f"{passed(agents, 'grade_ok')} | {upstream_count(agents)} |")
+    else:
+        lines += ["", "Concurrent validation is pending."]
+
+    if validations or snapshot["trials"]:
+        lines += ["", "The verifier counts distinct shell actions requiring a GNU tool diagnostic or a Bash "
+                  "missing-executable error to move within "
+                  "the combined output. A model request can repeat an earlier tool result. The exchange count "
+                  "includes those repeats. Counts cover agents returning both verified counters.", "",
+                  "| Phase | Agent receipts with counters / observed | Actions with reordered GNU or Bash diagnostics | Receiving exchanges |",
+                  "| --- | ---: | ---: | ---: |"]
+        for phase, rows in (("Concurrent validation", validations), ("Policy comparison", snapshot["trials"])):
+            agents = [a for row in rows for a in row.get("agents", [])]
+            keys = ("verified_gnu_order_actions", "verified_gnu_order_exchanges")
+            counters = [a for a in agents if all(k in a for k in keys)]
+            if any(type(a[k]) is not int or a[k] < 0 for a in counters for k in keys):
+                raise ValueError("invalid verified GNU comparison counters")
+            values = [sum(a[k] for a in counters) if counters else ABSENT for k in keys]
+            lines.append(f"| {phase} | {len(counters)} / {len(agents)} | {values[0]} | {values[1]} |")
+
+    lines += ["", "### Replay failures by workload", "",
+              "Counts below show failed individual replay checks among the available agent receipts. "
+              "Several agents can fail in one trial.", "",
+              "| Workload | Original failed / checked | Revised failed / checked |",
+              "| --- | ---: | ---: |"]
+    old_agents, new_agents = original["agent_replays"], revised["agent_replays"]
+    for instance in sorted(old_agents.keys() | new_agents.keys()):
+        previous, current = old_agents.get(instance, {}), new_agents.get(instance, {})
+        if previous.get("failed") or current.get("failed"):
+            nums = [f"{a['failed']} / {a['checked']}" if a.get("checked") else ABSENT for a in (previous, current)]
+            lines.append(f"| `{label(instance)}` | {nums[0]} | {nums[1]} |")
+    failed_agents = [(row, agent) for row in snapshot["trials"] for agent in row.get("agents", [])
+                     if agent.get("replay_ok") is False]
+    if failed_agents:
+        lines += ["", "Each row below identifies a failed revised policy replay. Served exchanges count "
+                  "locally delivered responses. Residual fields come from the relay after its permitted "
+                  "comparisons. A dash marks an unavailable receipt.", "",
+                  "| Trial | Workload | Served exchanges | Recorded reason | Residual request fields | Exact accepted patch |",
+                  "| --- | --- | ---: | --- | --- | --- |"]
+        for row, agent in failed_agents:
+            relay = agent.get("relay") or {}
+            categories = relay.get("categories") or {}
+            reasons = ", ".join(f"`{label(key)}`" for key in sorted(categories.get("reason", {})))
+            residual = sorted(key for key in categories.get("residual_signature_mismatch_fields", {})
+                              if re.fullmatch(r"input\[\d+\]|[a-z][a-z0-9_]*", key))
+            fields = ", ".join(f"`{key}`" for key in residual) or ABSENT
+            grade = {True: "Yes", False: "No", None: ABSENT}[agent.get("grade_ok")]
+            lines.append(f"| `{label(row['trial_id'])}` | `{label(agent['instance_id'])}` | "
+                         f"{relay.get('exchange_count', ABSENT)} | {reasons or label(agent.get('reason'))} | "
+                         f"{fields} | {grade} |")
+    return lines
+
+
 def render(snapshot, analysis, output, source, analyses, figure_base=None):
     counts = Counter(t["status"] for t in analysis["trials"])
     attempted = counts["passed"] + counts["failed"]
@@ -559,6 +711,10 @@ def render(snapshot, analysis, output, source, analyses, figure_base=None):
     revisions = admission.get("revisions", [])
     current = revisions[-1]["decision"] if revisions else admission.get("decision")
     shared = snapshot.get("shared_core")
+    revised = "reliability" in snapshot
+    evidence = (REVISED_EVIDENCE if revised else EVIDENCE).relative_to(ROOT)
+    campaign_args = '--reliability-v2 --uid "$(id -u)" ' if revised else ('--shared-cores ' if shared is not None else '')
+    private_snapshot = "/var/lib/cse506-followup08/" + ("reliability-v2/" if revised else "") + "status.json"
     if shared is not None:
         current = shared.get("decision")
     pending = shared is not None and current is None
@@ -590,6 +746,7 @@ def render(snapshot, analysis, output, source, analyses, figure_base=None):
     reason = label(snapshot.get("reason") or snapshot.get("error_type"))
     lines += ["", f"The controller recorded state `{state}`." + (f" The recorded stop reason is `{reason}`." if reason != ABSENT else "") +
               f" [Screened controller snapshot]({link(output, source)}) · [Portable trial data and references]({link(output, analyses)})",
+              *(replay_reliability(snapshot, analysis["replay_reliability"], output) if "reliability" in snapshot else []),
               "", "## Experimental settings", "",
               f"The Linux host ran kernel `{label(host.get('kernel'))}` on `{label(host.get('machine'))}`. "
               f"CPUs {cpu_list(host.get('physical_core_representatives'))} represent distinct physical cores. "
@@ -643,14 +800,13 @@ def render(snapshot, analysis, output, source, analyses, figure_base=None):
               "as an ordinary user. The analysis reads the screened snapshot included in the repository.", "",
               "```sh", "python3 -m venv /tmp/cse506-followup08-figure-venv",
               "/tmp/cse506-followup08-figure-venv/bin/python -m pip install matplotlib==3.11.2",
-              "/tmp/cse506-followup08-figure-venv/bin/python scripts/report_benchmark_e2e.py docs/evidence/followup08/snapshot.json", "```",
+              f"/tmp/cse506-followup08-figure-venv/bin/python scripts/report_benchmark_e2e.py {evidence}/snapshot.json", "```",
               "", "To collect measurements on the prepared Linux host with the private replay tapes, build the "
               "frozen scheduler and run the controller. It resumes the saved campaign and preserves completed "
               "trials. After copying the snapshot, rerun the reporting command above.", "",
               "```sh", "python3 scripts/benchmark_e2e_policy.py --build-frozen",
-              'pkexec /usr/bin/python3 -I "$PWD/scripts/run_benchmark_e2e.py" ' + ('--shared-cores ' if shared is not None else '') + '--run',
-              "mkdir -p docs/evidence/followup08",
-              "cp /var/lib/cse506-followup08/status.json docs/evidence/followup08/snapshot.json", "```",
+              'pkexec /usr/bin/python3 -I "$PWD/scripts/run_benchmark_e2e.py" ' + campaign_args + '--run',
+              f"mkdir -p {evidence}", f"cp {private_snapshot} {evidence}/snapshot.json", "```",
               "", "The analysis JSON contains the `b1_individual_references` and `b1_makespan_references` arrays, "
               "including sample counts. The design and plotting scripts reproduce the numerical comparisons and figure. "
               f"[Analysis]({link(output, ROOT / 'scripts/benchmark_e2e_design.py')}) · "
@@ -675,18 +831,23 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("snapshot", type=Path)
     parser.add_argument("--output", type=Path, default=DOCS / "END_TO_END_RESULTS.md")
-    parser.add_argument("--analysis", type=Path, default=EVIDENCE / "analysis.json")
-    parser.add_argument("--figure-base", type=Path, default=EVIDENCE / "normalized-times")
+    parser.add_argument("--analysis", type=Path)
+    parser.add_argument("--figure-base", type=Path)
     parser.add_argument("--plot-python", type=Path, default=sys.executable)
     args = parser.parse_args()
     try:
         raw = args.snapshot.read_bytes()
         snapshot = json.loads(raw)
+        evidence = REVISED_EVIDENCE if "reliability" in snapshot else EVIDENCE
+        args.analysis = args.analysis or evidence / "analysis.json"
+        args.figure_base = args.figure_base or evidence / "normalized-times"
         result = build_analysis(snapshot)
         result["source_snapshot_sha256"] = hashlib.sha256(raw).hexdigest()
         targets = [args.snapshot, args.output, args.analysis, *(args.figure_base.with_suffix(ext) for ext in (".svg", ".pdf", ".png"))]
         if len({p.resolve() for p in targets}) != len(targets):
             raise ValueError("input and output paths must be distinct")
+        if "reliability" in snapshot and any(p.resolve().is_relative_to(EVIDENCE) for p in targets[1:]):
+            raise ValueError("the revised campaign must preserve original Follow-up 08 evidence")
         write_atomic(args.analysis, json.dumps(result, indent=2, allow_nan=False) + "\n")
         plot = None
         if any(row["normalized"] is not None for key in ("individuals", "makespans") for row in result[key]):

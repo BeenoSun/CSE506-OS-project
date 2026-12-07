@@ -213,6 +213,11 @@ def measure(args):
         if evaluation.cpus[0] != args.cpu:
             raise ValueError("evaluation_cpu_mismatch")
         options["evaluation"] = evaluation
+    diagnostic = getattr(args, "diagnose_shell_commands", None)
+    if diagnostic is not None:
+        if evaluation is None or evaluation.policy != "B1":
+            raise ValueError("diagnostic_shell_capture_requires_b1_evaluation")
+        options["diagnose_shell_commands"] = diagnostic
     prompt = benchmark_prompt(args.prompt_file.read_text(encoding="utf-8"))
     if args.start_gate_fd is not None:
         wait_for_start(args.start_gate_fd)
@@ -325,6 +330,8 @@ def parser():
     sub.add_argument("--evaluation-policy", choices=("B1", "B2", "B3"))
     sub.add_argument("--evaluation-cpus")
     sub.add_argument("--evaluation-socket")
+    from benchmark_e2e_cli_diagnostic import parse_commands
+    sub.add_argument("--diagnose-shell-commands", type=parse_commands, metavar="SHA256[,SHA256]")
     sub.add_argument("--profile", choices=("legacy", FOREGROUND_PROFILE, NATIVE_PROFILE), default="legacy")
     sub.add_argument("--native-home-layout", choices=(STABLE_NATIVE_HOME_LAYOUT,))
     return root

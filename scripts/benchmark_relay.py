@@ -85,6 +85,10 @@ class BenchmarkSession(Session):
         self.workspace = str(args.workspace)
         self.workload = args.instance
         self.initial_git_head = getattr(args, "initial_git_head", None)
+        self.reliability_v2 = getattr(args, "reliability_v2", False)
+        if self.reliability_v2 and (self.public_api or self.workflow_profile != PRACTICAL_PROFILE
+                or self.initial_git_head is None or getattr(args, "capture_patch_originals", False)):
+            raise ValueError("reliability v2 requires a measured offline replay")
         self.tape_sha256 = None
         self.journal = journal
         self.count = self.errors = self.hosted_post_attempts = 0
@@ -92,6 +96,8 @@ class BenchmarkSession(Session):
         self.listing_witnesses = {}
         self.sealed_directory_results = {}
         self.qualified_patch_results = {}
+        self.diagnostic_witnesses = {}
+        self.shell_capture = None
         self.patch_capture = None
         open_sidecar = getattr(args, "compare_retained_directories", False)
         self.sealed_sidecar_available = False
@@ -114,6 +120,10 @@ class BenchmarkSession(Session):
         else:
             self.exchanges, tape_hash = read_tape_with_digest(self.path, self.workload, workflow_profile=self.workflow_profile)
             self.tape_sha256 = tape_hash
+            if getattr(args, "diagnose_shell_commands", None):
+                from benchmark_e2e_shell_capture import ShellCapture
+                self.shell_capture = ShellCapture(self.workload, self.exchanges, self.workspace,
+                                                  args.diagnose_shell_commands.split(","))
             fd = getattr(args, "listing_proof_fd", None)
             if fd is not None:
                 from benchmark_listing_match import load_listing_proof
@@ -126,6 +136,11 @@ class BenchmarkSession(Session):
                     tape_hash, self.exchanges, self.workload, self.workspace,
                     results_fd=args.tool_results_fd, journal_fd=args.record_journal_fd)
                 self.sealed_sidecar_available = True
+            shell_fd = getattr(args, "shell_witness_fd", None)
+            if shell_fd is not None:
+                from benchmark_e2e_shell_witness import load_shell_witness
+                self.diagnostic_witnesses = load_shell_witness(
+                    shell_fd, instance=self.workload, tape_sha256=tape_hash, exchanges=self.exchanges, workspace=self.workspace)
             witness_fd = getattr(args, "qualified_patch_witness_fd", None)
             if witness_fd is not None:
                 from benchmark_e2e_witness import load_witness_fd
@@ -250,11 +265,26 @@ def main(argv=None):
     parser.add_argument("--workflow-profile", choices=("legacy", PRACTICAL_PROFILE), default="legacy")
     parser.add_argument("--initial-git-head", help="EEVDF/evaluation supervisor's verified clean initial checkout")
     qualification = parser.add_mutually_exclusive_group()
+    parser.add_argument("--diagnose-shell-commands", help="private capture for fixed historical shell commands")
+    parser.add_argument("--shell-witness-fd", type=int)
+    parser.add_argument("--reliability-v2", action="store_true", help="check the revised offline evaluation protocol")
     qualification.add_argument("--capture-patch-originals", action="store_true")
     qualification.add_argument("--qualified-patch-witness-fd", type=int)
     parser.add_argument("--retain-tool-results", action="store_true",
                         help="retain bounded local tool-result evidence in this recording directory")
     args = parser.parse_args(argv)
+    if args.diagnose_shell_commands is not None and (args.mode != "replay" or args.initial_git_head is None
+            or args.workflow_profile != PRACTICAL_PROFILE or args.capture_patch_originals or args.reliability_v2
+            or not re.fullmatch(r"[0-9a-f]{64}(?:,[0-9a-f]{64})?", args.diagnose_shell_commands)):
+        parser.error("private shell diagnosis requires the original native replay protocol")
+    if args.reliability_v2 and (args.mode != "replay" or args.workflow_profile != PRACTICAL_PROFILE
+            or args.initial_git_head is None or args.capture_patch_originals):
+        parser.error("--reliability-v2 requires measured native replay and a verified initial source")
+    from benchmark_e2e_shell_witness import SOURCES as HISTORICAL_SHELLS
+    if args.shell_witness_fd is not None and (not args.reliability_v2 or args.instance not in HISTORICAL_SHELLS
+            or args.shell_witness_fd < 3 or args.shell_witness_fd in (args.qualified_patch_witness_fd,
+                args.listing_proof_fd, args.tool_results_fd, args.record_journal_fd)):
+        parser.error("the historical shell witness requires its original revised replay")
     comparison_fds = (args.tool_results_fd, args.record_journal_fd)
     if args.compare_retained_directories:
         if (args.mode != "replay" or args.workflow_profile != PRACTICAL_PROFILE
@@ -314,6 +344,8 @@ def main(argv=None):
             from benchmark_practical_match import DIRECTORY_MATCHER_VERSION
             directory_mode = {"sealed_directory_comparison": True,
                               "sealed_directory_matcher_version": DIRECTORY_MATCHER_VERSION}
+        if args.reliability_v2:
+            directory_mode["reliability_v2"] = True
         if args.capture_patch_originals:
             directory_mode["capture_patch_originals"] = True
         if args.qualified_patch_witness_fd is not None:

@@ -1,0 +1,108 @@
+"""Exercise the reliability protocol gates before any filesystem, scheduler or network operation."""
+from contextlib import redirect_stderr
+from io import StringIO
+from pathlib import Path
+import sys
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import benchmark_e2e_native as native
+import benchmark_native_fidelity as fidelity
+import benchmark_relay as relay
+from benchmark_protocol import NATIVE_PROFILE, STABLE_HOME_PROFILE
+
+
+class ReachedSetup(Exception):
+    """Argument checks have passed; never start a relay or install a scheduler during these tests."""
+
+
+INSTANCE = "pytest-dev__pytest-9359"
+
+
+def relay_args(mode, profile, *, reliability=True, initial=True):
+    args = ["--mode", mode, "--workflow-profile", profile, "--instance", INSTANCE,
+            "--tape", "/private/fixture/tape.json", "--ready", "/private/fixture/ready.json",
+            "--journal", "/private/fixture/journal.jsonl", "--workspace", "/private/fixture/workspace",
+            "--cpu", "0", "--max-requests", "1"]
+    if reliability:
+        args.append("--reliability-v2")
+    if initial:
+        args.extend(["--initial-git-head", "a" * 40])
+    if mode == "record":
+        # Supplying syntactically valid descriptor numbers must never select the paid path.
+        args.extend(["--api-key-fd", "40", "--api-budget-ledger-fd", "41"])
+    return args
+
+
+class ReliabilityGateTests(unittest.TestCase):
+    def test_pair_verification_requires_an_explicit_evaluation_before_reading_the_tape(self):
+        fields = dict.fromkeys(("record_journal", "replay_journal", "record_client", "replay_client",
+                                "record_hooks", "replay_hooks", "record_grade", "replay_grade"))
+        for enabled, evaluation, admitted in ((True, None, False), (1, {}, False), (False, None, True),
+                                              (True, {"policy": "B1"}, True)):
+            with self.subTest(enabled=enabled, evaluation=evaluation):
+                with (patch.object(fidelity, "read_tape_with_digest", side_effect=ReachedSetup) as tape,
+                      self.assertRaises(ReachedSetup if admitted else ValueError)):
+                    fidelity.verify_pair(INSTANCE, "/private/fixture/tape.json", evaluation=evaluation,
+                                         reliability_v2=enabled, **fields)
+                if admitted:
+                    tape.assert_called_once()
+                else:
+                    tape.assert_not_called()
+
+    def test_relay_refuses_record_legacy_and_unattested_replay_before_setup(self):
+        for mode, profile, initial in (("record", NATIVE_PROFILE, False), ("replay", "legacy", False),
+                                       ("replay", NATIVE_PROFILE, False)):
+            with self.subTest(mode=mode, profile=profile, initial=initial):
+                error = StringIO()
+                with (patch.object(relay, "protect_api_relay", side_effect=ReachedSetup) as paid,
+                      patch.object(relay.os, "umask", side_effect=ReachedSetup) as setup,
+                      redirect_stderr(error), self.assertRaises(SystemExit) as exit_status):
+                    relay.main(relay_args(mode, profile, initial=initial))
+                self.assertEqual(exit_status.exception.code, 2)
+                self.assertNotIn("unrecognized arguments", error.getvalue())
+                paid.assert_not_called()
+                setup.assert_not_called()
+
+    def test_native_replay_explicitly_opts_in_and_keeps_credentials_out(self):
+        for enabled in (False, True):
+            with self.subTest(enabled=enabled):
+                args = relay_args("replay", NATIVE_PROFILE, reliability=enabled)
+                with (patch.object(relay, "protect_api_relay", side_effect=AssertionError) as paid,
+                      patch.object(relay.os, "umask", side_effect=ReachedSetup) as setup,
+                      self.assertRaises(ReachedSetup)):
+                    relay.main(args)
+                setup.assert_called_once()
+                paid.assert_not_called()
+        with (patch.object(relay, "protect_api_relay", side_effect=AssertionError) as paid,
+              patch.object(relay.os, "umask", side_effect=AssertionError) as setup,
+              redirect_stderr(StringIO()), self.assertRaises(SystemExit) as exit_status):
+            relay.main([*relay_args("replay", NATIVE_PROFILE), "--api-key-fd", "40"])
+        self.assertEqual(exit_status.exception.code, 2)
+        paid.assert_not_called()
+        setup.assert_not_called()
+
+    def test_native_trial_uses_disjoint_names_and_preserves_existing_policy_gates(self):
+        runner = SimpleNamespace(protocol=STABLE_HOME_PROFILE, profile=NATIVE_PROFILE)
+        checks = [("shared-mixed-1", False, "B1", True), ("shared-mixed-1", True, "B1", False),
+                  ("v2-shared-mixed-1", False, "B1", False), ("v2-shared-mixed-1", True, "unknown", False)]
+        checks.extend(("v2-shared-mixed-1", True, policy, True) for policy in ("B1", "B2", "B3"))
+        for name, enabled, policy, admitted in checks:
+            with self.subTest(name=name, enabled=enabled, policy=policy):
+                with (patch.object(native.os, "getuid", return_value=0),
+                      patch.object(native.os, "geteuid", return_value=0),
+                      patch.object(native.Path, "resolve", side_effect=ReachedSetup) as setup,
+                      self.assertRaises(ReachedSetup if admitted else ValueError)):
+                    native.run_trial(runner, [INSTANCE], trial_id=name, policy=policy,
+                                     workload_cpus=[1, 2], service_cpus=[3], workers=0,
+                                     directory="/private/fixture/new", reliability_v2=enabled)
+                if admitted:
+                    setup.assert_called_once()
+                else:
+                    setup.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

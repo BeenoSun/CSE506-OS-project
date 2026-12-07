@@ -1,4 +1,6 @@
 from copy import deepcopy
+from hashlib import sha256
+import json
 from pathlib import Path
 import sys
 import unittest
@@ -328,3 +330,167 @@ class ResultsReportTests(unittest.TestCase):
         self.snapshot["shared_core"]["controls"][0]["cleanup"]["workers_reaped"] = False
         with self.assertRaisesRegex(ValueError, "cleanup evidence"):
             self.markdown()
+
+
+class ReplayReliabilityReportTests(unittest.TestCase):
+    docs = SCRIPTS.parent / "docs"
+    revised = docs / "evidence/followup08-reliability"
+    baseline_sha = "ca7891bcac698756fcd35f6444989b24f5e9a7365a783530aef3b669f941aa9f"
+    baseline_commit = "2a41aacab160eb6676e5d7c3ab5cbe51ca4df3c7"
+
+    @classmethod
+    def setUpClass(cls):
+        baseline = (cls.docs / "evidence/followup08/snapshot.json").read_bytes()
+        if sha256(baseline).hexdigest() != cls.baseline_sha:
+            raise AssertionError("the original published scheduler snapshot changed")
+        cls.original = json.loads(baseline)
+
+    def setUp(self):
+        from benchmark_e2e_reliability import new_campaign
+        self.snapshot = new_campaign(self.original, protocol_sha256="a" * 64)
+
+    def markdown(self, *, figure=None):
+        return render(self.snapshot, build_analysis(self.snapshot), self.docs / "END_TO_END_RESULTS.md",
+                      self.revised / "snapshot.json", self.revised / "analysis.json", figure)
+
+    def test_unstarted_revision_keeps_prior_rates_and_links_both_evidence_sets(self):
+        report = self.markdown()
+        self.assertIn("Replay reliability", report)
+        for policy, count, rate in (("B1", 13, "72.2"), ("B2", 11, "61.1"), ("B3", 11, "61.1")):
+            self.assertIn(f"| {policy} | {count} / 18 | {rate}% | 0 / 0 | — | — |", report)
+        self.assertRegex(report.lower(), r"(?:validation[^.\n]*(?:pending|await|no |not )|(?:no |pending)[^.\n]*validation)")
+        self.assertIn(self.baseline_commit + "/docs/END_TO_END_RESULTS.md", report)
+        for name in ("snapshot.json", "analysis.json", "normalized-times.svg", "normalized-times.pdf", "normalized-times.png"):
+            self.assertIn("evidence/followup08/" + name, report)
+        for name in ("snapshot.json", "analysis.json"):
+            self.assertIn("evidence/followup08-reliability/" + name, report)
+        analysis = build_analysis(self.snapshot)
+        self.assertEqual((analysis["individuals"], analysis["makespans"], analysis["b1_individual_references"],
+                          analysis["b1_makespan_references"]), ([], [], [], []))
+
+    def test_revised_source_digest_and_frozen_contention_cannot_be_replaced(self):
+        self.snapshot["reliability"]["source_sha256"] = "b" * 64
+        with self.assertRaises(ValueError):
+            build_analysis(self.snapshot)
+        self.snapshot["reliability"]["source_sha256"] = self.baseline_sha
+        self.snapshot["freeze"] = deepcopy(self.original["freeze"])
+        self.snapshot["freeze"]["high"]["worker_profile"]["busy_ms"] += 1
+        with self.assertRaises(ValueError):
+            build_analysis(self.snapshot)
+
+    def add_validation_and_one_measurement(self):
+        from benchmark_e2e_reliability import session_name
+        original_trials = {r["trial_id"]: r for r in self.original["trials"]}
+        validation = deepcopy(original_trials["r1-mixed-high-B1"])
+        validation.pop("order")
+        validation.pop("repetition")
+        validation.update(trial_id="validate-mixed-high", priority_validated=True)
+        measurement = deepcopy(original_trials["r1-tool_only-low-B1"])
+        for row in (validation, measurement):
+            self.assertTrue(row["ok"])
+            row.update(attempt=1, session_id=session_name(row["trial_id"], 1), reliability_v2=True,
+                       protocol_sha256=self.snapshot["reliability"]["protocol_sha256"])
+        self.snapshot["reliability"]["validation"].append(validation)
+        self.snapshot["trials"].append(measurement)
+        self.snapshot["state"] = "measuring"
+        return validation, measurement
+
+    def test_revised_baselines_exclude_prior_campaign_and_concurrent_validation(self):
+        _, measurement = self.add_validation_and_one_measurement()
+        expected = {a["instance_id"]: a["finished_ns"] - a["started_ns"] for a in measurement["agents"]}
+        analysis = build_analysis(self.snapshot)
+        self.assertEqual(len(analysis["individuals"]), 5)
+        self.assertEqual({(r["trial_id"], r["normalized"]) for r in analysis["individuals"]},
+                         {(measurement["trial_id"], 1.0)})
+        self.assertEqual({r["instance_id"]: (r["b1_reference_ns"], r["n"]) for r in analysis["b1_individual_references"]},
+                         {instance: (elapsed, 1) for instance, elapsed in expected.items()})
+        self.assertEqual(len(analysis["makespans"]), 1)
+        self.assertEqual(analysis["makespans"][0]["normalized"], 1.0)
+        self.assertEqual(analysis["b1_makespan_references"][0]["n"], 1)
+        report = self.markdown(figure=self.revised / "normalized-times")
+        self.assertIn("| B1 | 13 / 18 | 72.2% | 1 / 1 | 100.0% |", report)
+        for extension in ("svg", "pdf", "png"):
+            self.assertIn("evidence/followup08/normalized-times." + extension, report)
+            self.assertIn("evidence/followup08-reliability/normalized-times." + extension, report)
+
+    def test_revised_report_rejects_cross_protocol_and_cross_purpose_receipts(self):
+        validation, measurement = self.add_validation_and_one_measurement()
+        for row in (measurement, validation):
+            with self.subTest(protocol=row["trial_id"]):
+                row["protocol_sha256"] = "b" * 64
+                with self.assertRaises(ValueError):
+                    build_analysis(self.snapshot)
+                row["protocol_sha256"] = self.snapshot["reliability"]["protocol_sha256"]
+        measurement.pop("reliability_v2")
+        with self.assertRaises(ValueError):
+            build_analysis(self.snapshot)
+        measurement["reliability_v2"] = True
+        self.snapshot["trials"][0] = validation
+        with self.assertRaises(ValueError):
+            build_analysis(self.snapshot)
+
+    def test_priority_gate_and_residuals_use_agent_receipts_from_their_own_run(self):
+        from benchmark_e2e_reliability import session_name
+        validation, measurement = self.add_validation_and_one_measurement()
+        original = {r["trial_id"]: r for r in self.original["trials"]}
+        def replace_failure(row, source, instance):
+            failed = next(a for a in original[source]["agents"] if a["instance_id"] == instance)
+            self.assertFalse(failed["ok"])
+            position = next(i for i, a in enumerate(row["agents"]) if a["instance_id"] == instance)
+            row["agents"][position] = deepcopy(failed)
+            row["ok"] = False
+
+        first = deepcopy(validation)
+        replace_failure(first, "r1-mixed-low-B1", "pytest-dev__pytest-9359")
+        first["priority_validated"] = False
+        validation.update(attempt=2, session_id=session_name(validation["trial_id"], 2))
+        self.snapshot["reliability"]["validation"].insert(0, first)
+        replace_failure(measurement, "r3-tool_only-high-B1", "matplotlib__matplotlib-23987")
+        replace_failure(measurement, "r2-tool_only-high-B1", "astropy__astropy-6938")
+
+        report = self.markdown()
+        self.assertIn("| Attempt | pytest 9359 replay / patch | Matplotlib 23987 replay / patch |", report)
+        self.assertIn("| 1 | Failed / Passed | Passed / Passed | No | Failed | 4 / 5 | 5 / 5 | 0 |", report)
+        self.assertIn("| 2 | Passed / Passed | Passed / Passed | Yes | Passed | 5 / 5 | 5 / 5 | 0 |", report)
+        self.assertIn("| B1 | 13 / 18 | 72.2% | 0 / 1 | 0.0% |", report)
+        self.assertIn("| `r1-tool_only-low-B1` | `matplotlib__matplotlib-23987` | 6 | `request_signature_mismatch` | "
+                      "`input[17]`, `tool_results` | No |", report)
+        self.assertIn("| `r1-tool_only-low-B1` | `astropy__astropy-6938` | 1 | `request_signature_mismatch` | — | No |",
+                      report)
+        self.assertNotIn("| `validate-mixed-high` | `pytest-dev__pytest-9359` |", report)
+
+    def test_gnu_diagnostic_counters_require_pairs_and_keep_phase_totals_separate(self):
+        validation, measurement = self.add_validation_and_one_measurement()
+        validation["agents"][0].update(verified_gnu_order_actions=0, verified_gnu_order_exchanges=0)
+        measurement["agents"][0].update(verified_gnu_order_actions=1, verified_gnu_order_exchanges=3)
+        validation["agents"][1]["verified_gnu_order_exchanges"] = 9
+        measurement["agents"][1]["verified_gnu_order_actions"] = 7
+        report = self.markdown()
+        self.assertIn("| Concurrent validation | 1 / 5 | 0 | 0 |", report)
+        self.assertIn("| Policy comparison | 1 / 5 | 1 | 3 |", report)
+        del measurement["agents"][0]["verified_gnu_order_exchanges"]
+        self.assertIn("| Policy comparison | 0 / 5 | — | — |", self.markdown())
+        for key in ("verified_gnu_order_actions", "verified_gnu_order_exchanges"):
+            with self.subTest(key=key):
+                validation["agents"][0][key] = -1
+                with self.assertRaisesRegex(ValueError, "GNU comparison counters"):
+                    self.markdown()
+                validation["agents"][0][key] = 0
+
+    def test_historical_diagnoses_and_pytest_clipping_do_not_change_corrected_yield(self):
+        original = self.original["trials"]
+        failed_trials = sum(not trial["ok"] for trial in original)
+        failed_agents = sum(not agent["replay_ok"] for trial in original for agent in trial["agents"])
+        self.assertEqual((failed_trials, failed_agents), (19, 21))
+        diagnostic = json.loads((self.revised / "pytest-5692-diagnostic.json").read_bytes())
+        self.assertEqual((diagnostic["full_lines"], diagnostic["original_position"], diagnostic["failed_position"]),
+                         (371, 365, 363))
+        self.assertTrue(diagnostic["original_clipping_reproduced"])
+        report = self.markdown()
+        self.assertIn(f"21 of {failed_agents} original divergences", report)
+        self.assertIn(f"All {failed_trials} failed trials retain their original verdicts", report)
+        self.assertIn("evidence/followup08-reliability/pytest-5692-diagnostic.json", report)
+        self.assertIn("two positions earlier", report)
+        self.assertIn(f"{diagnostic['full_lines']}-line native output", report)
+        self.assertIn("reproduced the original clipping", report)
+        self.assertEqual(report.count("| 0 / 0 | — | — |"), 3)

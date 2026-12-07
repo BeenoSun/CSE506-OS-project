@@ -210,9 +210,15 @@ def equal_clipped_count(rows, exchanges, sealed, workspace, original, repeated, 
     return len(earliest)
 
 
-def directory_or_historical_receipt(instance, tape_path, stamp, exchanges, replay_journal, original, repeated, workspace):
+def directory_or_historical_receipt(instance, tape_path, stamp, exchanges, replay_journal, original, repeated, workspace,
+                                    *, intermediate_hashes=None):
     from benchmark_listing_fidelity import listing_receipt
     workspace = str(workspace)
+    # These complete intermediate bytes have already been independently reconstructed from genuine
+    # whole-CLI outputs. The earlier listing proof begins after that verified stream-order change.
+    intermediate_hashes = intermediate_hashes or {}
+    intermediate = [dict(row, output_sha256=intermediate_hashes[row["call_id_sha256"]])
+                    if row["call_id_sha256"] in intermediate_hashes else row for row in repeated]
     rows = read_jsonl(replay_journal)
     observed = sum(OBSERVATIONS in r for r in rows)
     if ("sealed_directory_comparison" in rows[0] or "sealed_directory_projected_exchanges" in rows[-1] or observed):
@@ -231,15 +237,15 @@ def directory_or_historical_receipt(instance, tape_path, stamp, exchanges, repla
                     "verified_listing_proc_link_actions": 0, "verified_listing_proc_link_fields": 0,
                     "verified_directory_full_output_actions": 0, "verified_directory_model_visible_only_actions": 0}
         else:
-            counts = validate_directory_rows(exchange_rows, exchanges, sealed, workspace, original, repeated)
+            counts = validate_directory_rows(exchange_rows, exchanges, sealed, workspace, original, intermediate)
         ids = {d["call_id_sha256"] for row in exchange_rows for d in row.get(OBSERVATIONS, [])}
         counts["verified_equal_model_visible_clipped_actions"] = equal_clipped_count(
-            exchange_rows, exchanges, sealed, workspace, original, repeated, ids)
+            exchange_rows, exchanges, sealed, workspace, original, repeated, ids | intermediate_hashes.keys())
         return counts
-    counts = listing_receipt(tape_path, stamp, exchanges, replay_journal, original, repeated)
+    counts = listing_receipt(tape_path, stamp, exchanges, replay_journal, original, intermediate)
     if not (Path(tape_path).parent.parent / "listing-proof.json").exists() and Path(tape_path).with_name("tool-results.json").is_file():
         sealed = recorded_tool_results(tape_path, instance, workspace)
         counts["verified_equal_model_visible_clipped_actions"] = equal_clipped_count(
             [r for r in rows if r.get("type") == "exchange"], exchanges, sealed, workspace,
-            original, repeated, set())
+            original, repeated, set(intermediate_hashes))
     return counts

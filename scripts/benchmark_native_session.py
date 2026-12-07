@@ -169,7 +169,7 @@ def native_hook(expected, directory):
     return int(failed)
 
 
-def observe_output(stream, directory, workspace, pid, totals, *, evaluation=False):
+def observe_output(stream, directory, workspace, pid, totals, *, evaluation=False, diagnose_shell_commands=()):
     from benchmark_native_actions import action_row
 
     site = "cli_read"
@@ -206,12 +206,15 @@ def observe_output(stream, directory, workspace, pid, totals, *, evaluation=Fals
                     action["native_cpu"] = unavailable_cli_sample(pid)
                 site = "cli_write"
                 hooks.probe.append_record(directory / "native-tools.jsonl", action)
+                if diagnose_shell_commands and evaluation:
+                    from benchmark_e2e_cli_diagnostic import capture_shell
+                    capture_shell(directory, workspace, diagnose_shell_commands, action, parsed["item"])
             site = "cli_read"
     except (OSError, ValueError, TypeError, KeyError, RuntimeError) as exc:
         observation_failure(directory, site, observation_cause(exc))
 
 
-def execute(*, command, workspace, prompt, run_dir, env, restrict, timeout, environment, evaluation_fd=None):
+def execute(*, command, workspace, prompt, run_dir, env, restrict, timeout, environment, evaluation_fd=None, diagnose_shell_commands=()):
     from benchmark_native_actions import validate_actions
 
     totals = {"turn.completed": 0, "turn.failed": 0}
@@ -228,8 +231,11 @@ def execute(*, command, workspace, prompt, run_dir, env, restrict, timeout, envi
             from benchmark_e2e_launch import remote_launch
             proc = remote_launch(evaluation_fd, command, env, input_stream)
             started = proc.started_ns
+        observer_options = {"evaluation": evaluation_fd is not None}
+        if diagnose_shell_commands:
+            observer_options["diagnose_shell_commands"] = diagnose_shell_commands
         reader = threading.Thread(target=observe_output, args=(proc.stdout, run_dir, workspace, proc.pid, totals),
-                                  kwargs={"evaluation": evaluation_fd is not None})
+                                  kwargs=observer_options)
         reader.start()
         timeout_hit = False
         deadline = time.monotonic() + timeout

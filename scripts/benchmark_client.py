@@ -268,7 +268,7 @@ def workflow_counts(rows, output):
 
 
 def run_client(*, workspace, prompt, endpoint, codex, cpu, run_dir, timeout=1200, runtime=None, instance=None,
-               profile="legacy", native_home_layout=None, evaluation=None):
+               profile="legacy", native_home_layout=None, evaluation=None, diagnose_shell_commands=()):
     """Launch a single restored trial. An external controller owns the relay and independent grading."""
     from benchmark_metrics import summarize
     from replay_local_checks import _hook_sequence
@@ -276,6 +276,12 @@ def run_client(*, workspace, prompt, endpoint, codex, cpu, run_dir, timeout=1200
     from run_real_demo import stop_group
     from run_restricted_demo import model_endpoint
 
+    if diagnose_shell_commands != ():
+        from benchmark_e2e_cli_diagnostic import command_digests
+        command_digests(diagnose_shell_commands)
+        if (profile != NATIVE_PROFILE or not isinstance(evaluation, EvaluationPlacement)
+                or evaluation.policy != "B1"):
+            raise ValueError("diagnostic shell capture requires native B1 evaluation")
     workspace, run_dir = Path(workspace).absolute(), Path(run_dir).absolute()
     check_workspace(workspace, run_dir)
     from benchmark_protocol import STABLE_NATIVE_HOME_LAYOUT
@@ -365,6 +371,8 @@ def run_client(*, workspace, prompt, endpoint, codex, cpu, run_dir, timeout=1200
         with (stable_native_home(workspace) if native_home_layout else nullcontext(home / ".codex")) as codex_home:
             env["CODEX_HOME"] = str(codex_home)
             launch = {"evaluation_fd": evaluation.fd} if evaluation is not None else {}
+            if diagnose_shell_commands:
+                launch["diagnose_shell_commands"] = diagnose_shell_commands
             return execute(command=command, workspace=workspace, prompt=prompt, run_dir=run_dir, env=env,
                            restrict=restrict, timeout=timeout, environment=environment, **launch)
     with tempfile.TemporaryFile(dir=run_dir) as output:

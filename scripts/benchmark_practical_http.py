@@ -117,6 +117,26 @@ def _stream_failure(handler, exc):
 
 
 def _tool_projection(session, request, observed, exchange, residual):
+    """Check stream order first, then independently reconcile earlier patch/listing projections."""
+    if getattr(session, "reliability_v2", False):
+        from benchmark_e2e_gnu_result import project_gnu_results
+        changed = project_gnu_results(request, session.workspace, session.sealed_directory_results,
+                                      session.exchanges, session.count, session.workload, session.tape_sha256,
+                                      historical=session.listing_witnesses,
+                                      witnessed=getattr(session, "diagnostic_witnesses", {}))
+        if changed is not None:
+            projected, details = changed
+            middle = practical_request(projected, session.workspace)
+            expected = (exchange["request"], exchange["request_components"])
+            after = {} if middle == expected else _original_projection(session, projected, middle, exchange, residual)
+            if after is not None:
+                return {**after, "gnu_order_observations": details,
+                        "gnu_order_observed_signature": observed[0], "gnu_order_observed_components": observed[1],
+                        "gnu_order_observed_sha256": hashlib.sha256(encode_request(observed[0])).hexdigest()}
+    return _original_projection(session, request, observed, exchange, residual)
+
+
+def _original_projection(session, request, observed, exchange, residual):
     """Compose independently checkable result edits and require the full sealed request."""
     expected = exchange["request"], exchange["request_components"]
     evidence = {}
@@ -215,6 +235,11 @@ def serve_practical(handler):
                 return
             exchange = session.exchanges[session.count]
             residual = {}
+            if getattr(session, "shell_capture", None) is not None:
+                from benchmark_e2e_shell_capture import CAPTURE
+                observations = session.shell_capture.observe(request, exchange, session.count)
+                if observations:
+                    diagnostics[CAPTURE] = residual[CAPTURE] = observations
             initial_head = getattr(session, "initial_git_head", None)
             if initial_head is not None and session.count == 0 and signature != exchange["request"]:
                 from benchmark_e2e_git_metadata import PROOF, initial_git_match
