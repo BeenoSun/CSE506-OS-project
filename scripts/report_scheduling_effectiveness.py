@@ -243,6 +243,69 @@ def event_evidence(path, receipt, level, source, expected=None, source_sha=None)
     return event, {"file": f"{source}/{path.name}", "sha256": digest}
 
 
+def owner_clock_proxies(folder, missing):
+    """Recover local hook intervals only for historical sessions with no protected event archive."""
+    manifest_path = folder / "manifest.json"
+    if not missing or not manifest_path.is_file():
+        return None
+    manifest, manifest_digest = read(manifest_path)
+    if set(manifest["sources"].values()) != {digest for _, digest in HISTORICAL}:
+        raise ValueError("owner clock inputs differ from the frozen snapshots")
+    files = {r["file"]: r["sha256"] for r in manifest["files"]}
+    if len(files) != len(manifest["files"]):
+        raise ValueError("duplicate owner clock file")
+    groups = defaultdict(list)
+    inventory = []
+    for receipt, level, digest in missing:
+        session = receipt["session_id"]
+        path = folder / f"{session}.json.gz"
+        if path.name not in files:
+            continue
+        body, source = event_evidence(path, receipt, level, "owner-clocks", files[path.name], digest)
+        if not source or body.get("scope") != "unprivileged_cli_hook_proxies":
+            raise ValueError("expected a screened local clock file")
+        by_id = {a["instance_id"]: a for a in receipt["agents"]}
+        for agent in body["agents"]:
+            if any(agent[k] != by_id[agent["instance_id"]][k] for k in ("pid", "started_ns", "finished_ns", "ok")):
+                raise ValueError("owner clock data belong to a different native process")
+        groups[(level, receipt["composition"], receipt["policy"])].append(body)
+        inventory.append(dict(source, session_id=session))
+    if not inventory:
+        return None
+    summarized = []
+    for (level, comp, policy), trials in groups.items():
+        values = defaultdict(list)
+        exclusions = Counter()
+        agents = hooks = native = 0
+        for trial in trials:
+            for agent in trial["agents"]:
+                agents += 1
+                hooks += len(agent["bounds"]["hooks"])
+                native += len(agent["bounds"]["native"])
+                add_counts(exclusions, agent["exclusions"])
+                for event in agent["events"]:
+                    offsets = [("post_hook_to_first_cli_ns", "first_cli_item_start_ns", "model_post_entry_ns"),
+                               ("cli_end_to_next_pre_hook_ns", "next_model_pre_entry_ns", "last_cli_item_end_ns")]
+                    for key, end, start in offsets:
+                        if key in event:
+                            if (type(event[key]) is not int or event[key] != event[end] - event[start]
+                                    or not all(agent["started_ns"] <= event[k] <= agent["finished_ns"] for k in (end, start))):
+                                raise ValueError("local interval does not match native clock boundaries")
+                            values[key].append(event[key])
+        def signed(values):
+            if not values:
+                return {"n": 0, "median": None, "p95": None, "negative": 0}
+            ordered = sorted(values)
+            return {"n": len(ordered), "median": median(ordered), "p95": ordered[(95*len(ordered)+99)//100-1],
+                    "negative": sum(n < 0 for n in ordered)}
+        summarized.append({"contention": level, "composition": comp, "policy": policy, "trials": len(trials),
+                           "agents": agents, "hook_events": hooks, "native_item_events": native,
+                           "post_hook_to_first_cli_ns": signed(values["post_hook_to_first_cli_ns"]),
+                           "cli_end_to_next_pre_hook_ns": signed(values["cli_end_to_next_pre_hook_ns"]),
+                           "exclusions": dict(exclusions)})
+    return {"manifest_sha256": manifest_digest, "files": inventory, "cells": summarized}
+
+
 def analyze(evidence):
     groups = defaultdict(list)
     sources = {}
@@ -273,6 +336,7 @@ def analyze(evidence):
                 groups[key].append((r, "events", None))
     cells = []
     archives = []
+    missing_historical = []
     for key, cases in sorted(groups.items(), key=lambda item: cell_key(item[0])):
         family, load, composition, policy = key
         rows = []
@@ -291,6 +355,8 @@ def analyze(evidence):
                 raise ValueError("a file listed in the archive manifest is missing")
             if identity:
                 archives.append(dict(identity, session_id=session))
+            elif source == "archive":
+                missing_historical.append((receipt, load, source_sha))
             rows.append((receipt, packet))
         trials, machine = supporting(rows)
         cells.append({"source": family, "contention": load, "composition": composition, "policy": policy,
@@ -298,8 +364,12 @@ def analyze(evidence):
                       "exports": sum(bool(e) for _, e in rows), "transitions": transition_summary(rows),
                       "kernel_wakes": wake_summary(rows, False), "passive_wakes": wake_summary(rows, True),
                       "queues": queues(rows), "host": machine, "trial_measurements": trials})
-    return {"schema": 1, "input_snapshot_sha256": sources, "event_files": archives, "cells": cells,
-            "followup09_state": state["state"] if state else None, "high_gate": state["gate_ok"] if state else None}
+    result = {"schema": 1, "input_snapshot_sha256": sources, "event_files": archives, "cells": cells,
+              "followup09_state": state["state"] if state else None, "high_gate": state["gate_ok"] if state else None}
+    fallback = owner_clock_proxies(evidence / "owner-clocks", missing_historical)
+    if fallback:
+        result["owner_clock_proxies"] = fallback
+    return result
 
 
 def percentile_pair(values, scale=1e6):
@@ -338,6 +408,14 @@ def render(analysis, output, evidence, data_path=None):
              "The replay services and measurement controller run on separate physical cores. "
              "[Evaluation settings and end-to-end gate](END_TO_END_RESULTS.md)", "",
              "| Trial source | Trial sessions | Whole-trial passes | Event files recovered |", "| --- | ---: | ---: | ---: |"]
+    if "owner_clock_proxies" in analysis and not sum(n_events.values()):
+        proxy = analysis["owner_clock_proxies"]["cells"]
+        batches = sum(c["post_hook_to_first_cli_ns"]["n"] for c in proxy)
+        lines[2] = (f"The available evidence covers {phase_trials['F08 policy']} archived Follow-up 08 policy trials "
+                    f"and {phase_trials['F09 diagnostic']} new instrumented Follow-up 09 sessions. "
+                    f"Local hook and CLI timestamps yield proxy intervals for {batches:,} tool batches. "
+                    "The records used here lack authenticated response-send and request-receipt timestamps, "
+                    "so primary M1, M2 and M3 estimates are unavailable.")
     for name, n in phase_trials.items():
         group = [c for c in cells if c["source"] == name]
         lines.append(f"| {name} | {n} | {sum(c['whole_verified'] for c in group)} | {sum(c['exports'] for c in group)} |")
@@ -372,11 +450,40 @@ def render(analysis, output, evidence, data_path=None):
         fmt = lambda s: f"{s['n']} · {percentile_pair(s)}" if s["n"] else "0 · —"
         lines.append(f"| {label(c)} | " + " | ".join(fmt(stats_by_metric[m]) for m in ("M2", "early_M2_lead", "M3", "M1")) + " |")
     lines.extend(contrasts(cells))
+    if "owner_clock_proxies" in analysis:
+        lines.extend(owner_table(analysis["owner_clock_proxies"], output, evidence))
     lines.extend(wake_table(cells))
     lines.extend(queue_table(cells))
     lines.extend(host_table(cells))
     lines.extend(coverage_notes(analysis))
     return "\n".join(lines) + "\n"
+
+
+def owner_table(proxy, output, evidence):
+    cells = proxy["cells"]
+    post, following = "post_hook_to_first_cli_ns", "cli_end_to_next_pre_hook_ns"
+    totals = {key: sum(c[key]["n"] for c in cells) for key in (post, following)}
+    manifest = relative(output, evidence / "owner-clocks/manifest.json")
+    lines = ["", "### Local hook and CLI intervals", "",
+             f"Owner-readable native logs supplied local clocks for {len(proxy['files'])} earlier trials "
+             f"whose authenticated relay archives were unavailable. Across {sum(c['agents'] for c in cells)} agents, "
+             f"{totals[post]:,} tool batches could be timed from entry to the successful PostModelRequest hook "
+             f"to the first CLI tool start. For {totals[following]:,} batches, the next PreModelRequest hook "
+             "also provided a local endpoint after the last CLI tool completion. These batches are grouped by "
+             "local hook intervals. The server event times and model call identities required for M1, M2 and "
+             f"M3 are unavailable in these logs. [Screened hook and native observations]({manifest})", "",
+             "| Roster | Load | Policy | Trials | Post-model hook to first CLI start, n · median / p95 (ms) | "
+             "Last CLI completion to next pre-model hook, n · median / p95 (ms) |",
+             "| --- | --- | --- | ---: | ---: | ---: |"]
+    for c in cells:
+        fields = [f"{c[k]['n']} · {percentile_pair(c[k])}" if c[k]["n"] else "0 · —" for k in (post, following)]
+        lines.append(f"| {GROUP_NAMES[c['composition']]} | {c['contention']} | {c['policy']} | {c['trials']} | "
+                     + " | ".join(fields) + " |")
+    lines += ["", "On the prepared host the workload account can regenerate these screened native observations "
+              "with `python3 scripts/report_followup09_owner_clocks.py --output /tmp/f09-owner-clocks`. "
+              "The report verifies the archive digest, source snapshot, native process identity and both "
+              "local timestamps for every included interval. [Owner-clock extraction](../scripts/report_followup09_owner_clocks.py)"]
+    return lines
 
 
 def contrasts(cells):
@@ -430,6 +537,29 @@ def wake_table(cells):
                 count += 1
     if not count:
         lines += ["| — | — | — | — | — | — | 0 | — | — |", "", "No authenticated per-wake pairs were available."]
+    else:
+        mixed = {(c["source"], c["contention"], c["policy"]): c for c in cells if c["composition"] == "mixed"}
+        comparisons = []
+        for source, key, method in (("F08 policy", "kernel_wakes", "Custom"), ("F09 diagnostic", "passive_wakes", "Passive")):
+            for load in ("low", "moderate", "high"):
+                arms = [mixed.get((source, load, policy)) for policy in ("B2", "B3")]
+                if not all(arms):
+                    continue
+                values = []
+                for phase in PHASES:
+                    ctrl, pref = (arm[key]["phases"][phase] for arm in arms)
+                    if ctrl["median"] and pref["n"]:
+                        values.append(f"{100*(pref['median']/ctrl['median']-1):+.2f}%")
+                    else:
+                        values.append("—")
+                if values != ["—", "—"]:
+                    comparisons.append(f"| {source} | {method} | {load} | " + " | ".join(values) + " |")
+        if comparisons:
+            lines += ["", "For the mixed roster, the following differences compare the B3 and B2 median wake "
+                      "latencies within each measurement method. Negative values indicate a shorter observed "
+                      "median with preference enabled.", "",
+                      "| Source | Trace | Load | RESPONSE_READY median change | REQUEST_READY median change |",
+                      "| --- | --- | --- | ---: | ---: |", *comparisons]
     lines += ["", "The frozen custom loader caps runtime enqueue observations at 2,048 per active observation "
               "window. Its userspace classifier also has a warm-up period before a stack acquires a published "
               "class. Coverage below reports the captured population, including loss and exhausted budgets. "
@@ -462,6 +592,13 @@ def queue_table(cells):
         ratio = f"{both:,} ({100*both/n:.1f}%)" if n else "0"
         depths = " | ".join(pair(depth.get(k)) for k in ("all_normal", "all_preferred", "both_normal", "both_preferred"))
         lines.append(f"| {label(c)} | {n:,} | {ratio} | {depths} | {counts.get('policy_admissions', '—')} |")
+    levels = [c for c in cells if c["source"] == "F08 policy" and c["policy"] == "B3" and c["composition"] == "mixed"]
+    if all(c["queues"]["counts"].get("samples") for c in levels) and levels:
+        proportions = [f"{100*c['queues']['counts']['both_nonempty']/c['queues']['counts']['samples']:.1f}% at {c['contention']} load"
+                       for c in levels]
+        lines += ["", "For the archived B3 mixed roster, both queues were nonempty on " + ", ".join(proportions) +
+                  ". These are fractions of dispatch samples captured over the observed trajectories. "
+                  "Higher-load trials could end early after replay divergence."]
     return lines
 
 
@@ -535,18 +672,23 @@ def coverage_notes(analysis):
     diag = by_source.get("F09 diagnostic", [])
     if diag:
         lines += ["", "### Passive diagnostic coverage", "",
-                  "| Load | Policy | Exported / attempted | Observed wakings | Matched classified / classified | "
-                  "Missing wakeup | Missing switch | Excluded hook windows | Export failures |",
-                  "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |"]
+                  "| Load | Policy | Usable / attempted | Observed wakings | Matched classified / classified | "
+                  "Missing wakeup | Missing switch | Reported trace losses | Excluded hook windows | Export failures |",
+                  "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |"]
         for c in diag:
             trace = c["passive_wakes"]
             count = trace["coverage"]
             reasons = ", ".join(f"{n} × `{k}`" for k,n in sorted(trace["exclusions"].items())) or "—"
             matched = count.get("classified_matched", 0)
             denom = count.get("classified_wakes", 0)
-            lines.append(f"| {c['contention']} | {c['policy']} | {trace['sources'].get('exported',0)} / {c['trials']} | "
+            usable = trace["sources"].get("exported", 0) - trace["sources"].get("partial", 0)
+            lines.append(f"| {c['contention']} | {c['policy']} | {usable} / {c['trials']} | "
                          f"{count.get('all_waking_events','—')} | {matched} / {denom} | {count.get('classified_without_wakeup','—')} | "
-                         f"{count.get('classified_without_switch','—')} | {count.get('excluded_hook_windows','—')} | {reasons} |")
+                         f"{count.get('classified_without_switch','—')} | {count.get('lost','—')} | "
+                         f"{count.get('excluded_hook_windows','—')} | {reasons} |")
+        lines += ["", "The passive decoder rejects an incomplete trial trace if the kernel reports lost events "
+                  "or paired identifiers and observer counters disagree. Loss counts above describe decoded "
+                  "traces. Rejected or missing traces have an explicit failure or no numeric loss count."]
     lines += ["", "## Reproduction", "",
               "From the repository root, regenerate this report and its numerical summary from the screened "
               "trial archives and the published scheduler receipts.", "",

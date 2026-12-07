@@ -1,0 +1,2170 @@
+{
+  "schema": 1,
+  "minimum_repetitions": 3,
+  "source_totals": {
+    "F08 policy": {
+      "trial_sessions": 81,
+      "publishable_trial_sessions": 81,
+      "whole_verified": 51,
+      "M1": 0,
+      "M2": 0,
+      "early_M2_lead": 0,
+      "M3": 0,
+      "post_hook_to_first_cli": 3976,
+      "cli_end_to_next_pre_hook": 3904
+    }
+  },
+  "cells": [
+    {
+      "source": "F08 policy",
+      "contention": "low",
+      "composition": "tool_only",
+      "policy": "B1",
+      "trials": 3,
+      "repetitions": 3,
+      "whole_verified": 3,
+      "transition_ms": {
+        "M1": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M2": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "early_M2_lead": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M3": {
+          "n": 0,
+          "repetitions": 0
+        }
+      },
+      "local_clock_ms": {
+        "post_hook_to_first_cli": {
+          "n": 174,
+          "repetitions": 3,
+          "median": 165.58,
+          "p95": 263.05
+        },
+        "cli_end_to_next_pre_hook": {
+          "n": 174,
+          "repetitions": 3,
+          "median": 106.28,
+          "p95": 152.75
+        }
+      },
+      "wakes": {},
+      "host": {
+        "busy_percent": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 20.0,
+          "p95": 20.5
+        },
+        "waiting_per_cpu": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.15,
+          "p95": 0.16
+        },
+        "queue_delay_ms": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.19,
+          "p95": 0.2
+        },
+        "worker_cpu_s": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.0,
+          "p95": 0.0
+        },
+        "worker_iterations_million": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.0,
+          "p95": 0.0
+        }
+      },
+      "transition_coverage": {}
+    },
+    {
+      "source": "F08 policy",
+      "contention": "low",
+      "composition": "tool_only",
+      "policy": "B2",
+      "trials": 3,
+      "repetitions": 3,
+      "whole_verified": 3,
+      "transition_ms": {
+        "M1": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M2": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "early_M2_lead": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M3": {
+          "n": 0,
+          "repetitions": 0
+        }
+      },
+      "local_clock_ms": {
+        "post_hook_to_first_cli": {
+          "n": 174,
+          "repetitions": 3,
+          "median": 203.81,
+          "p95": 254.62
+        },
+        "cli_end_to_next_pre_hook": {
+          "n": 174,
+          "repetitions": 3,
+          "median": 106.16,
+          "p95": 162.68
+        }
+      },
+      "wakes": {},
+      "queues": {
+        "samples": 798252,
+        "both_nonempty": 0,
+        "read_errors": 0,
+        "enqueues": 261619,
+        "policy_admissions": 0
+      },
+      "host": {
+        "busy_percent": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 20.0,
+          "p95": 20.1
+        },
+        "waiting_per_cpu": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.23,
+          "p95": 0.23
+        },
+        "queue_delay_ms": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.36,
+          "p95": 0.36
+        },
+        "worker_cpu_s": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.0,
+          "p95": 0.0
+        },
+        "worker_iterations_million": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.0,
+          "p95": 0.0
+        }
+      },
+      "transition_coverage": {}
+    },
+    {
+      "source": "F08 policy",
+      "contention": "low",
+      "composition": "tool_only",
+      "policy": "B3",
+      "trials": 3,
+      "repetitions": 3,
+      "whole_verified": 3,
+      "transition_ms": {
+        "M1": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M2": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "early_M2_lead": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M3": {
+          "n": 0,
+          "repetitions": 0
+        }
+      },
+      "local_clock_ms": {
+        "post_hook_to_first_cli": {
+          "n": 174,
+          "repetitions": 3,
+          "median": 207.37,
+          "p95": 272.87
+        },
+        "cli_end_to_next_pre_hook": {
+          "n": 174,
+          "repetitions": 3,
+          "median": 105.82,
+          "p95": 158.27
+        }
+      },
+      "wakes": {},
+      "queues": {
+        "samples": 800794,
+        "both_nonempty": 57469,
+        "read_errors": 0,
+        "enqueues": 265075,
+        "policy_admissions": 70347
+      },
+      "host": {
+        "busy_percent": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 20.0,
+          "p95": 20.2
+        },
+        "waiting_per_cpu": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.22,
+          "p95": 0.23
+        },
+        "queue_delay_ms": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.34,
+          "p95": 0.36
+        },
+        "worker_cpu_s": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.0,
+          "p95": 0.0
+        },
+        "worker_iterations_million": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.0,
+          "p95": 0.0
+        }
+      },
+      "transition_coverage": {}
+    },
+    {
+      "source": "F08 policy",
+      "contention": "low",
+      "composition": "transition_only",
+      "policy": "B1",
+      "trials": 3,
+      "repetitions": 3,
+      "whole_verified": 3,
+      "transition_ms": {
+        "M1": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M2": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "early_M2_lead": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M3": {
+          "n": 0,
+          "repetitions": 0
+        }
+      },
+      "local_clock_ms": {
+        "post_hook_to_first_cli": {
+          "n": 147,
+          "repetitions": 3,
+          "median": 171.17,
+          "p95": 308.4
+        },
+        "cli_end_to_next_pre_hook": {
+          "n": 147,
+          "repetitions": 3,
+          "median": 105.64,
+          "p95": 225.35
+        }
+      },
+      "wakes": {},
+      "host": {
+        "busy_percent": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 24.1,
+          "p95": 24.2
+        },
+        "waiting_per_cpu": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.22,
+          "p95": 0.23
+        },
+        "queue_delay_ms": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.19,
+          "p95": 0.2
+        },
+        "worker_cpu_s": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.0,
+          "p95": 0.0
+        },
+        "worker_iterations_million": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.0,
+          "p95": 0.0
+        }
+      },
+      "transition_coverage": {}
+    },
+    {
+      "source": "F08 policy",
+      "contention": "low",
+      "composition": "transition_only",
+      "policy": "B2",
+      "trials": 3,
+      "repetitions": 3,
+      "whole_verified": 3,
+      "transition_ms": {
+        "M1": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M2": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "early_M2_lead": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M3": {
+          "n": 0,
+          "repetitions": 0
+        }
+      },
+      "local_clock_ms": {
+        "post_hook_to_first_cli": {
+          "n": 147,
+          "repetitions": 3,
+          "median": 169.35,
+          "p95": 295.35
+        },
+        "cli_end_to_next_pre_hook": {
+          "n": 147,
+          "repetitions": 3,
+          "median": 106.49,
+          "p95": 203.6
+        }
+      },
+      "wakes": {},
+      "queues": {
+        "samples": 625441,
+        "both_nonempty": 0,
+        "read_errors": 0,
+        "enqueues": 243857,
+        "policy_admissions": 0
+      },
+      "host": {
+        "busy_percent": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 23.3,
+          "p95": 23.6
+        },
+        "waiting_per_cpu": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.33,
+          "p95": 0.33
+        },
+        "queue_delay_ms": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.38,
+          "p95": 0.38
+        },
+        "worker_cpu_s": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.0,
+          "p95": 0.0
+        },
+        "worker_iterations_million": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.0,
+          "p95": 0.0
+        }
+      },
+      "transition_coverage": {}
+    },
+    {
+      "source": "F08 policy",
+      "contention": "low",
+      "composition": "transition_only",
+      "policy": "B3",
+      "trials": 3,
+      "repetitions": 3,
+      "whole_verified": 3,
+      "transition_ms": {
+        "M1": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M2": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "early_M2_lead": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M3": {
+          "n": 0,
+          "repetitions": 0
+        }
+      },
+      "local_clock_ms": {
+        "post_hook_to_first_cli": {
+          "n": 147,
+          "repetitions": 3,
+          "median": 192.29,
+          "p95": 285.98
+        },
+        "cli_end_to_next_pre_hook": {
+          "n": 147,
+          "repetitions": 3,
+          "median": 106.05,
+          "p95": 191.73
+        }
+      },
+      "wakes": {},
+      "queues": {
+        "samples": 621713,
+        "both_nonempty": 50790,
+        "read_errors": 0,
+        "enqueues": 240918,
+        "policy_admissions": 58691
+      },
+      "host": {
+        "busy_percent": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 23.7,
+          "p95": 23.8
+        },
+        "waiting_per_cpu": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.3,
+          "p95": 0.32
+        },
+        "queue_delay_ms": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.35,
+          "p95": 0.36
+        },
+        "worker_cpu_s": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.0,
+          "p95": 0.0
+        },
+        "worker_iterations_million": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.0,
+          "p95": 0.0
+        }
+      },
+      "transition_coverage": {}
+    },
+    {
+      "source": "F08 policy",
+      "contention": "low",
+      "composition": "mixed",
+      "policy": "B1",
+      "trials": 3,
+      "repetitions": 3,
+      "whole_verified": 3,
+      "transition_ms": {
+        "M1": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M2": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "early_M2_lead": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M3": {
+          "n": 0,
+          "repetitions": 0
+        }
+      },
+      "local_clock_ms": {
+        "post_hook_to_first_cli": {
+          "n": 168,
+          "repetitions": 3,
+          "median": 166.13,
+          "p95": 255.96
+        },
+        "cli_end_to_next_pre_hook": {
+          "n": 168,
+          "repetitions": 3,
+          "median": 106.85,
+          "p95": 196.36
+        }
+      },
+      "wakes": {},
+      "host": {
+        "busy_percent": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 19.6,
+          "p95": 20.1
+        },
+        "waiting_per_cpu": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.14,
+          "p95": 0.16
+        },
+        "queue_delay_ms": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.17,
+          "p95": 0.19
+        },
+        "worker_cpu_s": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.0,
+          "p95": 0.0
+        },
+        "worker_iterations_million": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.0,
+          "p95": 0.0
+        }
+      },
+      "transition_coverage": {}
+    },
+    {
+      "source": "F08 policy",
+      "contention": "low",
+      "composition": "mixed",
+      "policy": "B2",
+      "trials": 3,
+      "repetitions": 3,
+      "whole_verified": 3,
+      "transition_ms": {
+        "M1": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M2": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "early_M2_lead": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M3": {
+          "n": 0,
+          "repetitions": 0
+        }
+      },
+      "local_clock_ms": {
+        "post_hook_to_first_cli": {
+          "n": 168,
+          "repetitions": 3,
+          "median": 161.76,
+          "p95": 279.23
+        },
+        "cli_end_to_next_pre_hook": {
+          "n": 168,
+          "repetitions": 3,
+          "median": 105.58,
+          "p95": 146.47
+        }
+      },
+      "wakes": {},
+      "queues": {
+        "samples": 819057,
+        "both_nonempty": 0,
+        "read_errors": 0,
+        "enqueues": 267771,
+        "policy_admissions": 0
+      },
+      "host": {
+        "busy_percent": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 18.8,
+          "p95": 19.4
+        },
+        "waiting_per_cpu": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.2,
+          "p95": 0.21
+        },
+        "queue_delay_ms": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.31,
+          "p95": 0.33
+        },
+        "worker_cpu_s": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.0,
+          "p95": 0.0
+        },
+        "worker_iterations_million": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.0,
+          "p95": 0.0
+        }
+      },
+      "transition_coverage": {}
+    },
+    {
+      "source": "F08 policy",
+      "contention": "low",
+      "composition": "mixed",
+      "policy": "B3",
+      "trials": 3,
+      "repetitions": 3,
+      "whole_verified": 3,
+      "transition_ms": {
+        "M1": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M2": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "early_M2_lead": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M3": {
+          "n": 0,
+          "repetitions": 0
+        }
+      },
+      "local_clock_ms": {
+        "post_hook_to_first_cli": {
+          "n": 168,
+          "repetitions": 3,
+          "median": 162.46,
+          "p95": 262.81
+        },
+        "cli_end_to_next_pre_hook": {
+          "n": 168,
+          "repetitions": 3,
+          "median": 106.15,
+          "p95": 167.11
+        }
+      },
+      "wakes": {},
+      "queues": {
+        "samples": 822064,
+        "both_nonempty": 57028,
+        "read_errors": 0,
+        "enqueues": 269824,
+        "policy_admissions": 71288
+      },
+      "host": {
+        "busy_percent": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 18.9,
+          "p95": 19.7
+        },
+        "waiting_per_cpu": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.2,
+          "p95": 0.2
+        },
+        "queue_delay_ms": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.3,
+          "p95": 0.3
+        },
+        "worker_cpu_s": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.0,
+          "p95": 0.0
+        },
+        "worker_iterations_million": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.0,
+          "p95": 0.0
+        }
+      },
+      "transition_coverage": {}
+    },
+    {
+      "source": "F08 policy",
+      "contention": "moderate",
+      "composition": "tool_only",
+      "policy": "B1",
+      "trials": 3,
+      "repetitions": 3,
+      "whole_verified": 3,
+      "transition_ms": {
+        "M1": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M2": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "early_M2_lead": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M3": {
+          "n": 0,
+          "repetitions": 0
+        }
+      },
+      "local_clock_ms": {
+        "post_hook_to_first_cli": {
+          "n": 174,
+          "repetitions": 3,
+          "median": 209.57,
+          "p95": 304.18
+        },
+        "cli_end_to_next_pre_hook": {
+          "n": 174,
+          "repetitions": 3,
+          "median": 127.08,
+          "p95": 231.1
+        }
+      },
+      "wakes": {},
+      "host": {
+        "busy_percent": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 40.9,
+          "p95": 41.5
+        },
+        "waiting_per_cpu": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.53,
+          "p95": 0.55
+        },
+        "queue_delay_ms": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.65,
+          "p95": 0.65
+        },
+        "worker_cpu_s": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 39.2,
+          "p95": 40.0
+        },
+        "worker_iterations_million": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 1.03,
+          "p95": 1.04
+        }
+      },
+      "transition_coverage": {}
+    },
+    {
+      "source": "F08 policy",
+      "contention": "moderate",
+      "composition": "tool_only",
+      "policy": "B2",
+      "trials": 3,
+      "repetitions": 3,
+      "whole_verified": 3,
+      "transition_ms": {
+        "M1": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M2": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "early_M2_lead": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M3": {
+          "n": 0,
+          "repetitions": 0
+        }
+      },
+      "local_clock_ms": {
+        "post_hook_to_first_cli": {
+          "n": 174,
+          "repetitions": 3,
+          "median": 217.66,
+          "p95": 303.88
+        },
+        "cli_end_to_next_pre_hook": {
+          "n": 174,
+          "repetitions": 3,
+          "median": 117.25,
+          "p95": 200.43
+        }
+      },
+      "wakes": {},
+      "queues": {
+        "samples": 851460,
+        "both_nonempty": 0,
+        "read_errors": 0,
+        "enqueues": 312112,
+        "policy_admissions": 0
+      },
+      "host": {
+        "busy_percent": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 40.9,
+          "p95": 41.0
+        },
+        "waiting_per_cpu": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.66,
+          "p95": 0.67
+        },
+        "queue_delay_ms": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 1.01,
+          "p95": 1.01
+        },
+        "worker_cpu_s": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 38.6,
+          "p95": 38.9
+        },
+        "worker_iterations_million": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 1.0,
+          "p95": 1.0
+        }
+      },
+      "transition_coverage": {}
+    },
+    {
+      "source": "F08 policy",
+      "contention": "moderate",
+      "composition": "tool_only",
+      "policy": "B3",
+      "trials": 3,
+      "repetitions": 3,
+      "whole_verified": 3,
+      "transition_ms": {
+        "M1": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M2": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "early_M2_lead": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M3": {
+          "n": 0,
+          "repetitions": 0
+        }
+      },
+      "local_clock_ms": {
+        "post_hook_to_first_cli": {
+          "n": 174,
+          "repetitions": 3,
+          "median": 204.34,
+          "p95": 304.58
+        },
+        "cli_end_to_next_pre_hook": {
+          "n": 174,
+          "repetitions": 3,
+          "median": 117.27,
+          "p95": 190.79
+        }
+      },
+      "wakes": {},
+      "queues": {
+        "samples": 852974,
+        "both_nonempty": 111661,
+        "read_errors": 0,
+        "enqueues": 314640,
+        "policy_admissions": 68840
+      },
+      "host": {
+        "busy_percent": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 40.6,
+          "p95": 40.9
+        },
+        "waiting_per_cpu": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.62,
+          "p95": 0.63
+        },
+        "queue_delay_ms": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.93,
+          "p95": 0.95
+        },
+        "worker_cpu_s": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 38.1,
+          "p95": 38.7
+        },
+        "worker_iterations_million": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.98,
+          "p95": 1.0
+        }
+      },
+      "transition_coverage": {}
+    },
+    {
+      "source": "F08 policy",
+      "contention": "moderate",
+      "composition": "transition_only",
+      "policy": "B1",
+      "trials": 3,
+      "repetitions": 3,
+      "whole_verified": 2,
+      "transition_ms": {
+        "M1": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M2": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "early_M2_lead": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M3": {
+          "n": 0,
+          "repetitions": 0
+        }
+      },
+      "local_clock_ms": {
+        "post_hook_to_first_cli": {
+          "n": 140,
+          "repetitions": 3,
+          "median": 232.16,
+          "p95": 423.22
+        },
+        "cli_end_to_next_pre_hook": {
+          "n": 139,
+          "repetitions": 3,
+          "median": 128.87,
+          "p95": 270.04
+        }
+      },
+      "wakes": {},
+      "host": {
+        "busy_percent": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 44.5,
+          "p95": 44.6
+        },
+        "waiting_per_cpu": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.64,
+          "p95": 0.64
+        },
+        "queue_delay_ms": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.56,
+          "p95": 0.63
+        },
+        "worker_cpu_s": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 25.1,
+          "p95": 25.1
+        },
+        "worker_iterations_million": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.67,
+          "p95": 0.67
+        }
+      },
+      "transition_coverage": {}
+    },
+    {
+      "source": "F08 policy",
+      "contention": "moderate",
+      "composition": "transition_only",
+      "policy": "B2",
+      "trials": 3,
+      "repetitions": 3,
+      "whole_verified": 2,
+      "transition_ms": {
+        "M1": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M2": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "early_M2_lead": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M3": {
+          "n": 0,
+          "repetitions": 0
+        }
+      },
+      "local_clock_ms": {
+        "post_hook_to_first_cli": {
+          "n": 146,
+          "repetitions": 3,
+          "median": 226.94,
+          "p95": 385.41
+        },
+        "cli_end_to_next_pre_hook": {
+          "n": 145,
+          "repetitions": 3,
+          "median": 116.68,
+          "p95": 251.14
+        }
+      },
+      "wakes": {},
+      "queues": {
+        "samples": 659150,
+        "both_nonempty": 0,
+        "read_errors": 0,
+        "enqueues": 268237,
+        "policy_admissions": 0
+      },
+      "host": {
+        "busy_percent": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 44.0,
+          "p95": 44.4
+        },
+        "waiting_per_cpu": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.81,
+          "p95": 0.82
+        },
+        "queue_delay_ms": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.91,
+          "p95": 0.95
+        },
+        "worker_cpu_s": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 24.6,
+          "p95": 24.7
+        },
+        "worker_iterations_million": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.65,
+          "p95": 0.66
+        }
+      },
+      "transition_coverage": {}
+    },
+    {
+      "source": "F08 policy",
+      "contention": "moderate",
+      "composition": "transition_only",
+      "policy": "B3",
+      "trials": 3,
+      "repetitions": 3,
+      "whole_verified": 2,
+      "transition_ms": {
+        "M1": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M2": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "early_M2_lead": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M3": {
+          "n": 0,
+          "repetitions": 0
+        }
+      },
+      "local_clock_ms": {
+        "post_hook_to_first_cli": {
+          "n": 146,
+          "repetitions": 3,
+          "median": 220.17,
+          "p95": 375.91
+        },
+        "cli_end_to_next_pre_hook": {
+          "n": 145,
+          "repetitions": 3,
+          "median": 117.13,
+          "p95": 246.79
+        }
+      },
+      "wakes": {},
+      "queues": {
+        "samples": 658201,
+        "both_nonempty": 91565,
+        "read_errors": 0,
+        "enqueues": 270635,
+        "policy_admissions": 56593
+      },
+      "host": {
+        "busy_percent": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 44.0,
+          "p95": 44.3
+        },
+        "waiting_per_cpu": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.79,
+          "p95": 0.81
+        },
+        "queue_delay_ms": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.9,
+          "p95": 0.9
+        },
+        "worker_cpu_s": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 24.4,
+          "p95": 24.5
+        },
+        "worker_iterations_million": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.65,
+          "p95": 0.65
+        }
+      },
+      "transition_coverage": {}
+    },
+    {
+      "source": "F08 policy",
+      "contention": "moderate",
+      "composition": "mixed",
+      "policy": "B1",
+      "trials": 3,
+      "repetitions": 3,
+      "whole_verified": 3,
+      "transition_ms": {
+        "M1": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M2": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "early_M2_lead": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M3": {
+          "n": 0,
+          "repetitions": 0
+        }
+      },
+      "local_clock_ms": {
+        "post_hook_to_first_cli": {
+          "n": 168,
+          "repetitions": 3,
+          "median": 191.69,
+          "p95": 316.48
+        },
+        "cli_end_to_next_pre_hook": {
+          "n": 168,
+          "repetitions": 3,
+          "median": 127.45,
+          "p95": 187.45
+        }
+      },
+      "wakes": {},
+      "host": {
+        "busy_percent": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 40.8,
+          "p95": 40.9
+        },
+        "waiting_per_cpu": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.54,
+          "p95": 0.57
+        },
+        "queue_delay_ms": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.64,
+          "p95": 0.68
+        },
+        "worker_cpu_s": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 40.0,
+          "p95": 40.0
+        },
+        "worker_iterations_million": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 1.04,
+          "p95": 1.04
+        }
+      },
+      "transition_coverage": {}
+    },
+    {
+      "source": "F08 policy",
+      "contention": "moderate",
+      "composition": "mixed",
+      "policy": "B2",
+      "trials": 3,
+      "repetitions": 3,
+      "whole_verified": 3,
+      "transition_ms": {
+        "M1": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M2": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "early_M2_lead": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M3": {
+          "n": 0,
+          "repetitions": 0
+        }
+      },
+      "local_clock_ms": {
+        "post_hook_to_first_cli": {
+          "n": 168,
+          "repetitions": 3,
+          "median": 189.22,
+          "p95": 316.63
+        },
+        "cli_end_to_next_pre_hook": {
+          "n": 168,
+          "repetitions": 3,
+          "median": 118.1,
+          "p95": 202.58
+        }
+      },
+      "wakes": {},
+      "queues": {
+        "samples": 874906,
+        "both_nonempty": 0,
+        "read_errors": 0,
+        "enqueues": 318913,
+        "policy_admissions": 0
+      },
+      "host": {
+        "busy_percent": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 40.3,
+          "p95": 40.4
+        },
+        "waiting_per_cpu": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.63,
+          "p95": 0.63
+        },
+        "queue_delay_ms": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.94,
+          "p95": 0.94
+        },
+        "worker_cpu_s": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 38.9,
+          "p95": 39.0
+        },
+        "worker_iterations_million": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 1.01,
+          "p95": 1.01
+        }
+      },
+      "transition_coverage": {}
+    },
+    {
+      "source": "F08 policy",
+      "contention": "moderate",
+      "composition": "mixed",
+      "policy": "B3",
+      "trials": 3,
+      "repetitions": 3,
+      "whole_verified": 3,
+      "transition_ms": {
+        "M1": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M2": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "early_M2_lead": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M3": {
+          "n": 0,
+          "repetitions": 0
+        }
+      },
+      "local_clock_ms": {
+        "post_hook_to_first_cli": {
+          "n": 168,
+          "repetitions": 3,
+          "median": 190.54,
+          "p95": 324.08
+        },
+        "cli_end_to_next_pre_hook": {
+          "n": 168,
+          "repetitions": 3,
+          "median": 116.16,
+          "p95": 214.21
+        }
+      },
+      "wakes": {},
+      "queues": {
+        "samples": 873272,
+        "both_nonempty": 112666,
+        "read_errors": 0,
+        "enqueues": 321311,
+        "policy_admissions": 70231
+      },
+      "host": {
+        "busy_percent": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 40.1,
+          "p95": 40.2
+        },
+        "waiting_per_cpu": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.6,
+          "p95": 0.6
+        },
+        "queue_delay_ms": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 0.89,
+          "p95": 0.89
+        },
+        "worker_cpu_s": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 38.7,
+          "p95": 38.9
+        },
+        "worker_iterations_million": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 1.01,
+          "p95": 1.01
+        }
+      },
+      "transition_coverage": {}
+    },
+    {
+      "source": "F08 policy",
+      "contention": "high",
+      "composition": "tool_only",
+      "policy": "B1",
+      "trials": 3,
+      "repetitions": 3,
+      "whole_verified": 0,
+      "transition_ms": {
+        "M1": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M2": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "early_M2_lead": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M3": {
+          "n": 0,
+          "repetitions": 0
+        }
+      },
+      "local_clock_ms": {
+        "post_hook_to_first_cli": {
+          "n": 105,
+          "repetitions": 3,
+          "median": 397.63,
+          "p95": 581.22
+        },
+        "cli_end_to_next_pre_hook": {
+          "n": 95,
+          "repetitions": 3,
+          "median": 345.63,
+          "p95": 584.2
+        }
+      },
+      "wakes": {},
+      "host": {
+        "busy_percent": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 100.0,
+          "p95": 100.0
+        },
+        "waiting_per_cpu": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 1.75,
+          "p95": 1.77
+        },
+        "queue_delay_ms": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 2.27,
+          "p95": 2.4
+        },
+        "worker_cpu_s": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 107.2,
+          "p95": 108.1
+        },
+        "worker_iterations_million": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 3.17,
+          "p95": 3.26
+        }
+      },
+      "transition_coverage": {}
+    },
+    {
+      "source": "F08 policy",
+      "contention": "high",
+      "composition": "tool_only",
+      "policy": "B2",
+      "trials": 3,
+      "repetitions": 3,
+      "whole_verified": 0,
+      "transition_ms": {
+        "M1": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M2": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "early_M2_lead": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M3": {
+          "n": 0,
+          "repetitions": 0
+        }
+      },
+      "local_clock_ms": {
+        "post_hook_to_first_cli": {
+          "n": 114,
+          "repetitions": 3,
+          "median": 463.83,
+          "p95": 637.12
+        },
+        "cli_end_to_next_pre_hook": {
+          "n": 105,
+          "repetitions": 3,
+          "median": 389.04,
+          "p95": 534.88
+        }
+      },
+      "wakes": {},
+      "queues": {
+        "samples": 704911,
+        "both_nonempty": 0,
+        "read_errors": 0,
+        "enqueues": 263501,
+        "policy_admissions": 0
+      },
+      "host": {
+        "busy_percent": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 100.0,
+          "p95": 100.0
+        },
+        "waiting_per_cpu": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 2.76,
+          "p95": 2.77
+        },
+        "queue_delay_ms": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 4.55,
+          "p95": 4.57
+        },
+        "worker_cpu_s": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 134.7,
+          "p95": 135.5
+        },
+        "worker_iterations_million": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 4.12,
+          "p95": 4.16
+        }
+      },
+      "transition_coverage": {}
+    },
+    {
+      "source": "F08 policy",
+      "contention": "high",
+      "composition": "tool_only",
+      "policy": "B3",
+      "trials": 3,
+      "repetitions": 3,
+      "whole_verified": 0,
+      "transition_ms": {
+        "M1": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M2": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "early_M2_lead": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M3": {
+          "n": 0,
+          "repetitions": 0
+        }
+      },
+      "local_clock_ms": {
+        "post_hook_to_first_cli": {
+          "n": 114,
+          "repetitions": 3,
+          "median": 467.68,
+          "p95": 680.25
+        },
+        "cli_end_to_next_pre_hook": {
+          "n": 105,
+          "repetitions": 3,
+          "median": 366.92,
+          "p95": 566.69
+        }
+      },
+      "wakes": {},
+      "queues": {
+        "samples": 714739,
+        "both_nonempty": 145111,
+        "read_errors": 0,
+        "enqueues": 266586,
+        "policy_admissions": 29116
+      },
+      "host": {
+        "busy_percent": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 100.0,
+          "p95": 100.0
+        },
+        "waiting_per_cpu": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 2.62,
+          "p95": 2.66
+        },
+        "queue_delay_ms": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 4.27,
+          "p95": 4.33
+        },
+        "worker_cpu_s": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 134.8,
+          "p95": 135.8
+        },
+        "worker_iterations_million": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 4.13,
+          "p95": 4.16
+        }
+      },
+      "transition_coverage": {}
+    },
+    {
+      "source": "F08 policy",
+      "contention": "high",
+      "composition": "transition_only",
+      "policy": "B1",
+      "trials": 3,
+      "repetitions": 3,
+      "whole_verified": 0,
+      "transition_ms": {
+        "M1": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M2": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "early_M2_lead": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M3": {
+          "n": 0,
+          "repetitions": 0
+        }
+      },
+      "local_clock_ms": {
+        "post_hook_to_first_cli": {
+          "n": 129,
+          "repetitions": 3,
+          "median": 399.96,
+          "p95": 586.46
+        },
+        "cli_end_to_next_pre_hook": {
+          "n": 124,
+          "repetitions": 3,
+          "median": 347.38,
+          "p95": 556.58
+        }
+      },
+      "wakes": {},
+      "host": {
+        "busy_percent": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 100.0,
+          "p95": 100.0
+        },
+        "waiting_per_cpu": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 1.82,
+          "p95": 1.86
+        },
+        "queue_delay_ms": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 1.96,
+          "p95": 2.05
+        },
+        "worker_cpu_s": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 106.2,
+          "p95": 106.5
+        },
+        "worker_iterations_million": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 3.23,
+          "p95": 3.23
+        }
+      },
+      "transition_coverage": {}
+    },
+    {
+      "source": "F08 policy",
+      "contention": "high",
+      "composition": "transition_only",
+      "policy": "B2",
+      "trials": 3,
+      "repetitions": 3,
+      "whole_verified": 0,
+      "transition_ms": {
+        "M1": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M2": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "early_M2_lead": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M3": {
+          "n": 0,
+          "repetitions": 0
+        }
+      },
+      "local_clock_ms": {
+        "post_hook_to_first_cli": {
+          "n": 129,
+          "repetitions": 3,
+          "median": 481.57,
+          "p95": 719.25
+        },
+        "cli_end_to_next_pre_hook": {
+          "n": 124,
+          "repetitions": 3,
+          "median": 384.98,
+          "p95": 580.79
+        }
+      },
+      "wakes": {},
+      "queues": {
+        "samples": 762041,
+        "both_nonempty": 0,
+        "read_errors": 0,
+        "enqueues": 294013,
+        "policy_admissions": 0
+      },
+      "host": {
+        "busy_percent": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 100.0,
+          "p95": 100.0
+        },
+        "waiting_per_cpu": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 3.12,
+          "p95": 3.13
+        },
+        "queue_delay_ms": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 4.65,
+          "p95": 4.67
+        },
+        "worker_cpu_s": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 134.9,
+          "p95": 135.7
+        },
+        "worker_iterations_million": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 4.16,
+          "p95": 4.16
+        }
+      },
+      "transition_coverage": {}
+    },
+    {
+      "source": "F08 policy",
+      "contention": "high",
+      "composition": "transition_only",
+      "policy": "B3",
+      "trials": 3,
+      "repetitions": 3,
+      "whole_verified": 0,
+      "transition_ms": {
+        "M1": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M2": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "early_M2_lead": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M3": {
+          "n": 0,
+          "repetitions": 0
+        }
+      },
+      "local_clock_ms": {
+        "post_hook_to_first_cli": {
+          "n": 129,
+          "repetitions": 3,
+          "median": 476.55,
+          "p95": 761.84
+        },
+        "cli_end_to_next_pre_hook": {
+          "n": 126,
+          "repetitions": 3,
+          "median": 373.79,
+          "p95": 564.67
+        }
+      },
+      "wakes": {},
+      "queues": {
+        "samples": 785572,
+        "both_nonempty": 206649,
+        "read_errors": 0,
+        "enqueues": 301221,
+        "policy_admissions": 42524
+      },
+      "host": {
+        "busy_percent": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 100.0,
+          "p95": 100.0
+        },
+        "waiting_per_cpu": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 2.93,
+          "p95": 2.93
+        },
+        "queue_delay_ms": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 4.27,
+          "p95": 4.27
+        },
+        "worker_cpu_s": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 135.2,
+          "p95": 135.4
+        },
+        "worker_iterations_million": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 4.15,
+          "p95": 4.16
+        }
+      },
+      "transition_coverage": {}
+    },
+    {
+      "source": "F08 policy",
+      "contention": "high",
+      "composition": "mixed",
+      "policy": "B1",
+      "trials": 3,
+      "repetitions": 3,
+      "whole_verified": 0,
+      "transition_ms": {
+        "M1": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M2": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "early_M2_lead": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M3": {
+          "n": 0,
+          "repetitions": 0
+        }
+      },
+      "local_clock_ms": {
+        "post_hook_to_first_cli": {
+          "n": 109,
+          "repetitions": 3,
+          "median": 385.83,
+          "p95": 563.2
+        },
+        "cli_end_to_next_pre_hook": {
+          "n": 99,
+          "repetitions": 3,
+          "median": 340.61,
+          "p95": 582.27
+        }
+      },
+      "wakes": {},
+      "host": {
+        "busy_percent": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 100.0,
+          "p95": 100.0
+        },
+        "waiting_per_cpu": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 1.72,
+          "p95": 1.74
+        },
+        "queue_delay_ms": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 2.24,
+          "p95": 2.24
+        },
+        "worker_cpu_s": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 106.5,
+          "p95": 107.0
+        },
+        "worker_iterations_million": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 3.24,
+          "p95": 3.26
+        }
+      },
+      "transition_coverage": {}
+    },
+    {
+      "source": "F08 policy",
+      "contention": "high",
+      "composition": "mixed",
+      "policy": "B2",
+      "trials": 3,
+      "repetitions": 3,
+      "whole_verified": 0,
+      "transition_ms": {
+        "M1": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M2": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "early_M2_lead": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M3": {
+          "n": 0,
+          "repetitions": 0
+        }
+      },
+      "local_clock_ms": {
+        "post_hook_to_first_cli": {
+          "n": 111,
+          "repetitions": 3,
+          "median": 478.0,
+          "p95": 680.05
+        },
+        "cli_end_to_next_pre_hook": {
+          "n": 102,
+          "repetitions": 3,
+          "median": 386.31,
+          "p95": 577.51
+        }
+      },
+      "wakes": {},
+      "queues": {
+        "samples": 711784,
+        "both_nonempty": 0,
+        "read_errors": 0,
+        "enqueues": 261402,
+        "policy_admissions": 0
+      },
+      "host": {
+        "busy_percent": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 100.0,
+          "p95": 100.0
+        },
+        "waiting_per_cpu": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 2.73,
+          "p95": 2.75
+        },
+        "queue_delay_ms": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 4.54,
+          "p95": 4.56
+        },
+        "worker_cpu_s": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 136.2,
+          "p95": 136.9
+        },
+        "worker_iterations_million": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 4.16,
+          "p95": 4.17
+        }
+      },
+      "transition_coverage": {}
+    },
+    {
+      "source": "F08 policy",
+      "contention": "high",
+      "composition": "mixed",
+      "policy": "B3",
+      "trials": 3,
+      "repetitions": 3,
+      "whole_verified": 0,
+      "transition_ms": {
+        "M1": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M2": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "early_M2_lead": {
+          "n": 0,
+          "repetitions": 0
+        },
+        "M3": {
+          "n": 0,
+          "repetitions": 0
+        }
+      },
+      "local_clock_ms": {
+        "post_hook_to_first_cli": {
+          "n": 111,
+          "repetitions": 3,
+          "median": 464.0,
+          "p95": 657.78
+        },
+        "cli_end_to_next_pre_hook": {
+          "n": 102,
+          "repetitions": 3,
+          "median": 343.83,
+          "p95": 550.49
+        }
+      },
+      "wakes": {},
+      "queues": {
+        "samples": 702651,
+        "both_nonempty": 144019,
+        "read_errors": 0,
+        "enqueues": 264925,
+        "policy_admissions": 28967
+      },
+      "host": {
+        "busy_percent": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 100.0,
+          "p95": 100.0
+        },
+        "waiting_per_cpu": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 2.57,
+          "p95": 2.59
+        },
+        "queue_delay_ms": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 4.14,
+          "p95": 4.21
+        },
+        "worker_cpu_s": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 135.4,
+          "p95": 136.4
+        },
+        "worker_iterations_million": {
+          "n": 3,
+          "repetitions": 3,
+          "median": 4.16,
+          "p95": 4.17
+        }
+      },
+      "transition_coverage": {}
+    }
+  ]
+}

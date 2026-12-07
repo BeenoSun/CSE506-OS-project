@@ -56,6 +56,27 @@ class SchedulingEffectivenessReportTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     report.event_evidence(path, receipt, contention, "archive", import_digest, source)
 
+    def test_local_proxy_only_when_no_authenticated_archive_exists(self):
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            digest = report.HISTORICAL[0][1]
+            agent = {"instance_id": "a", "pid": 8, "started_ns": 10, "finished_ns": 40, "ok": True}
+            row = {"session_id": "session", "trial_id": "trial", "policy": "B1", "composition": "mixed",
+                   "ok": True, "agents": [agent]}
+            event = {"first_cli_item_start_ns": 20, "model_post_entry_ns": 21, "post_hook_to_first_cli_ns": -1}
+            body = dict(row, source_snapshot_sha256=digest, contention="high", scope="unprivileged_cli_hook_proxies",
+                        agents=[dict(agent, events=[event], bounds={"hooks": [], "native": []}, exclusions={})])
+            archive = folder / "session.json.gz"
+            archive.write_bytes(gzip.compress(json.dumps(body).encode()))
+            _, stamp = report.read(archive)
+            (folder / "manifest.json").write_text(json.dumps({"files": [{"file": archive.name, "sha256": stamp}],
+                                                             "sources": dict(report.HISTORICAL)}))
+            self.assertIsNone(report.owner_clock_proxies(folder, []))
+            cell = report.owner_clock_proxies(folder, [(row, "high", digest)])["cells"][0]
+            self.assertEqual(cell["post_hook_to_first_cli_ns"], {"n": 1, "median": -1, "p95": -1, "negative": 1})
+            self.assertEqual(cell["cli_end_to_next_pre_hook_ns"]["n"], 0)
+            self.assertNotIn("M2", cell)
+
 
 if __name__ == "__main__":
     unittest.main()

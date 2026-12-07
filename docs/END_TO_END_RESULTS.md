@@ -1,5 +1,7 @@
 # Follow-up 08 — End-to-end performance under CPU contention
 
+Follow-up 09 preserves the measurements below. Its new high-load policy comparison requires all three five-agent compositions to pass concurrent EEVDF replay and the mixed roster to pass both custom scheduler modes. No Follow-up 09 policy timings have been collected for this checkpoint. [Scheduling diagnostics](SCHEDULING_EFFECTIVENESS_RESULTS.md)
+
 **0 of 27 attempted high-contention trials passed** across three workload compositions and three scheduler policies. All 27 additional assignments ran. Counting the 51 verified low and moderate trials, 51 of 81 attempted trials passed. The combined timing analysis has 255 normalized agent completions and 51 normalized makespans.
 
 [High-contention snapshot](evidence/followup08-heavy/snapshot.json) · [Earlier low and moderate snapshot](evidence/followup08-reliability/snapshot.json) · [Combined raw times, normalized times and B1 references](evidence/followup08-heavy/analysis.json)
