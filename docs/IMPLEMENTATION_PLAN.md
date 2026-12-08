@@ -401,3 +401,11 @@ Collect individual completion times and makespans using Follow-up 08's timing de
 Report all attempted trials, failures and timeouts, distinguishing execution completion from task correctness. Report timing distributions, success rates and uncertainty across paired trial blocks; treat concurrent agents within a trial as dependent observations. Retain raw per-agent/per-trial measurements, configuration and usage receipts. Do not selectively rerun or exclude results based on measured performance.
 
 Write `docs/LIVE_EVALUATION_RESULTS.md` with findings, limitations, cost and reproduction instructions. Preserve earlier evidence, including the high-contention replay results. Prioritize data collection and defer final figure design.
+
+### Update — Live high-contention evaluation (2026-12-08)
+
+Extend the completed live evaluation to the frozen high-contention setting from Follow-ups 08–09: five mixed-roster agents and four continuous CPU workers sharing two workload CPUs. Retain B1/B3, the model and reasoning settings, existing execution limits, measurement definitions and independent grading. Run ten balanced paired blocks (20 additional trials, 100 agent executions). Verify actual sustained CPU pressure.
+
+Reuse the live evaluation pipeline and retain the original trials. Monitor API costs and relay admission delays, including delays from outstanding budget reservations. Keep the original $40 target and $60 ceiling for cumulative Follow-up 10 spending; seek approval before exceeding the ceiling. Report any material protocol differences rather than silently combining incomparable results.
+
+Extend `docs/LIVE_EVALUATION_RESULTS.md` and its evidence with the new timing, correctness, uncertainty and contention measurements. Preserve earlier results and report all outcomes.
