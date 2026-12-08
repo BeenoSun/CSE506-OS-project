@@ -9,9 +9,11 @@ from random import Random
 from statistics import mean
 
 from benchmark_live_results import quantile
+from benchmark_live_audit import receipt_digest
 
 ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE = ROOT / "docs/evidence/followup10"
+HIGH_EVIDENCE = ROOT / "docs/evidence/followup10-high"
 REPLAY = ROOT / "docs/evidence/followup08-reliability/analysis.json"
 
 
@@ -33,7 +35,8 @@ def paired(rows, measure):
 def summarize(status):
     rows = [r for r in status["attempts"] if r["block"] > 0]
     result = {}
-    for load in ("low", "moderate"):
+    high = status["design"].get("phase") == "high"
+    for load in (("high",) if high else ("low", "moderate")):
         trials = [r for r in rows if r["load"] == load]
         cells = {}
         for policy in ("B1", "B3"):
@@ -65,6 +68,11 @@ def summarize(status):
             "correctness_pp": paired(trials, lambda r: 100 * r["grades"].get("accepted", 0) / r["agents"]
                                      if sum(r["grades"].get(g, 0) for g in ("accepted", "unresolved", "empty_patch")) == r["agents"]
                                      else None)})
+        if high:
+            from report_live_high import pressure_and_holds
+            result[load]["pressure_and_holds"] = {p: pressure_and_holds(
+                [r for r in trials if r["policy"] == p], status["design"]["pressure_criteria"]) for p in cells}
+            result[load]["contrasts"]["outstanding_hold_wait_s"] = paired(trials, lambda r: r["hold_wait"]["total_s"])
     return result
 
 
@@ -98,14 +106,16 @@ def contrast(c):
 
 
 def validate(status):
-    from run_live_evaluation import design
+    from run_live_evaluation import assignments, design
 
     if set(status) != {"design", "budget", "state", "attempts"}:
         raise ValueError("unrecognized live evidence fields")
-    spec = design()
-    if any(status["design"].get(k) != v for k, v in spec.items()):
+    high = status["design"].get("phase") == "high"
+    spec = design(high=high)
+    if (any(status["design"].get(k) != v for k, v in spec.items())
+            or set(status["design"]) - (set(spec) | {"codex_sha256", "loader_sha256", "commits"})):
         raise ValueError("live assignment differs from the frozen roster or design")
-    planned = [dict(id="live-pilot", block=0, load="low", policy="B3", agents=1), *spec["schedule"]]
+    planned = assignments(spec)
     from benchmark_live_results import trial_summary
     if len(status["attempts"]) > len(planned):
         raise ValueError("too many live attempts")
@@ -121,6 +131,13 @@ def validate(status):
     if not (budget["reserved_attempts"] == budget["settled_attempts"] + budget["unsettled_attempts"]
             and 0 <= budget["lower_cost_nanousd"] <= budget["upper_cost_nanousd"] <= 60_000_000_000):
         raise ValueError("invalid live budget or receipts")
+    if high:
+        from run_live_evaluation import original_receipt
+        original = original_receipt(EVIDENCE / "status.json")["design"]
+        if any(status["design"].get(k) != original[k] for k in ("commits", "codex_sha256", "loader_sha256")):
+            raise ValueError("high-contention runtime or source commits differ from the original trial receipts")
+        from report_live_high import validate_receipts
+        validate_receipts(status)
 
 
 def check_local_grades(status):
@@ -369,17 +386,46 @@ def render(status, analysis, grading=None, distributions=None):
     return "\n".join(lines) + "\n"
 
 
+def published_bundle(folder):
+    status, analysis, grading, distributions = [json.loads((folder / (name + ".json")).read_text())
+                                               for name in ("status", "analysis", "grading", "distributions")]
+    validate(status)
+    if summarize(status) != analysis:
+        raise ValueError("published analysis differs from its trial receipts")
+    if status["design"].get("phase") == "high" and distributions.get("status_sha256") != receipt_digest(status):
+        raise ValueError("published high-load audit belongs to a different snapshot")
+    return status, analysis, grading, distributions
+
+
+def combined_report(original, extension):
+    from report_live_high import render_high
+    from run_live_evaluation import BASELINE_SHA256
+
+    status, *_ = original
+    checksum = receipt_digest(status)
+    if checksum != BASELINE_SHA256 or extension[0]["design"]["original_status_sha256"] != checksum:
+        raise ValueError("the high-contention extension references a different baseline")
+    title, body = render(*original).split("\n", 1)
+    earlier = "\n".join("#" + line if line.startswith("##") else line for line in body.strip().splitlines())
+    return f"{title}\n\n{render_high(*extension)}\n\n## Original low- and moderate-contention evaluation\n\n{earlier}\n"
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("status", type=Path)
     p.add_argument("--output", type=Path, default=ROOT / "docs/LIVE_EVALUATION_RESULTS.md")
-    p.add_argument("--evidence", type=Path, default=EVIDENCE)
+    p.add_argument("--evidence", type=Path, help="output directory for the selected phase's grouped evidence")
     p.add_argument("--check-local-grades", action="store_true",
                    help="verify pinned local grading artifacts and export grouped grade counts")
     p.add_argument("--distributions", type=Path, help="import the local grouped raw-receipt audit")
     args = p.parse_args()
     status = json.loads(args.status.read_text())
     validate(status)
+    high = status["design"].get("phase") == "high"
+    if args.evidence is None:
+        args.evidence = HIGH_EVIDENCE if high else EVIDENCE
+    if args.evidence.resolve() == (EVIDENCE if high else HIGH_EVIDENCE).resolve():
+        raise ValueError("the two phases must keep distinct evidence directories")
     analysis = summarize(status)
     args.evidence.mkdir(exist_ok=True, parents=True)
     grade_path = args.evidence / "grading.json"
@@ -393,13 +439,23 @@ def main():
     exported = args.evidence / "distributions.json"
     if args.distributions or exported.is_file():
         distributions = json.loads((args.distributions or exported).read_text())
-        if distributions["trials_reconstructed_including_pilot"] != len(status["attempts"]):
+        count_key = "high_trials_reconstructed" if high else "trials_reconstructed_including_pilot"
+        if distributions[count_key] != len(status["attempts"]):
             raise ValueError("raw-receipt audit and public snapshot cover different attempts")
+        if high and distributions.get("status_sha256") != receipt_digest(status):
+            raise ValueError("high-load audit belongs to a different snapshot")
         if args.distributions:
             exported.write_text(json.dumps(distributions, indent=2) + "\n")
     for name, value in (("status", status), ("analysis", analysis)):
         (args.evidence / (name + ".json")).write_text(json.dumps(value, indent=2, allow_nan=False) + "\n")
-    args.output.write_text(render(status, analysis, grading, distributions))
+    selected = status, analysis, grading, distributions
+    if high:
+        report = combined_report(published_bundle(EVIDENCE), selected)
+    elif (HIGH_EVIDENCE / "distributions.json").is_file():
+        report = combined_report(selected, published_bundle(HIGH_EVIDENCE))
+    else:
+        report = render(*selected)
+    args.output.write_text(report)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,281 @@
+{
+  "high": {
+    "cells": {
+      "B1": {
+        "trials": 10,
+        "assigned": 50,
+        "started": 50,
+        "grades": {
+          "accepted": 50
+        },
+        "individual_completed_mean_s": 113.18345431284,
+        "makespans": 10,
+        "median_makespan_s": 135.374978592,
+        "p90_makespan_s": 157.6941947549,
+        "median_cpu_busy_pct": 99.99841143764893,
+        "completed": 50,
+        "timeouts": 0,
+        "posts": 615,
+        "settled": 615,
+        "input_tokens": 8328417,
+        "output_tokens": 149979,
+        "tool_calls": 565,
+        "tool_cpu_s": 123.98349159200001,
+        "tool_counts_available": 50,
+        "tool_cpu_available": 50,
+        "remote_total_s": 2752.169469642,
+        "exact_settings_receipts": 615,
+        "enrollment_verified": 10,
+        "tcp_candidates": 0,
+        "exit_candidates": 0,
+        "admissions": 0,
+        "detached": 10,
+        "reservation_delay_s": 2010.163305624
+      },
+      "B3": {
+        "trials": 10,
+        "assigned": 50,
+        "started": 50,
+        "grades": {
+          "unresolved": 5,
+          "accepted": 45
+        },
+        "individual_completed_mean_s": 124.37010805046,
+        "makespans": 10,
+        "median_makespan_s": 152.94324385200002,
+        "p90_makespan_s": 182.283082332,
+        "median_cpu_busy_pct": 100.0,
+        "completed": 50,
+        "timeouts": 0,
+        "posts": 597,
+        "settled": 597,
+        "input_tokens": 7976609,
+        "output_tokens": 153643,
+        "tool_calls": 546,
+        "tool_cpu_s": 127.454138522,
+        "tool_counts_available": 50,
+        "tool_cpu_available": 50,
+        "remote_total_s": 2781.044755157,
+        "exact_settings_receipts": 597,
+        "enrollment_verified": 10,
+        "tcp_candidates": 78542,
+        "exit_candidates": 470,
+        "admissions": 183532,
+        "detached": 10,
+        "reservation_delay_s": 1881.2823747749999
+      }
+    },
+    "contrasts": {
+      "makespan_s": {
+        "pairs": 10,
+        "mean_difference": 15.816028338600006,
+        "interval95": [
+          2.7422783422450117,
+          31.154720845827473
+        ]
+      },
+      "mean_time_to_exit_s": {
+        "pairs": 10,
+        "mean_difference": 11.186653737620004,
+        "interval95": [
+          4.855104522436507,
+          19.160082045157502
+        ]
+      },
+      "completed_mean_s": {
+        "pairs": 10,
+        "mean_difference": 11.186653737620004,
+        "interval95": [
+          4.855104522436507,
+          19.160082045157502
+        ]
+      },
+      "reservation_wait_s": {
+        "pairs": 10,
+        "mean_difference": -12.888093084900003,
+        "interval95": [
+          -29.421025891997488,
+          12.850770505699984
+        ]
+      },
+      "completion_pp": {
+        "pairs": 10,
+        "mean_difference": 0.0,
+        "interval95": [
+          0.0,
+          0.0
+        ]
+      },
+      "correctness_pp": {
+        "pairs": 10,
+        "mean_difference": -10.0,
+        "interval95": [
+          -16.0,
+          -4.0
+        ]
+      },
+      "outstanding_hold_wait_s": {
+        "pairs": 10,
+        "mean_difference": -12.883908238599997,
+        "interval95": [
+          -29.3954023147925,
+          12.80885618128251
+        ]
+      }
+    },
+    "pressure_and_holds": {
+      "B1": {
+        "full": {
+          "busy_fraction": {
+            "n": 10,
+            "mean": 0.9994462452065787,
+            "min": 0.9975409836065574,
+            "max": 1.0,
+            "p10": 0.9985531895648102,
+            "median": 0.9999841143764893,
+            "p90": 1.0,
+            "p95": 1.0
+          },
+          "waiting_per_cpu": {
+            "n": 10,
+            "mean": 1.549882425394308,
+            "min": 1.4448781295219553,
+            "max": 1.6585632540707738,
+            "p10": 1.453401693056006,
+            "median": 1.539304189111646,
+            "p90": 1.6404451725309686,
+            "p95": 1.649504213300871
+          },
+          "runqueue_delay_ms": {
+            "n": 10,
+            "mean": 2.0913820344995107,
+            "min": 2.0216561604104104,
+            "max": 2.1588570712362425,
+            "p10": 2.0536356974192005,
+            "median": 2.086103938945433,
+            "p90": 2.139186350442788,
+            "p95": 2.149021710839515
+          },
+          "runnable_per_cpu": {
+            "n": 10,
+            "mean": 2.516452479964079,
+            "min": 2.4108625710587788,
+            "max": 2.644199740813953,
+            "p10": 2.425144603416862,
+            "median": 2.4991834931541153,
+            "p90": 2.619086329817287,
+            "p95": 2.6316430353156197
+          },
+          "sample_coverage": {
+            "n": 10,
+            "mean": 0.999258955461165,
+            "min": 0.9990411513566135,
+            "max": 0.9993856749251927,
+            "p10": 0.9991728439937705,
+            "median": 0.9992719546521929,
+            "p90": 0.9993750058670329,
+            "p95": 0.9993803403961128
+          }
+        },
+        "trials_meeting_frozen_criteria": 10,
+        "windows": 266,
+        "windows_above_busy_threshold": 266,
+        "window_busy_fraction": {
+          "n": 266,
+          "mean": 0.999443909308571,
+          "min": 0.942057942057942,
+          "max": 1.0,
+          "p10": 1.0,
+          "median": 1.0,
+          "p90": 1.0,
+          "p95": 1.0
+        },
+        "window_seconds": 1331.546489845,
+        "total_seconds": 1354.839476412,
+        "workers_verified": 40,
+        "hold_wait": {
+          "affected": 510,
+          "measured": 615,
+          "total_s": 1994.7824025119999,
+          "ended_without_dispatch": 0
+        }
+      },
+      "B3": {
+        "full": {
+          "busy_fraction": {
+            "n": 10,
+            "mean": 1.0,
+            "min": 1.0,
+            "max": 1.0,
+            "p10": 1.0,
+            "median": 1.0,
+            "p90": 1.0,
+            "p95": 1.0
+          },
+          "waiting_per_cpu": {
+            "n": 10,
+            "mean": 2.4628691998531687,
+            "min": 2.0628984258714222,
+            "max": 2.768290743512993,
+            "p10": 2.1732494603362684,
+            "median": 2.437838571822099,
+            "p90": 2.74771157515569,
+            "p95": 2.7580011593343414
+          },
+          "runqueue_delay_ms": {
+            "n": 10,
+            "mean": 4.015725562728046,
+            "min": 3.80767778810252,
+            "max": 4.231989915573187,
+            "p10": 3.8836902649776834,
+            "median": 4.00565014317562,
+            "p90": 4.170586069889447,
+            "p95": 4.2012879927313165
+          },
+          "runnable_per_cpu": {
+            "n": 10,
+            "mean": 3.4324916332934485,
+            "min": 2.9946312770388435,
+            "max": 3.7283602877505273,
+            "p10": 3.2247363872127246,
+            "median": 3.450410197207666,
+            "p90": 3.693152075128818,
+            "p95": 3.7107561814396726
+          },
+          "sample_coverage": {
+            "n": 10,
+            "mean": 0.999325847400844,
+            "min": 0.9991750578620707,
+            "max": 0.9995582378226237,
+            "p10": 0.9991950889445816,
+            "median": 0.9993563458914548,
+            "p90": 0.9994565773944006,
+            "p95": 0.9995074076085122
+          }
+        },
+        "trials_meeting_frozen_criteria": 10,
+        "windows": 297,
+        "windows_above_busy_threshold": 297,
+        "window_busy_fraction": {
+          "n": 297,
+          "mean": 1.0,
+          "min": 1.0,
+          "max": 1.0,
+          "p10": 1.0,
+          "median": 1.0,
+          "p90": 1.0,
+          "p95": 1.0
+        },
+        "window_seconds": 1486.689659664,
+        "total_seconds": 1513.087040698,
+        "workers_verified": 40,
+        "hold_wait": {
+          "affected": 468,
+          "measured": 597,
+          "total_s": 1865.9433201260001,
+          "ended_without_dispatch": 0
+        }
+      }
+    }
+  }
+}

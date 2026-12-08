@@ -1,0 +1,15 @@
+{
+  "high-B1": {
+    "failed_grader_attempts": 0,
+    "recovered_same_patch": 0,
+    "official_harness_runs": 50,
+    "accepted": 50
+  },
+  "high-B3": {
+    "failed_grader_attempts": 0,
+    "recovered_same_patch": 0,
+    "official_harness_runs": 50,
+    "unresolved": 5,
+    "accepted": 45
+  }
+}

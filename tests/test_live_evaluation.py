@@ -66,8 +66,20 @@ class LiveTests(unittest.TestCase):
                 provider.return_value.getresponse.return_value = Response(data)
                 session = LiveSession(SimpleNamespace(max_requests=1, api_key_fd=12, api_budget_ledger_fd=fd),
                                       io.StringIO())
-                self.assertEqual(post(session, REQUEST), (200, data))
+                reserve = session.budget.reserve
+                denied_once = iter([True, False])
+                def reserve_after_hold(body, *, phase):
+                    if next(denied_once):
+                        raise BudgetError("benchmark_unsettled_reservations_limit")
+                    return reserve(body, phase=phase)
+                with patch.object(session.budget, "reserve", side_effect=reserve_after_hold), \
+                     patch("benchmark_live_relay.time.sleep") as wait:
+                    self.assertEqual(post(session, REQUEST), (200, data))
+                    wait.assert_called_once_with(0.1)
                 request, = [json.loads(x) for x in session.journal.getvalue().splitlines()]
+                self.assertEqual(request["hold_denials"], 1)
+                self.assertGreater(request["hold_wait_ns"], 0)
+                self.assertLessEqual(request["hold_wait_ns"], request["start_ns"] - request["received_ns"])
                 self.assertEqual(request["amounts"]["upper_cost_nanousd"], 70_000)
                 self.assertGreaterEqual(request["terminal_ns"], request["start_ns"])
                 self.assertEqual(request["reasoning_echo"], REASONING)

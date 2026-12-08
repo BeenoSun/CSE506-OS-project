@@ -1,0 +1,283 @@
+{
+  "high_trials_reconstructed": 20,
+  "receipt_posts": 1212,
+  "terminal_receipts": 1212,
+  "terminal_lower_nanousd": 9204027000,
+  "terminal_upper_nanousd": 9204027000,
+  "outstanding_hold_nanousd": 0,
+  "ledger_reconciled_including_holds": true,
+  "all_charges_settled": false,
+  "groups": {
+    "high-B1": {
+      "checks": {
+        "common_native_interval": 10,
+        "services_observed": 100,
+        "services_verified": 100,
+        "worker_trials_verified": 10,
+        "workers_observed": 40,
+        "workers_verified": 40,
+        "pressure_intervals_reconciled": 10,
+        "budget_checkpoints_joined": 10,
+        "native_affinity_and_class": 50,
+        "native_lifetimes_reconciled": 50,
+        "completed_and_accepted": 50,
+        "incomplete_and_accepted": 0,
+        "incomplete_and_empty": 0,
+        "native_request_hooks": 615,
+        "native_request_counts_available": 50
+      },
+      "distributions": {
+        "window_cpu_busy_pct": {
+          "n": 276,
+          "mean": 99.94640575220285,
+          "min": 94.2057942057942,
+          "max": 100.0,
+          "p10": 100.0,
+          "median": 100.0,
+          "p90": 100.0,
+          "p95": 100.0
+        },
+        "time_to_exit_s": {
+          "n": 50,
+          "mean": 113.18345431284,
+          "min": 76.882783055,
+          "max": 160.612042427,
+          "p10": 86.7548321824,
+          "median": 108.44952652399999,
+          "p90": 142.0823278972,
+          "p95": 153.56292211914996
+        },
+        "individual_completion_s": {
+          "n": 50,
+          "mean": 113.18345431284,
+          "min": 76.882783055,
+          "max": 160.612042427,
+          "p10": 86.7548321824,
+          "median": 108.44952652399999,
+          "p90": 142.0823278972,
+          "p95": 153.56292211914996
+        },
+        "tool_cpu_s": {
+          "n": 50,
+          "mean": 2.47966983184,
+          "min": 1.454990898,
+          "max": 5.963042194,
+          "p10": 1.7283059637,
+          "median": 2.111024595,
+          "p90": 3.9131440592000004,
+          "p95": 4.49696421315
+        },
+        "hold_wait_s": {
+          "n": 615,
+          "mean": 3.243548621970732,
+          "min": 0.0,
+          "max": 30.31886482,
+          "p10": 0.0,
+          "median": 1.891130785,
+          "p90": 8.368975163600009,
+          "p95": 11.397422752499992
+        },
+        "remote_response_s": {
+          "n": 615,
+          "mean": 4.475072308360976,
+          "min": 1.49546757,
+          "max": 16.583923597,
+          "p10": 2.1376540448,
+          "median": 3.10275569,
+          "p90": 9.3291248846,
+          "p95": 10.892364146899993
+        },
+        "reservation_delay_s": {
+          "n": 615,
+          "mean": 3.2685582205268293,
+          "min": 0.016451839,
+          "max": 30.344410967,
+          "p10": 0.0275580812,
+          "median": 1.917113576,
+          "p90": 8.39091369840001,
+          "p95": 11.424940567099991
+        },
+        "blocked_hold_wait_s": {
+          "n": 510,
+          "mean": 3.9113380441411763,
+          "min": 0.118494324,
+          "max": 30.31886482,
+          "p10": 0.6045000488,
+          "median": 2.4976680865,
+          "p90": 9.5482983809,
+          "p95": 12.204723251649996
+        },
+        "peak_inflight_requests": {
+          "n": 10,
+          "mean": 2.5,
+          "min": 2,
+          "max": 3,
+          "p10": 2.0,
+          "median": 2.5,
+          "p90": 3.0,
+          "p95": 3.0
+        },
+        "makespan_s": {
+          "n": 10,
+          "mean": 135.4802992343,
+          "min": 102.825954916,
+          "max": 160.612042427,
+          "p10": 119.2232915566,
+          "median": 135.374978592,
+          "p90": 157.6941947549,
+          "p95": 159.15311859095
+        }
+      }
+    },
+    "high-B3": {
+      "checks": {
+        "common_native_interval": 10,
+        "services_observed": 100,
+        "services_verified": 100,
+        "worker_trials_verified": 10,
+        "workers_observed": 40,
+        "workers_verified": 40,
+        "pressure_intervals_reconciled": 10,
+        "budget_checkpoints_joined": 10,
+        "native_affinity_and_class": 50,
+        "native_lifetimes_reconciled": 50,
+        "completed_and_accepted": 45,
+        "incomplete_and_accepted": 0,
+        "incomplete_and_empty": 0,
+        "native_request_hooks": 597,
+        "native_request_counts_available": 50
+      },
+      "distributions": {
+        "window_cpu_busy_pct": {
+          "n": 307,
+          "mean": 100.0,
+          "min": 100.0,
+          "max": 100.0,
+          "p10": 100.0,
+          "median": 100.0,
+          "p90": 100.0,
+          "p95": 100.0
+        },
+        "time_to_exit_s": {
+          "n": 50,
+          "mean": 124.37010805046,
+          "min": 83.418946032,
+          "max": 222.992066733,
+          "p10": 94.23638190380001,
+          "median": 124.7689226415,
+          "p90": 153.5992853175,
+          "p95": 156.7926711411
+        },
+        "individual_completion_s": {
+          "n": 50,
+          "mean": 124.37010805046,
+          "min": 83.418946032,
+          "max": 222.992066733,
+          "p10": 94.23638190380001,
+          "median": 124.7689226415,
+          "p90": 153.5992853175,
+          "p95": 156.7926711411
+        },
+        "tool_cpu_s": {
+          "n": 50,
+          "mean": 2.54908277044,
+          "min": 1.428625366,
+          "max": 7.696751333,
+          "p10": 1.707571501,
+          "median": 2.281045063,
+          "p90": 3.6200829872,
+          "p95": 4.447926087999997
+        },
+        "hold_wait_s": {
+          "n": 597,
+          "mean": 3.1255331995410387,
+          "min": 0.0,
+          "max": 24.128920881,
+          "p10": 0.0,
+          "median": 1.706403172,
+          "p90": 7.992118901799997,
+          "p95": 11.831664510999984
+        },
+        "remote_response_s": {
+          "n": 597,
+          "mean": 4.658366424048576,
+          "min": 1.660333321,
+          "max": 15.995521685,
+          "p10": 2.1688603386,
+          "median": 3.177917311,
+          "p90": 9.414994051,
+          "p95": 11.1019179758
+        },
+        "reservation_delay_s": {
+          "n": 597,
+          "mean": 3.1512267584170854,
+          "min": 0.016745002,
+          "max": 24.157014357,
+          "p10": 0.026534365,
+          "median": 1.72663028,
+          "p90": 8.016239031999998,
+          "p95": 11.857397973199983
+        },
+        "blocked_hold_wait_s": {
+          "n": 468,
+          "mean": 3.9870583763376066,
+          "min": 0.117782458,
+          "max": 24.128920881,
+          "p10": 0.5009101705,
+          "median": 2.5171803265,
+          "p90": 8.894636529100001,
+          "p95": 13.11957086674999
+        },
+        "peak_inflight_requests": {
+          "n": 10,
+          "mean": 2.4,
+          "min": 2,
+          "max": 3,
+          "p10": 2.0,
+          "median": 2.0,
+          "p90": 3.0,
+          "p95": 3.0
+        },
+        "makespan_s": {
+          "n": 10,
+          "mean": 151.2963275729,
+          "min": 119.617154048,
+          "max": 222.992066733,
+          "p10": 122.3295498335,
+          "median": 152.94324385200002,
+          "p90": 182.283082332,
+          "p95": 202.63757453249997
+        }
+      }
+    }
+  },
+  "status_sha256": "7bea845b1c7cee61a4c27f19ee64a94cc715f56f47e7f78ea452a6e07de90d95",
+  "opening_upper_nanousd": 27686447800,
+  "opening_unsettled_attempts": 1,
+  "cumulative_upper_nanousd": 36890474800,
+  "extension_charges_settled": true,
+  "clean_pinned_checkouts": 100,
+  "distinct_initial_workspaces": 100,
+  "ordered_ledger": {
+    "campaign_peak_upper_nanousd": 59996887700,
+    "high_peak_upper_nanousd": 59996887700,
+    "high_peak_simultaneous_holds": 4,
+    "ordered_reservations_verified": 3599,
+    "ordered_settlements_verified": 3598
+  },
+  "retained_runtime_sha256": {
+    "runtime-e4b2a62b3347fdabce4e9cc3": {
+      "benchmark_live_relay": "09d91cfbade84e0ff2c526e49d39e013a7acbb843538e409a265cd61660aafa9",
+      "benchmark_stream": "867861aedcf3fefd0659b00dde4da8e3bcd9be612731f830da3c8b5b0d912703",
+      "benchmark_budget": "1599101bb2ec2b06c08d9712e051b5118c91f42c0aec035e8e32468f87afd815",
+      "benchmark_e2e_launch": "f0817e0453958593c8c7821359d6d98426663ef69539becb5ed74344c0c62d45",
+      "benchmark_e2e_native": "b154d7909b25b03cfb1e7d635db1d0cc99b30b1f4876217f55b4217243965c4c",
+      "benchmark_e2e_policy": "101286dc1408cadcf132d252adac6eadb40ad6d82e2c301f1d6b64bf1009ee4e",
+      "benchmark_native_session": "a9997fbe581352fea4850be2c3b989cfe1e85fcc772ab1ec37bb1b4f1bd99716",
+      "benchmark_trial": "3715c3286018805f587758e195902aa85d1871d1dc8a21867c0bda3a3e0d3737",
+      "run_live_evaluation": "887b6a01dad9ce8713d404732a726370264253d21609b020fc7ac134dac61d48",
+      "benchmark_e2e_observe": "b467bb9b5bfbd7d9db58f3c5749dbbb2fe6237fcf2ee859d818e70cafe541d58",
+      "benchmark_live_results": "cd55ff7639a383c018d313ee1c5d9239b768606aa548724261a8a2cb700226da"
+    }
+  }
+}

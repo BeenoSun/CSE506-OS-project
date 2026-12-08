@@ -45,6 +45,8 @@ class LiveHandler(Handler):
         self.streaming = False
         media, row = {}, {"index": session.count, "received_ns": received}
         reservation = None
+        first_hold_ns = None
+        hold_denials = 0
         try:
             # Reserve the maximum model context before every POST. Contemporaneous
             # reservations can clear as other relays receive terminal usage.
@@ -54,7 +56,12 @@ class LiveHandler(Handler):
                     reservation, body = session.budget.reserve(request, phase="screening")
                     break
                 except BudgetError as exc:
-                    if str(exc) != "benchmark_unsettled_reservations_limit" or time.monotonic() >= deadline:
+                    if str(exc) != "benchmark_unsettled_reservations_limit":
+                        raise
+                    if first_hold_ns is None:
+                        first_hold_ns = time.monotonic_ns()
+                    hold_denials += 1
+                    if time.monotonic() >= deadline:
                         raise
                     time.sleep(0.1)
             row.update(reservation=reservation, start_ns=time.monotonic_ns(),
@@ -90,6 +97,8 @@ class LiveHandler(Handler):
                     pass
         finally:
             row.update(end_ns=time.monotonic_ns(), posted=media.get("post_attempted") is True)
+            row["hold_denials"] = hold_denials
+            row["hold_wait_ns"] = row.get("start_ns", row["end_ns"]) - first_hold_ns if first_hold_ns is not None else 0
             if row["posted"]:
                 session.posts += 1
             receipt = media.get("api_response_receipt")

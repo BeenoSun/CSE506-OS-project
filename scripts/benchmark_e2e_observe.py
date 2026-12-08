@@ -22,6 +22,7 @@ NATIVE_UTILITIES = frozenset((
 HOOK_SCRIPTS = (b"restricted_hook.py", b"codex_hook_probe.py", b"benchmark_native_session.py",
                 b"benchmark_e2e_hook", b"benchmark_client.py", b"--hook")
 INTERVAL = 0.100
+CPU_WINDOW_NS = 5_000_000_000
 
 
 def cpu_snapshot(cpus, proc=PROC):
@@ -169,6 +170,7 @@ class TrialObserver:
         self.stop = threading.Event()
         self.roots, self.observations, self.last_check = {}, {}, {}
         self.samples, self.errors = [], []
+        self.cpu_checkpoints = None
         self.sampler_cpu_ns = 0
         self.monitor_enrollment = None
         self.report = self.begin = self.end = None
@@ -306,8 +308,13 @@ class TrialObserver:
                 now = time.monotonic_ns()
                 if self.begin["ns"] != generation:
                     generation = self.begin["ns"]
+                    next_checkpoint = generation + CPU_WINDOW_NS
                     self.observations.clear()
                     self.last_check.clear()
+                if self.cpu_checkpoints is not None and now >= next_checkpoint:
+                    checkpoint = cpu_snapshot(self.cpus)
+                    self.cpu_checkpoints.append(checkpoint)
+                    next_checkpoint = checkpoint["ns"] + CPU_WINDOW_NS
                 with self.lock:
                     roots = list(self.roots.items())
                 counts = [self._tree(kind, label, member, now) for (kind, label), member in roots]
@@ -337,6 +344,10 @@ class TrialObserver:
         any_tools = any("tool" in g["roles"] for g in groups if g["kind"] == "agent")
         scheduler_ok = scheduler_matches(self.before, self.after, self.policy)
         pressure = pressure_summary(self.begin, self.end, self.samples, self.interval)
+        if self.cpu_checkpoints is not None:
+            bounds = [self.begin, *(p for p in self.cpu_checkpoints if self.begin["ns"] < p["ns"] < self.end["ns"]), self.end]
+            pressure["windows"] = [pressure_summary(left, right, self.samples, self.interval)
+                                   for left, right in zip(bounds, bounds[1:])]
         self.report = {"policy": self.policy, "monitor_cpu": self.monitor_cpu,
                        "sample_period_ms": self.interval * 1000, "sampler_thread_cpu_ns": self.sampler_cpu_ns,
                        "monitor_enrollment": self.monitor_enrollment, "observer_errors": self.errors, "pressure": pressure,

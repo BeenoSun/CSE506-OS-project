@@ -18,6 +18,26 @@ def distribution(ns):
             "median_s": quantile(seconds, .5), "p90_s": quantile(seconds, .9)}
 
 
+def high_pressure(result, policy):
+    pressure = result.get("pressure", {})
+    workers = result.get("background", [])
+    start, end = pressure.get("start_ns"), pressure.get("end_ns")
+    def metrics(row):
+        delay = row.get("mean_runqueue_delay_ns")
+        return dict(elapsed_s=row.get("elapsed_ns", 0) / 1e9, busy_fraction=row.get("busy_fraction"),
+                    waiting_per_cpu=row.get("mean_waiting_per_cpu"), runqueue_delay_ms=None if delay is None else delay / 1e6,
+                    runnable_per_cpu=row.get("sampled_runnable_per_cpu"), sample_coverage=row.get("runnable_sample_coverage"))
+    verified = sum(w.get("load_mode") == "continuous" and w.get("target_duty_fraction") == 1
+                   and w.get("policy") == (0 if policy == "B1" else 7) and w.get("affinity") == [2, 4]
+                   and w.get("enrollment", {}).get("ok") is True and w.get("stopped_by_driver") is True
+                   and w.get("cpu_ns", 0) > 0 and w.get("iterations", 0) > 0 and
+                   type(start) is int and type(end) is int and w.get("started_ns", end) <= start
+                   and w.get("finished_ns", start) >= end for w in workers)
+    return dict(full=metrics(pressure), per_cpu_busy={k: v["busy_fraction"] for k, v in pressure.get("per_cpu", {}).items()},
+                windows=[metrics(w) for w in pressure.get("windows", [])],
+                workers=len(workers), continuous_workers_verified=verified)
+
+
 def trial_summary(item, result):
     agents = result["agents"]
     timed = [a for a in agents if type(a.get("started_ns")) is int and type(a.get("finished_ns")) is int
@@ -32,7 +52,7 @@ def trial_summary(item, result):
     tools = [a["tool_calls"] for a in agents if type(a.get("tool_calls")) is int]
     cpu = [a["tool_cpu_ns"] for a in agents if type(a.get("tool_cpu_ns")) is int]
     waits = [r["start_ns"] - r["received_ns"] for r in requests if "start_ns" in r]
-    return dict(**item, measured=len(timed), completed=sum(a.get("execution_completed") is True for a in agents),
+    summary = dict(**item, measured=len(timed), completed=sum(a.get("execution_completed") is True for a in agents),
                 verified_workflows=sum(a.get("ok") is True for a in agents),
                 timeouts=sum(a.get("timed_out") is True for a in agents),
                 timing=distribution(elapsed),
@@ -60,3 +80,13 @@ def trial_summary(item, result):
                 admissions=stats.get("policy_admissions"),
                 pressure_busy_fraction=result.get("pressure", {}).get("busy_fraction"),
                 issue=result.get("reason"), infrastructure_site=result.get("infrastructure_site"))
+    if item["load"] == "high":
+        ledger_fields = ("reserved_attempts", "settled_attempts", "unsettled_attempts", "lower_cost_nanousd", "upper_cost_nanousd")
+        summary["pressure"] = high_pressure(result, item["policy"])
+        summary["budget_checkpoints"] = {phase: {k: snapshot[k] for k in ledger_fields} for phase in ("before", "after")
+                                         if (snapshot := result.get("budget_" + phase)) is not None}
+        summary["hold_wait"] = {"measured": sum("hold_wait_ns" in r for r in requests),
+                                "affected": sum(r.get("hold_denials", 0) > 0 for r in requests),
+                                "total_s": sum(r.get("hold_wait_ns", 0) for r in requests) / 1e9,
+                                "ended_without_dispatch": sum(r.get("hold_denials", 0) > 0 and not r.get("posted") for r in requests)}
+    return summary

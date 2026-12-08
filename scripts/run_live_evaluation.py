@@ -20,31 +20,52 @@ from benchmark_budget import BenchmarkBudget
 from benchmark_e2e_native import cleanup_workspace, run_trial
 from benchmark_e2e_policy import DEFAULT_LOADER, LOADER_DIGESTS
 from benchmark_grader import candidate_row
+from benchmark_live_audit import receipt_digest
 from benchmark_protocol import NATIVE_PROFILE, STABLE_HOME_PROFILE
-from followup09.campaign import load_sources
+from followup09.campaign import HEAVY_SHA256, load_sources
 from followup09.run import handoff_account
 from run_benchmark_cohort import CODEX, SPOOL, PhaseRunner, directory, read, write
 from run_benchmark_e2e import CODEX_SHA256, OUTPUT as EARLIER, digest, topology
 
 OUTPUT = Path("/var/lib/cse506-followup10")
 REQUESTS, TIMEOUT = 48, 360
+BASELINE_SHA256 = "eacab2f5db423dd09e9b499a4d70cba9c0437c0b11ee48658d06a4f19aa6dedf"
 
 
-def design():
-    earlier, _ = load_sources()
+def original_receipt(path):
+    receipt = read(path)
+    if receipt_digest(receipt) != BASELINE_SHA256:
+        raise ValueError("original completed Follow-up 10 receipt differs")
+    return receipt
+
+
+def design(*, high=False):
+    earlier, heavy = load_sources()
     roster = earlier["design"]["compositions"]["mixed"]
     schedule = []
     for block in range(1, 11):
         # Interleave load across the day and counterbalance the two policy orders within each load.
-        loads = ("low", "moderate") if block % 2 else ("moderate", "low")
+        loads = ("high",) if high else (("low", "moderate") if block % 2 else ("moderate", "low"))
         for load in loads:
-            order = ("B1", "B3") if (block % 2 == 1) == (load == "low") else ("B3", "B1")
+            order = ("B1", "B3") if (block % 2 == 1) == (load != "moderate") else ("B3", "B1")
             for policy in order:
                 schedule.append(dict(id=f"live-{load}-{block:02d}-{policy.lower()}", block=block,
                                      load=load, policy=policy, agents=len(roster)))
-    return dict(roster=roster, host=earlier["host"], schedule=schedule, timeout_s=TIMEOUT,
+    spec = dict(roster=roster, host=earlier["host"], schedule=schedule, timeout_s=TIMEOUT,
                 requests_per_agent=REQUESTS, max_output_tokens=16384, model="gpt-6.2-sol",
                 effort="medium", mode="standard", service_tier="default", target_usd=40, ceiling_usd=60)
+    if high:
+        original = original_receipt(SCRIPTS.parent / "docs/evidence/followup10/status.json")
+        spec.update(phase="high", original_status_sha256=BASELINE_SHA256, opening_budget=original["budget"],
+                    high_source_sha256=HEAVY_SHA256, high_setting=heavy["freeze"]["high"],
+                    pressure_criteria=heavy["freeze"]["criteria"])
+    return spec
+
+
+def assignments(spec):
+    if spec.get("phase") == "high":
+        return spec["schedule"]
+    return [dict(id="live-pilot", block=0, load="low", policy="B3", agents=1), *spec["schedule"]]
 
 
 class LiveRunner(PhaseRunner):
@@ -150,21 +171,26 @@ def pilot_passed(result):
             for r in receipts) and not result.get("infrastructure_error") and agent.get("lifetime_verified") is True)
 
 
-def run(uid, *, grades_only=False):
+def run(uid, *, grades_only=False, high=False):
     from benchmark_live_results import trial_summary
 
     account = handoff_account(uid)
-    spec = design()
+    spec = design(high=high)
     host = topology()
     if host != spec["host"] or digest(CODEX) != CODEX_SHA256 or digest(DEFAULT_LOADER) not in LOADER_DIGESTS:
         raise ValueError("frozen host, Codex or scheduler binary differs")
     os.umask(0o077)
-    top = directory(OUTPUT, 0, 0, 0o711)
+    spool = directory(OUTPUT, 0, 0, 0o711)
+    top = directory(spool / "high", 0, 0, 0o711) if high else spool
     private = directory(top / "private", 0, 0, 0o700)
     with ExitStack() as scope:
-        for path in (private / "campaign.lock", EARLIER / "private/campaign.lock", SPOOL / "batch.lock"):
+        for path in (spool / "private/campaign.lock", EARLIER / "private/campaign.lock", SPOOL / "batch.lock"):
             lock = scope.enter_context(path.open("a"))
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if not high and (spool / "high/private/design.json").exists():
+            original_receipt(spool / "status.json")
+            return 0  # The original completed snapshot is immutable once the extension opens.
+        original = original_receipt(spool / "status.json") if high else None
         if Path("/sys/kernel/sched_ext/state").read_text().strip() != "disabled":
             raise ValueError("another kernel scheduler is active")
         os.sched_setaffinity(0, host["service_cpus"])
@@ -174,11 +200,14 @@ def run(uid, *, grades_only=False):
                                commits={i: candidate_row(i)[1]["base_commit"] for i in roster},
                                timeout=TIMEOUT, max_requests=REQUESTS, grader_python=grader / "venv/bin/python",
                                harness_source=grader / "harness")
+        schedule = assignments(spec)
         if grades_only:
             prior = read(top / "status.json")
-            if prior["state"] not in ("completed", "grading") or len(prior["attempts"]) != 1 + len(spec["schedule"]):
+            if prior["state"] not in ("completed", "grading") or len(prior["attempts"]) != len(schedule):
                 raise ValueError("grade recovery requires the closed native measurement schedule")
-        runner = LiveRunner(args, account, top, stage_tools=not grades_only)
+        needs_native = not grades_only and any(not (private / (item["id"] + ".json")).exists()
+                                               and not (private / (item["id"] + "-intent.json")).exists() for item in schedule)
+        runner = LiveRunner(args, account, spool, stage_tools=needs_native)
         money = BenchmarkBudget(runner.ledger, live=True)
         for instance in roster:
             paths = runner.prepare(instance)
@@ -186,11 +215,14 @@ def run(uid, *, grades_only=False):
                 raise ValueError("frozen local benchmark inputs missing")
         assignment = private / "design.json"
         frozen = dict(spec, commits=args.commits, codex_sha256=CODEX_SHA256, loader_sha256=digest(DEFAULT_LOADER))
+        if high and any(frozen[key] != original["design"][key] for key in ("commits", "codex_sha256", "loader_sha256")):
+            raise ValueError("high-contention runtime or source commits differ from the original live measurement")
         if assignment.exists() and read(assignment) != frozen:
             raise ValueError("design changed during acquisition")
+        if high and not any(private.glob("*-intent.json")) and money.summary() != spec["opening_budget"]:
+            raise ValueError("shared ledger differs from the fixed opening balance")
         if not assignment.exists():
             write(assignment, frozen)
-        pilot = dict(id="live-pilot", block=0, load="low", policy="B3", agents=1)
         attempts = []
 
         def publish(state):
@@ -203,13 +235,14 @@ def run(uid, *, grades_only=False):
                                   upper_usd=status["budget"]["upper_cost_nanousd"] / 1e9)), flush=True)
 
         stop = None
-        for item in [pilot, *spec["schedule"]]:
+        for item in schedule:
             tag = item["id"]
             destination = private / tag
             raw = private / (tag + ".json")
             intent = private / (tag + "-intent.json")
             ids = roster[:item["agents"]]
-            if raw.exists():
+            already_measured = raw.exists()
+            if already_measured:
                 result = read(raw)
             elif grades_only:
                 raise ValueError("missing native receipt for grade-only recovery")
@@ -223,26 +256,30 @@ def run(uid, *, grades_only=False):
                     if journal.is_file():
                         agent["requests"] = [row for line in journal.read_bytes().splitlines()
                                              if (row := json.loads(line)).get("type") == "request"]
+                if high:
+                    result.update(budget_before=read(intent)["budget_before"], budget_after=money.summary())
                 write(raw, result)
             else:
-                write(intent, item)
+                write(intent, dict(item, budget_before=money.summary()) if high else item)
                 publish("running_" + tag)
                 try:
                     moderate = item["load"] == "moderate"
                     result = run_trial(runner, ids, trial_id=tag, policy=item["policy"],
                                        workload_cpus=host["workload_cpus"], service_cpus=host["service_cpus"],
-                                       workers=4 if moderate else 0,
+                                       workers=spec["high_setting"]["workers"] if high else (4 if moderate else 0),
                                        worker_profile={"period_ms": 40, "busy_ms": 10} if moderate else None,
                                        directory=destination)
                 except Exception as exc:
                     (private / (tag + "-error.log")).write_text(traceback.format_exc())
                     result = {"infrastructure_error": True, "reason": "controller_" + type(exc).__name__,
                               "agents": [{"instance_id": i, "grade": "unavailable", "requests": []} for i in ids]}
+                if high:
+                    result.update(budget_before=read(intent)["budget_before"], budget_after=money.summary())
                 write(raw, result)
             attempts.append((item, result))
-            if not grades_only:
+            if not grades_only and not already_measured:
                 publish("measured_" + tag)
-            if tag == pilot["id"] and not pilot_passed(result):
+            if item["block"] == 0 and not pilot_passed(result):
                 stop = "pilot_blocked"
                 break
             if any("benchmark_phase_budget_exhausted" in a.get("relay_errors", [])
@@ -285,13 +322,16 @@ if __name__ == "__main__":
     action.add_argument("--run", action="store_true")
     action.add_argument("--finish-grades", action="store_true", help="finish unpaid grading on the closed measurement schedule")
     action.add_argument("--summarize", action="store_true", help="export grouped distributions from fixed local receipts")
+    p.add_argument("--high", action="store_true", help="use the high-contention extension and the original cumulative ledger")
     p.add_argument("--uid", type=int, default=1000)
     opts = p.parse_args()
     if opts.plan:
-        print(json.dumps(design(), indent=2))
+        print(json.dumps(design(high=opts.high), indent=2))
     elif opts.summarize:
         handoff_account(opts.uid)
         from benchmark_live_audit import export
-        print(json.dumps({"trials_reconstructed": export(OUTPUT)}))
+        with (OUTPUT / "private/campaign.lock").open("r") as lock:
+            fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            print(json.dumps({"trials_reconstructed": export(OUTPUT / "high" if opts.high else OUTPUT)}))
     else:
-        raise SystemExit(run(opts.uid, grades_only=opts.finish_grades))
+        raise SystemExit(run(opts.uid, grades_only=opts.finish_grades, high=opts.high))

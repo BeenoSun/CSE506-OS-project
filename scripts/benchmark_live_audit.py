@@ -10,6 +10,11 @@ from benchmark_live_results import quantile, trial_summary
 from followup09.archive import open_source
 
 
+def receipt_digest(receipt):
+    canonical = json.dumps(receipt, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+    return hashlib.sha256(canonical).hexdigest()
+
+
 def summary(values):
     if not values:
         return {"n": 0}
@@ -17,12 +22,59 @@ def summary(values):
             **{key: quantile(values, p) for key, p in (("p10", .1), ("median", .5), ("p90", .9), ("p95", .95))}}
 
 
+def ledger_exposure(entries, opening, closing):
+    """Reconstruct the bound after every reservation and settlement in append order."""
+    if next(entries, None) != {"ledger": "followup10-live-standard-v1"}:
+        raise ValueError("unexpected live ledger header")
+    outstanding = {}
+    reserved = settled = lower = upper = overall_peak = extension_peak = peak_holds = 0
+    extension_started = False
+    def reconcile(snapshot):
+        if (reserved, settled, len(outstanding), lower, upper) != tuple(snapshot[k] for k in
+                ("reserved_attempts", "settled_attempts", "unsettled_attempts", "lower_cost_nanousd", "upper_cost_nanousd")):
+            raise ValueError("ordered ledger differs from the cumulative checkpoint")
+    for entry in entries:
+        number = entry["attempt"]
+        if "cap" in entry:
+            if number == opening["reserved_attempts"] + 1:
+                reconcile(opening)
+                extension_started = True
+            if number != reserved + 1 or not 0 < entry["cap"] <= closing["output_token_limit"]:
+                raise ValueError("nonsequential reservation or invalid output cap")
+            outstanding[number] = _reservation(entry["cap"])
+            upper += outstanding[number]
+            reserved += 1
+        else:
+            held = outstanding.pop(number, None)
+            low, high = entry["lower_cost_nanousd"], entry["upper_cost_nanousd"]
+            if held is None or not 0 <= low <= high <= held:
+                raise ValueError("settlement exceeds the reserved maximum")
+            lower += low
+            upper += high - held
+            settled += 1
+        if upper > closing["authorized_max_nanousd"]:
+            raise ValueError("ledger exceeded the cumulative ceiling between checkpoints")
+        overall_peak = max(overall_peak, upper)
+        if extension_started:
+            extension_peak = max(extension_peak, upper)
+            peak_holds = max(peak_holds, len(outstanding))
+    if not extension_started:
+        reconcile(opening)
+    reconcile(closing)
+    return dict(campaign_peak_upper_nanousd=overall_peak, high_peak_upper_nanousd=extension_peak,
+                high_peak_simultaneous_holds=peak_holds, ordered_reservations_verified=reserved,
+                ordered_settlements_verified=settled)
+
+
 def compile_audit(status, fetch):
+    from run_live_evaluation import assignments
+
     cells = {}
     lower = upper = settled = posted = count = holds = 0
     reservations = set()
-    planned = [{"id": "live-pilot", "block": 0, "load": "low", "policy": "B3", "agents": 1},
-               *status["design"]["schedule"]]
+    planned = assignments(status["design"])
+    opening = status["design"].get("opening_budget", {})
+    previous_budget = opening
     for item, published in zip(planned, status["attempts"]):
         raw = fetch(item["id"])
         expected = status["design"]["roster"][:item["agents"]]
@@ -44,15 +96,39 @@ def compile_audit(status, fetch):
                 and g["expected_cpus"][0] in status["design"]["host"]["service_cpus"] and service.get("checks", 0) > 0
                 and service.get("invalid_checks") == 0)
         workers = raw.get("background", [])
-        checks["worker_trials_verified"] += int(len(workers) == (4 if item["load"] == "moderate" else 0)
+        checks["worker_trials_verified"] += int(len(workers) == (0 if item["load"] == "low" else 4)
                                                 and not raw.get("infrastructure_error"))
         for w in workers:
             verified = (w.get("period_ms"), w.get("busy_ms"), w.get("phase_origin_ns"), w.get("phase_clock")) == (
                 40, 10, 0, "CLOCK_MONOTONIC") and w.get("policy") == scheduling_class and w.get("affinity") == [2, 4]
+            if item["load"] == "high":
+                p = raw.get("pressure", {})
+                verified = (w.get("load_mode") == "continuous" and w.get("target_duty_fraction") == 1
+                            and w.get("policy") == scheduling_class and w.get("affinity") == status["design"]["host"]["workload_cpus"]
+                            and w.get("stopped_by_driver") is True and p.get("start_ns") is not None
+                            and w["started_ns"] <= p["start_ns"] < p["end_ns"] <= w["finished_ns"])
             checks["workers_observed"] += 1
             checks["workers_verified"] += int(verified and w.get("enrollment", {}).get("ok") is True
                                                and w.get("iterations", 0) > 0 and w.get("cpu_ns", 0) > 0)
         provider_events = []
+        if item["load"] == "high":
+            pressure = raw.get("pressure", {})
+            windows = pressure.get("windows", [])
+            if windows:
+                if (windows[0]["start_ns"] != pressure["start_ns"] or windows[-1]["end_ns"] != pressure["end_ns"]
+                        or any(a["end_ns"] != b["start_ns"] for a, b in zip(windows, windows[1:]))
+                        or any(sum(w[k] for w in windows) != pressure[k] for k in ("elapsed_ns", "busy_ticks", "total_ticks"))):
+                    raise ValueError("pressure windows do not partition the measured interval and CPU counters")
+                checks["pressure_intervals_reconciled"] += 1
+            for w in windows:
+                if w["busy_fraction"] is not None:
+                    series["window_cpu_busy_pct"].append(100 * w["busy_fraction"])
+            before, after = raw.get("budget_before"), raw.get("budget_after")
+            if before is not None and after is not None:
+                if before != previous_budget:
+                    raise ValueError("cumulative ledger snapshots do not join across high trials")
+                previous_budget = after
+                checks["budget_checkpoints_joined"] += 1
         for a in raw["agents"]:
             start, end = a.get("started_ns"), a.get("finished_ns")
             if type(start) is int and type(end) is int and 0 < start <= end:
@@ -70,6 +146,13 @@ def compile_audit(status, fetch):
             if type(a.get("tool_cpu_ns")) is int:
                 series["tool_cpu_s"].append(a["tool_cpu_ns"] / 1e9)
             for r in a["requests"]:
+                if "hold_wait_ns" in r:
+                    delay = r["hold_wait_ns"]
+                    if not 0 <= delay <= r.get("start_ns", r["end_ns"]) - r["received_ns"] or (delay > 0) != (r["hold_denials"] > 0):
+                        raise ValueError("hold wait is inconsistent with the relay request interval")
+                    series["hold_wait_s"].append(delay / 1e9)
+                    if r["hold_denials"]:
+                        series["blocked_hold_wait_s"].append(delay / 1e9)
                 posted += int(r.get("posted") is True)
                 if "reservation" in r:
                     if r["reservation"] in reservations:
@@ -96,19 +179,28 @@ def compile_audit(status, fetch):
         if published["makespan_s"] is not None:
             series["makespan_s"].append(published["makespan_s"])
     budget = status["budget"]
-    if settled > budget["settled_attempts"] or lower > budget["lower_cost_nanousd"] or upper > budget["upper_cost_nanousd"]:
+    new_settled = budget["settled_attempts"] - opening.get("settled_attempts", 0)
+    new_lower = budget["lower_cost_nanousd"] - opening.get("lower_cost_nanousd", 0)
+    new_upper = budget["upper_cost_nanousd"] - opening.get("upper_cost_nanousd", 0)
+    if settled > new_settled or lower > new_lower or upper > new_upper:
         raise ValueError("per-request accounting exceeds the round ledger")
-    exact = (settled == budget["settled_attempts"] and lower == budget["lower_cost_nanousd"]
-             and upper == budget["upper_cost_nanousd"] and not budget["unsettled_attempts"])
-    accounted = (reservations == set(range(1, budget.get("reserved_attempts", 0) + 1))
-                 and settled == budget["settled_attempts"] and lower == budget["lower_cost_nanousd"]
-                 and upper + holds == budget["upper_cost_nanousd"])
-    return {"trials_reconstructed_including_pilot": count, "receipt_posts": posted,
+    exact = settled == new_settled and lower == new_lower and upper == new_upper and not budget["unsettled_attempts"]
+    accounted = (reservations == set(range(opening.get("reserved_attempts", 0) + 1, budget.get("reserved_attempts", 0) + 1))
+                 and settled == new_settled and lower == new_lower and upper + holds == new_upper)
+    count_key = "high_trials_reconstructed" if opening else "trials_reconstructed_including_pilot"
+    result = {count_key: count, "receipt_posts": posted,
             "terminal_receipts": settled, "terminal_lower_nanousd": lower, "terminal_upper_nanousd": upper,
             "outstanding_hold_nanousd": holds, "ledger_reconciled_including_holds": accounted,
             "all_charges_settled": exact, "groups": {key: {"checks": dict(checks),
                 "distributions": {metric: summary(values) for metric, values in series.items()}}
                 for key, (series, checks) in cells.items() if key != "pilot"}}
+    if opening:
+        result.update(status_sha256=receipt_digest(status), opening_upper_nanousd=opening["upper_cost_nanousd"],
+                      opening_unsettled_attempts=opening["unsettled_attempts"],
+                      cumulative_upper_nanousd=budget["upper_cost_nanousd"],
+                      extension_charges_settled=accounted and not holds and
+                      len(reservations) == settled)
+    return result
 
 
 def export(output):
@@ -136,15 +228,31 @@ def export(output):
             checkouts += 1
             inodes.add((source["workspace_dev"], source["workspace_inode"]))
     checked.update(clean_pinned_checkouts=checkouts, distinct_initial_workspaces=len(inodes))
-    namespace = output / "protocols/native-tools-v3-stable-home"
+    high = status["design"].get("phase") == "high"
+    if high:
+        with open_source(output.parent / "budget/usage.jsonl", 0, 4 * 1024 * 1024) as f:
+            checked["ordered_ledger"] = ledger_exposure((json.loads(line) for line in f),
+                                                        status["design"]["opening_budget"], status["budget"])
+    namespace = (output.parent if high else output) / "protocols/native-tools-v3-stable-home"
+    from report_live_evaluation import EVIDENCE
+    extension_exists = high or (output / "high/private/design.json").exists()
+    earlier_runtimes = (set(json.loads((EVIDENCE / "distributions.json").read_text())["retained_runtime_sha256"])
+                        if extension_exists else set())
     runtime_sources = {}
     for folder in sorted(namespace.glob("runtime-*")):
         if not re.fullmatch(r"runtime-[a-f0-9]{24}", folder.name):
             raise ValueError("unexpected runtime archive name")
+        if high and folder.name in earlier_runtimes:
+            continue
+        if not high and earlier_runtimes and folder.name not in earlier_runtimes:
+            continue
         components = {}
-        for name in ("benchmark_live_relay", "benchmark_stream", "benchmark_budget", "benchmark_e2e_launch",
+        names = ("benchmark_live_relay", "benchmark_stream", "benchmark_budget", "benchmark_e2e_launch",
                      "benchmark_e2e_native", "benchmark_e2e_policy", "benchmark_native_session", "benchmark_trial",
-                     "run_live_evaluation"):
+                     "run_live_evaluation")
+        if high:
+            names += ("benchmark_e2e_observe", "benchmark_live_results")
+        for name in names:
             with open_source(folder / (name + ".py"), 0, 1024 * 1024) as f:
                 components[name] = hashlib.sha256(f.read()).hexdigest()
         runtime_sources[folder.name] = components
@@ -152,4 +260,4 @@ def export(output):
     target = output / "distributions.json"
     write(target, checked)
     target.chmod(0o444)
-    return checked["trials_reconstructed_including_pilot"]
+    return len(status["attempts"])

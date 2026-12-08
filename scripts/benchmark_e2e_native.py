@@ -429,6 +429,8 @@ def run_trial(runner, instances, *, trial_id, policy, workload_cpus, service_cpu
             background = BackgroundWorkers(policy, cpus, workers, account.pw_uid, account.pw_gid, duration,
                                            worker_profile=worker_profile)
             observer = TrialObserver(cpus, policy, monitor_cpu=services[0])
+            if live and trial_id.startswith("live-high-"):
+                observer.cpu_checkpoints = []
             with background, observer:
                 for i, slot in enumerate(slots):
                     observer.add_agent(i, slot.child.proc.pid)
