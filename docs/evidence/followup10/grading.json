@@ -1,0 +1,37 @@
+{
+  "pilot": {
+    "failed_grader_attempts": 0,
+    "recovered_same_patch": 0,
+    "official_harness_runs": 1,
+    "accepted": 1
+  },
+  "low-B1": {
+    "failed_grader_attempts": 0,
+    "recovered_same_patch": 0,
+    "official_harness_runs": 50,
+    "accepted": 49,
+    "unresolved": 1
+  },
+  "low-B3": {
+    "failed_grader_attempts": 0,
+    "recovered_same_patch": 0,
+    "official_harness_runs": 50,
+    "accepted": 49,
+    "unresolved": 1
+  },
+  "moderate-B3": {
+    "failed_grader_attempts": 1,
+    "recovered_same_patch": 1,
+    "official_harness_runs": 49,
+    "accepted": 48,
+    "empty_patch": 1,
+    "unresolved": 1
+  },
+  "moderate-B1": {
+    "failed_grader_attempts": 0,
+    "recovered_same_patch": 0,
+    "official_harness_runs": 50,
+    "accepted": 46,
+    "unresolved": 4
+  }
+}

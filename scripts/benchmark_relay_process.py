@@ -136,13 +136,17 @@ def running_relay(mode, candidate, workspace, private, tape, relay_uid, cpu, max
         raise RelayProcessError("invalid_replay_listing_proof")
     if retain_tool_results and (mode != "record" or workflow_profile != NATIVE_PROFILE):
         raise RelayProcessError("invalid_tool_result_retention")
-    if (mode not in ("record", "replay") or workflow_profile not in (None, NATIVE_PROFILE)
+    if mode == "live" and (workflow_profile != NATIVE_PROFILE
+            or ledger_path != Path("/var/lib/cse506-followup10/budget/usage.jsonl")
+            or tape != private / "unused" or any((capture_patch_originals, retain_tool_results))):
+        raise RelayProcessError("invalid_live_configuration")
+    if (mode not in ("record", "replay", "live") or workflow_profile not in (None, NATIVE_PROFILE)
             or not INSTANCE.fullmatch(candidate)
             or phase not in ("feasibility", "screening") or not 1 <= max_requests <= MAX_EXCHANGES
             or type(relay_uid) is not int or relay_uid <= 0 or cpu not in os.sched_getaffinity(0)
             or not all(path.is_absolute() for path in (workspace, private, tape))):
         raise RelayProcessError("invalid_relay_configuration")
-    if mode == "record" and (not ledger_path or not Path(ledger_path).is_absolute()
+    if mode in ("record", "live") and (not ledger_path or not Path(ledger_path).is_absolute()
                              or Path(ledger_path).resolve() == LEDGER_PATH.resolve()):
         raise RelayProcessError("invalid_benchmark_ledger")
     if (not private_tape_location(private / "ready.json", reading=False)
@@ -187,7 +191,7 @@ def running_relay(mode, candidate, workspace, private, tape, relay_uid, cpu, max
                           0o600, dir_fd=directory)
             launch.callback(os.close, log)
             descriptors = ()
-            if mode == "record":
+            if mode in ("record", "live"):
                 descriptors = launch.enter_context(relay_fds(ledger_path=ledger_path))
                 key, ledger = descriptors
                 command += ["--api-key-fd", str(key), "--api-budget-ledger-fd", str(ledger)]

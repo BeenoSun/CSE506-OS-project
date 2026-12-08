@@ -138,6 +138,21 @@ def prepare_slot(runner, slot, name, campaign_dir, resources, policy, cpus, arm,
     os.chown(active, account.pw_uid, account.pw_gid, follow_symlinks=False)
     slot.active = active
     owned_directory(relay_dir, runner.relay.pw_uid, runner.relay.pw_gid, 0o700)
+    if getattr(runner, "live", False) is True:
+        slot.relay = resources.enter_context(running_relay(
+            "live", paths.instance, paths.workspace, relay_dir, relay_dir / "unused", runner.relay.pw_uid,
+            slot.service_cpu, runner.args.max_requests, "screening", runner.ledger,
+            scripts_dir=runner.scripts, workflow_profile=NATIVE_PROFILE))
+        diagnostic_commands = ()
+    else:
+        diagnostic_commands = prepare_replay_relay(runner, slot, resources, relay_dir, capture, witness_directory,
+                                                   reliability_v2, diagnose_reliability, followup09, fixed_outcomes)
+    launch_slot(runner, slot, campaign_dir, resources, policy, cpus, arm, label, diagnostic_commands)
+
+
+def prepare_replay_relay(runner, slot, resources, relay_dir, capture, witness_directory, reliability_v2,
+                         diagnose_reliability, followup09, fixed_outcomes):
+    paths = slot.paths
     witness_fd = resources.enter_context(open_frozen_witness(witness_directory, paths.instance, slot.stamp))
     shell_fd = resources.enter_context(open_shell_witness(paths.instance, enabled=reliability_v2 and fixed_outcomes is None))
     diagnostic_commands = ()
@@ -151,6 +166,11 @@ def prepare_slot(runner, slot, name, campaign_dir, resources, policy, cpus, arm,
         reliability_v2=reliability_v2, followup09=followup09, diagnostic_commands=diagnostic_commands, shell_witness_fd=shell_fd,
         fixed_outcomes=fixed_outcomes,
         **(replay_settings(paths) if fixed_outcomes is None else {"workflow_profile": NATIVE_PROFILE})))
+    return diagnostic_commands
+
+
+def launch_slot(runner, slot, campaign_dir, resources, policy, cpus, arm, label, diagnostic_commands):
+    paths, account = slot.paths, runner.account
     # The observer uses the original launcher path because it is also part of signed native hook configuration.
     control, child = pair()
     resources.enter_context(control)
@@ -334,6 +354,11 @@ def run_trial(runner, instances, *, trial_id, policy, workload_cpus, service_cpu
             or not QUALIFICATION_SESSION.fullmatch(trial_id))):
         raise ValueError("only pre-comparison EEVDF qualification may collect a patch witness")
     unique = tuple(instances)
+    live = getattr(runner, "live", False) is True
+    if live and (not trial_id.startswith("live-") or policy not in ("B1", "B3") or any((
+            calibration_window, capture_patch_originals, qualified_patch_directory, reliability_v2,
+            diagnose_reliability, followup09, followup09_diagnostics, fixed_outcomes))):
+        raise ValueError("live trials require an independent live session")
     directory = Path(directory)
     if (type(calibration_window) is not bool or (calibration_window and (policy != "B1" or not trial_id.startswith(("cal-", "v2-heavy-cal-"))))
             or os.getuid() or os.geteuid() or runner.protocol != STABLE_HOME_PROFILE or runner.profile != NATIVE_PROFILE
@@ -352,8 +377,10 @@ def run_trial(runner, instances, *, trial_id, policy, workload_cpus, service_cpu
     slots = []
     relay_cpus = services[1:] or services
     for i, instance in enumerate(unique):
-        stamp, _ = frozen_reference(instance)
-        receipt = {"instance_id": instance, "ok": False, "replay_ok": False, "grade_ok": False}
+        stamp = None if live else frozen_reference(instance)[0]
+        receipt = {"instance_id": instance, "ok": False}
+        if not live:
+            receipt.update(replay_ok=False, grade_ok=False)
         slots.append(Participant(runner.prepare(instance), relay_cpus[i % len(relay_cpus)], stamp, receipt))
     report = {"ok": False, "agents": [s.receipt for s in slots], "pressure": {}, "cleanup": {}}
     if worker_profile is not None:
@@ -449,10 +476,15 @@ def run_trial(runner, instances, *, trial_id, policy, workload_cpus, service_cpu
         report.update(observer=observer.report, pressure=observer.report["pressure"])
     if background:
         report["background"] = background.evidence
+    if live:
+        # All native timing and policy contexts are closed before patch grading.
+        with ThreadPoolExecutor(max_workers=len(slots)) as pool:
+            list(pool.map(lambda slot: runner.collect(slot, name, directory), slots))
     for slot in slots:
         try:
-            collect(slot, runner, name, policy, cpus, directory, qualified_patch_directory, reliability_v2, followup09,
-                    fixed_trajectory=fixed_outcomes is not None)
+            if not live:
+                collect(slot, runner, name, policy, cpus, directory, qualified_patch_directory, reliability_v2, followup09,
+                        fixed_trajectory=fixed_outcomes is not None)
         except (OSError, ValueError, TypeError, KeyError, RuntimeError, subprocess.SubprocessError) as exc:
             (directory / (slot.paths.instance + "-verification-error.log")).write_text(traceback.format_exc())
             slot.receipt.update(reason="trajectory_verification_failed", verification_site=verification_site(exc))

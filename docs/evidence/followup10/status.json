@@ -1,0 +1,2833 @@
+{
+  "state": "completed",
+  "design": {
+    "roster": [
+      "matplotlib__matplotlib-23987",
+      "pytest-dev__pytest-5692",
+      "astropy__astropy-6938",
+      "pytest-dev__pytest-9359",
+      "sympy__sympy-18189"
+    ],
+    "host": {
+      "physical_core_representatives": [
+        0,
+        2,
+        4,
+        6,
+        8,
+        10
+      ],
+      "workload_cpus": [
+        2,
+        4
+      ],
+      "service_cpus": [
+        0,
+        6,
+        8,
+        10
+      ],
+      "kernel": "7.0.0-43-generic",
+      "machine": "x86_64"
+    },
+    "schedule": [
+      {
+        "id": "live-low-01-b1",
+        "block": 1,
+        "load": "low",
+        "policy": "B1",
+        "agents": 5
+      },
+      {
+        "id": "live-low-01-b3",
+        "block": 1,
+        "load": "low",
+        "policy": "B3",
+        "agents": 5
+      },
+      {
+        "id": "live-moderate-01-b3",
+        "block": 1,
+        "load": "moderate",
+        "policy": "B3",
+        "agents": 5
+      },
+      {
+        "id": "live-moderate-01-b1",
+        "block": 1,
+        "load": "moderate",
+        "policy": "B1",
+        "agents": 5
+      },
+      {
+        "id": "live-moderate-02-b1",
+        "block": 2,
+        "load": "moderate",
+        "policy": "B1",
+        "agents": 5
+      },
+      {
+        "id": "live-moderate-02-b3",
+        "block": 2,
+        "load": "moderate",
+        "policy": "B3",
+        "agents": 5
+      },
+      {
+        "id": "live-low-02-b3",
+        "block": 2,
+        "load": "low",
+        "policy": "B3",
+        "agents": 5
+      },
+      {
+        "id": "live-low-02-b1",
+        "block": 2,
+        "load": "low",
+        "policy": "B1",
+        "agents": 5
+      },
+      {
+        "id": "live-low-03-b1",
+        "block": 3,
+        "load": "low",
+        "policy": "B1",
+        "agents": 5
+      },
+      {
+        "id": "live-low-03-b3",
+        "block": 3,
+        "load": "low",
+        "policy": "B3",
+        "agents": 5
+      },
+      {
+        "id": "live-moderate-03-b3",
+        "block": 3,
+        "load": "moderate",
+        "policy": "B3",
+        "agents": 5
+      },
+      {
+        "id": "live-moderate-03-b1",
+        "block": 3,
+        "load": "moderate",
+        "policy": "B1",
+        "agents": 5
+      },
+      {
+        "id": "live-moderate-04-b1",
+        "block": 4,
+        "load": "moderate",
+        "policy": "B1",
+        "agents": 5
+      },
+      {
+        "id": "live-moderate-04-b3",
+        "block": 4,
+        "load": "moderate",
+        "policy": "B3",
+        "agents": 5
+      },
+      {
+        "id": "live-low-04-b3",
+        "block": 4,
+        "load": "low",
+        "policy": "B3",
+        "agents": 5
+      },
+      {
+        "id": "live-low-04-b1",
+        "block": 4,
+        "load": "low",
+        "policy": "B1",
+        "agents": 5
+      },
+      {
+        "id": "live-low-05-b1",
+        "block": 5,
+        "load": "low",
+        "policy": "B1",
+        "agents": 5
+      },
+      {
+        "id": "live-low-05-b3",
+        "block": 5,
+        "load": "low",
+        "policy": "B3",
+        "agents": 5
+      },
+      {
+        "id": "live-moderate-05-b3",
+        "block": 5,
+        "load": "moderate",
+        "policy": "B3",
+        "agents": 5
+      },
+      {
+        "id": "live-moderate-05-b1",
+        "block": 5,
+        "load": "moderate",
+        "policy": "B1",
+        "agents": 5
+      },
+      {
+        "id": "live-moderate-06-b1",
+        "block": 6,
+        "load": "moderate",
+        "policy": "B1",
+        "agents": 5
+      },
+      {
+        "id": "live-moderate-06-b3",
+        "block": 6,
+        "load": "moderate",
+        "policy": "B3",
+        "agents": 5
+      },
+      {
+        "id": "live-low-06-b3",
+        "block": 6,
+        "load": "low",
+        "policy": "B3",
+        "agents": 5
+      },
+      {
+        "id": "live-low-06-b1",
+        "block": 6,
+        "load": "low",
+        "policy": "B1",
+        "agents": 5
+      },
+      {
+        "id": "live-low-07-b1",
+        "block": 7,
+        "load": "low",
+        "policy": "B1",
+        "agents": 5
+      },
+      {
+        "id": "live-low-07-b3",
+        "block": 7,
+        "load": "low",
+        "policy": "B3",
+        "agents": 5
+      },
+      {
+        "id": "live-moderate-07-b3",
+        "block": 7,
+        "load": "moderate",
+        "policy": "B3",
+        "agents": 5
+      },
+      {
+        "id": "live-moderate-07-b1",
+        "block": 7,
+        "load": "moderate",
+        "policy": "B1",
+        "agents": 5
+      },
+      {
+        "id": "live-moderate-08-b1",
+        "block": 8,
+        "load": "moderate",
+        "policy": "B1",
+        "agents": 5
+      },
+      {
+        "id": "live-moderate-08-b3",
+        "block": 8,
+        "load": "moderate",
+        "policy": "B3",
+        "agents": 5
+      },
+      {
+        "id": "live-low-08-b3",
+        "block": 8,
+        "load": "low",
+        "policy": "B3",
+        "agents": 5
+      },
+      {
+        "id": "live-low-08-b1",
+        "block": 8,
+        "load": "low",
+        "policy": "B1",
+        "agents": 5
+      },
+      {
+        "id": "live-low-09-b1",
+        "block": 9,
+        "load": "low",
+        "policy": "B1",
+        "agents": 5
+      },
+      {
+        "id": "live-low-09-b3",
+        "block": 9,
+        "load": "low",
+        "policy": "B3",
+        "agents": 5
+      },
+      {
+        "id": "live-moderate-09-b3",
+        "block": 9,
+        "load": "moderate",
+        "policy": "B3",
+        "agents": 5
+      },
+      {
+        "id": "live-moderate-09-b1",
+        "block": 9,
+        "load": "moderate",
+        "policy": "B1",
+        "agents": 5
+      },
+      {
+        "id": "live-moderate-10-b1",
+        "block": 10,
+        "load": "moderate",
+        "policy": "B1",
+        "agents": 5
+      },
+      {
+        "id": "live-moderate-10-b3",
+        "block": 10,
+        "load": "moderate",
+        "policy": "B3",
+        "agents": 5
+      },
+      {
+        "id": "live-low-10-b3",
+        "block": 10,
+        "load": "low",
+        "policy": "B3",
+        "agents": 5
+      },
+      {
+        "id": "live-low-10-b1",
+        "block": 10,
+        "load": "low",
+        "policy": "B1",
+        "agents": 5
+      }
+    ],
+    "timeout_s": 360,
+    "requests_per_agent": 48,
+    "max_output_tokens": 16384,
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "mode": "standard",
+    "service_tier": "default",
+    "target_usd": 40,
+    "ceiling_usd": 60,
+    "commits": {
+      "matplotlib__matplotlib-23987": "e98d8d085e8f53ec0467422b326f7738a2dd695e",
+      "pytest-dev__pytest-5692": "29e336bd9bf87eaef8e2683196ee1975f1ad4088",
+      "astropy__astropy-6938": "c76af9ed6bb89bfba45b9f5bc1e635188278e2fa",
+      "pytest-dev__pytest-9359": "e2ee3144ed6e241dea8d96215fcdca18b3892551",
+      "sympy__sympy-18189": "1923822ddf8265199dbd9ef9ce09641d3fd042b9"
+    },
+    "codex_sha256": "b452ca20f838a8855a88a41050ee4a694033fff4ea3ecdad5633e6e0e8d13f2b",
+    "loader_sha256": "abd204e6988a8144f9274603e0b38800aa0178802ecd3cf9203a517e0d87427b"
+  },
+  "budget": {
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "medium",
+    "reasoning_mode": "standard",
+    "feasibility_limit_nanousd": 60000000000,
+    "screening_limit_nanousd": 60000000000,
+    "round_target_nanousd": 40000000000,
+    "authorized_max_nanousd": 60000000000,
+    "request_byte_limit": 245760,
+    "output_token_limit": 16384,
+    "capability_probe_attempts": 0,
+    "capability_probe_cost_nanousd": 0,
+    "total_provider_attempts": 2387,
+    "reserved_attempts": 2387,
+    "settled_attempts": 2386,
+    "unsettled_attempts": 1,
+    "lower_cost_nanousd": 18220687800,
+    "upper_cost_nanousd": 27686447800
+  },
+  "attempts": [
+    {
+      "id": "live-pilot",
+      "block": 0,
+      "load": "low",
+      "policy": "B3",
+      "agents": 1,
+      "measured": 1,
+      "completed": 1,
+      "verified_workflows": 1,
+      "timeouts": 0,
+      "timing": {
+        "n": 1,
+        "mean_s": 198.436870586,
+        "median_s": 198.436870586,
+        "p90_s": 198.436870586
+      },
+      "completed_timing": {
+        "n": 1,
+        "mean_s": 198.436870586,
+        "median_s": 198.436870586,
+        "p90_s": 198.436870586
+      },
+      "makespan_s": 198.436870586,
+      "grades": {
+        "accepted": 1
+      },
+      "client_failures": {},
+      "relay_failures": {},
+      "provider_statuses": {},
+      "provider_errors": {},
+      "returned_models": [
+        "gpt-6.2-sol"
+      ],
+      "exact_settings_receipts": 12,
+      "posts": 12,
+      "settled": 12,
+      "input_tokens": 156931,
+      "output_tokens": 3744,
+      "remote": {
+        "n": 12,
+        "mean_s": 16.093363144416667,
+        "median_s": 15.455981069499998,
+        "p90_s": 27.8055521952
+      },
+      "remote_total_s": 193.120357733,
+      "reservation_delay_s": 0.091684481,
+      "tool_calls": 11,
+      "tool_counts_available": 1,
+      "tool_cpu_s": 2.355279271,
+      "tool_cpu_available": 1,
+      "enrollment_verified": true,
+      "detached": true,
+      "design_hooks": true,
+      "tcp_candidates": 1956,
+      "exit_candidates": 11,
+      "admissions": 5249,
+      "pressure_busy_fraction": 0.033582844426461665,
+      "issue": null,
+      "infrastructure_site": null
+    },
+    {
+      "id": "live-low-01-b1",
+      "block": 1,
+      "load": "low",
+      "policy": "B1",
+      "agents": 5,
+      "measured": 5,
+      "completed": 5,
+      "verified_workflows": 5,
+      "timeouts": 0,
+      "timing": {
+        "n": 5,
+        "mean_s": 95.4594260316,
+        "median_s": 64.875982603,
+        "p90_s": 153.43447089260002
+      },
+      "completed_timing": {
+        "n": 5,
+        "mean_s": 95.4594260316,
+        "median_s": 64.875982603,
+        "p90_s": 153.43447089260002
+      },
+      "makespan_s": 191.936133757,
+      "grades": {
+        "accepted": 5
+      },
+      "client_failures": {},
+      "relay_failures": {},
+      "provider_statuses": {},
+      "provider_errors": {},
+      "returned_models": [
+        "gpt-6.2-sol"
+      ],
+      "exact_settings_receipts": 62,
+      "posts": 62,
+      "settled": 62,
+      "input_tokens": 845127,
+      "output_tokens": 14690,
+      "remote": {
+        "n": 62,
+        "mean_s": 7.117151517451613,
+        "median_s": 5.2297673555,
+        "p90_s": 14.462049319099997
+      },
+      "remote_total_s": 441.263394082,
+      "reservation_delay_s": 0.401314618,
+      "tool_calls": 57,
+      "tool_counts_available": 5,
+      "tool_cpu_s": 11.89496253,
+      "tool_cpu_available": 5,
+      "enrollment_verified": true,
+      "detached": true,
+      "design_hooks": false,
+      "tcp_candidates": null,
+      "exit_candidates": null,
+      "admissions": null,
+      "pressure_busy_fraction": 0.09936929156525608,
+      "issue": null,
+      "infrastructure_site": null
+    },
+    {
+      "id": "live-low-01-b3",
+      "block": 1,
+      "load": "low",
+      "policy": "B3",
+      "agents": 5,
+      "measured": 5,
+      "completed": 5,
+      "verified_workflows": 5,
+      "timeouts": 0,
+      "timing": {
+        "n": 5,
+        "mean_s": 104.732748538,
+        "median_s": 79.730850697,
+        "p90_s": 164.2727999188
+      },
+      "completed_timing": {
+        "n": 5,
+        "mean_s": 104.732748538,
+        "median_s": 79.730850697,
+        "p90_s": 164.2727999188
+      },
+      "makespan_s": 208.146069902,
+      "grades": {
+        "accepted": 5
+      },
+      "client_failures": {},
+      "relay_failures": {},
+      "provider_statuses": {},
+      "provider_errors": {},
+      "returned_models": [
+        "gpt-6.2-sol"
+      ],
+      "exact_settings_receipts": 66,
+      "posts": 66,
+      "settled": 66,
+      "input_tokens": 922647,
+      "output_tokens": 17434,
+      "remote": {
+        "n": 66,
+        "mean_s": 7.380398801515152,
+        "median_s": 5.977766455499999,
+        "p90_s": 13.300655906
+      },
+      "remote_total_s": 487.1063209,
+      "reservation_delay_s": 0.507226954,
+      "tool_calls": 61,
+      "tool_counts_available": 5,
+      "tool_cpu_s": 11.789786556,
+      "tool_cpu_available": 5,
+      "enrollment_verified": true,
+      "detached": true,
+      "design_hooks": true,
+      "tcp_candidates": 9817,
+      "exit_candidates": 59,
+      "admissions": 25517,
+      "pressure_busy_fraction": 0.09760038586759918,
+      "issue": null,
+      "infrastructure_site": null
+    },
+    {
+      "id": "live-moderate-01-b3",
+      "block": 1,
+      "load": "moderate",
+      "policy": "B3",
+      "agents": 5,
+      "measured": 5,
+      "completed": 5,
+      "verified_workflows": 5,
+      "timeouts": 0,
+      "timing": {
+        "n": 5,
+        "mean_s": 99.8742620526,
+        "median_s": 62.278871604,
+        "p90_s": 183.2410855128
+      },
+      "completed_timing": {
+        "n": 5,
+        "mean_s": 99.8742620526,
+        "median_s": 62.278871604,
+        "p90_s": 183.2410855128
+      },
+      "makespan_s": 246.986149686,
+      "grades": {
+        "accepted": 5
+      },
+      "client_failures": {},
+      "relay_failures": {},
+      "provider_statuses": {},
+      "provider_errors": {},
+      "returned_models": [
+        "gpt-6.2-sol"
+      ],
+      "exact_settings_receipts": 65,
+      "posts": 65,
+      "settled": 65,
+      "input_tokens": 926680,
+      "output_tokens": 17178,
+      "remote": {
+        "n": 65,
+        "mean_s": 7.063782445876923,
+        "median_s": 4.950396292,
+        "p90_s": 14.618697827
+      },
+      "remote_total_s": 459.145858982,
+      "reservation_delay_s": 0.492747891,
+      "tool_calls": 60,
+      "tool_counts_available": 5,
+      "tool_cpu_s": 12.218297058,
+      "tool_cpu_available": 5,
+      "enrollment_verified": true,
+      "detached": true,
+      "design_hooks": true,
+      "tcp_candidates": 9520,
+      "exit_candidates": 60,
+      "admissions": 24402,
+      "pressure_busy_fraction": 0.31316668353405525,
+      "issue": null,
+      "infrastructure_site": null
+    },
+    {
+      "id": "live-moderate-01-b1",
+      "block": 1,
+      "load": "moderate",
+      "policy": "B1",
+      "agents": 5,
+      "measured": 5,
+      "completed": 5,
+      "verified_workflows": 5,
+      "timeouts": 0,
+      "timing": {
+        "n": 5,
+        "mean_s": 85.4633394162,
+        "median_s": 78.28892237,
+        "p90_s": 128.34388298660002
+      },
+      "completed_timing": {
+        "n": 5,
+        "mean_s": 85.4633394162,
+        "median_s": 78.28892237,
+        "p90_s": 128.34388298660002
+      },
+      "makespan_s": 161.477981395,
+      "grades": {
+        "accepted": 5
+      },
+      "client_failures": {},
+      "relay_failures": {},
+      "provider_statuses": {},
+      "provider_errors": {},
+      "returned_models": [
+        "gpt-6.2-sol"
+      ],
+      "exact_settings_receipts": 59,
+      "posts": 59,
+      "settled": 59,
+      "input_tokens": 829567,
+      "output_tokens": 17280,
+      "remote": {
+        "n": 59,
+        "mean_s": 6.6036615697627115,
+        "median_s": 5.126296713,
+        "p90_s": 13.790273305600001
+      },
+      "remote_total_s": 389.616032616,
+      "reservation_delay_s": 0.467326382,
+      "tool_calls": 54,
+      "tool_counts_available": 5,
+      "tool_cpu_s": 10.840135281,
+      "tool_cpu_available": 5,
+      "enrollment_verified": true,
+      "detached": true,
+      "design_hooks": false,
+      "tcp_candidates": null,
+      "exit_candidates": null,
+      "admissions": null,
+      "pressure_busy_fraction": 0.33688745621919847,
+      "issue": null,
+      "infrastructure_site": null
+    },
+    {
+      "id": "live-moderate-02-b1",
+      "block": 2,
+      "load": "moderate",
+      "policy": "B1",
+      "agents": 5,
+      "measured": 5,
+      "completed": 5,
+      "verified_workflows": 5,
+      "timeouts": 0,
+      "timing": {
+        "n": 5,
+        "mean_s": 71.6549962204,
+        "median_s": 63.867505351,
+        "p90_s": 95.1406561678
+      },
+      "completed_timing": {
+        "n": 5,
+        "mean_s": 71.6549962204,
+        "median_s": 63.867505351,
+        "p90_s": 95.1406561678
+      },
+      "makespan_s": 115.109521755,
+      "grades": {
+        "accepted": 5
+      },
+      "client_failures": {},
+      "relay_failures": {},
+      "provider_statuses": {},
+      "provider_errors": {},
+      "returned_models": [
+        "gpt-6.2-sol"
+      ],
+      "exact_settings_receipts": 58,
+      "posts": 58,
+      "settled": 58,
+      "input_tokens": 770782,
+      "output_tokens": 14234,
+      "remote": {
+        "n": 58,
+        "mean_s": 5.527926135844828,
+        "median_s": 3.861377189,
+        "p90_s": 11.075311713300001
+      },
+      "remote_total_s": 320.619715879,
+      "reservation_delay_s": 0.48361566,
+      "tool_calls": 53,
+      "tool_counts_available": 5,
+      "tool_cpu_s": 10.440507193,
+      "tool_cpu_available": 5,
+      "enrollment_verified": true,
+      "detached": true,
+      "design_hooks": false,
+      "tcp_candidates": null,
+      "exit_candidates": null,
+      "admissions": null,
+      "pressure_busy_fraction": 0.36649556290238383,
+      "issue": null,
+      "infrastructure_site": null
+    },
+    {
+      "id": "live-moderate-02-b3",
+      "block": 2,
+      "load": "moderate",
+      "policy": "B3",
+      "agents": 5,
+      "measured": 5,
+      "completed": 5,
+      "verified_workflows": 5,
+      "timeouts": 0,
+      "timing": {
+        "n": 5,
+        "mean_s": 63.5642006948,
+        "median_s": 54.975833342,
+        "p90_s": 86.6440272378
+      },
+      "completed_timing": {
+        "n": 5,
+        "mean_s": 63.5642006948,
+        "median_s": 54.975833342,
+        "p90_s": 86.6440272378
+      },
+      "makespan_s": 102.954735883,
+      "grades": {
+        "accepted": 5
+      },
+      "client_failures": {},
+      "relay_failures": {},
+      "provider_statuses": {},
+      "provider_errors": {},
+      "returned_models": [
+        "gpt-6.2-sol"
+      ],
+      "exact_settings_receipts": 53,
+      "posts": 53,
+      "settled": 53,
+      "input_tokens": 639237,
+      "output_tokens": 12461,
+      "remote": {
+        "n": 53,
+        "mean_s": 5.342255343377358,
+        "median_s": 3.782074904,
+        "p90_s": 11.304216282000004
+      },
+      "remote_total_s": 283.139533199,
+      "reservation_delay_s": 0.471492772,
+      "tool_calls": 48,
+      "tool_counts_available": 5,
+      "tool_cpu_s": 9.98346003,
+      "tool_cpu_available": 5,
+      "enrollment_verified": true,
+      "detached": true,
+      "design_hooks": true,
+      "tcp_candidates": 7244,
+      "exit_candidates": 48,
+      "admissions": 18640,
+      "pressure_busy_fraction": 0.3680579174967203,
+      "issue": null,
+      "infrastructure_site": null
+    },
+    {
+      "id": "live-low-02-b3",
+      "block": 2,
+      "load": "low",
+      "policy": "B3",
+      "agents": 5,
+      "measured": 5,
+      "completed": 5,
+      "verified_workflows": 3,
+      "timeouts": 0,
+      "timing": {
+        "n": 5,
+        "mean_s": 73.9651441876,
+        "median_s": 56.629102101,
+        "p90_s": 114.1853085158
+      },
+      "completed_timing": {
+        "n": 5,
+        "mean_s": 73.9651441876,
+        "median_s": 56.629102101,
+        "p90_s": 114.1853085158
+      },
+      "makespan_s": 143.119464809,
+      "grades": {
+        "accepted": 5
+      },
+      "client_failures": {
+        "invalid_native_workflow": 2
+      },
+      "relay_failures": {},
+      "provider_statuses": {},
+      "provider_errors": {},
+      "returned_models": [
+        "gpt-6.2-sol"
+      ],
+      "exact_settings_receipts": 60,
+      "posts": 60,
+      "settled": 60,
+      "input_tokens": 808149,
+      "output_tokens": 14871,
+      "remote": {
+        "n": 60,
+        "mean_s": 5.603732315233334,
+        "median_s": 3.8605261840000002,
+        "p90_s": 10.644562884300003
+      },
+      "remote_total_s": 336.223938914,
+      "reservation_delay_s": 0.551799028,
+      "tool_calls": 53,
+      "tool_counts_available": 5,
+      "tool_cpu_s": 5.128173769,
+      "tool_cpu_available": 3,
+      "enrollment_verified": true,
+      "detached": true,
+      "design_hooks": true,
+      "tcp_candidates": 9197,
+      "exit_candidates": 52,
+      "admissions": 22477,
+      "pressure_busy_fraction": 0.12104524728165555,
+      "issue": null,
+      "infrastructure_site": null
+    },
+    {
+      "id": "live-low-02-b1",
+      "block": 2,
+      "load": "low",
+      "policy": "B1",
+      "agents": 5,
+      "measured": 5,
+      "completed": 5,
+      "verified_workflows": 5,
+      "timeouts": 0,
+      "timing": {
+        "n": 5,
+        "mean_s": 67.3724980658,
+        "median_s": 61.219935263,
+        "p90_s": 88.6323865272
+      },
+      "completed_timing": {
+        "n": 5,
+        "mean_s": 67.3724980658,
+        "median_s": 61.219935263,
+        "p90_s": 88.6323865272
+      },
+      "makespan_s": 106.431442006,
+      "grades": {
+        "accepted": 5
+      },
+      "client_failures": {},
+      "relay_failures": {},
+      "provider_statuses": {},
+      "provider_errors": {},
+      "returned_models": [
+        "gpt-6.2-sol"
+      ],
+      "exact_settings_receipts": 56,
+      "posts": 56,
+      "settled": 56,
+      "input_tokens": 736852,
+      "output_tokens": 13946,
+      "remote": {
+        "n": 56,
+        "mean_s": 5.453981294232143,
+        "median_s": 3.8259179965000003,
+        "p90_s": 11.110427742
+      },
+      "remote_total_s": 305.422952477,
+      "reservation_delay_s": 0.520312134,
+      "tool_calls": 51,
+      "tool_counts_available": 5,
+      "tool_cpu_s": 9.171972181,
+      "tool_cpu_available": 5,
+      "enrollment_verified": true,
+      "detached": true,
+      "design_hooks": false,
+      "tcp_candidates": null,
+      "exit_candidates": null,
+      "admissions": null,
+      "pressure_busy_fraction": 0.14753788772956894,
+      "issue": null,
+      "infrastructure_site": null
+    },
+    {
+      "id": "live-low-03-b1",
+      "block": 3,
+      "load": "low",
+      "policy": "B1",
+      "agents": 5,
+      "measured": 5,
+      "completed": 5,
+      "verified_workflows": 5,
+      "timeouts": 0,
+      "timing": {
+        "n": 5,
+        "mean_s": 80.0142865212,
+        "median_s": 79.884528084,
+        "p90_s": 99.4659011704
+      },
+      "completed_timing": {
+        "n": 5,
+        "mean_s": 80.0142865212,
+        "median_s": 79.884528084,
+        "p90_s": 99.4659011704
+      },
+      "makespan_s": 101.113734147,
+      "grades": {
+        "unresolved": 1,
+        "accepted": 4
+      },
+      "client_failures": {},
+      "relay_failures": {},
+      "provider_statuses": {},
+      "provider_errors": {},
+      "returned_models": [
+        "gpt-6.2-sol"
+      ],
+      "exact_settings_receipts": 61,
+      "posts": 61,
+      "settled": 61,
+      "input_tokens": 838238,
+      "output_tokens": 16238,
+      "remote": {
+        "n": 61,
+        "mean_s": 5.9723710360819675,
+        "median_s": 4.209263632,
+        "p90_s": 11.108358451
+      },
+      "remote_total_s": 364.314633201,
+      "reservation_delay_s": 0.604442657,
+      "tool_calls": 56,
+      "tool_counts_available": 5,
+      "tool_cpu_s": 12.389433839,
+      "tool_cpu_available": 5,
+      "enrollment_verified": true,
+      "detached": true,
+      "design_hooks": false,
+      "tcp_candidates": null,
+      "exit_candidates": null,
+      "admissions": null,
+      "pressure_busy_fraction": 0.17857320407655977,
+      "issue": null,
+      "infrastructure_site": null
+    },
+    {
+      "id": "live-low-03-b3",
+      "block": 3,
+      "load": "low",
+      "policy": "B3",
+      "agents": 5,
+      "measured": 5,
+      "completed": 5,
+      "verified_workflows": 5,
+      "timeouts": 0,
+      "timing": {
+        "n": 5,
+        "mean_s": 77.7641516876,
+        "median_s": 66.881355748,
+        "p90_s": 103.7446704754
+      },
+      "completed_timing": {
+        "n": 5,
+        "mean_s": 77.7641516876,
+        "median_s": 66.881355748,
+        "p90_s": 103.7446704754
+      },
+      "makespan_s": 124.254455779,
+      "grades": {
+        "accepted": 5
+      },
+      "client_failures": {},
+      "relay_failures": {},
+      "provider_statuses": {},
+      "provider_errors": {},
+      "returned_models": [
+        "gpt-6.2-sol"
+      ],
+      "exact_settings_receipts": 60,
+      "posts": 60,
+      "settled": 60,
+      "input_tokens": 817407,
+      "output_tokens": 14792,
+      "remote": {
+        "n": 60,
+        "mean_s": 5.920584476416667,
+        "median_s": 4.470803068,
+        "p90_s": 10.724031122000001
+      },
+      "remote_total_s": 355.235068585,
+      "reservation_delay_s": 0.610418894,
+      "tool_calls": 55,
+      "tool_counts_available": 5,
+      "tool_cpu_s": 10.47910143,
+      "tool_cpu_available": 5,
+      "enrollment_verified": true,
+      "detached": true,
+      "design_hooks": true,
+      "tcp_candidates": 9280,
+      "exit_candidates": 55,
+      "admissions": 22255,
+      "pressure_busy_fraction": 0.13748284491805926,
+      "issue": null,
+      "infrastructure_site": null
+    },
+    {
+      "id": "live-moderate-03-b3",
+      "block": 3,
+      "load": "moderate",
+      "policy": "B3",
+      "agents": 5,
+      "measured": 5,
+      "completed": 4,
+      "verified_workflows": 4,
+      "timeouts": 0,
+      "timing": {
+        "n": 5,
+        "mean_s": 63.4727820572,
+        "median_s": 69.458830797,
+        "p90_s": 81.21787237219999
+      },
+      "completed_timing": {
+        "n": 4,
+        "mean_s": 74.82639214299999,
+        "median_s": 74.3186965795,
+        "p90_s": 81.55775737389999
+      },
+      "makespan_s": 82.580424528,
+      "grades": {
+        "empty_patch": 1,
+        "accepted": 4
+      },
+      "client_failures": {
+        "native_model_request_failed": 1
+      },
+      "relay_failures": {
+        "provider_error": 1
+      },
+      "provider_statuses": {
+        "200": 1
+      },
+      "provider_errors": {},
+      "returned_models": [
+        "gpt-6.2-sol"
+      ],
+      "exact_settings_receipts": 51,
+      "posts": 52,
+      "settled": 51,
+      "input_tokens": 653487,
+      "output_tokens": 11406,
+      "remote": {
+        "n": 51,
+        "mean_s": 5.487174925921568,
+        "median_s": 3.992200331,
+        "p90_s": 10.062890201
+      },
+      "remote_total_s": 279.845921222,
+      "reservation_delay_s": 0.558495271,
+      "tool_calls": 47,
+      "tool_counts_available": 5,
+      "tool_cpu_s": 7.037919864,
+      "tool_cpu_available": 4,
+      "enrollment_verified": true,
+      "detached": true,
+      "design_hooks": true,
+      "tcp_candidates": 6305,
+      "exit_candidates": 45,
+      "admissions": 15873,
+      "pressure_busy_fraction": 0.3803524922778754,
+      "issue": null,
+      "infrastructure_site": null
+    },
+    {
+      "id": "live-moderate-03-b1",
+      "block": 3,
+      "load": "moderate",
+      "policy": "B1",
+      "agents": 5,
+      "measured": 5,
+      "completed": 5,
+      "verified_workflows": 5,
+      "timeouts": 0,
+      "timing": {
+        "n": 5,
+        "mean_s": 88.1665592622,
+        "median_s": 90.272785195,
+        "p90_s": 93.22883485700001
+      },
+      "completed_timing": {
+        "n": 5,
+        "mean_s": 88.1665592622,
+        "median_s": 90.272785195,
+        "p90_s": 93.22883485700001
+      },
+      "makespan_s": 94.737226109,
+      "grades": {
+        "accepted": 5
+      },
+      "client_failures": {},
+      "relay_failures": {},
+      "provider_statuses": {},
+      "provider_errors": {},
+      "returned_models": [
+        "gpt-6.2-sol"
+      ],
+      "exact_settings_receipts": 59,
+      "posts": 59,
+      "settled": 59,
+      "input_tokens": 761499,
+      "output_tokens": 14857,
+      "remote": {
+        "n": 59,
+        "mean_s": 5.816558366016949,
+        "median_s": 4.090997742,
+        "p90_s": 11.552438387600002
+      },
+      "remote_total_s": 343.176943595,
+      "reservation_delay_s": 58.500902213,
+      "tool_calls": 54,
+      "tool_counts_available": 5,
+      "tool_cpu_s": 11.233945619,
+      "tool_cpu_available": 5,
+      "enrollment_verified": true,
+      "detached": true,
+      "design_hooks": false,
+      "tcp_candidates": null,
+      "exit_candidates": null,
+      "admissions": null,
+      "pressure_busy_fraction": 0.39461575078013433,
+      "issue": null,
+      "infrastructure_site": null
+    },
+    {
+      "id": "live-moderate-04-b1",
+      "block": 4,
+      "load": "moderate",
+      "policy": "B1",
+      "agents": 5,
+      "measured": 5,
+      "completed": 5,
+      "verified_workflows": 5,
+      "timeouts": 0,
+      "timing": {
+        "n": 5,
+        "mean_s": 81.93530638360001,
+        "median_s": 75.460662754,
+        "p90_s": 100.503856643
+      },
+      "completed_timing": {
+        "n": 5,
+        "mean_s": 81.93530638360001,
+        "median_s": 75.460662754,
+        "p90_s": 100.503856643
+      },
+      "makespan_s": 113.294406487,
+      "grades": {
+        "unresolved": 1,
+        "accepted": 4
+      },
+      "client_failures": {},
+      "relay_failures": {},
+      "provider_statuses": {},
+      "provider_errors": {},
+      "returned_models": [
+        "gpt-6.2-sol"
+      ],
+      "exact_settings_receipts": 60,
+      "posts": 60,
+      "settled": 60,
+      "input_tokens": 794802,
+      "output_tokens": 13713,
+      "remote": {
+        "n": 60,
+        "mean_s": 5.3432931764000005,
+        "median_s": 3.767932156,
+        "p90_s": 10.7565304429
+      },
+      "remote_total_s": 320.597590584,
+      "reservation_delay_s": 49.360299501,
+      "tool_calls": 55,
+      "tool_counts_available": 5,
+      "tool_cpu_s": 11.123822333,
+      "tool_cpu_available": 5,
+      "enrollment_verified": true,
+      "detached": true,
+      "design_hooks": false,
+      "tcp_candidates": null,
+      "exit_candidates": null,
+      "admissions": null,
+      "pressure_busy_fraction": 0.37156368779280474,
+      "issue": null,
+      "infrastructure_site": null
+    },
+    {
+      "id": "live-moderate-04-b3",
+      "block": 4,
+      "load": "moderate",
+      "policy": "B3",
+      "agents": 5,
+      "measured": 5,
+      "completed": 5,
+      "verified_workflows": 5,
+      "timeouts": 0,
+      "timing": {
+        "n": 5,
+        "mean_s": 80.7290634288,
+        "median_s": 79.895942168,
+        "p90_s": 85.28035244120001
+      },
+      "completed_timing": {
+        "n": 5,
+        "mean_s": 80.7290634288,
+        "median_s": 79.895942168,
+        "p90_s": 85.28035244120001
+      },
+      "makespan_s": 86.35656428,
+      "grades": {
+        "accepted": 5
+      },
+      "client_failures": {},
+      "relay_failures": {},
+      "provider_statuses": {},
+      "provider_errors": {},
+      "returned_models": [
+        "gpt-6.2-sol"
+      ],
+      "exact_settings_receipts": 55,
+      "posts": 55,
+      "settled": 55,
+      "input_tokens": 693788,
+      "output_tokens": 13860,
+      "remote": {
+        "n": 55,
+        "mean_s": 5.693631286690909,
+        "median_s": 3.788404828,
+        "p90_s": 11.298817889000004
+      },
+      "remote_total_s": 313.149720768,
+      "reservation_delay_s": 56.794023539,
+      "tool_calls": 50,
+      "tool_counts_available": 5,
+      "tool_cpu_s": 8.200886385,
+      "tool_cpu_available": 5,
+      "enrollment_verified": true,
+      "detached": true,
+      "design_hooks": true,
+      "tcp_candidates": 7551,
+      "exit_candidates": 50,
+      "admissions": 19970,
+      "pressure_busy_fraction": 0.38180237612286294,
+      "issue": null,
+      "infrastructure_site": null
+    },
+    {
+      "id": "live-low-04-b3",
+      "block": 4,
+      "load": "low",
+      "policy": "B3",
+      "agents": 5,
+      "measured": 5,
+      "completed": 5,
+      "verified_workflows": 5,
+      "timeouts": 0,
+      "timing": {
+        "n": 5,
+        "mean_s": 79.1105350142,
+        "median_s": 76.426247974,
+        "p90_s": 97.28110960160001
+      },
+      "completed_timing": {
+        "n": 5,
+        "mean_s": 79.1105350142,
+        "median_s": 76.426247974,
+        "p90_s": 97.28110960160001
+      },
+      "makespan_s": 106.995100366,
+      "grades": {
+        "accepted": 5
+      },
+      "client_failures": {},
+      "relay_failures": {},
+      "provider_statuses": {},
+      "provider_errors": {},
+      "returned_models": [
+        "gpt-6.2-sol"
+      ],
+      "exact_settings_receipts": 56,
+      "posts": 56,
+      "settled": 56,
+      "input_tokens": 722333,
+      "output_tokens": 15338,
+      "remote": {
+        "n": 56,
+        "mean_s": 5.733330268964286,
+        "median_s": 3.9356659755,
+        "p90_s": 11.4628982685
+      },
+      "remote_total_s": 321.066495062,
+      "reservation_delay_s": 41.151891834,
+      "tool_calls": 51,
+      "tool_counts_available": 5,
+      "tool_cpu_s": 11.868789631,
+      "tool_cpu_available": 5,
+      "enrollment_verified": true,
+      "detached": true,
+      "design_hooks": true,
+      "tcp_candidates": 9591,
+      "exit_candidates": 51,
+      "admissions": 22065,
+      "pressure_busy_fraction": 0.1564846096096096,
+      "issue": null,
+      "infrastructure_site": null
+    },
+    {
+      "id": "live-low-04-b1",
+      "block": 4,
+      "load": "low",
+      "policy": "B1",
+      "agents": 5,
+      "measured": 5,
+      "completed": 5,
+      "verified_workflows": 5,
+      "timeouts": 0,
+      "timing": {
+        "n": 5,
+        "mean_s": 83.7305467088,
+        "median_s": 69.693245027,
+        "p90_s": 111.0296984918
+      },
+      "completed_timing": {
+        "n": 5,
+        "mean_s": 83.7305467088,
+        "median_s": 69.693245027,
+        "p90_s": 111.0296984918
+      },
+      "makespan_s": 127.492524891,
+      "grades": {
+        "accepted": 5
+      },
+      "client_failures": {},
+      "relay_failures": {},
+      "provider_statuses": {},
+      "provider_errors": {},
+      "returned_models": [
+        "gpt-6.2-sol"
+      ],
+      "exact_settings_receipts": 58,
+      "posts": 58,
+      "settled": 58,
+      "input_tokens": 742268,
+      "output_tokens": 15538,
+      "remote": {
+        "n": 58,
+        "mean_s": 5.781771763103448,
+        "median_s": 3.878157832,
+        "p90_s": 12.612557483200002
+      },
+      "remote_total_s": 335.34276226,
+      "reservation_delay_s": 51.178975871,
+      "tool_calls": 53,
+      "tool_counts_available": 5,
+      "tool_cpu_s": 10.79382146,
+      "tool_cpu_available": 5,
+      "enrollment_verified": true,
+      "detached": true,
+      "design_hooks": false,
+      "tcp_candidates": null,
+      "exit_candidates": null,
+      "admissions": null,
+      "pressure_busy_fraction": 0.13641554759185603,
+      "issue": null,
+      "infrastructure_site": null
+    },
+    {
+      "id": "live-low-05-b1",
+      "block": 5,
+      "load": "low",
+      "policy": "B1",
+      "agents": 5,
+      "measured": 5,
+      "completed": 5,
+      "verified_workflows": 5,
+      "timeouts": 0,
+      "timing": {
+        "n": 5,
+        "mean_s": 83.4702987112,
+        "median_s": 85.709016642,
+        "p90_s": 92.0433423476
+      },
+      "completed_timing": {
+        "n": 5,
+        "mean_s": 83.4702987112,
+        "median_s": 85.709016642,
+        "p90_s": 92.0433423476
+      },
+      "makespan_s": 95.026485429,
+      "grades": {
+        "accepted": 5
+      },
+      "client_failures": {},
+      "relay_failures": {},
+      "provider_statuses": {},
+      "provider_errors": {},
+      "returned_models": [
+        "gpt-6.2-sol"
+      ],
+      "exact_settings_receipts": 62,
+      "posts": 62,
+      "settled": 62,
+      "input_tokens": 839481,
+      "output_tokens": 15109,
+      "remote": {
+        "n": 62,
+        "mean_s": 5.32092397232258,
+        "median_s": 3.8114117844999997,
+        "p90_s": 9.8275883639
+      },
+      "remote_total_s": 329.897286284,
+      "reservation_delay_s": 54.256917844,
+      "tool_calls": 57,
+      "tool_counts_available": 5,
+      "tool_cpu_s": 9.471893404,
+      "tool_cpu_available": 5,
+      "enrollment_verified": true,
+      "detached": true,
+      "design_hooks": false,
+      "tcp_candidates": null,
+      "exit_candidates": null,
+      "admissions": null,
+      "pressure_busy_fraction": 0.17581429780033841,
+      "issue": null,
+      "infrastructure_site": null
+    },
+    {
+      "id": "live-low-05-b3",
+      "block": 5,
+      "load": "low",
+      "policy": "B3",
+      "agents": 5,
+      "measured": 5,
+      "completed": 5,
+      "verified_workflows": 4,
+      "timeouts": 0,
+      "timing": {
+        "n": 5,
+        "mean_s": 85.5200822634,
+        "median_s": 74.018180261,
+        "p90_s": 113.251567613
+      },
+      "completed_timing": {
+        "n": 5,
+        "mean_s": 85.5200822634,
+        "median_s": 74.018180261,
+        "p90_s": 113.251567613
+      },
+      "makespan_s": 139.29525292,
+      "grades": {
+        "accepted": 5
+      },
+      "client_failures": {
+        "invalid_native_workflow": 1
+      },
+      "relay_failures": {},
+      "provider_statuses": {},
+      "provider_errors": {},
+      "returned_models": [
+        "gpt-6.2-sol"
+      ],
+      "exact_settings_receipts": 56,
+      "posts": 56,
+      "settled": 56,
+      "input_tokens": 737610,
+      "output_tokens": 15519,
+      "remote": {
+        "n": 56,
+        "mean_s": 6.066674436696428,
+        "median_s": 4.280537325,
+        "p90_s": 11.763665089
+      },
+      "remote_total_s": 339.733768455,
+      "reservation_delay_s": 53.453837798,
+      "tool_calls": 50,
+      "tool_counts_available": 5,
+      "tool_cpu_s": 11.605443124,
+      "tool_cpu_available": 4,
+      "enrollment_verified": true,
+      "detached": true,
+      "design_hooks": true,
+      "tcp_candidates": 9806,
+      "exit_candidates": 50,
+      "admissions": 22676,
+      "pressure_busy_fraction": 0.12990381497892575,
+      "issue": null,
+      "infrastructure_site": null
+    },
+    {
+      "id": "live-moderate-05-b3",
+      "block": 5,
+      "load": "moderate",
+      "policy": "B3",
+      "agents": 5,
+      "measured": 5,
+      "completed": 5,
+      "verified_workflows": 5,
+      "timeouts": 0,
+      "timing": {
+        "n": 5,
+        "mean_s": 77.1922947712,
+        "median_s": 68.088542887,
+        "p90_s": 100.3657325124
+      },
+      "completed_timing": {
+        "n": 5,
+        "mean_s": 77.1922947712,
+        "median_s": 68.088542887,
+        "p90_s": 100.3657325124
+      },
+      "makespan_s": 116.98985522,
+      "grades": {
+        "accepted": 5
+      },
+      "client_failures": {},
+      "relay_failures": {},
+      "provider_statuses": {},
+      "provider_errors": {},
+      "returned_models": [
+        "gpt-6.2-sol"
+      ],
+      "exact_settings_receipts": 55,
+      "posts": 55,
+      "settled": 55,
+      "input_tokens": 690396,
+      "output_tokens": 15014,
+      "remote": {
+        "n": 55,
+        "mean_s": 5.568706618381818,
+        "median_s": 3.835097436,
+        "p90_s": 11.453878735800002
+      },
+      "remote_total_s": 306.278864011,
+      "reservation_delay_s": 42.958813718,
+      "tool_calls": 50,
+      "tool_counts_available": 5,
+      "tool_cpu_s": 12.036033652,
+      "tool_cpu_available": 5,
+      "enrollment_verified": true,
+      "detached": true,
+      "design_hooks": true,
+      "tcp_candidates": 8985,
+      "exit_candidates": 50,
+      "admissions": 21772,
+      "pressure_busy_fraction": 0.3633408886798101,
+      "issue": null,
+      "infrastructure_site": null
+    },
+    {
+      "id": "live-moderate-05-b1",
+      "block": 5,
+      "load": "moderate",
+      "policy": "B1",
+      "agents": 5,
+      "measured": 5,
+      "completed": 5,
+      "verified_workflows": 5,
+      "timeouts": 0,
+      "timing": {
+        "n": 5,
+        "mean_s": 90.0640348412,
+        "median_s": 86.495123052,
+        "p90_s": 104.288043515
+      },
+      "completed_timing": {
+        "n": 5,
+        "mean_s": 90.0640348412,
+        "median_s": 86.495123052,
+        "p90_s": 104.288043515
+      },
+      "makespan_s": 106.009444071,
+      "grades": {
+        "accepted": 4,
+        "unresolved": 1
+      },
+      "client_failures": {},
+      "relay_failures": {},
+      "provider_statuses": {},
+      "provider_errors": {},
+      "returned_models": [
+        "gpt-6.2-sol"
+      ],
+      "exact_settings_receipts": 61,
+      "posts": 61,
+      "settled": 61,
+      "input_tokens": 806235,
+      "output_tokens": 16366,
+      "remote": {
+        "n": 61,
+        "mean_s": 5.817975491688524,
+        "median_s": 3.982338769,
+        "p90_s": 11.651824399
+      },
+      "remote_total_s": 354.896504993,
+      "reservation_delay_s": 55.596272566,
+      "tool_calls": 56,
+      "tool_counts_available": 5,
+      "tool_cpu_s": 10.461729072,
+      "tool_cpu_available": 5,
+      "enrollment_verified": true,
+      "detached": true,
+      "design_hooks": false,
+      "tcp_candidates": null,
+      "exit_candidates": null,
+      "admissions": null,
+      "pressure_busy_fraction": 0.3811167320694057,
+      "issue": null,
+      "infrastructure_site": null
+    },
+    {
+      "id": "live-moderate-06-b1",
+      "block": 6,
+      "load": "moderate",
+      "policy": "B1",
+      "agents": 5,
+      "measured": 5,
+      "completed": 5,
+      "verified_workflows": 5,
+      "timeouts": 0,
+      "timing": {
+        "n": 5,
+        "mean_s": 88.3161655434,
+        "median_s": 79.820287404,
+        "p90_s": 111.514865939
+      },
+      "completed_timing": {
+        "n": 5,
+        "mean_s": 88.3161655434,
+        "median_s": 79.820287404,
+        "p90_s": 111.514865939
+      },
+      "makespan_s": 124.721929285,
+      "grades": {
+        "accepted": 5
+      },
+      "client_failures": {},
+      "relay_failures": {},
+      "provider_statuses": {},
+      "provider_errors": {},
+      "returned_models": [
+        "gpt-6.2-sol"
+      ],
+      "exact_settings_receipts": 63,
+      "posts": 63,
+      "settled": 63,
+      "input_tokens": 884645,
+      "output_tokens": 15742,
+      "remote": {
+        "n": 63,
+        "mean_s": 5.567288260968254,
+        "median_s": 3.962723087,
+        "p90_s": 11.098740553400003
+      },
+      "remote_total_s": 350.739160441,
+      "reservation_delay_s": 52.538008744,
+      "tool_calls": 58,
+      "tool_counts_available": 5,
+      "tool_cpu_s": 9.793035264,
+      "tool_cpu_available": 5,
+      "enrollment_verified": true,
+      "detached": true,
+      "design_hooks": false,
+      "tcp_candidates": null,
+      "exit_candidates": null,
+      "admissions": null,
+      "pressure_busy_fraction": 0.36000803051596064,
+      "issue": null,
+      "infrastructure_site": null
+    },
+    {
+      "id": "live-moderate-06-b3",
+      "block": 6,
+      "load": "moderate",
+      "policy": "B3",
+      "agents": 5,
+      "measured": 5,
+      "completed": 5,
+      "verified_workflows": 5,
+      "timeouts": 0,
+      "timing": {
+        "n": 5,
+        "mean_s": 80.3202873564,
+        "median_s": 81.608423441,
+        "p90_s": 86.6022268346
+      },
+      "completed_timing": {
+        "n": 5,
+        "mean_s": 80.3202873564,
+        "median_s": 81.608423441,
+        "p90_s": 86.6022268346
+      },
+      "makespan_s": 88.968348788,
+      "grades": {
+        "accepted": 5
+      },
+      "client_failures": {},
+      "relay_failures": {},
+      "provider_statuses": {},
+      "provider_errors": {},
+      "returned_models": [
+        "gpt-6.2-sol"
+      ],
+      "exact_settings_receipts": 58,
+      "posts": 58,
+      "settled": 58,
+      "input_tokens": 793781,
+      "output_tokens": 13931,
+      "remote": {
+        "n": 58,
+        "mean_s": 5.376569768758621,
+        "median_s": 3.939775118,
+        "p90_s": 9.7835595761
+      },
+      "remote_total_s": 311.841046588,
+      "reservation_delay_s": 51.313826635,
+      "tool_calls": 53,
+      "tool_counts_available": 5,
+      "tool_cpu_s": 11.779801412,
+      "tool_cpu_available": 5,
+      "enrollment_verified": true,
+      "detached": true,
+      "design_hooks": true,
+      "tcp_candidates": 7993,
+      "exit_candidates": 52,
+      "admissions": 20424,
+      "pressure_busy_fraction": 0.3969620253164557,
+      "issue": null,
+      "infrastructure_site": null
+    },
+    {
+      "id": "live-low-06-b3",
+      "block": 6,
+      "load": "low",
+      "policy": "B3",
+      "agents": 5,
+      "measured": 5,
+      "completed": 5,
+      "verified_workflows": 5,
+      "timeouts": 0,
+      "timing": {
+        "n": 5,
+        "mean_s": 78.2608057296,
+        "median_s": 73.893209218,
+        "p90_s": 94.95273362680001
+      },
+      "completed_timing": {
+        "n": 5,
+        "mean_s": 78.2608057296,
+        "median_s": 73.893209218,
+        "p90_s": 94.95273362680001
+      },
+      "makespan_s": 107.07982497,
+      "grades": {
+        "accepted": 5
+      },
+      "client_failures": {},
+      "relay_failures": {},
+      "provider_statuses": {},
+      "provider_errors": {},
+      "returned_models": [
+        "gpt-6.2-sol"
+      ],
+      "exact_settings_receipts": 60,
+      "posts": 60,
+      "settled": 60,
+      "input_tokens": 743013,
+      "output_tokens": 14311,
+      "remote": {
+        "n": 60,
+        "mean_s": 5.2282774057,
+        "median_s": 3.585542923,
+        "p90_s": 11.1633976919
+      },
+      "remote_total_s": 313.696644342,
+      "reservation_delay_s": 46.335426946,
+      "tool_calls": 55,
+      "tool_counts_available": 5,
+      "tool_cpu_s": 9.370666295,
+      "tool_cpu_available": 5,
+      "enrollment_verified": true,
+      "detached": true,
+      "design_hooks": true,
+      "tcp_candidates": 9252,
+      "exit_candidates": 53,
+      "admissions": 21724,
+      "pressure_busy_fraction": 0.1478790719475041,
+      "issue": null,
+      "infrastructure_site": null
+    },
+    {
+      "id": "live-low-06-b1",
+      "block": 6,
+      "load": "low",
+      "policy": "B1",
+      "agents": 5,
+      "measured": 5,
+      "completed": 5,
+      "verified_workflows": 5,
+      "timeouts": 0,
+      "timing": {
+        "n": 5,
+        "mean_s": 80.6945491626,
+        "median_s": 80.481000359,
+        "p90_s": 101.4116355026
+      },
+      "completed_timing": {
+        "n": 5,
+        "mean_s": 80.6945491626,
+        "median_s": 80.481000359,
+        "p90_s": 101.4116355026
+      },
+      "makespan_s": 113.519604775,
+      "grades": {
+        "accepted": 5
+      },
+      "client_failures": {},
+      "relay_failures": {},
+      "provider_statuses": {},
+      "provider_errors": {},
+      "returned_models": [
+        "gpt-6.2-sol"
+      ],
+      "exact_settings_receipts": 61,
+      "posts": 61,
+      "settled": 61,
+      "input_tokens": 808127,
+      "output_tokens": 15287,
+      "remote": {
+        "n": 61,
+        "mean_s": 5.332988252688525,
+        "median_s": 4.00550207,
+        "p90_s": 10.716244366
+      },
+      "remote_total_s": 325.312283414,
+      "reservation_delay_s": 45.562649554,
+      "tool_calls": 56,
+      "tool_counts_available": 5,
+      "tool_cpu_s": 10.302806235,
+      "tool_cpu_available": 5,
+      "enrollment_verified": true,
+      "detached": true,
+      "design_hooks": false,
+      "tcp_candidates": null,
+      "exit_candidates": null,
+      "admissions": null,
+      "pressure_busy_fraction": 0.15180626881530015,
+      "issue": null,
+      "infrastructure_site": null
+    },
+    {
+      "id": "live-low-07-b1",
+      "block": 7,
+      "load": "low",
+      "policy": "B1",
+      "agents": 5,
+      "measured": 5,
+      "completed": 5,
+      "verified_workflows": 5,
+      "timeouts": 0,
+      "timing": {
+        "n": 5,
+        "mean_s": 79.3344103106,
+        "median_s": 76.953790405,
+        "p90_s": 93.0341904232
+      },
+      "completed_timing": {
+        "n": 5,
+        "mean_s": 79.3344103106,
+        "median_s": 76.953790405,
+        "p90_s": 93.0341904232
+      },
+      "makespan_s": 99.543059426,
+      "grades": {
+        "accepted": 5
+      },
+      "client_failures": {},
+      "relay_failures": {},
+      "provider_statuses": {},
+      "provider_errors": {},
+      "returned_models": [
+        "gpt-6.2-sol"
+      ],
+      "exact_settings_receipts": 59,
+      "posts": 59,
+      "settled": 59,
+      "input_tokens": 781832,
+      "output_tokens": 14333,
+      "remote": {
+        "n": 59,
+        "mean_s": 5.332948032118644,
+        "median_s": 3.657509756,
+        "p90_s": 10.415038496000001
+      },
+      "remote_total_s": 314.643933895,
+      "reservation_delay_s": 49.2828916,
+      "tool_calls": 54,
+      "tool_counts_available": 5,
+      "tool_cpu_s": 10.631041558,
+      "tool_cpu_available": 5,
+      "enrollment_verified": true,
+      "detached": true,
+      "design_hooks": false,
+      "tcp_candidates": null,
+      "exit_candidates": null,
+      "admissions": null,
+      "pressure_busy_fraction": 0.16967035186026552,
+      "issue": null,
+      "infrastructure_site": null
+    },
+    {
+      "id": "live-low-07-b3",
+      "block": 7,
+      "load": "low",
+      "policy": "B3",
+      "agents": 5,
+      "measured": 5,
+      "completed": 5,
+      "verified_workflows": 5,
+      "timeouts": 0,
+      "timing": {
+        "n": 5,
+        "mean_s": 71.1593482896,
+        "median_s": 68.765854237,
+        "p90_s": 86.5220914468
+      },
+      "completed_timing": {
+        "n": 5,
+        "mean_s": 71.1593482896,
+        "median_s": 68.765854237,
+        "p90_s": 86.5220914468
+      },
+      "makespan_s": 96.522515054,
+      "grades": {
+        "accepted": 5
+      },
+      "client_failures": {},
+      "relay_failures": {},
+      "provider_statuses": {},
+      "provider_errors": {},
+      "returned_models": [
+        "gpt-6.2-sol"
+      ],
+      "exact_settings_receipts": 57,
+      "posts": 57,
+      "settled": 57,
+      "input_tokens": 722119,
+      "output_tokens": 13146,
+      "remote": {
+        "n": 57,
+        "mean_s": 4.996923635140351,
+        "median_s": 3.983624206,
+        "p90_s": 8.8406285436
+      },
+      "remote_total_s": 284.824647203,
+      "reservation_delay_s": 40.048266244,
+      "tool_calls": 52,
+      "tool_counts_available": 5,
+      "tool_cpu_s": 8.843496851,
+      "tool_cpu_available": 5,
+      "enrollment_verified": true,
+      "detached": true,
+      "design_hooks": true,
+      "tcp_candidates": 8352,
+      "exit_candidates": 51,
+      "admissions": 20839,
+      "pressure_busy_fraction": 0.1611813029688556,
+      "issue": null,
+      "infrastructure_site": null
+    },
+    {
+      "id": "live-moderate-07-b3",
+      "block": 7,
+      "load": "moderate",
+      "policy": "B3",
+      "agents": 5,
+      "measured": 5,
+      "completed": 5,
+      "verified_workflows": 5,
+      "timeouts": 0,
+      "timing": {
+        "n": 5,
+        "mean_s": 83.4973595204,
+        "median_s": 79.102012096,
+        "p90_s": 100.8335315356
+      },
+      "completed_timing": {
+        "n": 5,
+        "mean_s": 83.4973595204,
+        "median_s": 79.102012096,
+        "p90_s": 100.8335315356
+      },
+      "makespan_s": 105.345314472,
+      "grades": {
+        "accepted": 5
+      },
+      "client_failures": {},
+      "relay_failures": {},
+      "provider_statuses": {},
+      "provider_errors": {},
+      "returned_models": [
+        "gpt-6.2-sol"
+      ],
+      "exact_settings_receipts": 69,
+      "posts": 69,
+      "settled": 69,
+      "input_tokens": 938800,
+      "output_tokens": 15138,
+      "remote": {
+        "n": 69,
+        "mean_s": 4.805494984623189,
+        "median_s": 3.609090367,
+        "p90_s": 9.0335802968
+      },
+      "remote_total_s": 331.579153939,
+      "reservation_delay_s": 45.385599657,
+      "tool_calls": 64,
+      "tool_counts_available": 5,
+      "tool_cpu_s": 12.332029834,
+      "tool_cpu_available": 5,
+      "enrollment_verified": true,
+      "detached": true,
+      "design_hooks": true,
+      "tcp_candidates": 9445,
+      "exit_candidates": 64,
+      "admissions": 23435,
+      "pressure_busy_fraction": 0.3883582798764552,
+      "issue": null,
+      "infrastructure_site": null
+    },
+    {
+      "id": "live-moderate-07-b1",
+      "block": 7,
+      "load": "moderate",
+      "policy": "B1",
+      "agents": 5,
+      "measured": 5,
+      "completed": 5,
+      "verified_workflows": 5,
+      "timeouts": 0,
+      "timing": {
+        "n": 5,
+        "mean_s": 84.4530423328,
+        "median_s": 68.807238858,
+        "p90_s": 116.0722926336
+      },
+      "completed_timing": {
+        "n": 5,
+        "mean_s": 84.4530423328,
+        "median_s": 68.807238858,
+        "p90_s": 116.0722926336
+      },
+      "makespan_s": 141.049011832,
+      "grades": {
+        "accepted": 4,
+        "unresolved": 1
+      },
+      "client_failures": {},
+      "relay_failures": {},
+      "provider_statuses": {},
+      "provider_errors": {},
+      "returned_models": [
+        "gpt-6.2-sol"
+      ],
+      "exact_settings_receipts": 57,
+      "posts": 57,
+      "settled": 57,
+      "input_tokens": 774562,
+      "output_tokens": 16082,
+      "remote": {
+        "n": 57,
+        "mean_s": 5.952171963824561,
+        "median_s": 3.783741197,
+        "p90_s": 11.526865799799998
+      },
+      "remote_total_s": 339.273801938,
+      "reservation_delay_s": 46.081749088,
+      "tool_calls": 52,
+      "tool_counts_available": 5,
+      "tool_cpu_s": 10.384096161,
+      "tool_cpu_available": 5,
+      "enrollment_verified": true,
+      "detached": true,
+      "design_hooks": false,
+      "tcp_candidates": null,
+      "exit_candidates": null,
+      "admissions": null,
+      "pressure_busy_fraction": 0.34609516375119753,
+      "issue": null,
+      "infrastructure_site": null
+    },
+    {
+      "id": "live-moderate-08-b1",
+      "block": 8,
+      "load": "moderate",
+      "policy": "B1",
+      "agents": 5,
+      "measured": 5,
+      "completed": 5,
+      "verified_workflows": 5,
+      "timeouts": 0,
+      "timing": {
+        "n": 5,
+        "mean_s": 96.549021993,
+        "median_s": 87.352323136,
+        "p90_s": 125.86937912640002
+      },
+      "completed_timing": {
+        "n": 5,
+        "mean_s": 96.549021993,
+        "median_s": 87.352323136,
+        "p90_s": 125.86937912640002
+      },
+      "makespan_s": 143.006526204,
+      "grades": {
+        "accepted": 5
+      },
+      "client_failures": {},
+      "relay_failures": {},
+      "provider_statuses": {},
+      "provider_errors": {},
+      "returned_models": [
+        "gpt-6.2-sol"
+      ],
+      "exact_settings_receipts": 62,
+      "posts": 62,
+      "settled": 62,
+      "input_tokens": 818496,
+      "output_tokens": 16744,
+      "remote": {
+        "n": 62,
+        "mean_s": 5.090891827677419,
+        "median_s": 3.5537974545,
+        "p90_s": 11.168668854999998
+      },
+      "remote_total_s": 315.635293316,
+      "reservation_delay_s": 127.0202227,
+      "tool_calls": 57,
+      "tool_counts_available": 5,
+      "tool_cpu_s": 11.45005843,
+      "tool_cpu_available": 5,
+      "enrollment_verified": true,
+      "detached": true,
+      "design_hooks": false,
+      "tcp_candidates": null,
+      "exit_candidates": null,
+      "admissions": null,
+      "pressure_busy_fraction": 0.3508243777785557,
+      "issue": null,
+      "infrastructure_site": null
+    },
+    {
+      "id": "live-moderate-08-b3",
+      "block": 8,
+      "load": "moderate",
+      "policy": "B3",
+      "agents": 5,
+      "measured": 5,
+      "completed": 5,
+      "verified_workflows": 5,
+      "timeouts": 0,
+      "timing": {
+        "n": 5,
+        "mean_s": 87.048987723,
+        "median_s": 87.881170476,
+        "p90_s": 103.93010530619999
+      },
+      "completed_timing": {
+        "n": 5,
+        "mean_s": 87.048987723,
+        "median_s": 87.881170476,
+        "p90_s": 103.93010530619999
+      },
+      "makespan_s": 105.802237813,
+      "grades": {
+        "accepted": 5
+      },
+      "client_failures": {},
+      "relay_failures": {},
+      "provider_statuses": {},
+      "provider_errors": {},
+      "returned_models": [
+        "gpt-6.2-sol"
+      ],
+      "exact_settings_receipts": 60,
+      "posts": 60,
+      "settled": 60,
+      "input_tokens": 808666,
+      "output_tokens": 14711,
+      "remote": {
+        "n": 60,
+        "mean_s": 4.6576659,
+        "median_s": 3.1461740325,
+        "p90_s": 9.3887555868
+      },
+      "remote_total_s": 279.459954,
+      "reservation_delay_s": 117.611604808,
+      "tool_calls": 55,
+      "tool_counts_available": 5,
+      "tool_cpu_s": 11.594620468,
+      "tool_cpu_available": 5,
+      "enrollment_verified": true,
+      "detached": true,
+      "design_hooks": true,
+      "tcp_candidates": 8429,
+      "exit_candidates": 55,
+      "admissions": 20966,
+      "pressure_busy_fraction": 0.3800558209943706,
+      "issue": null,
+      "infrastructure_site": null
+    },
+    {
+      "id": "live-low-08-b3",
+      "block": 8,
+      "load": "low",
+      "policy": "B3",
+      "agents": 5,
+      "measured": 5,
+      "completed": 5,
+      "verified_workflows": 5,
+      "timeouts": 0,
+      "timing": {
+        "n": 5,
+        "mean_s": 93.6321438578,
+        "median_s": 87.07962945,
+        "p90_s": 108.86750397060001
+      },
+      "completed_timing": {
+        "n": 5,
+        "mean_s": 93.6321438578,
+        "median_s": 87.07962945,
+        "p90_s": 108.86750397060001
+      },
+      "makespan_s": 121.895422317,
+      "grades": {
+        "accepted": 5
+      },
+      "client_failures": {},
+      "relay_failures": {},
+      "provider_statuses": {},
+      "provider_errors": {},
+      "returned_models": [
+        "gpt-6.2-sol"
+      ],
+      "exact_settings_receipts": 61,
+      "posts": 61,
+      "settled": 61,
+      "input_tokens": 818244,
+      "output_tokens": 15298,
+      "remote": {
+        "n": 61,
+        "mean_s": 4.701440941508197,
+        "median_s": 3.208944818,
+        "p90_s": 8.383296113
+      },
+      "remote_total_s": 286.787897432,
+      "reservation_delay_s": 147.3206734,
+      "tool_calls": 56,
+      "tool_counts_available": 5,
+      "tool_cpu_s": 11.964779463,
+      "tool_cpu_available": 5,
+      "enrollment_verified": true,
+      "detached": true,
+      "design_hooks": true,
+      "tcp_candidates": 9292,
+      "exit_candidates": 55,
+      "admissions": 22057,
+      "pressure_busy_fraction": 0.14893179105092003,
+      "issue": null,
+      "infrastructure_site": null
+    },
+    {
+      "id": "live-low-08-b1",
+      "block": 8,
+      "load": "low",
+      "policy": "B1",
+      "agents": 5,
+      "measured": 5,
+      "completed": 5,
+      "verified_workflows": 5,
+      "timeouts": 0,
+      "timing": {
+        "n": 5,
+        "mean_s": 77.9865097612,
+        "median_s": 79.301829846,
+        "p90_s": 86.8377265406
+      },
+      "completed_timing": {
+        "n": 5,
+        "mean_s": 77.9865097612,
+        "median_s": 79.301829846,
+        "p90_s": 86.8377265406
+      },
+      "makespan_s": 91.20494805,
+      "grades": {
+        "accepted": 5
+      },
+      "client_failures": {},
+      "relay_failures": {},
+      "provider_statuses": {},
+      "provider_errors": {},
+      "returned_models": [
+        "gpt-6.2-sol"
+      ],
+      "exact_settings_receipts": 53,
+      "posts": 53,
+      "settled": 53,
+      "input_tokens": 668585,
+      "output_tokens": 12641,
+      "remote": {
+        "n": 53,
+        "mean_s": 4.534049161584906,
+        "median_s": 3.241882609,
+        "p90_s": 8.3895740084
+      },
+      "remote_total_s": 240.304605564,
+      "reservation_delay_s": 119.189255892,
+      "tool_calls": 48,
+      "tool_counts_available": 5,
+      "tool_cpu_s": 9.369942804,
+      "tool_cpu_available": 5,
+      "enrollment_verified": true,
+      "detached": true,
+      "design_hooks": false,
+      "tcp_candidates": null,
+      "exit_candidates": null,
+      "admissions": null,
+      "pressure_busy_fraction": 0.16644642660499945,
+      "issue": null,
+      "infrastructure_site": null
+    },
+    {
+      "id": "live-low-09-b1",
+      "block": 9,
+      "load": "low",
+      "policy": "B1",
+      "agents": 5,
+      "measured": 5,
+      "completed": 5,
+      "verified_workflows": 5,
+      "timeouts": 0,
+      "timing": {
+        "n": 5,
+        "mean_s": 88.0059731106,
+        "median_s": 90.072618502,
+        "p90_s": 105.2225208998
+      },
+      "completed_timing": {
+        "n": 5,
+        "mean_s": 88.0059731106,
+        "median_s": 90.072618502,
+        "p90_s": 105.2225208998
+      },
+      "makespan_s": 114.515224721,
+      "grades": {
+        "accepted": 5
+      },
+      "client_failures": {},
+      "relay_failures": {},
+      "provider_statuses": {},
+      "provider_errors": {},
+      "returned_models": [
+        "gpt-6.2-sol"
+      ],
+      "exact_settings_receipts": 60,
+      "posts": 60,
+      "settled": 60,
+      "input_tokens": 810848,
+      "output_tokens": 15492,
+      "remote": {
+        "n": 60,
+        "mean_s": 4.725062298066667,
+        "median_s": 3.274616972,
+        "p90_s": 9.4836759719
+      },
+      "remote_total_s": 283.503737884,
+      "reservation_delay_s": 122.169148467,
+      "tool_calls": 55,
+      "tool_counts_available": 5,
+      "tool_cpu_s": 12.324845729,
+      "tool_cpu_available": 5,
+      "enrollment_verified": true,
+      "detached": true,
+      "design_hooks": false,
+      "tcp_candidates": null,
+      "exit_candidates": null,
+      "admissions": null,
+      "pressure_busy_fraction": 0.15750449699469135,
+      "issue": null,
+      "infrastructure_site": null
+    },
+    {
+      "id": "live-low-09-b3",
+      "block": 9,
+      "load": "low",
+      "policy": "B3",
+      "agents": 5,
+      "measured": 5,
+      "completed": 5,
+      "verified_workflows": 5,
+      "timeouts": 0,
+      "timing": {
+        "n": 5,
+        "mean_s": 88.8579124134,
+        "median_s": 91.208284179,
+        "p90_s": 99.544854722
+      },
+      "completed_timing": {
+        "n": 5,
+        "mean_s": 88.8579124134,
+        "median_s": 91.208284179,
+        "p90_s": 99.544854722
+      },
+      "makespan_s": 99.757486528,
+      "grades": {
+        "accepted": 5
+      },
+      "client_failures": {},
+      "relay_failures": {},
+      "provider_statuses": {},
+      "provider_errors": {},
+      "returned_models": [
+        "gpt-6.2-sol"
+      ],
+      "exact_settings_receipts": 60,
+      "posts": 60,
+      "settled": 60,
+      "input_tokens": 788548,
+      "output_tokens": 14767,
+      "remote": {
+        "n": 60,
+        "mean_s": 4.66211959,
+        "median_s": 3.1445533325,
+        "p90_s": 8.727479578700002
+      },
+      "remote_total_s": 279.7271754,
+      "reservation_delay_s": 131.597020928,
+      "tool_calls": 55,
+      "tool_counts_available": 5,
+      "tool_cpu_s": 10.351427147,
+      "tool_cpu_available": 5,
+      "enrollment_verified": true,
+      "detached": true,
+      "design_hooks": true,
+      "tcp_candidates": 9004,
+      "exit_candidates": 55,
+      "admissions": 21230,
+      "pressure_busy_fraction": 0.16785714285714284,
+      "issue": null,
+      "infrastructure_site": null
+    },
+    {
+      "id": "live-moderate-09-b3",
+      "block": 9,
+      "load": "moderate",
+      "policy": "B3",
+      "agents": 5,
+      "measured": 5,
+      "completed": 5,
+      "verified_workflows": 5,
+      "timeouts": 0,
+      "timing": {
+        "n": 5,
+        "mean_s": 86.89755964,
+        "median_s": 92.032284586,
+        "p90_s": 102.2577337946
+      },
+      "completed_timing": {
+        "n": 5,
+        "mean_s": 86.89755964,
+        "median_s": 92.032284586,
+        "p90_s": 102.2577337946
+      },
+      "makespan_s": 106.859349675,
+      "grades": {
+        "unresolved": 1,
+        "accepted": 4
+      },
+      "client_failures": {},
+      "relay_failures": {},
+      "provider_statuses": {},
+      "provider_errors": {},
+      "returned_models": [
+        "gpt-6.2-sol"
+      ],
+      "exact_settings_receipts": 58,
+      "posts": 58,
+      "settled": 58,
+      "input_tokens": 764644,
+      "output_tokens": 15730,
+      "remote": {
+        "n": 58,
+        "mean_s": 4.811451795327586,
+        "median_s": 3.4648633970000002,
+        "p90_s": 9.690301016300003
+      },
+      "remote_total_s": 279.064204129,
+      "reservation_delay_s": 118.984945537,
+      "tool_calls": 53,
+      "tool_counts_available": 5,
+      "tool_cpu_s": 9.775761632,
+      "tool_cpu_available": 5,
+      "enrollment_verified": true,
+      "detached": true,
+      "design_hooks": true,
+      "tcp_candidates": 9367,
+      "exit_candidates": 50,
+      "admissions": 22553,
+      "pressure_busy_fraction": 0.3692221233550321,
+      "issue": null,
+      "infrastructure_site": null
+    },
+    {
+      "id": "live-moderate-09-b1",
+      "block": 9,
+      "load": "moderate",
+      "policy": "B1",
+      "agents": 5,
+      "measured": 5,
+      "completed": 5,
+      "verified_workflows": 5,
+      "timeouts": 0,
+      "timing": {
+        "n": 5,
+        "mean_s": 91.275253143,
+        "median_s": 82.858076501,
+        "p90_s": 111.1730954166
+      },
+      "completed_timing": {
+        "n": 5,
+        "mean_s": 91.275253143,
+        "median_s": 82.858076501,
+        "p90_s": 111.1730954166
+      },
+      "makespan_s": 124.851702301,
+      "grades": {
+        "accepted": 5
+      },
+      "client_failures": {},
+      "relay_failures": {},
+      "provider_statuses": {},
+      "provider_errors": {},
+      "returned_models": [
+        "gpt-6.2-sol"
+      ],
+      "exact_settings_receipts": 59,
+      "posts": 59,
+      "settled": 59,
+      "input_tokens": 765106,
+      "output_tokens": 15541,
+      "remote": {
+        "n": 59,
+        "mean_s": 4.826228905,
+        "median_s": 3.26479214,
+        "p90_s": 9.126000606600005
+      },
+      "remote_total_s": 284.747505395,
+      "reservation_delay_s": 133.664145301,
+      "tool_calls": 53,
+      "tool_counts_available": 5,
+      "tool_cpu_s": 10.993697562,
+      "tool_cpu_available": 5,
+      "enrollment_verified": true,
+      "detached": true,
+      "design_hooks": false,
+      "tcp_candidates": null,
+      "exit_candidates": null,
+      "admissions": null,
+      "pressure_busy_fraction": 0.35866688056469076,
+      "issue": null,
+      "infrastructure_site": null
+    },
+    {
+      "id": "live-moderate-10-b1",
+      "block": 10,
+      "load": "moderate",
+      "policy": "B1",
+      "agents": 5,
+      "measured": 5,
+      "completed": 5,
+      "verified_workflows": 5,
+      "timeouts": 0,
+      "timing": {
+        "n": 5,
+        "mean_s": 80.3695035814,
+        "median_s": 81.668745063,
+        "p90_s": 100.7474024364
+      },
+      "completed_timing": {
+        "n": 5,
+        "mean_s": 80.3695035814,
+        "median_s": 81.668745063,
+        "p90_s": 100.7474024364
+      },
+      "makespan_s": 109.213675998,
+      "grades": {
+        "unresolved": 1,
+        "accepted": 4
+      },
+      "client_failures": {},
+      "relay_failures": {},
+      "provider_statuses": {},
+      "provider_errors": {},
+      "returned_models": [
+        "gpt-6.2-sol"
+      ],
+      "exact_settings_receipts": 59,
+      "posts": 59,
+      "settled": 59,
+      "input_tokens": 772487,
+      "output_tokens": 13813,
+      "remote": {
+        "n": 59,
+        "mean_s": 4.45134777061017,
+        "median_s": 3.484941876,
+        "p90_s": 7.935471774000003
+      },
+      "remote_total_s": 262.629518466,
+      "reservation_delay_s": 102.190005789,
+      "tool_calls": 54,
+      "tool_counts_available": 5,
+      "tool_cpu_s": 9.833779503,
+      "tool_cpu_available": 5,
+      "enrollment_verified": true,
+      "detached": true,
+      "design_hooks": false,
+      "tcp_candidates": null,
+      "exit_candidates": null,
+      "admissions": null,
+      "pressure_busy_fraction": 0.37072208459491696,
+      "issue": null,
+      "infrastructure_site": null
+    },
+    {
+      "id": "live-moderate-10-b3",
+      "block": 10,
+      "load": "moderate",
+      "policy": "B3",
+      "agents": 5,
+      "measured": 5,
+      "completed": 5,
+      "verified_workflows": 5,
+      "timeouts": 0,
+      "timing": {
+        "n": 5,
+        "mean_s": 88.8012754202,
+        "median_s": 87.518480936,
+        "p90_s": 102.10754218860001
+      },
+      "completed_timing": {
+        "n": 5,
+        "mean_s": 88.8012754202,
+        "median_s": 87.518480936,
+        "p90_s": 102.10754218860001
+      },
+      "makespan_s": 105.837098061,
+      "grades": {
+        "accepted": 5
+      },
+      "client_failures": {},
+      "relay_failures": {},
+      "provider_statuses": {},
+      "provider_errors": {},
+      "returned_models": [
+        "gpt-6.2-sol"
+      ],
+      "exact_settings_receipts": 61,
+      "posts": 61,
+      "settled": 61,
+      "input_tokens": 825117,
+      "output_tokens": 14773,
+      "remote": {
+        "n": 61,
+        "mean_s": 4.517958080540984,
+        "median_s": 3.167862322,
+        "p90_s": 8.585305185
+      },
+      "remote_total_s": 275.595442913,
+      "reservation_delay_s": 128.164260445,
+      "tool_calls": 56,
+      "tool_counts_available": 5,
+      "tool_cpu_s": 12.951337353,
+      "tool_cpu_available": 5,
+      "enrollment_verified": true,
+      "detached": true,
+      "design_hooks": true,
+      "tcp_candidates": 8835,
+      "exit_candidates": 53,
+      "admissions": 20703,
+      "pressure_busy_fraction": 0.38423715190771124,
+      "issue": null,
+      "infrastructure_site": null
+    },
+    {
+      "id": "live-low-10-b3",
+      "block": 10,
+      "load": "low",
+      "policy": "B3",
+      "agents": 5,
+      "measured": 5,
+      "completed": 5,
+      "verified_workflows": 5,
+      "timeouts": 0,
+      "timing": {
+        "n": 5,
+        "mean_s": 102.1720599214,
+        "median_s": 101.634108916,
+        "p90_s": 117.248279826
+      },
+      "completed_timing": {
+        "n": 5,
+        "mean_s": 102.1720599214,
+        "median_s": 101.634108916,
+        "p90_s": 117.248279826
+      },
+      "makespan_s": 126.889716314,
+      "grades": {
+        "accepted": 4,
+        "unresolved": 1
+      },
+      "client_failures": {},
+      "relay_failures": {},
+      "provider_statuses": {},
+      "provider_errors": {},
+      "returned_models": [
+        "gpt-6.2-sol"
+      ],
+      "exact_settings_receipts": 61,
+      "posts": 61,
+      "settled": 61,
+      "input_tokens": 852170,
+      "output_tokens": 17887,
+      "remote": {
+        "n": 61,
+        "mean_s": 5.254417865508197,
+        "median_s": 3.457512623,
+        "p90_s": 11.547025442
+      },
+      "remote_total_s": 320.519489796,
+      "reservation_delay_s": 158.597271824,
+      "tool_calls": 56,
+      "tool_counts_available": 5,
+      "tool_cpu_s": 9.220360203,
+      "tool_cpu_available": 5,
+      "enrollment_verified": true,
+      "detached": true,
+      "design_hooks": true,
+      "tcp_candidates": 9871,
+      "exit_candidates": 56,
+      "admissions": 25196,
+      "pressure_busy_fraction": 0.1344145569620253,
+      "issue": null,
+      "infrastructure_site": null
+    },
+    {
+      "id": "live-low-10-b1",
+      "block": 10,
+      "load": "low",
+      "policy": "B1",
+      "agents": 5,
+      "measured": 5,
+      "completed": 5,
+      "verified_workflows": 5,
+      "timeouts": 0,
+      "timing": {
+        "n": 5,
+        "mean_s": 90.080448917,
+        "median_s": 92.744585735,
+        "p90_s": 101.93837284259999
+      },
+      "completed_timing": {
+        "n": 5,
+        "mean_s": 90.080448917,
+        "median_s": 92.744585735,
+        "p90_s": 101.93837284259999
+      },
+      "makespan_s": 105.144517862,
+      "grades": {
+        "accepted": 5
+      },
+      "client_failures": {},
+      "relay_failures": {},
+      "provider_statuses": {},
+      "provider_errors": {},
+      "returned_models": [
+        "gpt-6.2-sol"
+      ],
+      "exact_settings_receipts": 63,
+      "posts": 63,
+      "settled": 63,
+      "input_tokens": 855058,
+      "output_tokens": 14335,
+      "remote": {
+        "n": 63,
+        "mean_s": 4.497321602984127,
+        "median_s": 3.005028584,
+        "p90_s": 9.4041338582
+      },
+      "remote_total_s": 283.331260988,
+      "reservation_delay_s": 134.051744731,
+      "tool_calls": 58,
+      "tool_counts_available": 5,
+      "tool_cpu_s": 9.943365806,
+      "tool_cpu_available": 5,
+      "enrollment_verified": true,
+      "detached": true,
+      "design_hooks": false,
+      "tcp_candidates": null,
+      "exit_candidates": null,
+      "admissions": null,
+      "pressure_busy_fraction": 0.16354425540049702,
+      "issue": null,
+      "infrastructure_site": null
+    }
+  ]
+}

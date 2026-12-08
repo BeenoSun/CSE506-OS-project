@@ -1,0 +1,239 @@
+{
+  "low": {
+    "cells": {
+      "B1": {
+        "trials": 10,
+        "assigned": 50,
+        "started": 50,
+        "grades": {
+          "accepted": 49,
+          "unresolved": 1
+        },
+        "individual_completed_mean_s": 82.61489473006,
+        "makespans": 10,
+        "median_makespan_s": 105.78797993399999,
+        "p90_makespan_s": 133.93688577759997,
+        "median_cpu_busy_pct": 16.05243761975942,
+        "completed": 50,
+        "timeouts": 0,
+        "posts": 595,
+        "settled": 595,
+        "input_tokens": 7926416,
+        "output_tokens": 147609,
+        "tool_calls": 545,
+        "tool_cpu_s": 106.294085546,
+        "tool_counts_available": 50,
+        "tool_cpu_available": 50,
+        "remote_total_s": 3223.336850049,
+        "exact_settings_receipts": 595,
+        "enrollment_verified": 10,
+        "tcp_candidates": 0,
+        "exit_candidates": 0,
+        "admissions": 0,
+        "detached": 10,
+        "reservation_delay_s": 577.217653368
+      },
+      "B3": {
+        "trials": 10,
+        "assigned": 50,
+        "started": 50,
+        "grades": {
+          "accepted": 49,
+          "unresolved": 1
+        },
+        "individual_completed_mean_s": 85.51749319026,
+        "makespans": 10,
+        "median_makespan_s": 123.074939048,
+        "p90_makespan_s": 149.62212531829996,
+        "median_cpu_busy_pct": 14.268095843278168,
+        "completed": 50,
+        "timeouts": 0,
+        "posts": 597,
+        "settled": 597,
+        "input_tokens": 7932240,
+        "output_tokens": 153363,
+        "tool_calls": 544,
+        "tool_cpu_s": 100.622024469,
+        "tool_counts_available": 50,
+        "tool_cpu_available": 47,
+        "remote_total_s": 3324.9214460890003,
+        "exact_settings_receipts": 597,
+        "enrollment_verified": 10,
+        "tcp_candidates": 93462,
+        "exit_candidates": 537,
+        "admissions": 226036,
+        "detached": 10,
+        "reservation_delay_s": 620.1738338499999
+      }
+    },
+    "contrasts": {
+      "makespan_s": {
+        "pairs": 10,
+        "mean_difference": 12.802763389499997,
+        "interval95": [
+          -0.40603804189999976,
+          25.82451493531249
+        ]
+      },
+      "mean_time_to_exit_s": {
+        "pairs": 10,
+        "mean_difference": 2.9025984601999992,
+        "interval95": [
+          -1.5445929396225015,
+          7.534556795690499
+        ]
+      },
+      "completed_mean_s": {
+        "pairs": 10,
+        "mean_difference": 2.9025984601999992,
+        "interval95": [
+          -1.5445929396225015,
+          7.534556795690499
+        ]
+      },
+      "reservation_wait_s": {
+        "pairs": 10,
+        "mean_difference": 4.295618048199998,
+        "interval95": [
+          -2.7513870073074997,
+          12.363840249242495
+        ]
+      },
+      "completion_pp": {
+        "pairs": 10,
+        "mean_difference": 0.0,
+        "interval95": [
+          0.0,
+          0.0
+        ]
+      },
+      "correctness_pp": {
+        "pairs": 10,
+        "mean_difference": 0.0,
+        "interval95": [
+          -6.0,
+          6.0
+        ]
+      }
+    }
+  },
+  "moderate": {
+    "cells": {
+      "B1": {
+        "trials": 10,
+        "assigned": 50,
+        "started": 50,
+        "grades": {
+          "accepted": 46,
+          "unresolved": 4
+        },
+        "individual_completed_mean_s": 85.82472227172,
+        "makespans": 10,
+        "median_makespan_s": 119.91572552,
+        "p90_makespan_s": 144.8536717231,
+        "median_cpu_busy_pct": 36.32517967091722,
+        "completed": 50,
+        "timeouts": 0,
+        "posts": 597,
+        "settled": 597,
+        "input_tokens": 7978181,
+        "output_tokens": 154372,
+        "tool_calls": 546,
+        "tool_cpu_s": 106.554806418,
+        "tool_counts_available": 50,
+        "tool_cpu_available": 50,
+        "remote_total_s": 3281.932067223,
+        "exact_settings_receipts": 597,
+        "enrollment_verified": 10,
+        "tcp_candidates": 0,
+        "exit_candidates": 0,
+        "admissions": 0,
+        "detached": 10,
+        "reservation_delay_s": 625.902547944
+      },
+      "B3": {
+        "trials": 10,
+        "assigned": 50,
+        "started": 50,
+        "grades": {
+          "accepted": 48,
+          "empty_patch": 1,
+          "unresolved": 1
+        },
+        "individual_completed_mean_s": 82.42718411446938,
+        "makespans": 10,
+        "median_makespan_s": 105.57377614250001,
+        "p90_makespan_s": 129.98948466659994,
+        "median_cpu_busy_pct": 38.0204156636123,
+        "completed": 49,
+        "timeouts": 0,
+        "posts": 586,
+        "settled": 585,
+        "input_tokens": 7734596,
+        "output_tokens": 144202,
+        "tool_calls": 536,
+        "tool_cpu_s": 107.910147688,
+        "tool_counts_available": 50,
+        "tool_cpu_available": 49,
+        "remote_total_s": 3119.099699751,
+        "exact_settings_receipts": 585,
+        "enrollment_verified": 10,
+        "tcp_candidates": 83674,
+        "exit_candidates": 527,
+        "admissions": 208738,
+        "detached": 10,
+        "reservation_delay_s": 562.735810273
+      }
+    },
+    "contrasts": {
+      "makespan_s": {
+        "pairs": 10,
+        "mean_difference": -8.479134703100002,
+        "interval95": [
+          -25.711620062100003,
+          16.330517817764953
+        ]
+      },
+      "mean_time_to_exit_s": {
+        "pairs": 10,
+        "mean_difference": -4.68491500526,
+        "interval95": [
+          -11.0336267945865,
+          1.8329585667399997
+        ]
+      },
+      "completed_mean_s": {
+        "pairs": 10,
+        "mean_difference": -3.5495539966800003,
+        "interval95": [
+          -8.454184936111,
+          2.1042368578200006
+        ]
+      },
+      "reservation_wait_s": {
+        "pairs": 10,
+        "mean_difference": -6.316673767100001,
+        "interval95": [
+          -20.155416546355003,
+          4.896893680892498
+        ]
+      },
+      "completion_pp": {
+        "pairs": 10,
+        "mean_difference": -2.0,
+        "interval95": [
+          -6.0,
+          0.0
+        ]
+      },
+      "correctness_pp": {
+        "pairs": 10,
+        "mean_difference": 4.0,
+        "interval95": [
+          -6.0,
+          12.0
+        ]
+      }
+    }
+  }
+}

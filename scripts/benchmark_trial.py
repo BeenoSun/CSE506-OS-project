@@ -107,6 +107,8 @@ def add_native_metrics(summary, metrics):
 def client_summary(result):
     """Return metrics, decisions and digests suitable for comparing fresh executions."""
     summary = {"ok": result.get("ok") is True, "timed_out": result.get("timed_out") is True}
+    if type(result.get("turn_completed")) is bool:
+        summary["turn_completed"] = result["turn_completed"]
     for key in ("pid", "uid", "cpu", "policy", "started_ns", "finished_ns", "model_requests", "tool_calls"):
         if nonnegative(result.get(key)):
             summary[key] = result[key]

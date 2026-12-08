@@ -260,7 +260,7 @@ class BenchmarkHandler(Handler):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--mode", required=True, choices=("record", "replay"))
+    parser.add_argument("--mode", required=True, choices=("record", "replay", "live"))
     parser.add_argument("--instance", required=True)
     for field in ("tape", "workspace", "journal", "ready"):
         parser.add_argument("--" + field, type=Path, required=True)
@@ -331,7 +331,9 @@ def main(argv=None):
     if not 1 <= args.max_requests <= MAX_EXCHANGES:
         parser.error("invalid per-session request cap")
     fds = (args.api_key_fd, args.api_budget_ledger_fd)
-    if args.mode == "record":
+    if args.mode == "live" and (args.workflow_profile != PRACTICAL_PROFILE or args.tape != args.ready.parent / "unused"):
+        parser.error("live sessions require the native profile and a fresh private relay directory")
+    if args.mode in ("record", "live"):
         if any(fd is None or fd < 3 for fd in fds) or fds[0] == fds[1]:
             parser.error("recording needs distinct inherited key and ledger descriptors")
         protect_api_relay()
@@ -355,9 +357,14 @@ def main(argv=None):
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
     with args.journal.open("x", encoding="utf-8") as journal:
-        session = BenchmarkSession(args, journal)
+        handler = BenchmarkHandler
+        if args.mode == "live":
+            from benchmark_live_relay import LiveHandler, LiveSession
+            session, handler = LiveSession(args, journal), LiveHandler
+        else:
+            session = BenchmarkSession(args, journal)
         directory_mode = {}
-        if session.sealed_directory_enabled:
+        if getattr(session, "sealed_directory_enabled", False):
             from benchmark_practical_match import DIRECTORY_MATCHER_VERSION
             directory_mode = {"sealed_directory_comparison": True,
                               "sealed_directory_matcher_version": DIRECTORY_MATCHER_VERSION}
@@ -365,13 +372,13 @@ def main(argv=None):
             directory_mode["reliability_v2"] = True
         if args.followup09:
             directory_mode["followup09"] = True
-        if session.fixed_trajectory is not None:
+        if getattr(session, "fixed_trajectory", None) is not None:
             directory_mode["fixed_trajectory"] = True
         if args.capture_patch_originals:
             directory_mode["capture_patch_originals"] = True
         if args.qualified_patch_witness_fd is not None:
             directory_mode["qualified_patch_witnesses"] = True
-        with HTTPServer(("127.0.0.1", 0), BenchmarkHandler) as server:
+        with HTTPServer(("127.0.0.1", 0), handler) as server:
             server.session = session
             prefix = "/" + secrets.token_hex(16) + "/v1"
             server.endpoint = prefix + "/responses"

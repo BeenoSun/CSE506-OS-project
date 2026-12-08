@@ -150,7 +150,7 @@ def _usage_bounds(response, cap):
 
 
 @contextmanager
-def _records(ledger):
+def _records(ledger, *, live=False):
     # POSIX record locks serialize processes even if relays inherited the same
     # open file description. The mutex covers multiple threads in one process.
     with _FILE_LOCK:
@@ -184,16 +184,17 @@ def _records(ledger):
                 entries = [json.loads(line) for line in raw.splitlines()]
             except (ValueError, UnicodeError, RecursionError):
                 raise BudgetError("invalid_benchmark_ledger") from None
-            if entries and entries[0] != _HEADER:
+            header = {"ledger": "followup10-live-standard-v1"} if live else _HEADER
+            if entries and entries[0] != header:
                 raise BudgetError("invalid_benchmark_ledger")
             attempts = {}
             has_capability = False
             round_limit = SCREENING_TARGET
             for entry in entries[1:]:
-                if entry == _CAPABILITY and not has_capability:
+                if not live and entry == _CAPABILITY and not has_capability:
                     has_capability = True
                     continue
-                if (isinstance(entry, dict) and set(entry) == {"round_limit_nanousd"}
+                if (not live and isinstance(entry, dict) and set(entry) == {"round_limit_nanousd"}
                         and _integer(entry["round_limit_nanousd"], ROUND_LIMIT, minimum=round_limit + 1)):
                     round_limit = entry["round_limit_nanousd"]
                     continue
@@ -214,22 +215,24 @@ def _records(ledger):
                 else:
                     raise BudgetError("invalid_benchmark_ledger")
             if not entries:
-                _append(stream, _HEADER)
-            if not has_capability:
+                _append(stream, header)
+            if not live and not has_capability:
                 _append(stream, _CAPABILITY)
             yield stream, attempts, round_limit
 
 
 class BenchmarkBudget:
-    def __init__(self, ledger, *, screening_limit=None):
+    def __init__(self, ledger, *, screening_limit=None, live=False):
         if screening_limit is not None and not _integer(screening_limit, ROUND_LIMIT, minimum=1):
             raise BudgetError("invalid_benchmark_round_limit")
         self.ledger = ledger
         self.screening_limit = screening_limit
+        self.live = live
+        self.prior_cost = 0 if live else CAPABILITY_COST
 
     def set_round_limit(self, nanousd):
         """Persist an intentional increase for every relay. The supervisor owns the directory."""
-        if type(self.ledger) is int or not _integer(nanousd, ROUND_LIMIT, minimum=SCREENING_TARGET):
+        if self.live or type(self.ledger) is int or not _integer(nanousd, ROUND_LIMIT, minimum=SCREENING_TARGET):
             raise BudgetError("invalid_benchmark_round_limit")
         with _records(self.ledger) as (stream, _, current):
             if nanousd < current:
@@ -242,8 +245,8 @@ class BenchmarkBudget:
             raise BudgetError("unknown_benchmark_phase")
         body = prepare_request(request)
         cap = body["max_output_tokens"]
-        with _records(self.ledger) as (stream, attempts, round_limit):
-            total = CAPABILITY_COST + sum(a["upper_cost_nanousd"] for a in attempts.values())
+        with _records(self.ledger, live=self.live) as (stream, attempts, round_limit):
+            total = self.prior_cost + sum(a["upper_cost_nanousd"] for a in attempts.values())
             # Both phases draw on the same round allocation. Outstanding holds
             # from earlier profiles and concurrently running relays count here.
             limit = min(round_limit, self.screening_limit or round_limit)
@@ -258,7 +261,7 @@ class BenchmarkBudget:
             return number, body
 
     def settle(self, reservation_id, response):
-        with _records(self.ledger) as (stream, attempts, _):
+        with _records(self.ledger, live=self.live) as (stream, attempts, _):
             if type(reservation_id) is not int or reservation_id not in attempts or attempts[reservation_id]["settled"]:
                 raise BudgetError("unknown_or_settled_benchmark_reservation")
             receipt = _usage_bounds(response, attempts[reservation_id]["cap"])
@@ -267,19 +270,20 @@ class BenchmarkBudget:
             return receipt
 
     def summary(self):
-        with _records(self.ledger) as (_, attempts, round_limit):
+        with _records(self.ledger, live=self.live) as (_, attempts, round_limit):
             rows = attempts.values()
             limit = min(round_limit, self.screening_limit or round_limit)
             return {"model": MODEL, "reasoning_effort": "medium", "reasoning_mode": "standard",
                     "feasibility_limit_nanousd": limit, "screening_limit_nanousd": limit,
-                    "round_target_nanousd": SCREENING_TARGET, "authorized_max_nanousd": ROUND_LIMIT,
+                    "round_target_nanousd": 40_000_000_000 if self.live else SCREENING_TARGET,
+                    "authorized_max_nanousd": round_limit if self.live else ROUND_LIMIT,
                     "request_byte_limit": MAX_REQUEST_BYTES, "output_token_limit": MAX_OUTPUT_TOKENS,
-                    "capability_probe_attempts": 1, "capability_probe_cost_nanousd": CAPABILITY_COST,
-                    "total_provider_attempts": 1 + len(rows),
+                    "capability_probe_attempts": int(not self.live), "capability_probe_cost_nanousd": self.prior_cost,
+                    "total_provider_attempts": int(not self.live) + len(rows),
                     "reserved_attempts": len(rows), "settled_attempts": sum(a["settled"] for a in rows),
                     "unsettled_attempts": sum(not a["settled"] for a in rows),
-                    "lower_cost_nanousd": CAPABILITY_COST + sum(a["lower_cost_nanousd"] for a in rows),
-                    "upper_cost_nanousd": CAPABILITY_COST + sum(a["upper_cost_nanousd"] for a in rows)}
+                    "lower_cost_nanousd": self.prior_cost + sum(a["lower_cost_nanousd"] for a in rows),
+                    "upper_cost_nanousd": self.prior_cost + sum(a["upper_cost_nanousd"] for a in rows)}
 
 
 if __name__ == "__main__":

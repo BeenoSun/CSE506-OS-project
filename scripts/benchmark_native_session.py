@@ -264,6 +264,7 @@ def execute(*, command, workspace, prompt, run_dir, env, restrict, timeout, envi
     items = read_rows(run_dir / "native-tools.jsonl")
     result = dict(environment, ok=False, started_ns=started, finished_ns=finished, timed_out=timeout_hit,
                   returncode=proc.returncode, pid=proc.pid, workflow_profile=PROFILE,
+                  turn_completed=totals == {"turn.completed": 1, "turn.failed": 0},
                   model_requests=sum(row["event"] == "PreModelRequest" for row in rows),
                   tool_calls=sum(row["event"] == "item.completed" for row in items),
                   events=[row["event"] for row in rows], actions=[])

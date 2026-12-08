@@ -132,7 +132,7 @@ class Paths:
 
 
 class PhaseRunner:
-    def __init__(self, args, account, root):
+    def __init__(self, args, account, root, *, stage_tools=True):
         self.args, self.account, self.spool = args, account, root
         self.profile = getattr(args, "profile", LEGACY_PROFILE)
         self.protocol = getattr(args, "protocol", self.profile)
@@ -143,7 +143,7 @@ class PhaseRunner:
         self.relay = pwd.getpwnam("nobody")
         if self.relay.pw_uid == account.pw_uid or account.pw_uid == 0:
             raise TrialError("separate_nonroot_accounts_required")
-        self.scripts = stage_relay(self.root)
+        self.scripts = stage_relay(self.root) if stage_tools else None
         self.ledger = directory(root / "budget", 0, 0, 0o700) / "usage.jsonl"
         self.jobs, self.reports = layout.jobs, layout.reports
         self.publish_lock = threading.Lock()
