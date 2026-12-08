@@ -378,3 +378,26 @@ Update `docs/END_TO_END_RESULTS.md` and its data with the high-contention outcom
 - Choose the simplest implementation and validation methods freely. Test the revised protocol on a small concurrent high-contention run before proceeding with the existing qualification gate and comparative experiments. Use one consistent protocol across policies; preserve earlier evidence and document remaining limitations.
 
 Continue the original Follow-up 09 measurements and deliverables once qualification succeeds. If it remains blocked, report the specific blocker rather than undertake a major redesign.
+
+---
+
+## Follow-up 10 — Live End-to-End Performance Evaluation (2026-12-08)
+
+### Goal
+
+Evaluate whether the controlled replay results under low and moderate contention generalize to live Codex execution with genuine remote inference and adaptive tool decisions.
+
+### Experimental settings
+
+- Use the existing five-agent mixed roster, fresh independent workspaces and two shared workload CPUs. Retain Follow-up 08's low contention (no background workers) and moderate contention (four synchronized workers, 10 ms active per 40 ms period).
+- Compare B1 (default EEVDF without design-specific instrumentation) and B3 (unchanged refined scheduler). Verify scheduler enrollment, CPU affinity and naturally generated readiness signals under B3. Keep all other settings and common measurements consistent; isolate supporting services from workload CPUs.
+- Use native Codex with the public OpenAI API, `gpt-6.2-sol`, medium reasoning effort and standard mode. Validate the configuration in a small pilot; report blockers rather than silently switching models. Preserve credential isolation and existing safety and permission controls. No replay matching or complete response recording is required. Choose the simplest supported implementation.
+- Run ten paired blocks per contention level, one B1 and one B3 trial per block, balancing policy order (40 trials, 200 agent executions). Use consistent timeout and inference limits. Target $40 in API usage; reasonable overruns up to $60 are acceptable. Monitor costs and seek approval before materially exceeding this budget.
+
+### Measurements and deliverables
+
+Collect individual completion times and makespans using Follow-up 08's timing definitions, plus independent SWE-bench correctness grades, model request counts, token usage, tool counts, tool CPU time and remote response durations. Exclude preparation and grading from timed intervals. Do not require matching trajectories or patches across live executions.
+
+Report all attempted trials, failures and timeouts, distinguishing execution completion from task correctness. Report timing distributions, success rates and uncertainty across paired trial blocks; treat concurrent agents within a trial as dependent observations. Retain raw per-agent/per-trial measurements, configuration and usage receipts. Do not selectively rerun or exclude results based on measured performance.
+
+Write `docs/LIVE_EVALUATION_RESULTS.md` with findings, limitations, cost and reproduction instructions. Preserve earlier evidence, including the high-contention replay results. Prioritize data collection and defer final figure design.
