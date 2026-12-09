@@ -433,3 +433,20 @@ Target 48 trials, reusing the shared reference cells. Implement only necessary c
 Reuse Follow-ups 08–09 measurement infrastructure: individual completion time, makespan, wakeup-to-running latency for both signals, M2/M3 transition latency, queue depths, preference admission counts/coverage, CPU contention and background-worker CPU service/progress. Report sample counts, distributions or median/p95 as appropriate, and per-trial variation. Compare signal effects and interactions, response-budget sensitivity and B2/B3 differences at each slice length.
 
 Write `docs/DESIGN_SENSITIVITY_RESULTS.md` with results, validation, limitations and reproduction instructions; retain underlying data and update implementation/progress documentation as needed. Choose engineering methods freely and avoid extensive new instrumentation. Defer figure design.
+
+---
+
+## Follow-up 12 — Joint Queue Occupancy (2026-12-09)
+
+### Goal
+
+Measure the paired lengths of the normal and preferred dispatch queues to determine how often preferential scheduling encounters a shorter preferred queue. Existing marginal histograms cannot recover this joint distribution.
+
+### Experimental settings and measurements
+
+- Run B3 on the frozen five-agent mixed roster with two shared workload CPUs, low and moderate contention, and three validated fixed-trajectory replay trials per load (six trials total). Keep default scheduler parameters, workload settings and safety controls unchanged. Use no paid inference.
+- Extend the existing dispatch-time queue sampler to accumulate joint counts for the two queue lengths using the same pair of reads. Use lightweight, bounded, verifier-compatible aggregation rather than recording every observation. Preserve the existing marginal measurements and scheduler behavior. Keep implementation changes minimal.
+- For each load and trial, retain the total valid dispatch samples, both-nonempty count, joint histogram conditioned on both queues being nonempty, and exact counts of preferred length less than, equal to, and greater than normal length. Compute the last three counts before any overflow binning. Choose a compact integer-bin representation with explicit overflow handling; do not discard large queue lengths.
+- Verify the joint counts against the both-nonempty total and corresponding marginal histograms (accounting for binning), and check replay validity, enrollment, cleanup and measurement errors. The two queue reads are successive, not atomic, and the samples are dispatch-weighted, not time-weighted. Report any instrumentation or protocol differences from earlier runs; keep these new measurements separate from the archived experiments.
+
+Write a concise results report with per-trial and pooled counts, proportions, validation, reproduction instructions and retained data for Preparation 02 in `RESULTS_PREPARATION_PLAN.md`. Choose engineering details freely. Do not undertake a major redesign.
