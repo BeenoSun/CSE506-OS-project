@@ -6,7 +6,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from benchmark_e2e_policy import SchedulerSettings, verify_attachment
-from report_design_sensitivity import cell_key, contrasts, quantile_bin, summary, verify_debits
+from report_design_sensitivity import cell_key, contrasts, quantile_bin, summary, trial_metrics, verify_debits
 from run_design_sensitivity import assignments
 from verify_refined_events import COUNTERS
 
@@ -56,6 +56,24 @@ class DesignSensitivityTests(unittest.TestCase):
             self.assertEqual({r["settings"]["preferences"] for r in cells}, {"neither", "response", "request", "both"})
             self.assertTrue(all(r["contention"] == "moderate" and r["settings"]["budget"] == 4 and
                                 r["settings"]["slice_ms"] == 2 for r in cells))
+
+    def test_post_limit_witness_requires_actual_classification_and_eligible_enqueues(self):
+        receipt = dict(order=1, repetition=1, contention="moderate", settings=dict(preferences="neither", budget=4,
+                       slice_ms=2), native_valid=False, stats=dict(postcap_classifications=17,
+                       postcap_response_candidates=4, postcap_request_candidates=0))
+        archive = dict(scheduler=dict(status="unavailable", coverage=dict(runtime_budget_exhausted=16)))
+        def witnessed():
+            return trial_metrics(receipt, archive, matched=True)[0]["checks"]["postcap_witness"]
+        self.assertTrue(witnessed())
+        # sched_waking and enqueue count separate callbacks.
+        receipt["stats"]["postcap_response_candidates"] = 18
+        self.assertFalse(witnessed())
+        receipt["stats"]["postcap_response_candidates"] = 0
+        receipt["stats"]["postcap_classifications"] = 0
+        self.assertFalse(witnessed())
+        receipt["stats"]["postcap_classifications"] = 17
+        archive["scheduler"]["coverage"]["runtime_budget_exhausted"] = 0
+        self.assertFalse(witnessed())
 
     def test_balance_eight_and_disabled_or_missing_admissions(self):
         base = dict(window_id=1, pid=12, tid=14, candidate=1, revision=1, ordinal=0, waking_ns=0, enq_flags=0,
