@@ -46,7 +46,7 @@ Completed December 9. The paper panels show low and moderate contention with sta
 
 ## Preparation 02 — Scheduling effectiveness figure (2026-12-09)
 
-Prepare a consolidated figure connecting queue lengths, wakeup-to-running latency and workflow transition latency. Focus on mixed-workload replay under low and moderate contention. The workflow transition latency panel will be specified separately after discussion.
+Prepare a consolidated figure connecting queue lengths, wakeup-to-running latency and workflow transition latency. Focus on mixed-workload replay under low and moderate contention. Prepare four individual panels: two queue occupancy heatmaps, one wakeup-latency plot, and one transition-latency plot.
 
 ### Joint queue length panel
 
@@ -68,3 +68,17 @@ Use the validated Follow-up 08 mixed-workload replay measurements for B2 and B3 
 - Save an independent vector PDF, preview and reproducible plotting code. No new experiments for this panel.
 
 Completed December 9 from 116,483 archived kernel wakeup pairs across 12 validated Follow-up 08 trials. [Wakeup latency panel](figures/scheduling-effectiveness/wake-latency.pdf) · [Exact statistics and reproduction](figures/scheduling-effectiveness/wake-statistics.md)
+
+### Workflow transition latency panel
+
+Use existing Follow-up 08 mixed-workload replay measurements under low and moderate contention for B1, B2 and B3, with the same application-level observation method and matching rules. Report both P50 and P95 of M2 and M3 in milliseconds.
+
+- M2 (LLM-to-tool): elapsed time from the replay endpoint's flush of the `response.completed` event to the observed start of the first local tool requested by that response.
+- M3 (tool-to-LLM): elapsed time from the observed completion of the last local tool in the response's tool batch to receipt of the next LLM request at the replay endpoint.
+- Use one compact grouped point plot, with Low/Mod. contention groups within each transition type. Use a linear y-axis, the same B1/B2/B3 colors as Preparation 01, and open circles for P50 and diamonds for P95, consistent with the wakeup-latency panel. No error bars or internal title. Choose spacing and axis ticks for legibility; do not clip or selectively omit values.
+- Retain exact percentile values, sample counts, timing boundaries, matching/exclusion rules and relative changes in the supporting statistics. Preserve the distinction between application-level transition latency (including lifecycle observation costs) and pure scheduling delay. M2 does not capture the full streaming interval. Report mixed P95 outcomes as well as median improvements.
+- Save a separate vector PDF, preview and reproducible plotting code. Use archived measurements only; no new experiments.
+
+### Consolidated figure deliverables
+
+Provide four actual panels as independent vector PDFs for assembly in Overleaf: (a) joint queue occupancy, low contention; (b) joint queue occupancy, moderate contention; (c) wakeup-to-running latency; (d) workflow transition latency. Keep the existing combined queue heatmap PDF as well; export its two heatmaps separately from the same data with identical axes and a common color scale. Supply a shared color-scale/legend asset as needed, a combined preview, and supporting statistics. Keep the panels compact, omit internal panel titles (captions will be supplied in LaTeX), and share scheduler and percentile keys between the latency panels where practical. Preserve existing completed outputs and statistics.
