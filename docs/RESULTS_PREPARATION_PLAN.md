@@ -48,11 +48,11 @@ Completed December 9. The paper panels show low and moderate contention with sta
 
 Prepare a consolidated figure connecting queue lengths, wakeup-to-running latency and workflow transition latency. Focus on mixed-workload replay under low and moderate contention. The latter two panels will be specified separately after discussion.
 
-### Queue length panel
+### Joint queue length panel
 
-Use the B3 dispatch-sampled queue-depth histograms from the validated low/moderate mixed-workload Follow-up 08 trials, as summarized in [scheduling effectiveness results](SCHEDULING_EFFECTIVENESS_RESULTS.md). Retrieve retained original histograms; do not reconstruct distributions from medians or percentiles.
+Use the new joint occupancy measurements from [Follow-up 12](IMPLEMENTATION_PLAN.md#follow-up-12--joint-queue-occupancy-2026-12-09), replacing the previously proposed marginal CDF. Plot two compact heatmaps (low and moderate contention) for B3 mixed-workload replay, conditioned on both queues being nonempty.
 
-- Plot four empirical CDF step curves conditioned on both shared dispatch queues being nonempty: normal vs. preferred queue (two consistent colors), and low vs. moderate contention (dashed vs. solid lines).
-- X-axis: Queue length (integer task counts). Y-axis: Cumulative fraction of observations. Keep the panel compact and readable; omit internal titles. Include a concise key for the curve encodings, with the legend separable if useful for LaTeX placement.
-- Verify histogram counts against the reported 57,028 / 822,064 (6.94%) and 112,666 / 873,272 (12.90%) dispatch observations with both queues nonempty. Retain these counts and conditional median/p95 statistics for the main text. These are event-weighted dispatch observations, not elapsed-time fractions; the two queue reads are successive rather than atomic. Handle any overflow bin explicitly.
-- Save an independent vector PDF, preview, reproducible plotting code and concise statistics with source provenance. Reuse archived data only; if original histograms are unavailable, report the blocker rather than invent curves or start new experiments.
+- X-axis: Normal queue length; Y-axis: Preferred queue length. Each cell shows the fraction (or percentage) of both-nonempty dispatch observations with that queue-length pair. Use integer bins, identical axes and a common color scale across the two heatmaps. Mark the equal-length diagonal; handle rare large values with explicit overflow bins rather than clipping them. Do not infer the ordering of two overflowed lengths from their displayed bins.
+- Choose the displayed range based on the measured distribution and readability. Keep labels and a shared color scale compact; omit redundant internal titles.
+- Report exact fractions with preferred length shorter than, equal to, or longer than normal length, along with both-nonempty fractions and sample counts for each load. Use the raw ordering counts before binning. Retain the archived Follow-up 08 marginal statistics separately; do not require new trials to reproduce the old counts exactly.
+- Save independent vector PDFs (or one combined queue panel), preview, plotting code and supporting statistics with source provenance. No additional experiments beyond Follow-up 12.
