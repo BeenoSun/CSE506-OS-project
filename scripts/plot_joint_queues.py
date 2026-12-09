@@ -92,32 +92,46 @@ def percent_grid(group, cap):
     return grid * (100 / group["both_nonempty"])
 
 
-def heatmaps(groups):
-    import numpy as np
+def heatmap_style(groups):
     from matplotlib import colors
-    from plot_end_to_end_figure import INK, axes_inches, plt
 
     cap = display_cap(groups)
-    grids = [percent_grid(groups[load], cap) for load in LOADS]
-    ticks = [i*i for i in range(math.ceil(math.sqrt(max(float(g.max()) for g in grids))) + 1)]
+    grids = {load: percent_grid(groups[load], cap) for load in LOADS}
+    peak = max(float(grid.max()) for grid in grids.values())
+    ticks = [i*i for i in range(math.ceil(math.sqrt(peak)) + 1)]
     scale = colors.PowerNorm(.5, vmin=0, vmax=ticks[-1])
     cmap = colors.LinearSegmentedColormap.from_list("conditional share", ["white", "#c6ddec", "#73a9c7", "#296688", "#123747"])
-    fig = plt.figure(figsize=(3.45, 1.77))
-    axes = [axes_inches(fig, left, .36, 1.14, 1.14) for left in (.455, 1.77)]
+    return grids, scale, cmap, ticks
+
+
+def draw_heatmap(ax, grid, scale, cmap):
+    import numpy as np
+
+    cap = len(grid)
     edges = np.arange(.5, cap + 1)
     tick_step = max(1, math.ceil(cap / 6))
     positions = [i for i in range(1, cap, tick_step) if cap - i >= .75*tick_step] + [cap]
     labels = [str(i) if i < cap else f"≥{cap}" for i in positions]
-    for ax, grid, load in zip(axes, grids, LOADS, strict=True):
-        mesh = ax.pcolormesh(edges, edges, grid, norm=scale, cmap=cmap, rasterized=False, linewidth=0)
-        # Equality is known for the exact bins through cap - 1. The pooled corner has unknown order.
-        ax.plot([.62, cap-.5], [.62, cap-.5], color="#45606d", linewidth=.7, linestyle=(0, (2.1, 1.4)))
-        ax.axvline(cap-.5, color="#8797a0", linewidth=.5)
-        ax.axhline(cap-.5, color="#8797a0", linewidth=.5)
-        ax.set(xlim=(.5, cap+.5), ylim=(.5, cap+.5), aspect="equal")
-        ax.set_xticks(positions, labels)
-        ax.set_yticks(positions, labels)
-        ax.tick_params(length=2, width=.5, pad=1.6, labelsize=6.75)
+    mesh = ax.pcolormesh(edges, edges, grid, norm=scale, cmap=cmap, rasterized=False, linewidth=0)
+    # Equality is known for the exact bins through cap - 1. The pooled corner has unknown order.
+    ax.plot([.62, cap-.5], [.62, cap-.5], color="#45606d", linewidth=.7, linestyle=(0, (2.1, 1.4)))
+    ax.axvline(cap-.5, color="#8797a0", linewidth=.5)
+    ax.axhline(cap-.5, color="#8797a0", linewidth=.5)
+    ax.set(xlim=(.5, cap+.5), ylim=(.5, cap+.5), aspect="equal")
+    ax.set_xticks(positions, labels)
+    ax.set_yticks(positions, labels)
+    ax.tick_params(length=2, width=.5, pad=1.6, labelsize=6.75)
+    return mesh
+
+
+def heatmaps(groups):
+    from plot_end_to_end_figure import INK, axes_inches, plt
+
+    grids, scale, cmap, ticks = heatmap_style(groups)
+    fig = plt.figure(figsize=(3.45, 1.77))
+    axes = [axes_inches(fig, left, .36, 1.14, 1.14) for left in (.455, 1.77)]
+    for ax, load in zip(axes, LOADS, strict=True):
+        mesh = draw_heatmap(ax, grids[load], scale, cmap)
         ax.set_title(load.capitalize(), pad=3, fontsize=7.35)
     axes[0].set_ylabel("Preferred queue length", labelpad=2, fontsize=7.2)
     axes[1].tick_params(axis="y", labelleft=False)

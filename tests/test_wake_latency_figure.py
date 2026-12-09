@@ -34,6 +34,8 @@ class WakeLatencyTests(unittest.TestCase):
         self.addCleanup(plt.close, fig)
         ax = fig.axes[0]
         self.assertEqual(ax.get_yscale(), "log")
+        self.assertEqual(ax.get_ylim(), (.01, 10))
+        self.assertEqual(list(ax.get_yticks()), [.01, .1, 1, 10])
         self.assertEqual(len(ax.lines), 16)
         self.assertFalse(ax.containers)
         i = 0

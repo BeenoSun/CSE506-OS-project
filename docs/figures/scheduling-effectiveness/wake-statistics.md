@@ -1,6 +1,6 @@
 # Wakeup-to-running latency
 
-The panel compares B2 Shared FIFO and B3 Ours using the same in-kernel observer in 12 validated Follow-up 08 mixed-roster replay trials. An open circle shows P50 and a diamond shows P95. The vertical axis is logarithmic. Blue identifies B2 and orange identifies B3. [Vector PDF](wake-latency.pdf) · [Preview](wake-latency.png) · [Shared scheduler key](../end-to-end/main-text/legend.pdf) · [Exact statistics and archive hashes](wake-latency-data.json)
+The panel compares B2 Shared FIFO and B3 Ours using the same in-kernel observer in 12 validated Follow-up 08 mixed-roster replay trials. An open circle shows P50 and a diamond shows P95. The vertical axis uses decade ticks from 0.01 to 10 ms. Blue identifies B2 and orange identifies B3. [Vector PDF](wake-latency.pdf) · [Preview](wake-latency.png) · [Shared scheduler key](../end-to-end/main-text/legend.pdf) · [Exact statistics and archive hashes](wake-latency-data.json)
 
 | Wake class | CPU contention | Policy | Wake events | Preferred at enqueue | P50 (ms) | P95 (ms) |
 |---|---|---|---:|---:|---:|---:|

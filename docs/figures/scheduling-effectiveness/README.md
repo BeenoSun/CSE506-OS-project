@@ -1,5 +1,27 @@
 # Scheduling effectiveness
 
+## Overleaf panels
+
+The four PDFs below form a seven-inch row at native size. The two heatmaps use identical axes and the same percentage scale. The two latency panels share scheduler colors and percentile shapes. [Queue color scale](panels/queue-scale.pdf) · [Scheduler and percentile key](panels/latency-key.pdf)
+
+| Panel | Independent vector PDF | Native width | Supporting statistics |
+|---|---|---:|---|
+| (a) | [Queue occupancy, low](panels/queue-low.pdf) | 1.55 in | [Joint counts](joint-statistics.md) |
+| (b) | [Queue occupancy, moderate](panels/queue-moderate.pdf) | 1.55 in | [Joint counts](joint-statistics.md) |
+| (c) | [Wakeup to first execution](panels/wake-latency.pdf) | 1.95 in | [Event counts and percentiles](wake-statistics.md) |
+| (d) | [Workflow transition latency](panels/transition-latency.pdf) | 1.95 in | [Timing boundaries, counts and policy comparisons](panels/transition-statistics.md) |
+
+![Four-panel preview showing queue occupancy, wakeup latency and workflow transition latency](panels/preview.png)
+
+In Overleaf, include the PDFs in the order above and supply the subcaptions in LaTeX. Panel (c) uses a logarithmic scale labeled at 0.01, 0.1, 1 and 10 ms. Panel (d) uses a linear millisecond scale. At moderate contention, B3 shortened both application-level medians relative to B2, while M2 P95 rose from 363.74 to 413.57 ms and M3 P95 rose from 245.07 to 260.65 ms. [Standalone wakeup preview](panels/wake-latency.png) · [Standalone transition preview](panels/transition-latency.png)
+
+From the repository root, the first command rebuilds the four panels, both keys, the preview and the transition report from the published grouped data. The second also reconstructs the transition data from the 18 checksum-verified archives on the measurement laptop. Use Python with Matplotlib 3.11.2 to reproduce the published files byte for byte. [Renderer](../../../scripts/plot_scheduling_panels.py) · [Archived data reducer](../../../scripts/report_transition_latency.py)
+
+```sh
+python3 scripts/plot_scheduling_panels.py
+python3 scripts/plot_scheduling_panels.py --from-archive /var/lib/cse506-followup09/archive --output-dir /tmp/cse506-workflow-figure
+```
+
 ## Joint queue occupancy at dispatch
 
 The paper panel compares the normal and preferred queue lengths observed in the same B3 dispatch callback. The horizontal axis gives normal length and the vertical axis gives preferred length. Both panels use the same color scale. The dispatches below the dashed diagonal had a shorter preferred queue in the exact-length bins. [Paper PDF](joint-queues.pdf) · [Per-trial and pooled statistics](joint-statistics.md) · [Paired counts](joint-queue-data.json)

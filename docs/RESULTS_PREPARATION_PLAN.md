@@ -69,6 +69,8 @@ Use the validated Follow-up 08 mixed-workload replay measurements for B2 and B3 
 
 Completed December 9 from 116,483 archived kernel wakeup pairs across 12 validated Follow-up 08 trials. [Wakeup latency panel](figures/scheduling-effectiveness/wake-latency.pdf) · [Exact statistics and reproduction](figures/scheduling-effectiveness/wake-statistics.md)
 
+The standalone and Overleaf wakeup panels label each decade from 0.01 to 10 ms. [Overleaf wakeup panel](figures/scheduling-effectiveness/panels/wake-latency.pdf)
+
 ### Workflow transition latency panel
 
 Use existing Follow-up 08 mixed-workload replay measurements under low and moderate contention for B1, B2 and B3, with the same application-level observation method and matching rules. Report both P50 and P95 of M2 and M3 in milliseconds.
@@ -79,6 +81,10 @@ Use existing Follow-up 08 mixed-workload replay measurements under low and moder
 - Retain exact percentile values, sample counts, timing boundaries, matching/exclusion rules and relative changes in the supporting statistics. Preserve the distinction between application-level transition latency (including lifecycle observation costs) and pure scheduling delay. M2 does not capture the full streaming interval. Report mixed P95 outcomes as well as median improvements.
 - Save a separate vector PDF, preview and reproducible plotting code. Use archived measurements only; no new experiments.
 
+Completed December 9 from 18 verified mixed-workload trials, with 1,008 matched batches contributing to each metric. [Workflow transition panel](figures/scheduling-effectiveness/panels/transition-latency.pdf) · [Exact statistics and comparisons](figures/scheduling-effectiveness/panels/transition-statistics.md)
+
 ### Consolidated figure deliverables
 
 Provide four actual panels as independent vector PDFs for assembly in Overleaf: (a) joint queue occupancy, low contention; (b) joint queue occupancy, moderate contention; (c) wakeup-to-running latency; (d) workflow transition latency. Keep the existing combined queue heatmap PDF as well; export its two heatmaps separately from the same data with identical axes and a common color scale. Supply a shared color-scale/legend asset as needed, a combined preview, and supporting statistics. Keep the panels compact, omit internal panel titles (captions will be supplied in LaTeX), and share scheduler and percentile keys between the latency panels where practical. Preserve existing completed outputs and statistics.
+
+Completed December 9. [Four independent PDFs, shared keys and reproduction](figures/scheduling-effectiveness/README.md#overleaf-panels) · [Combined preview](figures/scheduling-effectiveness/panels/preview.png)
