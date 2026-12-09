@@ -409,3 +409,27 @@ Extend the completed live evaluation to the frozen high-contention setting from 
 Reuse the live evaluation pipeline and retain the original trials. Monitor API costs and relay admission delays, including delays from outstanding budget reservations. Keep the original $40 target and $60 ceiling for cumulative Follow-up 10 spending; seek approval before exceeding the ceiling. Report any material protocol differences rather than silently combining incomparable results.
 
 Extend `docs/LIVE_EVALUATION_RESULTS.md` and its evidence with the new timing, correctness, uncertainty and contention measurements. Preserve earlier results and report all outcomes.
+
+---
+
+## Follow-up 11 — Mechanism Ablation and Parameter Sensitivity (2026-12-08)
+
+### Goal
+
+Characterize the contribution of each readiness mechanism and sensitivity to response admission budget and CPU time slice. Preserve the original scheduler configuration and results; this is design characterization, not retrospective tuning.
+
+### Experimental settings
+
+Use the frozen five-agent mixed roster, fixed-trajectory offline replay from Follow-up 09, two shared workload CPUs and the existing moderate/high contention settings. Run three repetitions per configuration and load, with balanced or randomized order and consistent instrumentation.
+
+- **Signal ablation (24 trials):** evaluate neither (B2), RESPONSE_READY only, REQUEST_READY only, and both (B3) under moderate and high contention. Keep both signal classifiers and measurements active; disable only the corresponding preference. Use the default response budget of 4 and 2 ms slice. Verify that the neither/both variants retain the original B2/B3 behavior.
+- **Response budget (12 additional trials):** with both preferences enabled, evaluate budgets of 1 and 8 under moderate and high contention, using the budget-4 B3 runs above as the reference. Preserve REQUEST_READY semantics, expiration and dispatch policy. The current packed response-state balance is only three bits and has an expiry sentinel; validate any representation change, including accounting and trace verification. If supporting 8 requires disproportionate changes, report the limitation and propose an alternative rather than silently changing the sweep.
+- **Time slice (12 additional trials):** under high contention, evaluate B2 and B3 with requested slices of 1 and 4 ms, using the 2 ms runs above as references. Apply the same slice to normal and preferred queues and all enrolled workload tasks. Keep the default preference budgets, expiration and dispatch policy fixed. Verify effective execution granularity and collect context-switch/dispatch counts where readily available.
+
+Target 48 trials, reusing the shared reference cells. Implement only necessary configuration changes; validate effective settings, default behavior, replay comparability, scheduler enrollment and cleanup. Preserve existing workload and safety controls. Report invalid or incomplete trials and any deviations. Use no paid inference.
+
+### Measurements and deliverables
+
+Reuse Follow-ups 08–09 measurement infrastructure: individual completion time, makespan, wakeup-to-running latency for both signals, M2/M3 transition latency, queue depths, preference admission counts/coverage, CPU contention and background-worker CPU service/progress. Report sample counts, distributions or median/p95 as appropriate, and per-trial variation. Compare signal effects and interactions, response-budget sensitivity and B2/B3 differences at each slice length.
+
+Write `docs/DESIGN_SENSITIVITY_RESULTS.md` with results, validation, limitations and reproduction instructions; retain underlying data and update implementation/progress documentation as needed. Choose engineering methods freely and avoid extensive new instrumentation. Defer figure design.
