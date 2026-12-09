@@ -43,3 +43,16 @@ Retain the existing four-panel horizontal layout, visual encodings and shared le
 - The final report will explicitly discuss high-contention replay and live outcomes in Discussion, including performance degradation relative to EEVDF and relevant uncertainty/limitations. Retain the supporting high-contention statistics for that purpose. This is a presentation revision, not an experimental exclusion. No new experiments.
 
 Completed December 9. The paper panels show low and moderate contention with standalone median makespan diamonds and a single-row, three-policy legend. [Revised paper figure](figures/end-to-end/README.md#main-text-figure) · [Original full-range figure and Discussion statistics](figures/end-to-end/README.md#full-range-figure-and-supporting-statistics)
+
+## Preparation 02 — Scheduling effectiveness figure (2026-12-09)
+
+Prepare a consolidated figure connecting queue lengths, wakeup-to-running latency and workflow transition latency. Focus on mixed-workload replay under low and moderate contention. The latter two panels will be specified separately after discussion.
+
+### Queue length panel
+
+Use the B3 dispatch-sampled queue-depth histograms from the validated low/moderate mixed-workload Follow-up 08 trials, as summarized in [scheduling effectiveness results](SCHEDULING_EFFECTIVENESS_RESULTS.md). Retrieve retained original histograms; do not reconstruct distributions from medians or percentiles.
+
+- Plot four empirical CDF step curves conditioned on both shared dispatch queues being nonempty: normal vs. preferred queue (two consistent colors), and low vs. moderate contention (dashed vs. solid lines).
+- X-axis: Queue length (integer task counts). Y-axis: Cumulative fraction of observations. Keep the panel compact and readable; omit internal titles. Include a concise key for the curve encodings, with the legend separable if useful for LaTeX placement.
+- Verify histogram counts against the reported 57,028 / 822,064 (6.94%) and 112,666 / 873,272 (12.90%) dispatch observations with both queues nonempty. Retain these counts and conditional median/p95 statistics for the main text. These are event-weighted dispatch observations, not elapsed-time fractions; the two queue reads are successive rather than atomic. Handle any overflow bin explicitly.
+- Save an independent vector PDF, preview, reproducible plotting code and concise statistics with source provenance. Reuse archived data only; if original histograms are unavailable, report the blocker rather than invent curves or start new experiments.
