@@ -331,7 +331,7 @@ def collect(slot, runner, name, policy, cpus, private, witness_directory=None, r
 def run_trial(runner, instances, *, trial_id, policy, workload_cpus, service_cpus, workers, directory,
               worker_profile=None, calibration_window=False, capture_patch_originals=False, qualified_patch_directory=None,
               reliability_v2=False, diagnose_reliability=False, followup09=False, followup09_diagnostics=False,
-              fixed_outcomes=None):
+              fixed_outcomes=None, scheduler_settings=None):
     """Measure each native process from gated exec to pidfd exit, then check streams and completed diffs."""
     cpus, services = tuple(sorted(set(workload_cpus))), tuple(service_cpus)
     if (type(diagnose_reliability) is not bool or not isinstance(trial_id, str)
@@ -348,6 +348,9 @@ def run_trial(runner, instances, *, trial_id, policy, workload_cpus, service_cpu
         raise ValueError("Follow-up 09 diagnostics require a named diagnostic session")
     if fixed_outcomes is not None and (not followup09 or qualified_patch_directory is not None):
         raise ValueError("fixed trajectories require a distinct offline evaluation without output witnesses")
+    if ((scheduler_settings is not None) != trial_id.startswith("v2-f09-sens-")
+            or scheduler_settings is not None and (fixed_outcomes is None or policy not in ("B2", "B3"))):
+        raise ValueError("scheduler settings require a dedicated fixed-trajectory session")
     worker_profile = validate_worker_profile(worker_profile)
     if (type(capture_patch_originals) is not bool or capture_patch_originals and (
             policy != "B1" or len(cpus) != 2 or workers != 0 or qualified_patch_directory is not None
@@ -413,7 +416,8 @@ def run_trial(runner, instances, *, trial_id, policy, workload_cpus, service_cpu
         with ThreadPoolExecutor(max_workers=len(slots)) as pool:
             list(pool.map(restore, slots))
         stage = "scheduler_arm"
-        arm = SchedulerArm(policy, directory, account.pw_uid, duration, services[0])
+        arm = SchedulerArm(policy, directory, account.pw_uid, duration, services[0],
+                           **({"settings": scheduler_settings} if scheduler_settings is not None else {}))
         with arm, ExitStack() as resources:
             stage = "native_setup"
             for i, slot in enumerate(slots):
@@ -441,6 +445,8 @@ def run_trial(runner, instances, *, trial_id, policy, workload_cpus, service_cpu
                 arm.check()
                 stage = "native_execution"
                 with ThreadPoolExecutor(max_workers=len(slots) + int(calibration_window)) as pool:
+                    if scheduler_settings is not None:
+                        before_workers = [worker_schedstat(pid) for pid in background.pids]
                     observer.begin_interval()
                     for slot in slots:
                         slot.child.release()
@@ -452,6 +458,10 @@ def run_trial(runner, instances, *, trial_id, policy, workload_cpus, service_cpu
                                                     [slot.child.proc.pid for slot in slots] + background.pids)
                     list(pool.map(lambda slot: slot.child.reap(runner.args.timeout + 10), slots))
                     observer.end_interval()
+                    if scheduler_settings is not None:
+                        for row, pid, initial in zip(background.evidence, background.pids, before_workers):
+                            final = worker_schedstat(pid)
+                            row["timed_schedstat"] = {k: final[k] - v for k, v in initial.items()}
                     if calibration_window:
                         try:
                             window_data = window_future.result()
@@ -515,6 +525,11 @@ def run_trial(runner, instances, *, trial_id, policy, workload_cpus, service_cpu
         from benchmark_e2e_window import window_receipt
         report["calibration_window"] = window_receipt(window_data, observer, report, slots, name, workers)
     return report
+
+
+def worker_schedstat(pid):
+    runtime, wait, slices = map(int, Path(f"/proc/{pid}/schedstat").read_text().split())
+    return {"runtime_ns": runtime, "wait_ns": wait, "timeslices": slices}
 
 
 if __name__ == "__main__":

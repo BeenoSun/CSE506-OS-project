@@ -401,6 +401,9 @@ int main(int argc, char **argv)
 	unsigned long duration = 30;
 	bool boost = true, wake_paths = false, classify_wakes = false, queue_depths = false;
 	bool replay_trace = false;
+	const char *preferences = NULL, *budget_arg = NULL, *slice_arg = NULL;
+	unsigned int budget = AGENT_REFINED_K;
+	unsigned long long slice = AGENT_SLICE_NS;
 	for (int i = 1; i < argc; i++) {
 		if (!strcmp(argv[i], "--socket") && i + 1 < argc) path = argv[++i];
 		else if (!strcmp(argv[i], "--runtime-socket") && i + 1 < argc) runtime_path = argv[++i];
@@ -417,6 +420,19 @@ int main(int argc, char **argv)
 		else if (!strcmp(argv[i], "--classify-wakes")) classify_wakes = wake_paths = true;
 		else if (!strcmp(argv[i], "--queue-depths")) queue_depths = true;
 		else if (!strcmp(argv[i], "--replay-trace") && !replay_trace) replay_trace = true;
+		else if (!strcmp(argv[i], "--preferences") && i + 1 < argc && !preferences) {
+			preferences = argv[++i];
+			if (strcmp(preferences, "both") && strcmp(preferences, "neither") &&
+			    strcmp(preferences, "response") && strcmp(preferences, "request")) goto usage;
+		} else if (!strcmp(argv[i], "--response-budget") && i + 1 < argc && !budget_arg) {
+			budget_arg = argv[++i];
+			if (strcmp(budget_arg, "1") && strcmp(budget_arg, "4") && strcmp(budget_arg, "8")) goto usage;
+			budget = (unsigned int)(budget_arg[0] - '0');
+		} else if (!strcmp(argv[i], "--slice-ms") && i + 1 < argc && !slice_arg) {
+			slice_arg = argv[++i];
+			if (strcmp(slice_arg, "1") && strcmp(slice_arg, "2") && strcmp(slice_arg, "4")) goto usage;
+			slice = (unsigned int)(slice_arg[0] - '0') * 1000000ULL;
+		}
 		else if (!strcmp(argv[i], "--real-policy") && i + 1 < argc && !policy_name) {
 			policy_name = argv[++i];
 			if (!strcmp(policy_name, "off")) real_policy = REAL_POLICY_OFF;
@@ -430,6 +446,14 @@ int main(int argc, char **argv)
 	}
 	if (!path || (!!runtime_path != (runtime_uid != (uid_t)-1)) || (wake_paths && !runtime_path) ||
 	    (queue_depths && !policy_name) || (replay_trace && real_policy != REAL_POLICY_REFINED)) goto usage;
+	if ((preferences || slice_arg || budget_arg) && (!policy_name ||
+	    (real_policy != REAL_POLICY_OFF && real_policy != REAL_POLICY_REFINED))) goto usage;
+	if (preferences && ((!strcmp(preferences, "neither")) != (real_policy == REAL_POLICY_OFF))) goto usage;
+	if (real_policy == REAL_POLICY_OFF && budget != AGENT_REFINED_K) goto usage;
+	bool response = real_policy == REAL_POLICY_REFINED &&
+		(!preferences || !strcmp(preferences, "response") || !strcmp(preferences, "both"));
+	bool request = real_policy == REAL_POLICY_REFINED &&
+		(!preferences || !strcmp(preferences, "request") || !strcmp(preferences, "both"));
 	umask(077);
 	setvbuf(stdout, NULL, _IOLBF, 0);
 	libbpf_set_print(libbpf_log);
@@ -452,6 +476,10 @@ int main(int argc, char **argv)
 	skel->rodata->capture_wake_stacks = wake_paths;
 	skel->rodata->classify_wakes = classify_wakes;
 	skel->rodata->real_policy = real_policy;
+	skel->rodata->prefer_response = response;
+	skel->rodata->prefer_request = request;
+	skel->rodata->response_budget = budget;
+	skel->rodata->slice_ns = slice;
 	if (replay_trace) skel->rodata->runtime_event_limit = AGENT_REPLAY_MAX_EVENTS;
 	skel->rodata->measure_queue_depths = queue_depths;
 	if (!wake_paths && bpf_map__set_max_entries(skel->maps.wake_stacks, 1)) {
@@ -504,18 +532,21 @@ int main(int argc, char **argv)
     }
 	printf("{\"type\":\"attached\",\"protocol_version\":2,\"name\":\"agent_demo\",\"boosts_enabled\":%s,"
 	       "\"partial\":true,\"slice_ns\":%llu,\"lease_ns\":%llu,\"cooldown_ns\":%llu%s%s",
-	       boost ? "true" : "false", (unsigned long long)AGENT_SLICE_NS, AGENT_LEASE_NS, AGENT_COOLDOWN_NS,
+	       boost ? "true" : "false", slice, AGENT_LEASE_NS, AGENT_COOLDOWN_NS,
 	       wake_paths ? ",\"wake_paths\":true" : "", classify_wakes ? ",\"classify_wakes\":true" : "");
 	if (report && report->refined)
 		printf(",\"real_policy\":\"refined\",\"policy_response_budget\":%u,"
 		       "\"policy_request_budget\":null,\"policy_expiry_ns\":%llu",
-		       (unsigned int)AGENT_REFINED_K, (unsigned long long)AGENT_REFINED_TTL_NS);
+		       budget, (unsigned long long)AGENT_REFINED_TTL_NS);
 	else if (report)
 		printf(",\"real_policy\":\"%s\",\"policy_admission_limit\":%u,\"policy_expiry_ns\":%llu",
 		       policy_name, real_policy == REAL_POLICY_SINGLE ? 1U :
 		       real_policy == REAL_POLICY_PROCESS ? (unsigned int)AGENT_POLICY_MAX_ADMISSIONS : 0U,
 		       (unsigned long long)AGENT_POLICY_TTL_NS);
 	if (replay_trace) printf(",\"runtime_max_events\":%u", AGENT_REPLAY_MAX_EVENTS);
+	if (preferences || slice_arg || budget_arg)
+		printf(",\"prefer_response\":%s,\"prefer_request\":%s",
+		       response ? "true" : "false", request ? "true" : "false");
 	if (queue_depths) fputs(",\"queue_depths\":true", stdout);
 	puts("}");
 	__u64 deadline = now_ns() + duration * 1000000000ULL, next_stats = 0, next_reap = 0;
@@ -572,6 +603,6 @@ out:
 	free(paths);
 	return rc;
 usage:
-	fprintf(stderr, "Usage: %s --socket PATH [--duration 1..3600] [--no-boost] [--runtime-socket PATH --runtime-uid UID [--wake-paths | --classify-wakes | --real-policy off|single|process|refined [--queue-depths] [--replay-trace (refined only)]]]\n", argv[0]);
+	fprintf(stderr, "Usage: %s --socket PATH [--duration 1..3600] [--no-boost] [--runtime-socket PATH --runtime-uid UID [--wake-paths | --classify-wakes | --real-policy off|single|process|refined [--preferences neither|response|request|both] [--response-budget 1|4|8] [--slice-ms 1|2|4] [--queue-depths] [--replay-trace (refined only)]]]\n", argv[0]);
 	return 2;
 }

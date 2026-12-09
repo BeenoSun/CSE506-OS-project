@@ -83,13 +83,13 @@ int main(void)
 
 	/* A late refresh and debit cannot touch the successor's separate burst word. */
 	struct refined_change change = {};
-	assert(policy_refined_signal(retained, 130, &change) == POLICY_ACTIVATE);
-	assert(policy_refined_signal(retained, 131, &change) == POLICY_REFRESH);
-	assert(policy_refined_claim(retained, 132, &change) == POLICY_ADMIT);
-	assert(!policy_refined_claim(current_policy_epoch(&sibling), 133, &change));
-	assert(policy_refined_signal(current_policy_epoch(&sibling), 134, &change) == POLICY_ACTIVATE);
+	assert(policy_refined_signal_budget(retained, 130, &change, AGENT_REFINED_K) == POLICY_ACTIVATE);
+	assert(policy_refined_signal_budget(retained, 131, &change, AGENT_REFINED_K) == POLICY_REFRESH);
+	assert(policy_refined_claim_budget(retained, 132, &change, AGENT_REFINED_K) == POLICY_ADMIT);
+	assert(!policy_refined_claim_budget(current_policy_epoch(&sibling), 133, &change, AGENT_REFINED_K));
+	assert(policy_refined_signal_budget(current_policy_epoch(&sibling), 134, &change, AGENT_REFINED_K) == POLICY_ACTIVATE);
 	assert(change.revision == 1);
-	assert(policy_refined_claim(current_policy_epoch(&sibling), 135, &change) == POLICY_ADMIT);
+	assert(policy_refined_claim_budget(current_policy_epoch(&sibling), 135, &change, AGENT_REFINED_K) == POLICY_ADMIT);
 	assert(change.revision == 1 && change.ordinal == 1);
 	return 0;
 }

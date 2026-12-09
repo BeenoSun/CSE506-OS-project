@@ -1,6 +1,7 @@
 """Follow-up 08 scheduling classes and bounded lifetime of the Follow-up 03 loader."""
 
 from contextlib import ExitStack
+from dataclasses import dataclass
 import fcntl
 import hashlib
 import json
@@ -27,6 +28,25 @@ LOADER_DIGESTS = {
     "abd204e6988a8144f9274603e0b38800aa0178802ecd3cf9203a517e0d87427b",
 }
 MODES = {"B1": None, "B2": "off", "B3": "refined"}
+SENSITIVITY_LOADER = ROOT / "build/scx_agent"
+SENSITIVITY_SHA256 = "d41d3242768a4cc816e7cdf56238e3823c249687054c5a5a4cbef4ff1506f700"
+
+
+@dataclass(frozen=True)
+class SchedulerSettings:
+    preferences: str
+    budget: int
+    slice_ms: int
+
+    def arguments(self, mode):
+        if (self.preferences not in ("neither", "response", "request", "both")
+                or mode != ("off" if self.preferences == "neither" else "refined")
+                or type(self.budget) is not int or self.budget not in (1, 4, 8)
+                or self.preferences != "both" and self.budget != 4
+                or type(self.slice_ms) is not int or self.slice_ms not in (1, 2, 4)):
+            raise ValueError("invalid sensitivity configuration")
+        return ["--preferences", self.preferences, "--response-budget", str(self.budget),
+                "--slice-ms", str(self.slice_ms)]
 
 
 def build_frozen():
@@ -104,7 +124,7 @@ def publish_hook(row, state_data, runtime_socket):
         row["bridges"] = []
 
 
-def verify_attachment(row, mode):
+def verify_attachment(row, mode, settings=None):
     required = dict(type="attached", protocol_version=2, name="agent_demo", partial=True,
                     boosts_enabled=False, wake_paths=True, classify_wakes=True,
                     queue_depths=True, real_policy=mode, slice_ns=2_000_000,
@@ -113,6 +133,13 @@ def verify_attachment(row, mode):
         required.update(policy_response_budget=4, policy_request_budget=None, policy_expiry_ns=1_000_000_000)
     elif mode == "off":
         required.update(policy_admission_limit=0)
+    if settings is not None:
+        settings.arguments(mode)
+        required.update(slice_ns=settings.slice_ms * 1_000_000,
+                        prefer_response=settings.preferences in ("response", "both"),
+                        prefer_request=settings.preferences in ("request", "both"))
+        if mode == "refined":
+            required["policy_response_budget"] = settings.budget
     if not required.keys() <= row.keys() or any(row[key] != value for key, value in required.items()):
         raise RuntimeError("unexpected Follow-up 03 loader configuration")
 
@@ -140,13 +167,13 @@ def summarize_loader(stream, mode):
     return result
 
 
-def sealed_loader(path):
+def sealed_loader(path, *, sensitivity=False):
     # Pinned bytes are copied before file use, including when the build tree is user-owned.
     with Path(path).open("rb") as source:
         content = source.read(8 * 1024 * 1024 + 1)
     digest = hashlib.sha256(content).hexdigest()
-    if digest not in LOADER_DIGESTS:
-        raise ValueError("unrecognized Follow-up 03 loader digest")
+    if digest not in ({SENSITIVITY_SHA256} if sensitivity else LOADER_DIGESTS):
+        raise ValueError("unrecognized scheduler loader digest")
     fd = os.memfd_create("followup03-scx-agent", os.MFD_CLOEXEC | os.MFD_ALLOW_SEALING)
     try:
         with os.fdopen(os.dup(fd), "wb") as writer:
@@ -160,18 +187,22 @@ def sealed_loader(path):
 
 
 class SchedulerArm:
-    def __init__(self, policy, directory, uid, duration, service_cpu, *, loader=None):
+    def __init__(self, policy, directory, uid, duration, service_cpu, *, loader=None, settings=None):
         self.policy = policy
         self.mode = MODES[policy]
         if not 1 <= duration <= 3600 or not 0 < uid < 2**32-1 or service_cpu < 0:
             raise ValueError("invalid scheduler trial bounds")
         self.uid, self.duration, self.service_cpu = uid, int(duration), service_cpu
         self.directory = Path(directory)
-        self.loader = Path(loader or DEFAULT_LOADER)
+        self.settings = settings
+        self.extra_arguments = settings.arguments(self.mode) if settings is not None else []
+        self.loader = Path(loader or (SENSITIVITY_LOADER if settings is not None else DEFAULT_LOADER))
         self.process = self.runtime_socket = None
         self.resources = ExitStack()
         self.evidence = {"policy": policy, "design_hooks_enabled": self.mode is not None,
-                         "source_commit": FROZEN if self.mode is not None else None}
+                         "source_commit": FROZEN if self.mode is not None and settings is None else None}
+        if settings is not None:
+            self.evidence["base_source_commit"] = FROZEN
 
     def __enter__(self):
         before = state()
@@ -199,13 +230,13 @@ class SchedulerArm:
         temp = Path(self.resources.enter_context(tempfile.TemporaryDirectory(prefix="cse8-scx-", dir="/tmp")))
         temp.chmod(0o711)  # runtime clients traverse it; only root creates or replaces sockets.
         self.runtime_socket = str(temp / "runtime.sock")
-        fd, digest = sealed_loader(self.loader)
+        fd, digest = sealed_loader(self.loader, sensitivity=self.settings is not None)
         self.evidence["loader_sha256"] = digest
         args = ["/usr/bin/setpriv", "--pdeathsig", "TERM", "--",
                 "/usr/bin/taskset", "-c", str(self.service_cpu), f"/proc/self/fd/{fd}",
                 "--socket", str(temp / "control.sock"), "--runtime-socket", self.runtime_socket,
                 "--runtime-uid", str(self.uid), "--duration", str(self.duration),
-                "--no-boost", "--real-policy", self.mode, "--queue-depths"]
+                "--no-boost", "--real-policy", self.mode, "--queue-depths", *self.extra_arguments]
         try:
             self.process = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=log, stderr=err,
                                             pass_fds=(fd,), close_fds=True)
@@ -220,7 +251,7 @@ class SchedulerArm:
                     first = stream.readline()
                 if first.endswith("\n"):
                     header = json.loads(first)
-                    verify_attachment(header, self.mode)
+                    verify_attachment(header, self.mode, self.settings)
                     self.evidence["attached"] = header
                     self.evidence["active"] = self.check()
                     proof = verify_task(self.process.pid, self.policy, [self.service_cpu], service=True)

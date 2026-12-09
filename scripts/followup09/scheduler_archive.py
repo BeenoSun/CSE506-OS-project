@@ -37,6 +37,7 @@ def scheduler_rows(stream, trial):
     pairs, windows, totals = {}, {}, Counter()
     unpublished, not_classified = {}, Counter()
     queue, final = None, None
+    policy_events = [] if trial.get("sensitivity") else None
     for row in stream:
         kind = row["type"]
         if kind == "runtime_trace":
@@ -55,6 +56,10 @@ def scheduler_rows(stream, trial):
             pair = pairs.setdefault(key, {})
             need(boundary not in pair)
             pair[boundary] = row
+        elif kind == "policy_event" and policy_events is not None:
+            policy_events.append({k: row[k] for k in ("kind", "window_id", "pid", "tid", "candidate", "activation_ns",
+                                  "ts_ns", "waking_ns", "enq_flags", "revision", "ordinal", "remaining_before",
+                                  "remaining_after", "signal_ns")})
         elif kind == "runtime_marker" and row.get("action") == "BEGIN" and row.get("result") == "OK":
             wid = row["window_id"]
             need(wid not in windows)
@@ -136,4 +141,5 @@ def scheduler_rows(stream, trial):
     return {"status": "observed", "wake_events": events, "coverage": counter,
             "phase_counts": phases, "queue_depths": queue, "zero_candidate_retrospective": dict(cold),
             "policy_accounting": arm["policy_accounting"], "classifier": summary,
-            "observations_per_window": arm["observations_per_window"]}
+            "observations_per_window": arm["observations_per_window"],
+            **({"sensitivity_events": policy_events} if policy_events is not None else {})}

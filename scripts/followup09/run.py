@@ -111,7 +111,7 @@ def log_failure(private, kind, exc):
     return screened
 
 
-def prepare_native(account, revised, host, private, events, stamp):
+def prepare_replay(account, instances):
     inventory = candidate_inventory(40)['candidates']
     args = SimpleNamespace(profile=NATIVE_PROFILE, protocol=STABLE_HOME_PROFILE,
                            native_home_layout=STABLE_NATIVE_HOME_LAYOUT, prepare_state=None,
@@ -120,7 +120,7 @@ def prepare_native(account, revised, host, private, events, stamp):
     runner = EvaluationRunner(args, account, SPOOL)
     paths = {}
     outcomes = {}
-    for instance in sorted({i for roster in revised['design']['compositions'].values() for i in roster}):
+    for instance in sorted(set(instances)):
         job = runner.prepare(instance)
         if (not (job.state / 'base.git').is_dir() or not (job.state / 'dataset.json').is_file()
                 or not (job.state / 'prompt.txt').is_file() or not job.tape.is_file()):
@@ -128,6 +128,12 @@ def prepare_native(account, revised, host, private, events, stamp):
         paths[instance] = job
         outcomes[instance] = fixed_recording_outcomes(instance, job.tape, job.work / 'record-client/hooks.jsonl',
                                                       read(job.task / 'record-client.json'), frozen_reference(instance)[0])
+    return runner, paths, outcomes
+
+
+def prepare_native(account, revised, host, private, events, stamp):
+    instances = {i for roster in revised['design']['compositions'].values() for i in roster}
+    runner, paths, outcomes = prepare_replay(account, instances)
 
     def dispatch(intent, ids, setting):
         session = intent['session_id']

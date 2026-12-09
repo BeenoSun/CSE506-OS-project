@@ -134,7 +134,7 @@ def run_pilot(state, save, dispatch):
     return False
 
 
-def full_validation(state, row):
+def full_validation(state, row, *, expected_loader=None):
     """Require overlapping verified native clients, the frozen placement and the actual kernel policy."""
     agents = row.get('agents', [])
     ids, cpus, policy = row['assigned_ids'], row['workload_cpus'], row['policy']
@@ -153,7 +153,8 @@ def full_validation(state, row):
             return False
     elif (arm.get('active', {}).get('state') != 'enabled' or arm.get('attached', {}).get('real_policy') !=
           {'B2': 'off', 'B3': 'refined'}[policy] or arm.get('policy_accounting', {}).get('complete') is not True
-          or arm.get('source_commit') != state['design']['scheduler_revision']):
+          or (arm.get('loader_sha256') != expected_loader if expected_loader is not None
+              else arm.get('source_commit') != state['design']['scheduler_revision'])):
         return False
     for agent in agents:
         relay = agent.get('relay', {})

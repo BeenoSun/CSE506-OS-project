@@ -1,0 +1,68 @@
+{
+  "schema": 1,
+  "state": "awaiting_host_run",
+  "planned": 48,
+  "attempted": 0,
+  "design": {
+    "seed": 50611,
+    "protocol_sha256": "fc05f7a8d5c33e8d0b48bddd3a6de4afa36e89e0d0862709c6496165d18ce756",
+    "loader_sha256": "d41d3242768a4cc816e7cdf56238e3823c249687054c5a5a4cbef4ff1506f700",
+    "codex_sha256": "b452ca20f838a8855a88a41050ee4a694033fff4ea3ecdad5633e6e0e8d13f2b",
+    "freeze": {
+      "moderate": {
+        "name": "shared_10",
+        "workload_cpus": [
+          2,
+          4
+        ],
+        "workers": 4,
+        "worker_profile": {
+          "period_ms": 40,
+          "busy_ms": 10
+        }
+      },
+      "high": {
+        "name": "heavy_continuous_4",
+        "workload_cpus": [
+          2,
+          4
+        ],
+        "workers": 4
+      }
+    },
+    "host": {
+      "physical_core_representatives": [
+        0,
+        2,
+        4,
+        6,
+        8,
+        10
+      ],
+      "workload_cpus": [
+        2,
+        4
+      ],
+      "service_cpus": [
+        0,
+        6,
+        8,
+        10
+      ],
+      "kernel": "7.0.0-43-generic",
+      "machine": "x86_64"
+    },
+    "roster": [
+      "matplotlib__matplotlib-23987",
+      "pytest-dev__pytest-5692",
+      "astropy__astropy-6938",
+      "pytest-dev__pytest-9359",
+      "sympy__sympy-18189"
+    ],
+    "heavy_sha256": "f7e4f43a8827a79cbc4dc81a7043b1033fcc879e132d16d77620cf9de48a790a",
+    "revised_sha256": "13f02a52b302ba734857e9ded69467cec831062c886a1987a6f9e6d215814345"
+  },
+  "cells": {},
+  "totals": {},
+  "contrasts": {}
+}

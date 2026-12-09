@@ -29,8 +29,10 @@
 #define AGENT_REFINED_TTL_NS 1000000000ULL
 #define AGENT_REFINED_UNLIMITED ((__u32)-1)
 #define AGENT_REFINED_CONFLICT ((__u32)-1)
-#define AGENT_REFINED_EXPIRED 5U
-#define AGENT_REFINED_MAX_REVISION ((1U << 24) - 1)
+#define AGENT_REFINED_BALANCE_BITS 4U
+#define AGENT_REFINED_BALANCE_MASK ((1U << AGENT_REFINED_BALANCE_BITS) - 1)
+#define AGENT_REFINED_EXPIRED AGENT_REFINED_BALANCE_MASK
+#define AGENT_REFINED_MAX_REVISION ((1U << (27 - AGENT_REFINED_BALANCE_BITS)) - 1)
 #define AGENT_REFINED_MAX_OFFSET ((1ULL << 37) - 1)
 
 enum agent_phase {
@@ -188,12 +190,12 @@ static inline __u32 policy_claim_process(struct preference_state *state, __u64 n
 }
 
 /* Response word, high to low: exact latest ns since epoch publication (37),
- * signal revision (24), remaining credits or explicit expiry (3). A 120s
+ * signal revision (23), remaining credits or explicit expiry (4). A 120s
  * observation window fits in the 137s offset range without clock rounding.
  * Capture both sides of the successful CAS for independent event replay.
  */
-static inline __u32 policy_refined_signal(struct preference_state *state, __u64 now,
-					  struct refined_change *out)
+static inline __u32 policy_refined_signal_budget(struct preference_state *state, __u64 now,
+						 struct refined_change *out, __u32 budget)
 {
 	if (!state->published_ns || now < state->published_ns ||
 	    now - state->published_ns > AGENT_REFINED_MAX_OFFSET)
@@ -209,8 +211,8 @@ static inline __u32 policy_refined_signal(struct preference_state *state, __u64 
 		return 0;
 	__u64 word = POLICY_LOAD(state->refined_word);
 	for (unsigned int attempts = 0; attempts < 32; attempts++) {
-		__u32 previous = (word >> 3) & AGENT_REFINED_MAX_REVISION;
-		__u32 balance = word & 7;
+		__u32 previous = (word >> AGENT_REFINED_BALANCE_BITS) & AGENT_REFINED_MAX_REVISION;
+		__u32 balance = word & AGENT_REFINED_BALANCE_MASK;
 		__u64 last_offset = word >> 27;
 		__u64 offset = now - state->published_ns;
 		/* A preempted producer can resume after another CPU already saw
@@ -222,12 +224,12 @@ static inline __u32 policy_refined_signal(struct preference_state *state, __u64 
 		if (offset < last_offset)
 			offset = last_offset;
 		__u32 revision = previous + 1;
-		__u64 next = (offset << 27) | ((__u64)revision << 3) | AGENT_REFINED_K;
+		__u64 next = (offset << 27) | ((__u64)revision << AGENT_REFINED_BALANCE_BITS) | budget;
 		__u64 prior = __sync_val_compare_and_swap(&state->refined_word, word, next);
 		if (prior == word) {
 			*out = (struct refined_change){.activation_ns = state->published_ns + offset,
 				.revision = revision, .remaining_before = balance == AGENT_REFINED_EXPIRED ? 0 : balance,
-				.remaining_after = AGENT_REFINED_K};
+				.remaining_after = budget};
 			return previous ? POLICY_REFRESH : POLICY_ACTIVATE;
 		}
 		word = prior;
@@ -235,8 +237,8 @@ static inline __u32 policy_refined_signal(struct preference_state *state, __u64 
 	return AGENT_REFINED_CONFLICT;
 }
 
-static inline __u32 policy_refined_claim(struct preference_state *state, __u64 now,
-					 struct refined_change *out)
+static inline __u32 policy_refined_claim_budget(struct preference_state *state, __u64 now,
+						struct refined_change *out, __u32 budget)
 {
 	if (state->candidate == WAKE_CANDIDATE_HOOK_CONTINUATION) {
 		__u64 activation = POLICY_LOAD(state->activation_ns);
@@ -266,21 +268,22 @@ static inline __u32 policy_refined_claim(struct preference_state *state, __u64 n
 		return 0;
 	__u64 word = POLICY_LOAD(state->refined_word);
 	for (unsigned int attempts = 0; attempts < 32; attempts++) {
-		__u32 balance = word & 7;
-		if (!balance || balance > AGENT_REFINED_K)
+		__u32 balance = word & AGENT_REFINED_BALANCE_MASK;
+		if (!balance || balance > budget)
 			return 0;
 		__u64 latest = state->published_ns + (word >> 27);
 		if (now < latest)
 			return 0;
 		int expired = now - latest >= AGENT_REFINED_TTL_NS;
 		__u32 next_balance = expired ? AGENT_REFINED_EXPIRED : balance - 1;
-		__u64 next = (word & ~7ULL) | next_balance;
+		__u64 next = (word & ~(__u64)AGENT_REFINED_BALANCE_MASK) | next_balance;
 		__u64 prior = __sync_val_compare_and_swap(&state->refined_word, word, next);
 		if (prior == word) {
 			*out = (struct refined_change){.activation_ns = latest,
-				.revision = (word >> 3) & AGENT_REFINED_MAX_REVISION, .remaining_before = balance,
+				.revision = (word >> AGENT_REFINED_BALANCE_BITS) & AGENT_REFINED_MAX_REVISION,
+				.remaining_before = balance,
 				.remaining_after = expired ? 0 : next_balance,
-				.ordinal = AGENT_REFINED_K - balance + !expired};
+				.ordinal = budget - balance + !expired};
 			return expired ? POLICY_EXPIRE : POLICY_ADMIT;
 		}
 		word = prior;
@@ -293,10 +296,11 @@ static inline struct refined_change policy_refined_status(struct preference_stat
 	struct refined_change status = {};
 	if (state->candidate == WAKE_CANDIDATE_MODEL_TCP) {
 		__u64 word = POLICY_LOAD(state->refined_word);
-		status.revision = (word >> 3) & AGENT_REFINED_MAX_REVISION;
+		status.revision = (word >> AGENT_REFINED_BALANCE_BITS) & AGENT_REFINED_MAX_REVISION;
 		if (status.revision) {
 			status.activation_ns = state->published_ns + (word >> 27);
-			status.remaining_after = (word & 7) == AGENT_REFINED_EXPIRED ? 0 : word & 7;
+			__u32 balance = word & AGENT_REFINED_BALANCE_MASK;
+			status.remaining_after = balance == AGENT_REFINED_EXPIRED ? 0 : balance;
 		}
 	} else {
 		status.activation_ns = POLICY_LOAD(state->activation_ns);

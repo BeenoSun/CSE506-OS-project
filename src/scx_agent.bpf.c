@@ -42,6 +42,10 @@ const volatile bool measure_queue_depths = false;
 const volatile bool capture_wake_stacks = false;
 const volatile bool classify_wakes = false;
 const volatile __u32 real_policy = REAL_POLICY_OFF;
+const volatile bool prefer_response = true;
+const volatile bool prefer_request = true;
+const volatile __u32 response_budget = AGENT_REFINED_K;
+const volatile __u64 slice_ns = AGENT_SLICE_NS;
 const volatile __u32 runtime_event_limit = AGENT_RUNTIME_MAX_EVENTS;
 
 __u32 exit_kind;
@@ -328,11 +332,14 @@ static __always_inline void activate_policy(struct task_struct *p, struct runtim
 	if (!policy_epoch_matches(state, context->waking_window_id, window->start_ticks, candidate))
 		return;
 	if (real_policy == REAL_POLICY_REFINED) {
+		if ((candidate == WAKE_CANDIDATE_MODEL_TCP && !prefer_response) ||
+		    (candidate == WAKE_CANDIDATE_HOOK_CONTINUATION && !prefer_request))
+			return;
 		struct refined_change change;
-		__u32 kind = policy_refined_signal(state, now, &change);
+		__u32 kind = policy_refined_signal_budget(state, now, &change, response_budget);
 		if (kind == AGENT_REFINED_CONFLICT) {
 			now = bpf_ktime_get_ns();
-			kind = policy_refined_signal(state, now, &change);
+			kind = policy_refined_signal_budget(state, now, &change, response_budget);
 		}
 		if (kind == AGENT_REFINED_CONFLICT) {
 			stat_inc(STAT_POLICY_CONFLICTS);
@@ -583,7 +590,7 @@ static __always_inline bool admit_real_task(struct task_struct *p, __u64 flags)
 	__u64 now = bpf_ktime_get_ns();
 	if (real_policy == REAL_POLICY_REFINED) {
 		struct refined_change change;
-		kind = policy_refined_claim(state, now, &change);
+		kind = policy_refined_claim_budget(state, now, &change, response_budget);
 		if (kind == AGENT_REFINED_CONFLICT) {
 			stat_inc(STAT_POLICY_CONFLICTS);
 			return false;
@@ -750,7 +757,7 @@ void STRUCT_OPS(agent_enqueue, struct task_struct *p, u64 enq_flags)
 	if (!boost)
 		stat_inc(STAT_NORMAL_ENQUEUE);
 	scx_bpf_dsq_insert(p, boost ? BOOST_DSQ : NORMAL_DSQ,
-			   AGENT_SLICE_NS, enq_flags);
+			   slice_ns, enq_flags);
 }
 
 void STRUCT_OPS(agent_dispatch, s32 cpu, struct task_struct *prev)
