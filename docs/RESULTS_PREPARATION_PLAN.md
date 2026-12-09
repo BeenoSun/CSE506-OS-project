@@ -88,3 +88,36 @@ Completed December 9 from 18 verified mixed-workload trials, with 1,008 matched 
 Provide four actual panels as independent vector PDFs for assembly in Overleaf: (a) joint queue occupancy, low contention; (b) joint queue occupancy, moderate contention; (c) wakeup-to-running latency; (d) workflow transition latency. Keep the existing combined queue heatmap PDF as well; export its two heatmaps separately from the same data with identical axes and a common color scale. Supply a shared color-scale/legend asset as needed, a combined preview, and supporting statistics. Keep the panels compact, omit internal panel titles (captions will be supplied in LaTeX), and share scheduler and percentile keys between the latency panels where practical. Preserve existing completed outputs and statistics.
 
 Completed December 9. [Four independent PDFs, shared keys and reproduction](figures/scheduling-effectiveness/README.md#overleaf-panels) · [Combined preview](figures/scheduling-effectiveness/panels/preview.png)
+
+## Preparation 03 — Design sensitivity figure (2026-12-09)
+
+Use the validated [Follow-up 11 results](DESIGN_SENSITIVITY_RESULTS.md) and [numeric evidence](evidence/followup11/analysis.json) to prepare one compact, single-column figure containing two side-by-side panels. Report readiness-signal ablation in text only. This is a results-preparation task, not a new experiment.
+
+### Readiness-signal ablation — text only
+
+Retain the existing results and supporting statistics; no dedicated panel. For the moderate-contention signal comparison, prioritize the supplemental matched-classifier results over the original ablation, since the supplemental comparison keeps classifier work active after the recording cap in every arm. Report relevant wakeup/transition latency and end-to-end observations concisely, including mixed outcomes; do not overstate the expected signal-specific latency reductions or treat the small number of repetitions as conclusive.
+
+### Panel (a) — Response admission-budget sensitivity
+
+Use the original FU11 moderate-contention mixed-workload replay trials with both readiness preferences enabled (B3), response budgets 1, 4 (default), and 8, and a fixed 2 ms slice. Keep the same validated trial selection for all metrics. The varied budget is the response admission budget, not a cap on request continuations.
+
+- X-axis: Response admission budget (1, 4, 8). Left y-axis: absolute completion time (s). Show actual individual agent times as narrow Tukey-style boxplots (1.5 IQR whiskers and visible outliers), with adjacent standalone diamonds for the median trial makespan, without makespan whiskers or error bars, matching the revised Preparation 01 / Figure 3 convention. Use the existing B3 color.
+- Right y-axis: Preferred admissions (%). Overlay a contrasting dashed line with square markers showing the preferred admission ratio for each budget. Use clearly labeled percentage ticks and a compact key. Keep both metrics in this one panel rather than using a separate admission-count panel.
+- Define the preferred admission ratio as total preferred-queue admission events divided by the sum of preferred- and normal-queue admission events. Recover the full-trial terminal counter values from the original retained trial receipts under `/var/lib/cse506-followup11`. In the enqueue implementation (`src/scx_agent.bpf.c`), `STAT_ENQUEUE` counts insertions into either custom queue and `STAT_NORMAL_ENQUEUE` counts normal insertions; derive preferred admissions as their difference. Verify the counter mapping, scope and reset/delta semantics against the acquisition code, reconcile preferred counts with the validated policy admission totals (response plus request), and investigate any discrepancy rather than silently assuming equivalence.
+- Pool the numerator and denominator across the three validated repetitions at each budget: 100 × sum(preferred admissions) / sum(total custom-queue admissions). Preserve per-trial and pooled total, normal and preferred counts and ratios in the supporting statistics. Repeated admissions of the same thread count as separate events. The denominator covers entries into the two custom queues, not unique threads, classified wakeups, capped runtime observations, dispatch samples or all Linux scheduling events. Do not substitute any of those other denominators. If receipts are missing or inconsistent, document the blocker rather than inventing a ratio or rerunning trials.
+- Recover all actual individual completion times and per-trial makespans from the archived trial evidence. Do not reconstruct boxplot quartiles or whiskers from published aggregate summaries.
+- Assess whether the admission ratio changes substantially while end-to-end performance remains broadly stable; do not assume the ratio trend before recovering the denominator or claim that budget 4 is optimal.
+
+### Panel (b) — Time-slice sensitivity
+
+Use the original FU11 high-contention mixed-workload replay trials comparing B2 (both preferences disabled) and B3 (both enabled) at configured slices 1, 2 (default), and 4 ms, holding the response budget at 4 and other workload/configuration parameters fixed.
+
+- X-axis: Time slice (ms), grouped by 1, 2, 4. Y-axis: absolute completion time (s). Use side-by-side B2/B3 Tukey-style individual-time boxplots and adjacent standalone median makespan diamonds without makespan whiskers, using the same policy colors and visual conventions as Preparation 01. Use measured observations only.
+- Do not add wakeup latency, transition latency, queue admissions or effective time-slice measurements to the panel. Retain those values in supporting statistics when relevant.
+- Convey the shared sensitivity of B2 and B3 to scheduling granularity under high contention, rather than claiming that the observed trend is specific to our preference mechanism or establishes a causal explanation. Clearly distinguish this high-contention experiment from panel (a)'s moderate-contention experiment.
+
+### Deliverables
+
+- Two independent publication-ready vector PDFs and a combined side-by-side preview suitable for one column of the paper. Omit internal titles; use concise axis labels and readable ticks at final placement size. Reuse the existing scheduler color key where practical (B2 Shared FIFO, B3 Ours), with a compact admission-ratio key as needed. Explain the boxplot and diamond encodings and explicitly identify each panel's contention level in the paper caption.
+- Reproducible extraction and plotting code, plus a concise data summary with per-trial and pooled admission accounting, actual timing observations or permitted derived data, sample counts, validation status, source provenance and descriptive comparisons. Record any data-recovery limitations and retain the signal-ablation results for the text.
+- Place outputs under a clearly documented directory (e.g., `docs/figures/design-sensitivity/`). Use archived evidence only; no new trials, scheduler changes, or paid inference. Do not modify completed Preparation 01 or 02 outputs.
