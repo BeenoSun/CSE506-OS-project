@@ -1,0 +1,1359 @@
+{
+  "schema": "cse506-design-sensitivity-figure-v1",
+  "acquisition_commit": "270a6ab8eaec83a5563bee70b930513e4c43cfc5",
+  "source_sha256": {
+    "analysis.json": "ae6b484eaa3d4c9d990652b0645919728163af71d3ff76a13381ac605ba773a7",
+    "matched-moderate.json": "bba59006f0eb3b5732d08419b810daa9b3a7a253ae2d336f30bdda6fadda7b49",
+    "design.json": "23bca0a539a42d406c868a090dc43614c0a5c8c31002d427ce414c69fe4f0bb3",
+    "status.json": "09839f07647d13848b84c9b3e032bf5fd07b60e5fe5b5fcdb3856210f20465b7"
+  },
+  "original_loader_sha256": "d41d3242768a4cc816e7cdf56238e3823c249687054c5a5a4cbef4ff1506f700",
+  "protocol_sha256": "fc05f7a8d5c33e8d0b48bddd3a6de4afa36e89e0d0862709c6496165d18ce756",
+  "roster": [
+    "matplotlib__matplotlib-23987",
+    "pytest-dev__pytest-5692",
+    "astropy__astropy-6938",
+    "pytest-dev__pytest-9359",
+    "sympy__sympy-18189"
+  ],
+  "cells": {
+    "moderate/both/1/2": {
+      "trials": [
+        {
+          "session_id": "v2-f09-sens-r1-moderate-both-b1-s2",
+          "repetition": 1,
+          "order": 7,
+          "receipt_sha256": "89a47154575c1c815139ff4cd1e445e18c0b0d1bebaa3aa7e169aa85e3611940",
+          "event_archive_sha256": "5b6a880b8d05647f792a17aecbd63304c737091abbe8ac84780773d17bdeb7ed",
+          "individual_ns": {
+            "matplotlib__matplotlib-23987": 87881025596,
+            "pytest-dev__pytest-5692": 47943853727,
+            "astropy__astropy-6938": 41604880683,
+            "pytest-dev__pytest-9359": 52210803262,
+            "sympy__sympy-18189": 53540384584
+          },
+          "makespan_ns": 87881025596,
+          "admissions": {
+            "total": 106621,
+            "normal": 94247,
+            "preferred": 12374,
+            "response": 10328,
+            "request": 2046,
+            "percent": 11.605593644779171
+          }
+        },
+        {
+          "session_id": "v2-f09-sens-r2-moderate-both-b1-s2",
+          "repetition": 2,
+          "order": 25,
+          "receipt_sha256": "8952055fa7549943fb6523897437c0afc2b849ea7dbdc890a847d2dac7046803",
+          "event_archive_sha256": "268320abe32c515e97c4eb202ff07fe7a6239c1ff3507707a4b8c1513605bc99",
+          "individual_ns": {
+            "matplotlib__matplotlib-23987": 86989216415,
+            "pytest-dev__pytest-5692": 47930447518,
+            "astropy__astropy-6938": 41501701466,
+            "pytest-dev__pytest-9359": 52306084539,
+            "sympy__sympy-18189": 53259551266
+          },
+          "makespan_ns": 86989216415,
+          "admissions": {
+            "total": 106859,
+            "normal": 94443,
+            "preferred": 12416,
+            "response": 10296,
+            "request": 2120,
+            "percent": 11.619049401547834
+          }
+        },
+        {
+          "session_id": "v2-f09-sens-r3-moderate-both-b1-s2",
+          "repetition": 3,
+          "order": 45,
+          "receipt_sha256": "27290bcea9ecf045d04c4ea3ec91918a93915d9c085bf23c1fd3850bab8f6c4c",
+          "event_archive_sha256": "b938371226feaab659b7f74361f38254db1466d39c898a57fc359316d6d95b42",
+          "individual_ns": {
+            "matplotlib__matplotlib-23987": 85408099089,
+            "pytest-dev__pytest-5692": 47689265432,
+            "astropy__astropy-6938": 41366577739,
+            "pytest-dev__pytest-9359": 52128106203,
+            "sympy__sympy-18189": 53042215287
+          },
+          "makespan_ns": 85408099089,
+          "admissions": {
+            "total": 106698,
+            "normal": 94143,
+            "preferred": 12555,
+            "response": 10335,
+            "request": 2220,
+            "percent": 11.766855986054097
+          }
+        }
+      ],
+      "individual_s": {
+        "n": 15,
+        "q1": 47.809856475000004,
+        "med": 52.210803262,
+        "q3": 53.399967925,
+        "whislo": 41.366577739,
+        "whishi": 53.540384584,
+        "fliers": [
+          85.408099089,
+          86.989216415,
+          87.881025596
+        ]
+      },
+      "median_makespan_s": 86.989216415,
+      "pooled_admissions": {
+        "total": 320178,
+        "normal": 282833,
+        "preferred": 37345,
+        "response": 30959,
+        "request": 6386,
+        "percent": 11.663824497623198
+      },
+      "worker_ms_per_execution": 1.8520889487858934,
+      "latency_ms": {
+        "response_wake_ms": {
+          "n": 29307,
+          "median": 0.069842,
+          "p95": 2.365435,
+          "min": 0.007564,
+          "max": 19.539074
+        },
+        "request_wake_ms": {
+          "n": 161,
+          "median": 0.035557,
+          "p95": 0.302502,
+          "min": 0.012083,
+          "max": 3.143235
+        },
+        "m2_ms": {
+          "n": 168,
+          "median": 254.9957015,
+          "p95": 402.304873,
+          "min": 160.997949,
+          "max": 493.198867
+        },
+        "m3_ms": {
+          "n": 168,
+          "median": 139.08033999999998,
+          "p95": 234.433363,
+          "min": 125.398948,
+          "max": 329.180054
+        }
+      }
+    },
+    "moderate/both/4/2": {
+      "trials": [
+        {
+          "session_id": "v2-f09-sens-r1-moderate-both-b4-s2",
+          "repetition": 1,
+          "order": 1,
+          "receipt_sha256": "d37679a57a8e928e46ecdb3a6b20ff64395c815b1acd116afad47af0dfae9183",
+          "event_archive_sha256": "446ca54e9ddf46d510a7692c3ab9e30def84e27c2a84a507218f947569e57c0a",
+          "individual_ns": {
+            "matplotlib__matplotlib-23987": 87737933090,
+            "pytest-dev__pytest-5692": 47777515727,
+            "astropy__astropy-6938": 41695383791,
+            "pytest-dev__pytest-9359": 52034296387,
+            "sympy__sympy-18189": 53414187448
+          },
+          "makespan_ns": 87737933090,
+          "admissions": {
+            "total": 106905,
+            "normal": 83553,
+            "preferred": 23352,
+            "response": 21408,
+            "request": 1944,
+            "percent": 21.843692998456575
+          }
+        },
+        {
+          "session_id": "v2-f09-sens-r2-moderate-both-b4-s2",
+          "repetition": 2,
+          "order": 24,
+          "receipt_sha256": "d443d8417a6a8dc87e12a3cfa5888756a10708c657c8c94df30bb955af4b8bde",
+          "event_archive_sha256": "5623e245bc5127e06a4bdaa0790051957d776aa2f3808fe16e69c5a4030fdeae",
+          "individual_ns": {
+            "matplotlib__matplotlib-23987": 87561008848,
+            "pytest-dev__pytest-5692": 47657487364,
+            "astropy__astropy-6938": 41174957874,
+            "pytest-dev__pytest-9359": 51998815620,
+            "sympy__sympy-18189": 52931980553
+          },
+          "makespan_ns": 87561008848,
+          "admissions": {
+            "total": 106523,
+            "normal": 83144,
+            "preferred": 23379,
+            "response": 21291,
+            "request": 2088,
+            "percent": 21.947372867831362
+          }
+        },
+        {
+          "session_id": "v2-f09-sens-r3-moderate-both-b4-s2",
+          "repetition": 3,
+          "order": 35,
+          "receipt_sha256": "428a412053c87a4a12140735753666fc1c992ad96dcb5bc717ba064318c4a442",
+          "event_archive_sha256": "1725814029356532436455bb8200b577fe3dff38b83b9edb1a290c7cc86c2b29",
+          "individual_ns": {
+            "matplotlib__matplotlib-23987": 87685827185,
+            "pytest-dev__pytest-5692": 47883755277,
+            "astropy__astropy-6938": 41703440488,
+            "pytest-dev__pytest-9359": 51881254476,
+            "sympy__sympy-18189": 53261093058
+          },
+          "makespan_ns": 87685827185,
+          "admissions": {
+            "total": 93767,
+            "normal": 72766,
+            "preferred": 21001,
+            "response": 19050,
+            "request": 1951,
+            "percent": 22.39700534303113
+          }
+        }
+      ],
+      "individual_s": {
+        "n": 15,
+        "q1": 47.7175015455,
+        "med": 51.99881562,
+        "q3": 53.337640253000004,
+        "whislo": 41.174957874,
+        "whishi": 53.414187448,
+        "fliers": [
+          87.561008848,
+          87.685827185,
+          87.73793309
+        ]
+      },
+      "median_makespan_s": 87.685827185,
+      "pooled_admissions": {
+        "total": 307195,
+        "normal": 239463,
+        "preferred": 67732,
+        "response": 61749,
+        "request": 5983,
+        "percent": 22.048535946223083
+      },
+      "worker_ms_per_execution": 1.849101292229568,
+      "latency_ms": {
+        "response_wake_ms": {
+          "n": 29468,
+          "median": 0.081574,
+          "p95": 2.499995,
+          "min": 0.007635,
+          "max": 20.293711
+        },
+        "request_wake_ms": {
+          "n": 162,
+          "median": 0.04192,
+          "p95": 0.527787,
+          "min": 0.012062,
+          "max": 3.02793
+        },
+        "m2_ms": {
+          "n": 168,
+          "median": 245.0081725,
+          "p95": 362.35727,
+          "min": 160.647759,
+          "max": 438.336945
+        },
+        "m3_ms": {
+          "n": 168,
+          "median": 138.874037,
+          "p95": 205.488208,
+          "min": 125.215053,
+          "max": 283.850232
+        }
+      }
+    },
+    "moderate/both/8/2": {
+      "trials": [
+        {
+          "session_id": "v2-f09-sens-r1-moderate-both-b8-s2",
+          "repetition": 1,
+          "order": 8,
+          "receipt_sha256": "a01f7fad106ecf666c045531a92d54c75cb26319198dfb178d69930b4ffa0805",
+          "event_archive_sha256": "a077ae1bec82402afdf56ec124e8db928a843c4cb38707523597667dbd140b05",
+          "individual_ns": {
+            "matplotlib__matplotlib-23987": 84706768920,
+            "pytest-dev__pytest-5692": 47584521797,
+            "astropy__astropy-6938": 41943226599,
+            "pytest-dev__pytest-9359": 52141043228,
+            "sympy__sympy-18189": 53059598007
+          },
+          "makespan_ns": 84706768920,
+          "admissions": {
+            "total": 104828,
+            "normal": 75286,
+            "preferred": 29542,
+            "response": 27495,
+            "request": 2047,
+            "percent": 28.181401915518755
+          }
+        },
+        {
+          "session_id": "v2-f09-sens-r2-moderate-both-b8-s2",
+          "repetition": 2,
+          "order": 23,
+          "receipt_sha256": "a9925a36005f3a167d72c6251cc954b629445e58d4fbcef2f9c62362fbf189a7",
+          "event_archive_sha256": "4290b79b8a39edd4702620209066929725d035af5734061915d0039c9a52a13d",
+          "individual_ns": {
+            "matplotlib__matplotlib-23987": 87532329502,
+            "pytest-dev__pytest-5692": 47745391948,
+            "astropy__astropy-6938": 41562675455,
+            "pytest-dev__pytest-9359": 52222056725,
+            "sympy__sympy-18189": 53378587088
+          },
+          "makespan_ns": 87532329502,
+          "admissions": {
+            "total": 105052,
+            "normal": 75045,
+            "preferred": 30007,
+            "response": 27955,
+            "request": 2052,
+            "percent": 28.563949282260214
+          }
+        },
+        {
+          "session_id": "v2-f09-sens-r3-moderate-both-b8-s2",
+          "repetition": 3,
+          "order": 42,
+          "receipt_sha256": "3888f7c4c0aed31f93e28fdfe7ff9a054b0fecd55f5c99e31cf0f4275cb844dd",
+          "event_archive_sha256": "d45a8d93b695aa15279933d1a10b08467dcdfb776b775fe18ba71f984fa25f86",
+          "individual_ns": {
+            "matplotlib__matplotlib-23987": 87576682453,
+            "pytest-dev__pytest-5692": 47807726758,
+            "astropy__astropy-6938": 40874491171,
+            "pytest-dev__pytest-9359": 52204435111,
+            "sympy__sympy-18189": 53169074503
+          },
+          "makespan_ns": 87576682453,
+          "admissions": {
+            "total": 108395,
+            "normal": 78023,
+            "preferred": 30372,
+            "response": 28381,
+            "request": 1991,
+            "percent": 28.01974260805388
+          }
+        }
+      ],
+      "individual_s": {
+        "n": 15,
+        "q1": 47.6649568725,
+        "med": 52.204435111,
+        "q3": 53.273830795500004,
+        "whislo": 40.874491171,
+        "whishi": 53.378587088,
+        "fliers": [
+          84.70676892,
+          87.532329502,
+          87.576682453
+        ]
+      },
+      "median_makespan_s": 87.532329502,
+      "pooled_admissions": {
+        "total": 318275,
+        "normal": 228354,
+        "preferred": 89921,
+        "response": 83831,
+        "request": 6090,
+        "percent": 28.25261173513471
+      },
+      "worker_ms_per_execution": 1.8520958679245283,
+      "latency_ms": {
+        "response_wake_ms": {
+          "n": 29193,
+          "median": 0.06915,
+          "p95": 2.557829,
+          "min": 0.008166,
+          "max": 20.712966
+        },
+        "request_wake_ms": {
+          "n": 161,
+          "median": 0.038552,
+          "p95": 0.559837,
+          "min": 0.012233,
+          "max": 5.796467
+        },
+        "m2_ms": {
+          "n": 168,
+          "median": 248.850345,
+          "p95": 350.531213,
+          "min": 160.19386,
+          "max": 511.996657
+        },
+        "m3_ms": {
+          "n": 168,
+          "median": 139.7681575,
+          "p95": 219.169383,
+          "min": 127.392726,
+          "max": 318.061022
+        }
+      }
+    },
+    "high/neither/4/1": {
+      "trials": [
+        {
+          "session_id": "v2-f09-sens-r1-high-neither-b4-s1",
+          "repetition": 1,
+          "order": 6,
+          "receipt_sha256": "482bf197b60b681f733dc42acf599f6a46ead4ca7d801c084a5e77a24baf2e05",
+          "event_archive_sha256": "9afcecc7050a37d3738b14e594ca267d615a46ea20cf67726f5e639b34523232",
+          "individual_ns": {
+            "matplotlib__matplotlib-23987": 112379546752,
+            "pytest-dev__pytest-5692": 65754387543,
+            "astropy__astropy-6938": 59062747557,
+            "pytest-dev__pytest-9359": 71132877434,
+            "sympy__sympy-18189": 75164157932
+          },
+          "makespan_ns": 112379546752,
+          "admissions": {
+            "total": 176945,
+            "normal": 176945,
+            "preferred": 0,
+            "response": 0,
+            "request": 0,
+            "percent": 0.0
+          }
+        },
+        {
+          "session_id": "v2-f09-sens-r2-high-neither-b4-s1",
+          "repetition": 2,
+          "order": 28,
+          "receipt_sha256": "e7be576f9392731117312d60d9d16ee98e6d721de3d65f755ed66d206d9058c0",
+          "event_archive_sha256": "5700510f9b160b8f7e0f7ffc2f258b28285a805ad943eef0dc26400ec50d1326",
+          "individual_ns": {
+            "matplotlib__matplotlib-23987": 112021770716,
+            "pytest-dev__pytest-5692": 65921535078,
+            "astropy__astropy-6938": 59886289291,
+            "pytest-dev__pytest-9359": 70709873450,
+            "sympy__sympy-18189": 75822491866
+          },
+          "makespan_ns": 112021770716,
+          "admissions": {
+            "total": 176907,
+            "normal": 176907,
+            "preferred": 0,
+            "response": 0,
+            "request": 0,
+            "percent": 0.0
+          }
+        },
+        {
+          "session_id": "v2-f09-sens-r3-high-neither-b4-s1",
+          "repetition": 3,
+          "order": 48,
+          "receipt_sha256": "9be02e7aae4b7e2c2d8f366123d90fc3317ddad8037469aa3c7ec7566f08c039",
+          "event_archive_sha256": "d0377265b5c48874e4eb57695a8fd63555f2a625f7c16a40a8380831462eb153",
+          "individual_ns": {
+            "matplotlib__matplotlib-23987": 112330485071,
+            "pytest-dev__pytest-5692": 66454399593,
+            "astropy__astropy-6938": 59849997404,
+            "pytest-dev__pytest-9359": 71702633902,
+            "sympy__sympy-18189": 76272063903
+          },
+          "makespan_ns": 112330485071,
+          "admissions": {
+            "total": 177071,
+            "normal": 177071,
+            "preferred": 0,
+            "response": 0,
+            "request": 0,
+            "percent": 0.0
+          }
+        }
+      ],
+      "individual_s": {
+        "n": 15,
+        "q1": 65.8379613105,
+        "med": 71.132877434,
+        "q3": 76.0472778845,
+        "whislo": 59.062747557,
+        "whishi": 76.272063903,
+        "fliers": [
+          112.021770716,
+          112.330485071,
+          112.379546752
+        ]
+      },
+      "median_makespan_s": 112.330485071,
+      "pooled_admissions": {
+        "total": 530923,
+        "normal": 530923,
+        "preferred": 0,
+        "response": 0,
+        "request": 0,
+        "percent": 0.0
+      },
+      "worker_ms_per_execution": 1.9448622872266346,
+      "latency_ms": {
+        "response_wake_ms": {
+          "n": 24221,
+          "median": 3.118496,
+          "p95": 4.921139,
+          "min": 1.018897,
+          "max": 11.781316
+        },
+        "request_wake_ms": {
+          "n": 137,
+          "median": 3.527789,
+          "p95": 5.562253,
+          "min": 1.631921,
+          "max": 7.917809
+        },
+        "m2_ms": {
+          "n": 168,
+          "median": 627.369115,
+          "p95": 915.703657,
+          "min": 478.146609,
+          "max": 1040.994094
+        },
+        "m3_ms": {
+          "n": 168,
+          "median": 471.2607775,
+          "p95": 642.482842,
+          "min": 360.212541,
+          "max": 751.454437
+        }
+      }
+    },
+    "high/both/4/1": {
+      "trials": [
+        {
+          "session_id": "v2-f09-sens-r1-high-both-b4-s1",
+          "repetition": 1,
+          "order": 5,
+          "receipt_sha256": "64d9757da02ab125d0ada5363fa985b5bfbb8942e4138a03b4a8be0c6c4c317a",
+          "event_archive_sha256": "97609ab983efd614ec00532da4eb51cb1c5588a9851c1b7ff60b293fd4668d7b",
+          "individual_ns": {
+            "matplotlib__matplotlib-23987": 112713806649,
+            "pytest-dev__pytest-5692": 65581346713,
+            "astropy__astropy-6938": 58737088683,
+            "pytest-dev__pytest-9359": 71021193470,
+            "sympy__sympy-18189": 74607204986
+          },
+          "makespan_ns": 112713806649,
+          "admissions": {
+            "total": 180040,
+            "normal": 158663,
+            "preferred": 21377,
+            "response": 19488,
+            "request": 1889,
+            "percent": 11.873472561652965
+          }
+        },
+        {
+          "session_id": "v2-f09-sens-r2-high-both-b4-s1",
+          "repetition": 2,
+          "order": 19,
+          "receipt_sha256": "35b58959d625a1989eca6c461df4bad3dad552e6e1d65bc3991fb9e9e2da929d",
+          "event_archive_sha256": "a13587c3cbc7e944284f913e94bbb5ae40684805b7f313952f60863ddb15ed60",
+          "individual_ns": {
+            "matplotlib__matplotlib-23987": 111571373421,
+            "pytest-dev__pytest-5692": 65387862485,
+            "astropy__astropy-6938": 59849158376,
+            "pytest-dev__pytest-9359": 70842369841,
+            "sympy__sympy-18189": 74155077692
+          },
+          "makespan_ns": 111571373421,
+          "admissions": {
+            "total": 178325,
+            "normal": 156796,
+            "preferred": 21529,
+            "response": 19369,
+            "request": 2160,
+            "percent": 12.072900602831908
+          }
+        },
+        {
+          "session_id": "v2-f09-sens-r3-high-both-b4-s1",
+          "repetition": 3,
+          "order": 34,
+          "receipt_sha256": "da4c15483c1d31b74b88b1421cef99cffe775881233a8c32ca51ac1a9e9c1263",
+          "event_archive_sha256": "0bf1ca11293674128fd4eacad74a25d8a3003671de21932dba44b81dc45e954c",
+          "individual_ns": {
+            "matplotlib__matplotlib-23987": 110583101869,
+            "pytest-dev__pytest-5692": 65500407737,
+            "astropy__astropy-6938": 60073112379,
+            "pytest-dev__pytest-9359": 71144724947,
+            "sympy__sympy-18189": 73697724482
+          },
+          "makespan_ns": 110583101869,
+          "admissions": {
+            "total": 171484,
+            "normal": 151589,
+            "preferred": 19895,
+            "response": 18033,
+            "request": 1862,
+            "percent": 11.601665461500781
+          }
+        }
+      ],
+      "individual_s": {
+        "n": 15,
+        "q1": 65.44413511100001,
+        "med": 71.02119347,
+        "q3": 74.38114133900001,
+        "whislo": 58.737088683,
+        "whishi": 74.607204986,
+        "fliers": [
+          110.583101869,
+          111.571373421,
+          112.713806649
+        ]
+      },
+      "median_makespan_s": 111.571373421,
+      "pooled_admissions": {
+        "total": 529849,
+        "normal": 467048,
+        "preferred": 62801,
+        "response": 56890,
+        "request": 5911,
+        "percent": 11.852622162163183
+      },
+      "worker_ms_per_execution": 1.9441955909885122,
+      "latency_ms": {
+        "response_wake_ms": {
+          "n": 27733,
+          "median": 0.768301,
+          "p95": 2.009767,
+          "min": 0.011221,
+          "max": 10.030925
+        },
+        "request_wake_ms": {
+          "n": 149,
+          "median": 0.054283,
+          "p95": 1.829977,
+          "min": 0.011763,
+          "max": 2.770724
+        },
+        "m2_ms": {
+          "n": 168,
+          "median": 620.507555,
+          "p95": 890.498538,
+          "min": 503.512289,
+          "max": 1032.860616
+        },
+        "m3_ms": {
+          "n": 168,
+          "median": 456.35375,
+          "p95": 621.479768,
+          "min": 360.017056,
+          "max": 718.283446
+        }
+      }
+    },
+    "high/neither/4/2": {
+      "trials": [
+        {
+          "session_id": "v2-f09-sens-r1-high-neither-b4-s2",
+          "repetition": 1,
+          "order": 11,
+          "receipt_sha256": "a8834651d7c94397b0c37242cc0ac1437f707496e8b64a8b97caf860fdfcce91",
+          "event_archive_sha256": "4dda557888f8acd5e1471ae23503eb8032610c1c970efae948779b6736f379b1",
+          "individual_ns": {
+            "matplotlib__matplotlib-23987": 115639915138,
+            "pytest-dev__pytest-5692": 69662222460,
+            "astropy__astropy-6938": 63029893241,
+            "pytest-dev__pytest-9359": 75323975419,
+            "sympy__sympy-18189": 79679938012
+          },
+          "makespan_ns": 115639915138,
+          "admissions": {
+            "total": 136103,
+            "normal": 136103,
+            "preferred": 0,
+            "response": 0,
+            "request": 0,
+            "percent": 0.0
+          }
+        },
+        {
+          "session_id": "v2-f09-sens-r2-high-neither-b4-s2",
+          "repetition": 2,
+          "order": 32,
+          "receipt_sha256": "f153144024bd42a02c4f7fd5c4f493c976d7cfea4ba25273835ee484d2c7c3ec",
+          "event_archive_sha256": "8e51247d29d9223f3f7a85cfc6be8581379cb0a569413b984374737028c07b4a",
+          "individual_ns": {
+            "matplotlib__matplotlib-23987": 115844748580,
+            "pytest-dev__pytest-5692": 69727130192,
+            "astropy__astropy-6938": 63798647656,
+            "pytest-dev__pytest-9359": 75249102399,
+            "sympy__sympy-18189": 79442952826
+          },
+          "makespan_ns": 115844748580,
+          "admissions": {
+            "total": 130343,
+            "normal": 130343,
+            "preferred": 0,
+            "response": 0,
+            "request": 0,
+            "percent": 0.0
+          }
+        },
+        {
+          "session_id": "v2-f09-sens-r3-high-neither-b4-s2",
+          "repetition": 3,
+          "order": 33,
+          "receipt_sha256": "01ad37d9eb2ba8c53cd15495c05c5f56785ca71a089603a599e594cef582da38",
+          "event_archive_sha256": "4097471fc21aa2966c11c1df514a8eca30a9a7e1a935c3d3ebeb577ca21677bf",
+          "individual_ns": {
+            "matplotlib__matplotlib-23987": 115537395389,
+            "pytest-dev__pytest-5692": 69073971230,
+            "astropy__astropy-6938": 61979246769,
+            "pytest-dev__pytest-9359": 74134395201,
+            "sympy__sympy-18189": 78702078411
+          },
+          "makespan_ns": 115537395389,
+          "admissions": {
+            "total": 130107,
+            "normal": 130107,
+            "preferred": 0,
+            "response": 0,
+            "request": 0,
+            "percent": 0.0
+          }
+        }
+      ],
+      "individual_s": {
+        "n": 15,
+        "q1": 69.368096845,
+        "med": 75.249102399,
+        "q3": 79.561445419,
+        "whislo": 61.979246769,
+        "whishi": 79.679938012,
+        "fliers": [
+          115.537395389,
+          115.639915138,
+          115.84474858
+        ]
+      },
+      "median_makespan_s": 115.639915138,
+      "pooled_admissions": {
+        "total": 396553,
+        "normal": 396553,
+        "preferred": 0,
+        "response": 0,
+        "request": 0,
+        "percent": 0.0
+      },
+      "worker_ms_per_execution": 2.8835254458445543,
+      "latency_ms": {
+        "response_wake_ms": {
+          "n": 21735,
+          "median": 4.619117,
+          "p95": 7.118589,
+          "min": 2.027631,
+          "max": 17.008152
+        },
+        "request_wake_ms": {
+          "n": 143,
+          "median": 5.443153,
+          "p95": 8.596301,
+          "min": 2.769762,
+          "max": 9.300862
+        },
+        "m2_ms": {
+          "n": 168,
+          "median": 643.6195775,
+          "p95": 913.916272,
+          "min": 519.925012,
+          "max": 1116.768145
+        },
+        "m3_ms": {
+          "n": 168,
+          "median": 478.50030849999996,
+          "p95": 642.52941,
+          "min": 382.262142,
+          "max": 708.028715
+        }
+      }
+    },
+    "high/both/4/2": {
+      "trials": [
+        {
+          "session_id": "v2-f09-sens-r1-high-both-b4-s2",
+          "repetition": 1,
+          "order": 12,
+          "receipt_sha256": "34102f34fbd22dea157d6193002b017309a606bb72945e34268fad297287deb2",
+          "event_archive_sha256": "38477471cd4b334a6169adf03aeb4df8a60396170f28d69f1159cfd14b2848e2",
+          "individual_ns": {
+            "matplotlib__matplotlib-23987": 114599969414,
+            "pytest-dev__pytest-5692": 68286943055,
+            "astropy__astropy-6938": 62911538945,
+            "pytest-dev__pytest-9359": 73913085539,
+            "sympy__sympy-18189": 76670951970
+          },
+          "makespan_ns": 114599969414,
+          "admissions": {
+            "total": 138098,
+            "normal": 117553,
+            "preferred": 20545,
+            "response": 18842,
+            "request": 1703,
+            "percent": 14.877116250778434
+          }
+        },
+        {
+          "session_id": "v2-f09-sens-r2-high-both-b4-s2",
+          "repetition": 2,
+          "order": 26,
+          "receipt_sha256": "4fde0b61516f38a18108f5aa1dbce9ce70a976420ce09bb860b93df472b1d366",
+          "event_archive_sha256": "d5809584624e7d65e400d52c12a6b58118b3a1ccd815d30c655e2ebfa524490a",
+          "individual_ns": {
+            "matplotlib__matplotlib-23987": 114793444967,
+            "pytest-dev__pytest-5692": 67881270474,
+            "astropy__astropy-6938": 60992315841,
+            "pytest-dev__pytest-9359": 73159047848,
+            "sympy__sympy-18189": 77595095946
+          },
+          "makespan_ns": 114793444967,
+          "admissions": {
+            "total": 137769,
+            "normal": 117363,
+            "preferred": 20406,
+            "response": 18724,
+            "request": 1682,
+            "percent": 14.81175010343401
+          }
+        },
+        {
+          "session_id": "v2-f09-sens-r3-high-both-b4-s2",
+          "repetition": 3,
+          "order": 46,
+          "receipt_sha256": "0b8797bb9819e16cd0907eee9a61ce8a54ba98758bfbaff25f1eb5f2f4d4d1c1",
+          "event_archive_sha256": "f6a9eed39cb544581d4cfb4f93a717f5e3150434ae272e77b0b82706213090d1",
+          "individual_ns": {
+            "matplotlib__matplotlib-23987": 114969831417,
+            "pytest-dev__pytest-5692": 68376946263,
+            "astropy__astropy-6938": 62612147533,
+            "pytest-dev__pytest-9359": 74184365335,
+            "sympy__sympy-18189": 76228365248
+          },
+          "makespan_ns": 114969831417,
+          "admissions": {
+            "total": 138757,
+            "normal": 117822,
+            "preferred": 20935,
+            "response": 19082,
+            "request": 1853,
+            "percent": 15.087527115749115
+          }
+        }
+      ],
+      "individual_s": {
+        "n": 15,
+        "q1": 68.0841067645,
+        "med": 73.913085539,
+        "q3": 77.133023958,
+        "whislo": 60.992315841,
+        "whishi": 77.595095946,
+        "fliers": [
+          114.599969414,
+          114.793444967,
+          114.969831417
+        ]
+      },
+      "median_makespan_s": 114.793444967,
+      "pooled_admissions": {
+        "total": 414624,
+        "normal": 352738,
+        "preferred": 61886,
+        "response": 56648,
+        "request": 5238,
+        "percent": 14.925812302230455
+      },
+      "worker_ms_per_execution": 2.881847034403338,
+      "latency_ms": {
+        "response_wake_ms": {
+          "n": 26681,
+          "median": 1.145112,
+          "p95": 3.768288,
+          "min": 0.008707,
+          "max": 13.857398
+        },
+        "request_wake_ms": {
+          "n": 147,
+          "median": 0.055224,
+          "p95": 2.653219,
+          "min": 0.034325,
+          "max": 5.977754
+        },
+        "m2_ms": {
+          "n": 168,
+          "median": 626.5645605,
+          "p95": 908.905802,
+          "min": 531.210334,
+          "max": 1172.907967
+        },
+        "m3_ms": {
+          "n": 168,
+          "median": 454.34929999999997,
+          "p95": 622.324069,
+          "min": 364.31039,
+          "max": 754.327024
+        }
+      }
+    },
+    "high/neither/4/4": {
+      "trials": [
+        {
+          "session_id": "v2-f09-sens-r1-high-neither-b4-s4",
+          "repetition": 1,
+          "order": 2,
+          "receipt_sha256": "794b8cae6c0a896cb732bf9c9453bfd46889875331788c59a9aca82f00ad7468",
+          "event_archive_sha256": "d7485eb3abed1c7530267929cd5ada7acf96c8254c55c8fd3d5eee7e6438c941",
+          "individual_ns": {
+            "matplotlib__matplotlib-23987": 122031480097,
+            "pytest-dev__pytest-5692": 75758023768,
+            "astropy__astropy-6938": 69341609735,
+            "pytest-dev__pytest-9359": 82217580209,
+            "sympy__sympy-18189": 86697305568
+          },
+          "makespan_ns": 122031480097,
+          "admissions": {
+            "total": 101879,
+            "normal": 101879,
+            "preferred": 0,
+            "response": 0,
+            "request": 0,
+            "percent": 0.0
+          }
+        },
+        {
+          "session_id": "v2-f09-sens-r2-high-neither-b4-s4",
+          "repetition": 2,
+          "order": 22,
+          "receipt_sha256": "5895b825f7df2c64b5dbbfc53fbdc84a01e86f6230262aefaeae0967b1faac38",
+          "event_archive_sha256": "ea2d04f31998656af23c3a7c83e8a812135016ae9e1a5af7bb147813e15a6514",
+          "individual_ns": {
+            "matplotlib__matplotlib-23987": 118681367802,
+            "pytest-dev__pytest-5692": 76443207836,
+            "astropy__astropy-6938": 69047144128,
+            "pytest-dev__pytest-9359": 82049612979,
+            "sympy__sympy-18189": 86854709446
+          },
+          "makespan_ns": 118681367802,
+          "admissions": {
+            "total": 100502,
+            "normal": 100502,
+            "preferred": 0,
+            "response": 0,
+            "request": 0,
+            "percent": 0.0
+          }
+        },
+        {
+          "session_id": "v2-f09-sens-r3-high-neither-b4-s4",
+          "repetition": 3,
+          "order": 44,
+          "receipt_sha256": "96a9bcb8f8847ab00de2dcb21435fa9e3450eaf91d89d0724e68c6b223b3f9d6",
+          "event_archive_sha256": "7a7e2b89bbf7ed034fa10d2159d3a2857c78fd30f035df38032b513cc4733de5",
+          "individual_ns": {
+            "matplotlib__matplotlib-23987": 122768266268,
+            "pytest-dev__pytest-5692": 76232085935,
+            "astropy__astropy-6938": 70019280401,
+            "pytest-dev__pytest-9359": 82081032201,
+            "sympy__sympy-18189": 85777520767
+          },
+          "makespan_ns": 122768266268,
+          "admissions": {
+            "total": 102802,
+            "normal": 102802,
+            "preferred": 0,
+            "response": 0,
+            "request": 0,
+            "percent": 0.0
+          }
+        }
+      ],
+      "individual_s": {
+        "n": 15,
+        "q1": 75.9950548515,
+        "med": 82.081032201,
+        "q3": 86.776007507,
+        "whislo": 69.047144128,
+        "whishi": 86.854709446,
+        "fliers": [
+          118.681367802,
+          122.031480097,
+          122.768266268
+        ]
+      },
+      "median_makespan_s": 122.031480097,
+      "pooled_admissions": {
+        "total": 305183,
+        "normal": 305183,
+        "preferred": 0,
+        "response": 0,
+        "request": 0,
+        "percent": 0.0
+      },
+      "worker_ms_per_execution": 4.69891147796411,
+      "latency_ms": {
+        "response_wake_ms": {
+          "n": 18779,
+          "median": 7.582359,
+          "p95": 11.720248,
+          "min": 4.0658,
+          "max": 24.774708
+        },
+        "request_wake_ms": {
+          "n": 134,
+          "median": 9.233700500000001,
+          "p95": 13.839356,
+          "min": 5.085319,
+          "max": 16.493633
+        },
+        "m2_ms": {
+          "n": 168,
+          "median": 687.2346465,
+          "p95": 1098.161101,
+          "min": 558.241789,
+          "max": 1428.930242
+        },
+        "m3_ms": {
+          "n": 168,
+          "median": 510.958813,
+          "p95": 663.424021,
+          "min": 384.449655,
+          "max": 761.296967
+        }
+      }
+    },
+    "high/both/4/4": {
+      "trials": [
+        {
+          "session_id": "v2-f09-sens-r1-high-both-b4-s4",
+          "repetition": 1,
+          "order": 15,
+          "receipt_sha256": "0208e607387a58a6c4969be5d47dccec309a29cb6bbf90330107376900006f96",
+          "event_archive_sha256": "eb053f543103550d0752d69d8aabcffb2adbda7d11c7269077973069f873bf90",
+          "individual_ns": {
+            "matplotlib__matplotlib-23987": 122858527984,
+            "pytest-dev__pytest-5692": 76744992031,
+            "astropy__astropy-6938": 70951683706,
+            "pytest-dev__pytest-9359": 82741188067,
+            "sympy__sympy-18189": 87560807261
+          },
+          "makespan_ns": 122858527984,
+          "admissions": {
+            "total": 105866,
+            "normal": 87065,
+            "preferred": 18801,
+            "response": 17278,
+            "request": 1523,
+            "percent": 17.759242816390532
+          }
+        },
+        {
+          "session_id": "v2-f09-sens-r2-high-both-b4-s4",
+          "repetition": 2,
+          "order": 29,
+          "receipt_sha256": "1440cd769763c5c01a6a9c93a86aef1e77737aa8b82f64e0191f0666e1129762",
+          "event_archive_sha256": "c067b4d9289d37dd29c918d4cf7dedb366bf2b5edbb31f1844291a6f45eccc47",
+          "individual_ns": {
+            "matplotlib__matplotlib-23987": 118560265523,
+            "pytest-dev__pytest-5692": 75434191951,
+            "astropy__astropy-6938": 69332144537,
+            "pytest-dev__pytest-9359": 81001048364,
+            "sympy__sympy-18189": 86103741212
+          },
+          "makespan_ns": 118560265523,
+          "admissions": {
+            "total": 104231,
+            "normal": 85326,
+            "preferred": 18905,
+            "response": 17446,
+            "request": 1459,
+            "percent": 18.137598219339736
+          }
+        },
+        {
+          "session_id": "v2-f09-sens-r3-high-both-b4-s4",
+          "repetition": 3,
+          "order": 43,
+          "receipt_sha256": "d2d7c2421da526add78c18bb900a0b328213b1413266929d98ce7eb309edefa1",
+          "event_archive_sha256": "e915101db49d58f6ca806573650d61217f264f9ee8c8318894f576cf349835c7",
+          "individual_ns": {
+            "matplotlib__matplotlib-23987": 123079481807,
+            "pytest-dev__pytest-5692": 76354570160,
+            "astropy__astropy-6938": 70521841679,
+            "pytest-dev__pytest-9359": 82226590869,
+            "sympy__sympy-18189": 87075480601
+          },
+          "makespan_ns": 123079481807,
+          "admissions": {
+            "total": 106327,
+            "normal": 87544,
+            "preferred": 18783,
+            "response": 17223,
+            "request": 1560,
+            "percent": 17.665315489010318
+          }
+        }
+      ],
+      "individual_s": {
+        "n": 15,
+        "q1": 75.89438105549999,
+        "med": 82.226590869,
+        "q3": 87.318143931,
+        "whislo": 69.332144537,
+        "whishi": 87.560807261,
+        "fliers": [
+          118.560265523,
+          122.858527984,
+          123.079481807
+        ]
+      },
+      "median_makespan_s": 122.858527984,
+      "pooled_admissions": {
+        "total": 316424,
+        "normal": 259935,
+        "preferred": 56489,
+        "response": 51947,
+        "request": 4542,
+        "percent": 17.852312087578692
+      },
+      "worker_ms_per_execution": 4.703709383502434,
+      "latency_ms": {
+        "response_wake_ms": {
+          "n": 24016,
+          "median": 2.2094950000000004,
+          "p95": 8.595896,
+          "min": 0.009477,
+          "max": 32.608966
+        },
+        "request_wake_ms": {
+          "n": 132,
+          "median": 0.054292,
+          "p95": 4.634406,
+          "min": 0.038593,
+          "max": 6.516911
+        },
+        "m2_ms": {
+          "n": 168,
+          "median": 690.3155975,
+          "p95": 1144.020284,
+          "min": 572.310811,
+          "max": 1439.93657
+        },
+        "m3_ms": {
+          "n": 168,
+          "median": 483.882201,
+          "p95": 655.402418,
+          "min": 390.062837,
+          "max": 815.290661
+        }
+      }
+    }
+  },
+  "matched_ablation": {
+    "neither": {
+      "series": {
+        "individual_s": {
+          "n": 15,
+          "median": 52.131305793,
+          "p95": 87.746012799,
+          "min": 41.860692151,
+          "max": 87.746012799
+        },
+        "makespan_s": {
+          "n": 3,
+          "median": 87.686644169,
+          "p95": 87.746012799,
+          "min": 87.533975753,
+          "max": 87.746012799
+        },
+        "response_wake_ms": {
+          "n": 28465,
+          "median": 0.067567,
+          "p95": 5.103968,
+          "min": 0.006752,
+          "max": 20.702704
+        },
+        "request_wake_ms": {
+          "n": 162,
+          "median": 0.050711,
+          "p95": 5.060529,
+          "min": 0.011131,
+          "max": 5.777893
+        },
+        "m2_ms": {
+          "n": 168,
+          "median": 253.1142495,
+          "p95": 429.378523,
+          "min": 165.636672,
+          "max": 469.297517
+        },
+        "m3_ms": {
+          "n": 168,
+          "median": 140.9661605,
+          "p95": 257.178685,
+          "min": 126.422768,
+          "max": 332.025265
+        }
+      }
+    },
+    "response": {
+      "series": {
+        "individual_s": {
+          "n": 15,
+          "median": 52.449166237,
+          "p95": 87.883896003,
+          "min": 42.176601938,
+          "max": 87.883896003
+        },
+        "makespan_s": {
+          "n": 3,
+          "median": 87.673257175,
+          "p95": 87.883896003,
+          "min": 87.369177827,
+          "max": 87.883896003
+        },
+        "response_wake_ms": {
+          "n": 29378,
+          "median": 0.07292799999999999,
+          "p95": 2.543834,
+          "min": 0.007674,
+          "max": 20.296272
+        },
+        "request_wake_ms": {
+          "n": 155,
+          "median": 0.054252,
+          "p95": 5.830523,
+          "min": 0.011281,
+          "max": 8.667397
+        },
+        "m2_ms": {
+          "n": 168,
+          "median": 243.722321,
+          "p95": 453.334725,
+          "min": 160.868476,
+          "max": 535.497446
+        },
+        "m3_ms": {
+          "n": 168,
+          "median": 139.3828565,
+          "p95": 260.094109,
+          "min": 125.75193,
+          "max": 382.02705
+        }
+      },
+      "paired_makespan_differences_s": [
+        0.3499202499999967,
+        -0.317466342000003,
+        -0.07275562399999558
+      ],
+      "mean_paired_makespan_difference_s": -0.013433905333333959
+    },
+    "request": {
+      "series": {
+        "individual_s": {
+          "n": 15,
+          "median": 52.308514476,
+          "p95": 87.728148965,
+          "min": 41.38841644,
+          "max": 87.728148965
+        },
+        "makespan_s": {
+          "n": 3,
+          "median": 87.725217748,
+          "p95": 87.728148965,
+          "min": 85.965774985,
+          "max": 87.728148965
+        },
+        "response_wake_ms": {
+          "n": 28533,
+          "median": 0.06374,
+          "p95": 5.173873,
+          "min": 0.007093,
+          "max": 20.498788
+        },
+        "request_wake_ms": {
+          "n": 161,
+          "median": 0.039314,
+          "p95": 0.069762,
+          "min": 0.012865,
+          "max": 0.916875
+        },
+        "m2_ms": {
+          "n": 168,
+          "median": 246.3755885,
+          "p95": 433.28755,
+          "min": 162.345865,
+          "max": 500.578037
+        },
+        "m3_ms": {
+          "n": 168,
+          "median": 140.30026650000002,
+          "p95": 236.726407,
+          "min": 125.306175,
+          "max": 344.484872
+        }
+      },
+      "paired_makespan_differences_s": [
+        -1.5682007680000112,
+        0.038573579000001246,
+        -0.01786383399999636
+      ],
+      "mean_paired_makespan_difference_s": -0.5158303410000021
+    },
+    "both": {
+      "series": {
+        "individual_s": {
+          "n": 15,
+          "median": 52.060451363,
+          "p95": 87.647647559,
+          "min": 41.276842806,
+          "max": 87.647647559
+        },
+        "makespan_s": {
+          "n": 3,
+          "median": 86.099461912,
+          "p95": 87.647647559,
+          "min": 84.812648097,
+          "max": 87.647647559
+        },
+        "response_wake_ms": {
+          "n": 29085,
+          "median": 0.073039,
+          "p95": 2.513597,
+          "min": 0.006843,
+          "max": 20.607594
+        },
+        "request_wake_ms": {
+          "n": 157,
+          "median": 0.037872,
+          "p95": 1.726795,
+          "min": 0.011451,
+          "max": 5.530766
+        },
+        "m2_ms": {
+          "n": 168,
+          "median": 249.3667935,
+          "p95": 336.389929,
+          "min": 162.11789,
+          "max": 412.31884
+        },
+        "m3_ms": {
+          "n": 168,
+          "median": 139.4483645,
+          "p95": 194.195007,
+          "min": 125.817152,
+          "max": 238.686995
+        }
+      },
+      "paired_makespan_differences_s": [
+        0.11367180599999926,
+        -2.8739960720000113,
+        -1.6465508870000036
+      ],
+      "mean_paired_makespan_difference_s": -1.4689583843333385
+    }
+  }
+}
