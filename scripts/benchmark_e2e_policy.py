@@ -30,6 +30,8 @@ LOADER_DIGESTS = {
 MODES = {"B1": None, "B2": "off", "B3": "refined"}
 SENSITIVITY_LOADER = ROOT / "build/scx_agent"
 SENSITIVITY_SHA256 = "d41d3242768a4cc816e7cdf56238e3823c249687054c5a5a4cbef4ff1506f700"
+MATCHED_LOADER = ROOT / "build/followup11-matched/scx_agent"
+MATCHED_SHA256 = "bec27ab3faed2e94dd828cc249b0c277a7469ebabaf8306f7d3aa6d8e94e45a5"
 
 
 @dataclass(frozen=True)
@@ -124,7 +126,7 @@ def publish_hook(row, state_data, runtime_socket):
         row["bridges"] = []
 
 
-def verify_attachment(row, mode, settings=None):
+def verify_attachment(row, mode, settings=None, *, matched=False):
     required = dict(type="attached", protocol_version=2, name="agent_demo", partial=True,
                     boosts_enabled=False, wake_paths=True, classify_wakes=True,
                     queue_depths=True, real_policy=mode, slice_ns=2_000_000,
@@ -140,6 +142,8 @@ def verify_attachment(row, mode, settings=None):
                         prefer_request=settings.preferences in ("request", "both"))
         if mode == "refined":
             required["policy_response_budget"] = settings.budget
+    if matched:
+        required["classify_after_observation_limit"] = True
     if not required.keys() <= row.keys() or any(row[key] != value for key, value in required.items()):
         raise RuntimeError("unexpected Follow-up 03 loader configuration")
 
@@ -167,12 +171,13 @@ def summarize_loader(stream, mode):
     return result
 
 
-def sealed_loader(path, *, sensitivity=False):
+def sealed_loader(path, *, sensitivity=False, matched=False):
     # Pinned bytes are copied before file use, including when the build tree is user-owned.
     with Path(path).open("rb") as source:
         content = source.read(8 * 1024 * 1024 + 1)
     digest = hashlib.sha256(content).hexdigest()
-    if digest not in ({SENSITIVITY_SHA256} if sensitivity else LOADER_DIGESTS):
+    expected = {MATCHED_SHA256 if matched else SENSITIVITY_SHA256} if sensitivity else LOADER_DIGESTS
+    if digest not in expected:
         raise ValueError("unrecognized scheduler loader digest")
     fd = os.memfd_create("followup03-scx-agent", os.MFD_CLOEXEC | os.MFD_ALLOW_SEALING)
     try:
@@ -187,7 +192,7 @@ def sealed_loader(path, *, sensitivity=False):
 
 
 class SchedulerArm:
-    def __init__(self, policy, directory, uid, duration, service_cpu, *, loader=None, settings=None):
+    def __init__(self, policy, directory, uid, duration, service_cpu, *, loader=None, settings=None, matched=False):
         self.policy = policy
         self.mode = MODES[policy]
         if not 1 <= duration <= 3600 or not 0 < uid < 2**32-1 or service_cpu < 0:
@@ -195,8 +200,12 @@ class SchedulerArm:
         self.uid, self.duration, self.service_cpu = uid, int(duration), service_cpu
         self.directory = Path(directory)
         self.settings = settings
+        self.matched = matched
+        if matched and settings is None:
+            raise ValueError("matched observation requires a sensitivity configuration")
         self.extra_arguments = settings.arguments(self.mode) if settings is not None else []
-        self.loader = Path(loader or (SENSITIVITY_LOADER if settings is not None else DEFAULT_LOADER))
+        experiment_loader = MATCHED_LOADER if matched else SENSITIVITY_LOADER
+        self.loader = Path(loader or (experiment_loader if settings is not None else DEFAULT_LOADER))
         self.process = self.runtime_socket = None
         self.resources = ExitStack()
         self.evidence = {"policy": policy, "design_hooks_enabled": self.mode is not None,
@@ -230,7 +239,7 @@ class SchedulerArm:
         temp = Path(self.resources.enter_context(tempfile.TemporaryDirectory(prefix="cse8-scx-", dir="/tmp")))
         temp.chmod(0o711)  # runtime clients traverse it; only root creates or replaces sockets.
         self.runtime_socket = str(temp / "runtime.sock")
-        fd, digest = sealed_loader(self.loader, sensitivity=self.settings is not None)
+        fd, digest = sealed_loader(self.loader, sensitivity=self.settings is not None, matched=self.matched)
         self.evidence["loader_sha256"] = digest
         args = ["/usr/bin/setpriv", "--pdeathsig", "TERM", "--",
                 "/usr/bin/taskset", "-c", str(self.service_cpu), f"/proc/self/fd/{fd}",
@@ -251,7 +260,7 @@ class SchedulerArm:
                     first = stream.readline()
                 if first.endswith("\n"):
                     header = json.loads(first)
-                    verify_attachment(header, self.mode, self.settings)
+                    verify_attachment(header, self.mode, self.settings, matched=self.matched)
                     self.evidence["attached"] = header
                     self.evidence["active"] = self.check()
                     proof = verify_task(self.process.pid, self.policy, [self.service_cpu], service=True)

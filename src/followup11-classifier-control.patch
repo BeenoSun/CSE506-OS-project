@@ -1,0 +1,29 @@
+--- a/src/agent_shared.h
++++ b/src/agent_shared.h
+@@ -409,0 +410,3 @@
++	STAT_POSTCAP_CLASSIFICATIONS,
++	STAT_POSTCAP_RESPONSE_CANDIDATES,
++	STAT_POSTCAP_REQUEST_CANDIDATES,
+@@ -444,0 +448,3 @@
++	[STAT_POSTCAP_CLASSIFICATIONS] = "postcap_classifications",
++	[STAT_POSTCAP_RESPONSE_CANDIDATES] = "postcap_response_candidates",
++	[STAT_POSTCAP_REQUEST_CANDIDATES] = "postcap_request_candidates",
+--- a/src/scx_agent.bpf.c
++++ b/src/scx_agent.bpf.c
+@@ -462,2 +462 @@
+-	if (!runtime_identity_matches(p, &snapshot, now) ||
+-	    (real_policy == REAL_POLICY_OFF && snapshot.observed >= AGENT_RUNTIME_MAX_EVENTS))
++	if (!runtime_identity_matches(p, &snapshot, now))
+@@ -486,0 +486,7 @@
++		if (classify_wakes && snapshot.observed >= runtime_event_limit) {
++			stat_inc(STAT_POSTCAP_CLASSIFICATIONS);
++			if (context->wake_candidate == WAKE_CANDIDATE_MODEL_TCP)
++				stat_inc(STAT_POSTCAP_RESPONSE_CANDIDATES);
++			else if (context->wake_candidate == WAKE_CANDIDATE_HOOK_CONTINUATION)
++				stat_inc(STAT_POSTCAP_REQUEST_CANDIDATES);
++		}
+--- a/src/scx_agent.c
++++ b/src/scx_agent.c
+@@ -550 +550 @@
+-	if (queue_depths) fputs(",\"queue_depths\":true", stdout);
++	if (queue_depths) fputs(",\"queue_depths\":true,\"classify_after_observation_limit\":true", stdout);

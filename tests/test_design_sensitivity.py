@@ -35,6 +35,9 @@ class DesignSensitivityTests(unittest.TestCase):
                       slice_ns=2_000_000, lease_ns=50_000_000, cooldown_ns=100_000_000, policy_response_budget=4,
                       policy_request_budget=None, policy_expiry_ns=1_000_000_000, prefer_response=True, prefer_request=False)
         verify_attachment(header, "refined", s)
+        with self.assertRaises(RuntimeError):
+            verify_attachment(header, "refined", s, matched=True)
+        verify_attachment(dict(header, classify_after_observation_limit=True), "refined", s, matched=True)
         for change in (dict(prefer_request=True), dict(slice_ns=4_000_000), dict(policy_response_budget=8),
                        dict(classify_wakes=False)):
             with self.assertRaises(RuntimeError):
@@ -42,6 +45,17 @@ class DesignSensitivityTests(unittest.TestCase):
         for invalid in (SchedulerSettings("neither", 8, 2), SchedulerSettings("both", 4, 3)):
             with self.assertRaises(ValueError):
                 invalid.arguments("refined")
+
+    def test_matched_moderate_extension_uses_fresh_complete_blocks(self):
+        original = assignments()
+        control = assignments(True)
+        self.assertEqual(len(control), 12)
+        self.assertTrue({r["session_id"] for r in original}.isdisjoint(r["session_id"] for r in control))
+        for rep in (1, 2, 3):
+            cells = [r for r in control if r["repetition"] == rep]
+            self.assertEqual({r["settings"]["preferences"] for r in cells}, {"neither", "response", "request", "both"})
+            self.assertTrue(all(r["contention"] == "moderate" and r["settings"]["budget"] == 4 and
+                                r["settings"]["slice_ms"] == 2 for r in cells))
 
     def test_balance_eight_and_disabled_or_missing_admissions(self):
         base = dict(window_id=1, pid=12, tid=14, candidate=1, revision=1, ordinal=0, waking_ns=0, enq_flags=0,
