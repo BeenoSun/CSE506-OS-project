@@ -1,7 +1,10 @@
 """Guard the paper figure's two different baselines, native timing eligibility and box statistics."""
 from collections import Counter
+from importlib.util import find_spec
+import json
 from pathlib import Path
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -50,3 +53,45 @@ class EndToEndFigureTests(unittest.TestCase):
             live_trial({"agents": agents}, dict(report, makespan_s=26), tasks)
         with self.assertRaisesRegex(ValueError, "roster"):
             live_trial({"agents": agents[::-1]}, report, tasks)
+
+
+@unittest.skipUnless(find_spec("matplotlib"), "paper rendering requires Matplotlib")
+class MainTextFigureTests(unittest.TestCase):
+    def test_standalone_medians_and_all_individual_outliers(self):
+        import plot_end_to_end_figure as plot
+        from matplotlib.container import ErrorbarContainer
+
+        data = json.loads((plot.OUT / "plot-data.json").read_bytes())
+        fig = plot.plt.figure(figsize=(plot.PANEL_W, plot.PANEL_H))
+        self.addCleanup(plot.plt.close, fig)
+        for name, group in data["panels"].items():
+            with self.subTest(panel=name):
+                panel = {k: group[k] for k in ("low", "moderate")}
+                cells = [c for g in panel.values() for c in g["policies"].values()]
+                live = name == "live-mixed"
+                limits = plot.bounds([panel], .5, makespan_ranges=False) if live else plot.MAIN_REPLAY_LIMITS
+                ax = plot.draw_panel(fig, 0, 0, panel, limits, .5 if live else .01, main_text=True)
+                self.assertEqual([t.get_text() for t in ax.get_xticklabels()], ["Low", "Mod."])
+                self.assertFalse(any(isinstance(c, ErrorbarContainer) for c in ax.containers))
+                diamonds = [line for line in ax.lines if line.get_marker() == "D"]
+                self.assertEqual([list(m.get_ydata()) for m in diamonds], [[c["makespan"]["med"]] for c in cells])
+                self.assertTrue(all(m.get_linestyle() == "None" for m in diamonds))
+                fliers = [list(line.get_ydata()) for line in ax.lines if line.get_marker() == "o"]
+                self.assertEqual(fliers, [c["individual"]["fliers"] for c in cells])
+                if not live:
+                    ticks = [t.get_text() for t in ax.get_yticklabels()]
+                    self.assertTrue(all(f'{k / 100:.2f}' in ticks for k in range(96, 104)))
+                ax.remove()
+        plot.shared_legend(fig, 0, main_text=True)
+        self.assertEqual([label.get_text() for label in fig.legends[0].get_texts()],
+                         ["B1 EEVDF", "B2 Shared FIFO", "B3 Ours"])
+        self.assertEqual(fig.axes, [])
+
+    def test_fixed_replay_view_detects_an_out_of_bounds_observation(self):
+        import plot_end_to_end_figure as plot
+
+        data = json.loads((plot.OUT / "plot-data.json").read_bytes())
+        cell = data["panels"]["replay-mixed"]["moderate"]["policies"]["B1"]
+        cell["individual"]["fliers"].append(.959)
+        with tempfile.TemporaryDirectory() as tmp, self.assertRaisesRegex(ValueError, "exceed the main-text axis"):
+            plot.render(data, Path(tmp), main_text=True)

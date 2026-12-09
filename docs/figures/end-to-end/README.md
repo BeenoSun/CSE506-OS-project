@@ -1,14 +1,26 @@
 # End-to-end performance under CPU contention
 
-Five concurrent agents shared two workload CPUs. Under high contention, B3’s median replay makespan was 1.175× B1 for the tool-heavy roster, 1.204× for tool-light and 1.194× for mixed. Under low and moderate contention, every replay policy’s median makespan was within 1.3% of its B1 reference. For the live mixed roster, B3’s median makespan was 1.163× B1 at low contention, 0.880× at moderate and 1.130× at high.
+## Main-text figure
 
-![Normalized completion-time distributions and trial makespans for the three replay rosters and live mixed roster](preview.png)
+Five concurrent agents shared two workload CPUs. At low and moderate contention, every replay policy’s median makespan was within 1.3% of its B1 reference. For the live mixed roster, B3’s median makespan was 1.163× B1 at low contention and 0.880× at moderate. Both live paired makespan intervals include zero. [Paired estimates](#live-paired-uncertainty)
 
-The four vector panels are 1.68 × 1.60 inches. The preview places them in a seven-inch row with external panel captions. All three replay axes span 0.92–1.34. The live axis spans 0.45–2.30 to include the longest native completions. [Replay, tool-heavy](replay-tool-heavy.pdf) · [Replay, tool-light](replay-tool-light.pdf) · [Replay, mixed](replay-mixed.pdf) · [Live, mixed](live-mixed.pdf) · [Shared legend](legend.pdf)
+![Low- and moderate-contention normalized completion times with standalone median makespan diamonds](main-text/preview.png)
+
+**Paper caption.** Boxes show normalized individual completion times. The center line marks the median, whiskers extend to the most extreme observations within 1.5 interquartile ranges of the quartiles, and circles mark outliers. Adjacent diamonds show median five-agent makespan. The dashed line at 1.0 marks the matching EEVDF baseline. Replay axes span **0.96–1.03** in steps of 0.01, and the live axis spans **0.45–2.30**.
+
+The panels include 255 replay completions from 51 trials and 199 live completions from 40 trials. Each vector panel is 1.68 × 1.60 inches. The preview places the four in a seven-inch row with a single policy key labeled B1 EEVDF, B2 Shared FIFO and B3 Ours. [Replay, tool-heavy](main-text/replay-tool-heavy.pdf) · [Replay, tool-light](main-text/replay-tool-light.pdf) · [Replay, mixed](main-text/replay-mixed.pdf) · [Live, mixed](main-text/live-mixed.pdf) · [Main-text legend](main-text/legend.pdf)
+
+## Full-range figure and supporting statistics
+
+The original figure includes low, moderate and high contention. Its replay axes span 0.92–1.34 and its live axis spans 0.45–2.30. Its diamonds carry the observed makespan ranges. [Full-range preview](preview.png) · [Replay, tool-heavy](replay-tool-heavy.pdf) · [Replay, tool-light](replay-tool-light.pdf) · [Replay, mixed](replay-mixed.pdf) · [Live, mixed](live-mixed.pdf) · [Full-range legend](legend.pdf)
+
+**High contention for Discussion.** Relative to Linux EEVDF (B1), B3’s median replay makespan was 17.5% longer for tool-heavy, 20.4% longer for tool-light and 19.4% longer for mixed, with three trials per policy and roster. For the live mixed roster, B3’s median makespan was 13.0% longer. Its mean paired difference was +15.82 seconds (95% interval +2.74 to +31.15) across ten blocks on this laptop. Live trajectories include remote latency and budget admission waits. [High replay measurements](../../END_TO_END_RESULTS.md#clean-high-contention-comparisons) · [High live measurements and limitations](../../LIVE_EVALUATION_RESULTS.md#high-contention-live-evaluation)
+
+The figure data gives each policy’s normalized makespan minimum, median and maximum under `panels → roster → load → policies → policy → makespan`. The 51 eligible low/moderate replay trial measurements are in the archived analysis’s `makespans` table. The 40 low/moderate and 20 high live measurements are in the non-pilot trial receipts’ `makespan_s` fields. The 27 clean high replay trial rows remain on the measurement host in `../followup09-local-evidence/fixed-trajectory/end-to-end-analysis.json`, under `makespans` with `contention` equal to `high`. [Normalized ranges](plot-data.json) · [Replay trial measurements](../../evidence/followup08-heavy/analysis.json) · [Low/moderate live receipts](../../evidence/followup10/status.json) · [High live receipts](../../evidence/followup10-high/status.json)
 
 ## Timing and sample counts
 
-Each agent’s native elapsed time is divided by the B1 median for that same task, method, roster and contention level. The boxes pool these ratios across tasks and eligible repetitions. Their center line is the median. Whiskers reach the most extreme observations within 1.5 interquartile ranges of the quartiles. Circles show all observations outside those fences. Each adjacent diamond is the median five-agent trial makespan divided by its own matching B1 median. The bars on the diamonds span the observed minimum and maximum. Makespan runs from the first native launch to the last exit.
+Each agent’s native elapsed time is divided by the B1 median for that same task, method, roster and contention level. The boxes pool these ratios across tasks and eligible repetitions. Their center line is the median. Whiskers reach the most extreme observations within 1.5 interquartile ranges of the quartiles. Circles show all observations outside those fences. Each diamond is the median five-agent trial makespan divided by its own matching B1 median. Makespan runs from the first native launch to the last exit.
 
 Replay columns read **B1 / B2 / B3**. Live columns read **B1 / B3**. B1 is Linux EEVDF. B2 and B3 use the custom scheduler with preference off and on, respectively.
 
@@ -27,9 +39,9 @@ Replay columns read **B1 / B2 / B3**. Live columns read **B1 / B3**. B1 is Linux
 | Live, mixed | moderate | 50 / 49 | 10 / 10 | 1.000 / 0.945 | 1.000 / 0.880 |
 | Live, mixed | high | 50 / 50 | 10 / 10 | 1.000 / 1.121 | 1.000 / 1.130 |
 
-**Replay.** Across 81 assigned comparisons, 402 of 405 agent histories verified and 404 patches matched their accepted references. The 78 fully verified trials contributed 390 individual timings. Three moderate tool-light trials failed a request-signature check, one per policy. B2 and B3 each had a pytest-9359 divergence in repetition 2. B1 had a sphinx-8713 divergence in repetition 3. All five agents from each failed trial were excluded from timing. The separate earlier high-load protocol had 0 of 27 valid trials. The high panels use the 27 clean fixed-trajectory comparisons. Calibration, pilot, qualification, diagnostic and sensitivity runs are outside the figure. [Low and moderate replay](https://github.com/BeenoSun/CSE506-OS-project/blob/184eb77f2b94ca0d8407ca7375cc05246acdf820/docs/END_TO_END_RESULTS.md) · [High replay](../../END_TO_END_RESULTS.md#clean-high-contention-comparisons)
+**Replay.** Across 81 assigned comparisons, 402 of 405 agent histories verified and 404 patches matched their accepted references. The 78 fully verified trials contributed 390 individual timings. Three moderate tool-light trials failed a request-signature check, one per policy. B2 and B3 each had a pytest-9359 divergence in repetition 2. B1 had a sphinx-8713 divergence in repetition 3. All five agents from each failed trial were excluded from timing. The separate earlier high-load protocol had 0 of 27 valid trials. The full-range figure uses the 27 clean fixed-trajectory comparisons for high contention. Calibration, pilot, qualification, diagnostic and sensitivity runs are outside the figure. [Low and moderate replay](https://github.com/BeenoSun/CSE506-OS-project/blob/184eb77f2b94ca0d8407ca7375cc05246acdf820/docs/END_TO_END_RESULTS.md) · [High replay](../../END_TO_END_RESULTS.md#clean-high-contention-comparisons)
 
-**Live.** All 60 comparative trials had five timed native processes. The boxes contain the 299 completed turns, including completed turns with unresolved patches. One moderate B3 turn failed after a provider-stream error. Its process exit contributes to its trial makespan. There were zero native timeouts. SWE-bench accepted 287 of 300 submissions. Low B1/B3 solved 49/50 and 49/50, moderate solved 46/50 and 48/50, and high solved 50/50 and 45/50. Twelve patches were unresolved and one was empty. The one-agent pilot is excluded. [Live evaluation and grading](../../LIVE_EVALUATION_RESULTS.md)
+**Live.** All 60 comparative trials had five timed native processes. Across all three loads, 299 turns completed and contributed individual times, including turns with unresolved patches. One moderate B3 turn failed after a provider-stream error. Its process exit contributes to its trial makespan. There were zero native timeouts. SWE-bench accepted 287 of 300 submissions. Low B1/B3 solved 49/50 and 49/50, moderate solved 46/50 and 48/50, and high solved 50/50 and 45/50. Twelve patches were unresolved and one was empty. The one-agent pilot is excluded. [Live evaluation and grading](../../LIVE_EVALUATION_RESULTS.md)
 
 ## B1 normalization references
 
@@ -72,9 +84,10 @@ The measurements cover one laptop and a selected roster. Low load used no worker
 
 ## Reproduction
 
-From the repository root, run `python scripts/plot_end_to_end_figure.py` in an environment with Matplotlib 3.11.2 and NumPy 2.5.5. The measurement laptop already has this environment.
+From the repository root, the first command renders the paper panels in `main-text/`. The second renders the full-range set in the parent figure directory. Both use the same published JSON and run offline with Matplotlib 3.11.2 and NumPy 2.5.5.
 
 ```sh
+/tmp/cse506-followup08-figure-venv/bin/python scripts/plot_end_to_end_figure.py --main-text
 /tmp/cse506-followup08-figure-venv/bin/python scripts/plot_end_to_end_figure.py
 ```
 
