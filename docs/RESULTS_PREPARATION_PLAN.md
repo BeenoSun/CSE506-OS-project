@@ -30,3 +30,12 @@ Use the existing timing definitions and validation/exclusion rules. Normalize in
 Save four separate vector PDFs, a shared legend PDF, a combined preview, reproducible plotting code, and a concise data summary with normalization references, sample counts, descriptive comparisons, correctness outcomes and relevant limitations. Place outputs in a clearly documented directory. Use tool-heavy/tool-light terminology in all publication-facing outputs. Choose plotting and layout details freely. No new experiments or paid inference.
 
 Completed December 9 using 390 replay and 299 live individual completion times, with 78 replay and 60 live makespans. [Figure, statistics and reproduction](figures/end-to-end/README.md)
+
+### Revision — Main-text panels (2026-12-09)
+
+Retain the existing four-panel horizontal layout, visual encodings and shared legend, but show only low and moderate contention in all four paper panels. The full-range replay axes obscure the small differences at these loads.
+
+- Use a common replay y-axis of 0.96–1.03 with 0.01 tick spacing (adjust tick density if needed for legibility). Set a separate data-appropriate live y-axis. Preserve every observation and make the different axis scales clear.
+- Redistribute the groups and policies across the available horizontal space; preserve narrow boxes, adjacent makespan diamonds, axis labels and the 1.0 reference. No internal titles or redundant annotations.
+- Regenerate the four vector PDFs, legend as needed, combined preview and reproduction code. Preserve the original full-range figures and complete statistics, with clear paths to both versions. Do not change normalization, eligibility rules or measurements.
+- The final report will explicitly discuss high-contention replay and live outcomes in Discussion, including performance degradation relative to EEVDF and relevant uncertainty/limitations. Retain the supporting high-contention statistics for that purpose. This is a presentation revision, not an experimental exclusion. No new experiments.
