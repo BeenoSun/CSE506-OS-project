@@ -1,0 +1,90 @@
+# End-to-end performance under CPU contention
+
+Five concurrent agents shared two workload CPUs. Under high contention, B3’s median replay makespan was 1.175× B1 for the tool-heavy roster, 1.204× for tool-light and 1.194× for mixed. Under low and moderate contention, every replay policy’s median makespan was within 1.3% of its B1 reference. For the live mixed roster, B3’s median makespan was 1.163× B1 at low contention, 0.880× at moderate and 1.130× at high.
+
+![Normalized completion-time distributions and trial makespans for the three replay rosters and live mixed roster](preview.png)
+
+The four vector panels are 1.68 × 1.60 inches. The preview places them in a seven-inch row with external panel captions. All three replay axes span 0.92–1.34. The live axis spans 0.45–2.30 to include the longest native completions. [Replay, tool-heavy](replay-tool-heavy.pdf) · [Replay, tool-light](replay-tool-light.pdf) · [Replay, mixed](replay-mixed.pdf) · [Live, mixed](live-mixed.pdf) · [Shared legend](legend.pdf)
+
+## Timing and sample counts
+
+Each agent’s native elapsed time is divided by the B1 median for that same task, method, roster and contention level. The boxes pool these ratios across tasks and eligible repetitions. Their center line is the median. Whiskers reach the most extreme observations within 1.5 interquartile ranges of the quartiles. Circles show all observations outside those fences. Each adjacent diamond is the median five-agent trial makespan divided by its own matching B1 median. The bars on the diamonds span the observed minimum and maximum. Makespan runs from the first native launch to the last exit.
+
+Replay columns read **B1 / B2 / B3**. Live columns read **B1 / B3**. B1 is Linux EEVDF. B2 and B3 use the custom scheduler with preference off and on, respectively.
+
+| Panel | Contention | Individual samples | Trial makespans | Median individual (× B1) | Median makespan (× B1) |
+|---|---|---:|---:|---:|---:|
+| Replay, tool-heavy | low | 15 / 15 / 15 | 3 / 3 / 3 | 1.000 / 1.000 / 1.003 | 1.000 / 1.001 / 1.002 |
+| Replay, tool-heavy | moderate | 15 / 15 / 15 | 3 / 3 / 3 | 1.000 / 0.993 / 0.993 | 1.000 / 1.012 / 0.993 |
+| Replay, tool-heavy | high | 15 / 15 / 15 | 3 / 3 / 3 | 1.000 / 1.207 / 1.228 | 1.000 / 1.122 / 1.175 |
+| Replay, tool-light | low | 15 / 15 / 15 | 3 / 3 / 3 | 1.000 / 0.999 / 0.998 | 1.000 / 0.996 / 0.999 |
+| Replay, tool-light | moderate | 10 / 10 / 10 | 2 / 2 / 2 | 1.000 / 0.996 / 0.997 | 1.000 / 0.997 / 0.995 |
+| Replay, tool-light | high | 15 / 15 / 15 | 3 / 3 / 3 | 1.000 / 1.235 / 1.218 | 1.000 / 1.212 / 1.204 |
+| Replay, mixed | low | 15 / 15 / 15 | 3 / 3 / 3 | 1.000 / 0.998 / 0.999 | 1.000 / 0.998 / 0.999 |
+| Replay, mixed | moderate | 15 / 15 / 15 | 3 / 3 / 3 | 1.000 / 0.997 / 0.996 | 1.000 / 0.996 / 0.995 |
+| Replay, mixed | high | 15 / 15 / 15 | 3 / 3 / 3 | 1.000 / 1.223 / 1.214 | 1.000 / 1.195 / 1.194 |
+| Live, mixed | low | 50 / 50 | 10 / 10 | 1.000 / 1.031 | 1.000 / 1.163 |
+| Live, mixed | moderate | 50 / 49 | 10 / 10 | 1.000 / 0.945 | 1.000 / 0.880 |
+| Live, mixed | high | 50 / 50 | 10 / 10 | 1.000 / 1.121 | 1.000 / 1.130 |
+
+**Replay.** Across 81 assigned comparisons, 402 of 405 agent histories verified and 404 patches matched their accepted references. The 78 fully verified trials contributed 390 individual timings. Three moderate tool-light trials failed a request-signature check, one per policy. B2 and B3 each had a pytest-9359 divergence in repetition 2. B1 had a sphinx-8713 divergence in repetition 3. All five agents from each failed trial were excluded from timing. The separate earlier high-load protocol had 0 of 27 valid trials. The high panels use the 27 clean fixed-trajectory comparisons. Calibration, pilot, qualification, diagnostic and sensitivity runs are outside the figure. [Low and moderate replay](https://github.com/BeenoSun/CSE506-OS-project/blob/184eb77f2b94ca0d8407ca7375cc05246acdf820/docs/END_TO_END_RESULTS.md) · [High replay](../../END_TO_END_RESULTS.md#clean-high-contention-comparisons)
+
+**Live.** All 60 comparative trials had five timed native processes. The boxes contain the 299 completed turns, including completed turns with unresolved patches. One moderate B3 turn failed after a provider-stream error. Its process exit contributes to its trial makespan. There were zero native timeouts. SWE-bench accepted 287 of 300 submissions. Low B1/B3 solved 49/50 and 49/50, moderate solved 46/50 and 48/50, and high solved 50/50 and 45/50. Twelve patches were unresolved and one was empty. The one-agent pilot is excluded. [Live evaluation and grading](../../LIVE_EVALUATION_RESULTS.md)
+
+## B1 normalization references
+
+Task medians below are in seconds, in the following roster order. Task labels give the repository and SWE-bench issue number. The numeric evidence supplies the full instance identifiers and unrounded denominators. [Figure data](plot-data.json)
+
+- **Tool-heavy** — matplotlib-23987, pytest-5495, astropy-6938, astropy-14995, sympy-18189.
+- **Tool-light** — scikit-learn-13779, pytest-5692, sphinx-8713, pytest-9359, scikit-learn-15535.
+- **Mixed** — matplotlib-23987, pytest-5692, astropy-6938, pytest-9359, sympy-18189.
+
+| Panel | Contention | B1 samples per task and per makespan | Five task medians (s), roster order | Makespan median (s) |
+|---|---|---:|---|---:|
+| Replay, tool-heavy | low | 3 | 86.327 / 42.605 / 40.772 / 47.700 / 52.223 | 86.327 |
+| Replay, tool-heavy | moderate | 3 | 86.595 / 43.840 / 41.980 / 49.263 / 53.702 | 86.595 |
+| Replay, tool-heavy | high | 3 | 100.889 / 55.298 / 51.299 / 60.989 / 65.855 | 100.893 |
+| Replay, tool-light | low | 3 | 41.620 / 46.931 / 54.772 / 50.999 / 46.936 | 54.774 |
+| Replay, tool-light | moderate | 2 | 42.889 / 48.050 / 56.068 / 52.412 / 48.338 | 56.069 |
+| Replay, tool-light | high | 3 | 51.408 / 56.779 / 66.756 / 61.709 / 56.065 | 66.764 |
+| Replay, mixed | low | 3 | 86.560 / 46.660 / 40.968 / 51.159 / 52.266 | 86.560 |
+| Replay, mixed | moderate | 3 | 88.140 / 47.813 / 41.790 / 52.101 / 53.541 | 88.140 |
+| Replay, mixed | high | 3 | 98.583 / 57.569 / 50.044 / 62.142 / 66.614 | 98.583 |
+| Live, mixed | low | 10 | 103.773 / 67.587 / 69.728 / 86.022 / 69.317 | 105.788 |
+| Live, mixed | moderate | 10 | 114.202 / 79.803 / 74.956 / 86.924 / 72.759 | 119.916 |
+| Live, mixed | high | 10 | 128.944 / 99.666 / 97.932 / 113.390 / 110.440 | 135.375 |
+
+## Live paired uncertainty
+
+Each entry gives the mean B3 minus B1 difference and its published 95% bootstrap interval. Each load has ten paired blocks. The original analysis resampled whole blocks 10,000 times with seed 50610, keeping the five concurrent agents together. These estimates are in seconds or percentage points. The figure’s diamonds show normalized medians. Only the high-load makespan interval lies entirely above zero. [Low and moderate estimates](../../evidence/followup10/analysis.json) · [High estimates](../../evidence/followup10-high/analysis.json)
+
+| Outcome | Low | Moderate | High |
+|---|---:|---:|---:|
+| Makespan (s) | 12.80 [−0.41, 25.82] | −8.48 [−25.71, 16.33] | 15.82 [2.74, 31.15] |
+| Mean time to exit, all five agents (s) | 2.90 [−1.54, 7.53] | −4.68 [−11.03, 1.83] | 11.19 [4.86, 19.16] |
+| Mean completed-agent time (s) | 2.90 [−1.54, 7.53] | −3.55 [−8.45, 2.10] | 11.19 [4.86, 19.16] |
+| Native completion (percentage points) | 0.00 [0.00, 0.00] | −2.00 [−6.00, 0.00] | 0.00 [0.00, 0.00] |
+| SWE-bench acceptance (percentage points) | 0.00 [−6.00, 6.00] | 4.00 [−6.00, 12.00] | −10.00 [−16.00, −4.00] |
+| Total relay admission delay (s) | 4.30 [−2.75, 12.36] | −6.32 [−20.16, 4.90] | −12.89 [−29.42, 12.85] |
+| Wait after a reservation refusal (s) | — | — | −12.88 [−29.40, 12.81] |
+
+The measurements cover one laptop and a selected roster. Low load used no workers, moderate used four workers active for 10 of every 40 ms, and high used four continuously runnable workers. The high replay protocol permits differences in ordinary tool output while verifying actual tool execution, exit outcomes and accepted patches. Earlier replay checked output signatures more strictly. Each load uses its own references. Cross-load comparisons span acquisition periods and replay protocols. Live trajectories also include adaptive tool use, remote latency and admission delay from shared budget reservations. The high live phase inherited an outstanding reservation. [Replay comparability](../../END_TO_END_RESULTS.md#comparability-with-follow-up-08) · [Live acquisition conditions](../../LIVE_EVALUATION_RESULTS.md#inference-tool-use-and-budget)
+
+## Reproduction
+
+From the repository root, run `python scripts/plot_end_to_end_figure.py` in an environment with Matplotlib 3.11.2 and NumPy 2.5.5. The measurement laptop already has this environment.
+
+```sh
+/tmp/cse506-followup08-figure-venv/bin/python scripts/plot_end_to_end_figure.py
+```
+
+To verify the reduction on the measurement host, the first Python command reads the two protected live receipt directories and emits grouped statistics. The second combines that output with the original replay clocks. Both are offline and read-only. The public JSON holds the source fingerprints, B1 references, counts, quartiles, whisker endpoints, unattributed outlier ratios, makespan ranges and the original live paired estimates.
+
+```sh
+work=$(mktemp -d)
+pkexec --disable-internal-agent /usr/bin/python3 -I -B "$PWD/scripts/prepare_end_to_end_data.py" --live > "$work/live.json"
+python3 -B scripts/prepare_end_to_end_data.py --assemble "$work/live.json" > "$work/plot-data.json"
+cmp "$work/plot-data.json" docs/figures/end-to-end/plot-data.json
+```
+
+The reducer checks each live trial against its published completion counts, grade counts, elapsed-time distribution and makespan. It checks the replay ratios and sample counts against their published analyses. The high replay source is the final host checkpoint at `/var/lib/cse506-followup09/status.json`. The `--high-replay` option accepts a local copy with the same SHA-256. [Data reducer](../../../scripts/prepare_end_to_end_data.py) · [Plotting code](../../../scripts/plot_end_to_end_figure.py)

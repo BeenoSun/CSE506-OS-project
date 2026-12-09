@@ -1,0 +1,1470 @@
+{
+  "schema": "cse506-end-to-end-figure-v1",
+  "source_sha256": {
+    "followup08-reliability/snapshot.json": "13f02a52b302ba734857e9ded69467cec831062c886a1987a6f9e6d215814345",
+    "followup08-heavy/analysis.json": "f127b9a2c9b05201026b2f8dcca93e03129f08a2137fa36641396e92956f4410",
+    "followup09/status.json": "095c8c22738ae394ec668a3e227c2354cae5a33d6ae6827a464cd8b281f88c0f",
+    "followup09/end-to-end-aggregate.json": "a192b315bb75343d04d5cb07457a7c68d1ffe2743cc03661d1e774ba7d42cefb",
+    "followup10/status.json": "40265c405bb85ce1cb1829e73612051ba0f2e7c4b248d4b4e0f7b02f090c2e70",
+    "followup10/analysis.json": "07e8a682c04fbc90920749e7a8e0d896e0e86a287b82517587e86be0de8c24e0",
+    "followup10-high/status.json": "63291de378cd33763cfbf735c8df9100d496201cc80a0f796b3aff17b4954776",
+    "followup10-high/analysis.json": "0cd8e0022dba8ed50d9fdb847ffe423abdbd173597ad2b533273cf9ea4fe5c31"
+  },
+  "panels": {
+    "replay-tool-heavy": {
+      "low": {
+        "reference": {
+          "tasks": {
+            "matplotlib__matplotlib-23987": {
+              "n": 3,
+              "median_s": 86.327411485
+            },
+            "pytest-dev__pytest-5495": {
+              "n": 3,
+              "median_s": 42.605324277
+            },
+            "astropy__astropy-6938": {
+              "n": 3,
+              "median_s": 40.771580703
+            },
+            "astropy__astropy-14995": {
+              "n": 3,
+              "median_s": 47.699720863
+            },
+            "sympy__sympy-18189": {
+              "n": 3,
+              "median_s": 52.222705361
+            }
+          },
+          "makespan": {
+            "n": 3,
+            "median_s": 86.327411485
+          }
+        },
+        "policies": {
+          "B1": {
+            "attempts": 3,
+            "assigned": 15,
+            "completed": 15,
+            "grades": {
+              "accepted": 15
+            },
+            "individual": {
+              "n": 15,
+              "q1": 0.998275579457034,
+              "med": 1.0,
+              "q3": 1.0010924743620357,
+              "whislo": 0.9970361553479459,
+              "whishi": 1.003839722235456,
+              "fliers": [
+                0.9875282649452882,
+                0.9915113282577603,
+                1.0058959913163381
+              ]
+            },
+            "individual_geomean": 0.9990792350961837,
+            "makespan": {
+              "n": 3,
+              "min": 0.9875282649452882,
+              "med": 1.0,
+              "max": 1.0017844809006786,
+              "median_s": 86.327411485
+            }
+          },
+          "B2": {
+            "attempts": 3,
+            "assigned": 15,
+            "completed": 15,
+            "grades": {
+              "accepted": 15
+            },
+            "individual": {
+              "n": 15,
+              "q1": 0.9964053780927005,
+              "med": 1.000287921429885,
+              "q3": 1.0019846842740043,
+              "whislo": 0.9897515448801509,
+              "whishi": 1.0027641781631405,
+              "fliers": [
+                1.0106688910633281,
+                1.0111014609489177
+              ]
+            },
+            "individual_geomean": 0.9999086651913418,
+            "makespan": {
+              "n": 3,
+              "min": 0.9942343572981279,
+              "med": 1.001236191890435,
+              "max": 1.0020431048605072,
+              "median_s": 86.434128731
+            }
+          },
+          "B3": {
+            "attempts": 3,
+            "assigned": 15,
+            "completed": 15,
+            "grades": {
+              "accepted": 15
+            },
+            "individual": {
+              "n": 15,
+              "q1": 1.0009135709212638,
+              "med": 1.00310724212345,
+              "q3": 1.0054103264156584,
+              "whislo": 0.9955269061229559,
+              "whishi": 1.0121141464589736,
+              "fliers": [
+                0.9832795285510118
+              ]
+            },
+            "individual_geomean": 1.0023917620433076,
+            "makespan": {
+              "n": 3,
+              "min": 0.9832795285510118,
+              "med": 1.0023460692903459,
+              "max": 1.003447411012106,
+              "median_s": 86.529941574
+            }
+          }
+        }
+      },
+      "moderate": {
+        "reference": {
+          "tasks": {
+            "matplotlib__matplotlib-23987": {
+              "n": 3,
+              "median_s": 86.595113533
+            },
+            "pytest-dev__pytest-5495": {
+              "n": 3,
+              "median_s": 43.839998054
+            },
+            "astropy__astropy-6938": {
+              "n": 3,
+              "median_s": 41.980275523
+            },
+            "astropy__astropy-14995": {
+              "n": 3,
+              "median_s": 49.263266661
+            },
+            "sympy__sympy-18189": {
+              "n": 3,
+              "median_s": 53.70207172
+            }
+          },
+          "makespan": {
+            "n": 3,
+            "median_s": 86.595113533
+          }
+        },
+        "policies": {
+          "B1": {
+            "attempts": 3,
+            "assigned": 15,
+            "completed": 15,
+            "grades": {
+              "accepted": 15
+            },
+            "individual": {
+              "n": 15,
+              "q1": 0.9984010481218911,
+              "med": 1.0,
+              "q3": 1.0008651703549618,
+              "whislo": 0.9949125665624967,
+              "whishi": 1.0037399085665153,
+              "fliers": [
+                0.9909199362305777,
+                0.9924558080657241,
+                1.0092733213742218,
+                1.0206324926789214
+              ]
+            },
+            "individual_geomean": 1.0006748854854333,
+            "makespan": {
+              "n": 3,
+              "min": 0.9909199362305777,
+              "med": 1.0,
+              "max": 1.0206324926789214,
+              "median_s": 86.595113533
+            }
+          },
+          "B2": {
+            "attempts": 3,
+            "assigned": 15,
+            "completed": 15,
+            "grades": {
+              "accepted": 15
+            },
+            "individual": {
+              "n": 15,
+              "q1": 0.9907307119714971,
+              "med": 0.9929860728404853,
+              "q3": 1.0000350962036564,
+              "whislo": 0.978413863279589,
+              "whishi": 1.0127178930550198,
+              "fliers": []
+            },
+            "individual_geomean": 0.9954777895429345,
+            "makespan": {
+              "n": 3,
+              "min": 1.0112900743830935,
+              "med": 1.0122501695617703,
+              "max": 1.0127178930550198,
+              "median_s": 87.655918357
+            }
+          },
+          "B3": {
+            "attempts": 3,
+            "assigned": 15,
+            "completed": 15,
+            "grades": {
+              "accepted": 15
+            },
+            "individual": {
+              "n": 15,
+              "q1": 0.9909201217125782,
+              "med": 0.9929897323217219,
+              "q3": 0.9971915574114596,
+              "whislo": 0.9879687953042785,
+              "whishi": 1.0011936960611982,
+              "fliers": [
+                0.9795007857882936,
+                1.0136572997337698
+              ]
+            },
+            "individual_geomean": 0.9940461855295104,
+            "makespan": {
+              "n": 3,
+              "min": 0.9795007857882936,
+              "med": 0.9931457675752823,
+              "max": 1.0136572997337698,
+              "median_s": 86.001570498
+            }
+          }
+        }
+      },
+      "high": {
+        "reference": {
+          "tasks": {
+            "matplotlib__matplotlib-23987": {
+              "n": 3,
+              "median_s": 100.88886624
+            },
+            "pytest-dev__pytest-5495": {
+              "n": 3,
+              "median_s": 55.29797075
+            },
+            "astropy__astropy-6938": {
+              "n": 3,
+              "median_s": 51.298976073
+            },
+            "astropy__astropy-14995": {
+              "n": 3,
+              "median_s": 60.988781881
+            },
+            "sympy__sympy-18189": {
+              "n": 3,
+              "median_s": 65.854611608
+            }
+          },
+          "makespan": {
+            "n": 3,
+            "median_s": 100.892873712
+          }
+        },
+        "policies": {
+          "B1": {
+            "attempts": 3,
+            "assigned": 15,
+            "completed": 15,
+            "grades": {
+              "accepted": 15
+            },
+            "individual": {
+              "n": 15,
+              "q1": 0.9938998857017888,
+              "med": 1.0,
+              "q3": 1.099461971712097,
+              "whislo": 0.9526324229312699,
+              "whishi": 1.1482843348637064,
+              "fliers": []
+            },
+            "individual_geomean": 1.0317950997742453,
+            "makespan": {
+              "n": 3,
+              "min": 0.9525945843048067,
+              "med": 1.0,
+              "max": 1.0859836685964888,
+              "median_s": 100.892873712
+            }
+          },
+          "B2": {
+            "attempts": 3,
+            "assigned": 15,
+            "completed": 15,
+            "grades": {
+              "accepted": 15
+            },
+            "individual": {
+              "n": 15,
+              "q1": 1.1894283250654518,
+              "med": 1.2066272306030423,
+              "q3": 1.2297293690068076,
+              "whislo": 1.1694153962473948,
+              "whishi": 1.2799831888761528,
+              "fliers": [
+                1.1028837190548648,
+                1.1219948306458438
+              ]
+            },
+            "individual_geomean": 1.2029688289090905,
+            "makespan": {
+              "n": 3,
+              "min": 1.1028399124364114,
+              "med": 1.1219502649327016,
+              "max": 1.1693689469860702,
+              "median_s": 113.196786391
+            }
+          },
+          "B3": {
+            "attempts": 3,
+            "assigned": 15,
+            "completed": 15,
+            "grades": {
+              "accepted": 15
+            },
+            "individual": {
+              "n": 15,
+              "q1": 1.1957179528737805,
+              "med": 1.2279644474838165,
+              "q3": 1.2343572059371497,
+              "whislo": 1.1741024701200964,
+              "whishi": 1.2692250728620114,
+              "fliers": []
+            },
+            "individual_geomean": 1.2181861498987856,
+            "makespan": {
+              "n": 3,
+              "min": 1.1740558346878698,
+              "med": 1.1752227303532274,
+              "max": 1.1806845773373167,
+              "median_s": 118.571598517
+            }
+          }
+        }
+      }
+    },
+    "replay-tool-light": {
+      "low": {
+        "reference": {
+          "tasks": {
+            "scikit-learn__scikit-learn-13779": {
+              "n": 3,
+              "median_s": 41.619601935
+            },
+            "pytest-dev__pytest-5692": {
+              "n": 3,
+              "median_s": 46.9308343
+            },
+            "sphinx-doc__sphinx-8713": {
+              "n": 3,
+              "median_s": 54.772076449
+            },
+            "pytest-dev__pytest-9359": {
+              "n": 3,
+              "median_s": 50.998892302
+            },
+            "scikit-learn__scikit-learn-15535": {
+              "n": 3,
+              "median_s": 46.936210553
+            }
+          },
+          "makespan": {
+            "n": 3,
+            "median_s": 54.774345153
+          }
+        },
+        "policies": {
+          "B1": {
+            "attempts": 3,
+            "assigned": 15,
+            "completed": 15,
+            "grades": {
+              "accepted": 15
+            },
+            "individual": {
+              "n": 15,
+              "q1": 0.9985271469332991,
+              "med": 1.0,
+              "q3": 1.0008555682065676,
+              "whislo": 0.9966136599955927,
+              "whishi": 1.0022501062046694,
+              "fliers": [
+                0.9946165439428759
+              ]
+            },
+            "individual_geomean": 0.9995357898159812,
+            "makespan": {
+              "n": 3,
+              "min": 0.9989597419769997,
+              "med": 1.0,
+              "max": 1.0012059468135217,
+              "median_s": 54.774345153
+            }
+          },
+          "B2": {
+            "attempts": 3,
+            "assigned": 15,
+            "completed": 15,
+            "grades": {
+              "accepted": 15
+            },
+            "individual": {
+              "n": 15,
+              "q1": 0.9955783519230734,
+              "med": 0.9994442342781875,
+              "q3": 1.0012329932697024,
+              "whislo": 0.9903728984331527,
+              "whishi": 1.0056896267919258,
+              "fliers": []
+            },
+            "individual_geomean": 0.9981803608497385,
+            "makespan": {
+              "n": 3,
+              "min": 0.9951065488185883,
+              "med": 0.9960541253501748,
+              "max": 1.0036442446266118,
+              "median_s": 54.558212453
+            }
+          },
+          "B3": {
+            "attempts": 3,
+            "assigned": 15,
+            "completed": 15,
+            "grades": {
+              "accepted": 15
+            },
+            "individual": {
+              "n": 15,
+              "q1": 0.9976527689988339,
+              "med": 0.9981262270038102,
+              "q3": 0.9990950455509301,
+              "whislo": 0.9965591486140676,
+              "whishi": 1.0005814074445334,
+              "fliers": [
+                0.9912978479571803,
+                0.9935840111621292,
+                1.004032433210161
+              ]
+            },
+            "individual_geomean": 0.9980511482590197,
+            "makespan": {
+              "n": 3,
+              "min": 0.9973803849302224,
+              "med": 0.9988982133363452,
+              "max": 1.0005842256609478,
+              "median_s": 54.71399551
+            }
+          }
+        }
+      },
+      "moderate": {
+        "reference": {
+          "tasks": {
+            "scikit-learn__scikit-learn-13779": {
+              "n": 2,
+              "median_s": 42.889332772
+            },
+            "pytest-dev__pytest-5692": {
+              "n": 2,
+              "median_s": 48.049844763
+            },
+            "sphinx-doc__sphinx-8713": {
+              "n": 2,
+              "median_s": 56.067572301
+            },
+            "pytest-dev__pytest-9359": {
+              "n": 2,
+              "median_s": 52.411957122
+            },
+            "scikit-learn__scikit-learn-15535": {
+              "n": 2,
+              "median_s": 48.33841578
+            }
+          },
+          "makespan": {
+            "n": 2,
+            "median_s": 56.069210281
+          }
+        },
+        "policies": {
+          "B1": {
+            "attempts": 3,
+            "assigned": 15,
+            "completed": 14,
+            "grades": {
+              "accepted": 14,
+              "not_verified": 1
+            },
+            "individual": {
+              "n": 10,
+              "q1": 0.9992617083203041,
+              "med": 1.0,
+              "q3": 1.0007382916796956,
+              "whislo": 0.9974579408611522,
+              "whishi": 1.0025420591388479,
+              "fliers": []
+            },
+            "individual_geomean": 0.9999986782212668,
+            "makespan": {
+              "n": 2,
+              "min": 0.9991909394519264,
+              "med": 1.0,
+              "max": 1.0008090605480735,
+              "median_s": 56.069210281
+            }
+          },
+          "B2": {
+            "attempts": 3,
+            "assigned": 15,
+            "completed": 14,
+            "grades": {
+              "accepted": 15
+            },
+            "individual": {
+              "n": 10,
+              "q1": 0.991965232146558,
+              "med": 0.9963615131542842,
+              "q3": 0.9973566438098534,
+              "whislo": 0.9909219780109476,
+              "whishi": 1.002945470549597,
+              "fliers": [
+                0.982634764039013
+              ]
+            },
+            "individual_geomean": 0.9948242242018845,
+            "makespan": {
+              "n": 2,
+              "min": 0.9920208691943785,
+              "med": 0.9974881604485925,
+              "max": 1.0029554517028065,
+              "median_s": 55.928373421
+            }
+          },
+          "B3": {
+            "attempts": 3,
+            "assigned": 15,
+            "completed": 14,
+            "grades": {
+              "accepted": 15
+            },
+            "individual": {
+              "n": 10,
+              "q1": 0.993755848256636,
+              "med": 0.9966854971451616,
+              "q3": 0.9990456220889691,
+              "whislo": 0.9879251448236023,
+              "whishi": 1.0017332801679337,
+              "fliers": []
+            },
+            "individual_geomean": 0.9959856239184309,
+            "makespan": {
+              "n": 2,
+              "min": 0.9923564993718981,
+              "med": 0.9954456513259198,
+              "max": 0.9985348032799414,
+              "median_s": 55.8138515475
+            }
+          }
+        }
+      },
+      "high": {
+        "reference": {
+          "tasks": {
+            "scikit-learn__scikit-learn-13779": {
+              "n": 3,
+              "median_s": 51.407967178
+            },
+            "pytest-dev__pytest-5692": {
+              "n": 3,
+              "median_s": 56.778983045
+            },
+            "sphinx-doc__sphinx-8713": {
+              "n": 3,
+              "median_s": 66.756457895
+            },
+            "pytest-dev__pytest-9359": {
+              "n": 3,
+              "median_s": 61.709157061
+            },
+            "scikit-learn__scikit-learn-15535": {
+              "n": 3,
+              "median_s": 56.064958442
+            }
+          },
+          "makespan": {
+            "n": 3,
+            "median_s": 66.764465397
+          }
+        },
+        "policies": {
+          "B1": {
+            "attempts": 3,
+            "assigned": 15,
+            "completed": 15,
+            "grades": {
+              "accepted": 15
+            },
+            "individual": {
+              "n": 15,
+              "q1": 0.9985516817084723,
+              "med": 1.0,
+              "q3": 1.0027478794860016,
+              "whislo": 0.9941070077951295,
+              "whishi": 1.0046493221210717,
+              "fliers": [
+                0.9898833298951472,
+                1.0100533241182788,
+                1.011339785360899,
+                1.0334450028542246
+              ]
+            },
+            "individual_geomean": 1.0025897468718996,
+            "makespan": {
+              "n": 3,
+              "min": 0.9940779799306568,
+              "med": 1.0,
+              "max": 1.0008164915374647,
+              "median_s": 66.764465397
+            }
+          },
+          "B2": {
+            "attempts": 3,
+            "assigned": 15,
+            "completed": 15,
+            "grades": {
+              "accepted": 15
+            },
+            "individual": {
+              "n": 15,
+              "q1": 1.2151176372070327,
+              "med": 1.2354338469465977,
+              "q3": 1.2431677833760904,
+              "whislo": 1.1978200831711459,
+              "whishi": 1.2666901623792548,
+              "fliers": []
+            },
+            "individual_geomean": 1.2317763835117677,
+            "makespan": {
+              "n": 3,
+              "min": 1.1977661939249693,
+              "med": 1.2115178033558336,
+              "max": 1.211589056633632,
+              "median_s": 80.88633846
+            }
+          },
+          "B3": {
+            "attempts": 3,
+            "assigned": 15,
+            "completed": 15,
+            "grades": {
+              "accepted": 15
+            },
+            "individual": {
+              "n": 15,
+              "q1": 1.2117206190837422,
+              "med": 1.2177209614727083,
+              "q3": 1.2342223919647535,
+              "whislo": 1.1856624128933646,
+              "whishi": 1.2508653872530295,
+              "fliers": []
+            },
+            "individual_geomean": 1.2206396882598733,
+            "makespan": {
+              "n": 3,
+              "min": 1.185595204864125,
+              "med": 1.2036148182444795,
+              "max": 1.2133101248743008,
+              "median_s": 80.358699884
+            }
+          }
+        }
+      }
+    },
+    "replay-mixed": {
+      "low": {
+        "reference": {
+          "tasks": {
+            "matplotlib__matplotlib-23987": {
+              "n": 3,
+              "median_s": 86.56001084
+            },
+            "pytest-dev__pytest-5692": {
+              "n": 3,
+              "median_s": 46.660436291
+            },
+            "astropy__astropy-6938": {
+              "n": 3,
+              "median_s": 40.967917155
+            },
+            "pytest-dev__pytest-9359": {
+              "n": 3,
+              "median_s": 51.159495164
+            },
+            "sympy__sympy-18189": {
+              "n": 3,
+              "median_s": 52.266415574
+            }
+          },
+          "makespan": {
+            "n": 3,
+            "median_s": 86.56001084
+          }
+        },
+        "policies": {
+          "B1": {
+            "attempts": 3,
+            "assigned": 15,
+            "completed": 15,
+            "grades": {
+              "accepted": 15
+            },
+            "individual": {
+              "n": 15,
+              "q1": 0.9994052224127576,
+              "med": 1.0,
+              "q3": 1.0009584357196801,
+              "whislo": 0.9976535507045368,
+              "whishi": 1.00282287616971,
+              "fliers": [
+                0.9957479946873479,
+                1.004144663388784,
+                1.00826876713596
+              ]
+            },
+            "individual_geomean": 1.0005382430608394,
+            "makespan": {
+              "n": 3,
+              "min": 0.9996683085096527,
+              "med": 1.0,
+              "max": 1.001490146001003,
+              "median_s": 86.56001084
+            }
+          },
+          "B2": {
+            "attempts": 3,
+            "assigned": 15,
+            "completed": 15,
+            "grades": {
+              "accepted": 15
+            },
+            "individual": {
+              "n": 15,
+              "q1": 0.9968120247203025,
+              "med": 0.9980787165307379,
+              "q3": 0.999622646665663,
+              "whislo": 0.9927100314070602,
+              "whishi": 1.003225746048779,
+              "fliers": [
+                0.9697418549214221,
+                1.004885115037897
+              ]
+            },
+            "individual_geomean": 0.9965844923571268,
+            "makespan": {
+              "n": 3,
+              "min": 0.9697418549214221,
+              "med": 0.9977982231962483,
+              "max": 0.9981739106954114,
+              "median_s": 86.369425016
+            }
+          },
+          "B3": {
+            "attempts": 3,
+            "assigned": 15,
+            "completed": 15,
+            "grades": {
+              "accepted": 15
+            },
+            "individual": {
+              "n": 15,
+              "q1": 0.9948655782309802,
+              "med": 0.9986389439715971,
+              "q3": 1.0011277526764375,
+              "whislo": 0.9883104203665489,
+              "whishi": 1.0051962481766756,
+              "fliers": []
+            },
+            "individual_geomean": 0.9979263588516188,
+            "makespan": {
+              "n": 3,
+              "min": 0.9973556683302283,
+              "med": 0.9987324728713031,
+              "max": 1.000307752630129,
+              "median_s": 86.450293678
+            }
+          }
+        }
+      },
+      "moderate": {
+        "reference": {
+          "tasks": {
+            "matplotlib__matplotlib-23987": {
+              "n": 3,
+              "median_s": 88.139729716
+            },
+            "pytest-dev__pytest-5692": {
+              "n": 3,
+              "median_s": 47.813455389
+            },
+            "astropy__astropy-6938": {
+              "n": 3,
+              "median_s": 41.789562877
+            },
+            "pytest-dev__pytest-9359": {
+              "n": 3,
+              "median_s": 52.100976692
+            },
+            "sympy__sympy-18189": {
+              "n": 3,
+              "median_s": 53.541087147
+            }
+          },
+          "makespan": {
+            "n": 3,
+            "median_s": 88.139730097
+          }
+        },
+        "policies": {
+          "B1": {
+            "attempts": 3,
+            "assigned": 15,
+            "completed": 15,
+            "grades": {
+              "accepted": 15
+            },
+            "individual": {
+              "n": 15,
+              "q1": 0.9986158556509697,
+              "med": 1.0,
+              "q3": 1.001255189692769,
+              "whislo": 0.9956775609225778,
+              "whishi": 1.0030351369790018,
+              "fliers": [
+                0.9925790803337002,
+                1.007977297622538,
+                1.0112811714587104
+              ]
+            },
+            "individual_geomean": 1.0005157903579027,
+            "makespan": {
+              "n": 3,
+              "min": 0.997585878686424,
+              "med": 1.0,
+              "max": 1.0018754268343921,
+              "median_s": 88.139730097
+            }
+          },
+          "B2": {
+            "attempts": 3,
+            "assigned": 15,
+            "completed": 15,
+            "grades": {
+              "accepted": 15
+            },
+            "individual": {
+              "n": 15,
+              "q1": 0.9957021107952629,
+              "med": 0.9974934659501489,
+              "q3": 1.0009256055941211,
+              "whislo": 0.991022980137309,
+              "whishi": 1.0060327561200644,
+              "fliers": []
+            },
+            "individual_geomean": 0.9982421250248935,
+            "makespan": {
+              "n": 3,
+              "min": 0.9949588327362586,
+              "med": 0.9958284123221689,
+              "max": 0.9958928180446933,
+              "median_s": 87.772047485
+            }
+          },
+          "B3": {
+            "attempts": 3,
+            "assigned": 15,
+            "completed": 15,
+            "grades": {
+              "accepted": 15
+            },
+            "individual": {
+              "n": 15,
+              "q1": 0.9939361757637943,
+              "med": 0.9955498189946367,
+              "q3": 0.997585426569556,
+              "whislo": 0.9914194875285467,
+              "whishi": 1.0005149577743735,
+              "fliers": [
+                0.9762560152981715
+              ]
+            },
+            "individual_geomean": 0.9948111221866761,
+            "makespan": {
+              "n": 3,
+              "min": 0.9762560110781275,
+              "med": 0.9947358378056141,
+              "max": 0.9955498146911916,
+              "median_s": 87.675748262
+            }
+          }
+        }
+      },
+      "high": {
+        "reference": {
+          "tasks": {
+            "matplotlib__matplotlib-23987": {
+              "n": 3,
+              "median_s": 98.582992283
+            },
+            "pytest-dev__pytest-5692": {
+              "n": 3,
+              "median_s": 57.569433908
+            },
+            "astropy__astropy-6938": {
+              "n": 3,
+              "median_s": 50.043959906
+            },
+            "pytest-dev__pytest-9359": {
+              "n": 3,
+              "median_s": 62.142116001
+            },
+            "sympy__sympy-18189": {
+              "n": 3,
+              "median_s": 66.613982636
+            }
+          },
+          "makespan": {
+            "n": 3,
+            "median_s": 98.582992283
+          }
+        },
+        "policies": {
+          "B1": {
+            "attempts": 3,
+            "assigned": 15,
+            "completed": 15,
+            "grades": {
+              "accepted": 15
+            },
+            "individual": {
+              "n": 15,
+              "q1": 0.9980191614601176,
+              "med": 1.0,
+              "q3": 1.007765280040906,
+              "whislo": 0.9904051502593768,
+              "whishi": 1.0186004164547824,
+              "fliers": [
+                1.0230734051617163,
+                1.0542723488129557
+              ]
+            },
+            "individual_geomean": 1.0056285395655777,
+            "makespan": {
+              "n": 3,
+              "min": 0.9943915214156536,
+              "med": 1.0,
+              "max": 1.0230734051617163,
+              "median_s": 98.582992283
+            }
+          },
+          "B2": {
+            "attempts": 3,
+            "assigned": 15,
+            "completed": 15,
+            "grades": {
+              "accepted": 15
+            },
+            "individual": {
+              "n": 15,
+              "q1": 1.2113063409438767,
+              "med": 1.223456660934696,
+              "q3": 1.2358641035158116,
+              "whislo": 1.1950299303738572,
+              "whishi": 1.2382403088923561,
+              "fliers": [
+                1.1727343869428934,
+                1.2739189231177623,
+                1.2942209020560476,
+                1.3108873592582084
+              ]
+            },
+            "individual_geomean": 1.2302464404140727,
+            "makespan": {
+              "n": 3,
+              "min": 1.1727343869428934,
+              "med": 1.1950299303738572,
+              "max": 1.2027989582483751,
+              "median_s": 117.809626404
+            }
+          },
+          "B3": {
+            "attempts": 3,
+            "assigned": 15,
+            "completed": 15,
+            "grades": {
+              "accepted": 15
+            },
+            "individual": {
+              "n": 15,
+              "q1": 1.205004376489127,
+              "med": 1.214020399413513,
+              "q3": 1.2298409148193301,
+              "whislo": 1.1892260868431446,
+              "whishi": 1.2333820128327562,
+              "fliers": [
+                1.282651421521583,
+                1.2864831795870955,
+                1.2886861433854655
+              ]
+            },
+            "individual_geomean": 1.225833739022321,
+            "makespan": {
+              "n": 3,
+              "min": 1.1892260868431446,
+              "med": 1.194456634983941,
+              "max": 1.1975022137196534,
+              "median_s": 117.753109229
+            }
+          }
+        }
+      }
+    },
+    "live-mixed": {
+      "low": {
+        "reference": {
+          "tasks": {
+            "matplotlib__matplotlib-23987": {
+              "n": 10,
+              "median_s": 103.772584069
+            },
+            "pytest-dev__pytest-5692": {
+              "n": 10,
+              "median_s": 67.5870410885
+            },
+            "astropy__astropy-6938": {
+              "n": 10,
+              "median_s": 69.7276760685
+            },
+            "pytest-dev__pytest-9359": {
+              "n": 10,
+              "median_s": 86.0222377675
+            },
+            "sympy__sympy-18189": {
+              "n": 10,
+              "median_s": 69.3166493905
+            }
+          },
+          "makespan": {
+            "n": 10,
+            "median_s": 105.787979934
+          }
+        },
+        "policies": {
+          "B1": {
+            "attempts": 10,
+            "assigned": 50,
+            "completed": 50,
+            "grades": {
+              "accepted": 49,
+              "unresolved": 1
+            },
+            "individual": {
+              "n": 50,
+              "q1": 0.9274830113809558,
+              "med": 1.0,
+              "q3": 1.1348677380933752,
+              "whislo": 0.7199743335716752,
+              "whishi": 1.3722243826824456,
+              "fliers": [
+                1.8495842180183033
+              ]
+            },
+            "individual_geomean": 1.0246273055314465,
+            "makespan": {
+              "n": 10,
+              "min": 0.8621484984107061,
+              "med": 1.0,
+              "max": 1.8143472810119536,
+              "median_s": 105.787979934
+            }
+          },
+          "B3": {
+            "attempts": 10,
+            "assigned": 50,
+            "completed": 50,
+            "grades": {
+              "accepted": 49,
+              "unresolved": 1
+            },
+            "individual": {
+              "n": 50,
+              "q1": 0.895476981499861,
+              "med": 1.031425289057865,
+              "q3": 1.196934439969438,
+              "whislo": 0.6697367014448119,
+              "whishi": 1.4681202996158886,
+              "fliers": [
+                2.0057905637543
+              ]
+            },
+            "individual_geomean": 1.0475099478976844,
+            "makespan": {
+              "n": 10,
+              "min": 0.9124147669160464,
+              "med": 1.1634113736247271,
+              "max": 1.9675776967464558,
+              "median_s": 123.074939048
+            }
+          }
+        }
+      },
+      "moderate": {
+        "reference": {
+          "tasks": {
+            "matplotlib__matplotlib-23987": {
+              "n": 10,
+              "median_s": 114.201964121
+            },
+            "pytest-dev__pytest-5692": {
+              "n": 10,
+              "median_s": 79.8034771235
+            },
+            "astropy__astropy-6938": {
+              "n": 10,
+              "median_s": 74.955628936
+            },
+            "pytest-dev__pytest-9359": {
+              "n": 10,
+              "median_s": 86.923723094
+            },
+            "sympy__sympy-18189": {
+              "n": 10,
+              "median_s": 72.7590214085
+            }
+          },
+          "makespan": {
+            "n": 10,
+            "median_s": 119.91572552
+          }
+        },
+        "policies": {
+          "B1": {
+            "attempts": 10,
+            "assigned": 50,
+            "completed": 50,
+            "grades": {
+              "accepted": 46,
+              "unresolved": 4
+            },
+            "individual": {
+              "n": 50,
+              "q1": 0.8995886661203554,
+              "med": 1.0,
+              "q3": 1.0613719775017127,
+              "whislo": 0.6883961990855434,
+              "whishi": 1.2744550281136848,
+              "fliers": [
+                0.590834720242374,
+                1.3363060244017642,
+                1.413968513045098,
+                1.622606779250297
+              ]
+            },
+            "individual_geomean": 0.9818448405641232,
+            "makespan": {
+              "n": 10,
+              "min": 0.7900317135069943,
+              "med": 1.0,
+              "max": 1.3465955419505684,
+              "median_s": 119.91572552
+            }
+          },
+          "B3": {
+            "attempts": 10,
+            "assigned": 50,
+            "completed": 49,
+            "grades": {
+              "accepted": 48,
+              "empty_patch": 1,
+              "unresolved": 1
+            },
+            "individual": {
+              "n": 49,
+              "q1": 0.8521581386694301,
+              "med": 0.9451912519334074,
+              "q3": 1.0531097116188435,
+              "whislo": 0.5773091294620796,
+              "whishi": 1.3264775489232314,
+              "fliers": [
+                2.1627136764855606
+              ]
+            },
+            "individual_geomean": 0.9408227893482493,
+            "makespan": {
+              "n": 10,
+              "min": 0.6886538372669639,
+              "med": 0.8803997614549062,
+              "max": 2.0596643902621987,
+              "median_s": 105.5737761425
+            }
+          }
+        }
+      },
+      "high": {
+        "reference": {
+          "tasks": {
+            "matplotlib__matplotlib-23987": {
+              "n": 10,
+              "median_s": 128.9439683105
+            },
+            "pytest-dev__pytest-5692": {
+              "n": 10,
+              "median_s": 99.6656951135
+            },
+            "astropy__astropy-6938": {
+              "n": 10,
+              "median_s": 97.9319722615
+            },
+            "pytest-dev__pytest-9359": {
+              "n": 10,
+              "median_s": 113.3898773005
+            },
+            "sympy__sympy-18189": {
+              "n": 10,
+              "median_s": 110.44036327
+            }
+          },
+          "makespan": {
+            "n": 10,
+            "median_s": 135.374978592
+          }
+        },
+        "policies": {
+          "B1": {
+            "attempts": 10,
+            "assigned": 50,
+            "completed": 50,
+            "grades": {
+              "accepted": 50
+            },
+            "individual": {
+              "n": 50,
+              "q1": 0.9084501610456204,
+              "med": 1.0,
+              "q3": 1.1539136851649636,
+              "whislo": 0.661992761301182,
+              "whishi": 1.4247954415842081,
+              "fliers": [
+                1.6069111580209243
+              ]
+            },
+            "individual_geomean": 1.0133654975030912,
+            "makespan": {
+              "n": 10,
+              "min": 0.759563960677712,
+              "med": 1.0,
+              "max": 1.1864234003763778,
+              "median_s": 135.374978592
+            }
+          },
+          "B3": {
+            "attempts": 10,
+            "assigned": 50,
+            "completed": 50,
+            "grades": {
+              "accepted": 45,
+              "unresolved": 5
+            },
+            "individual": {
+              "n": 50,
+              "q1": 0.9638473525980962,
+              "med": 1.1210017019252372,
+              "q3": 1.3050963478299775,
+              "whislo": 0.7719058892023799,
+              "whishi": 1.729371832236697,
+              "fliers": []
+            },
+            "individual_geomean": 1.1127809134012439,
+            "makespan": {
+              "n": 10,
+              "min": 0.8835986922554445,
+              "med": 1.129774833153977,
+              "max": 1.6472177432807937,
+              "median_s": 152.943243852
+            }
+          }
+        }
+      }
+    }
+  },
+  "live_paired": {
+    "low": {
+      "makespan_s": {
+        "pairs": 10,
+        "mean_difference": 12.802763389499997,
+        "interval95": [
+          -0.40603804189999976,
+          25.82451493531249
+        ]
+      },
+      "mean_time_to_exit_s": {
+        "pairs": 10,
+        "mean_difference": 2.9025984601999992,
+        "interval95": [
+          -1.5445929396225015,
+          7.534556795690499
+        ]
+      },
+      "completed_mean_s": {
+        "pairs": 10,
+        "mean_difference": 2.9025984601999992,
+        "interval95": [
+          -1.5445929396225015,
+          7.534556795690499
+        ]
+      },
+      "reservation_wait_s": {
+        "pairs": 10,
+        "mean_difference": 4.295618048199998,
+        "interval95": [
+          -2.7513870073074997,
+          12.363840249242495
+        ]
+      },
+      "completion_pp": {
+        "pairs": 10,
+        "mean_difference": 0.0,
+        "interval95": [
+          0.0,
+          0.0
+        ]
+      },
+      "correctness_pp": {
+        "pairs": 10,
+        "mean_difference": 0.0,
+        "interval95": [
+          -6.0,
+          6.0
+        ]
+      }
+    },
+    "moderate": {
+      "makespan_s": {
+        "pairs": 10,
+        "mean_difference": -8.479134703100002,
+        "interval95": [
+          -25.711620062100003,
+          16.330517817764953
+        ]
+      },
+      "mean_time_to_exit_s": {
+        "pairs": 10,
+        "mean_difference": -4.68491500526,
+        "interval95": [
+          -11.0336267945865,
+          1.8329585667399997
+        ]
+      },
+      "completed_mean_s": {
+        "pairs": 10,
+        "mean_difference": -3.5495539966800003,
+        "interval95": [
+          -8.454184936111,
+          2.1042368578200006
+        ]
+      },
+      "reservation_wait_s": {
+        "pairs": 10,
+        "mean_difference": -6.316673767100001,
+        "interval95": [
+          -20.155416546355003,
+          4.896893680892498
+        ]
+      },
+      "completion_pp": {
+        "pairs": 10,
+        "mean_difference": -2.0,
+        "interval95": [
+          -6.0,
+          0.0
+        ]
+      },
+      "correctness_pp": {
+        "pairs": 10,
+        "mean_difference": 4.0,
+        "interval95": [
+          -6.0,
+          12.0
+        ]
+      }
+    },
+    "high": {
+      "makespan_s": {
+        "pairs": 10,
+        "mean_difference": 15.816028338600006,
+        "interval95": [
+          2.7422783422450117,
+          31.154720845827473
+        ]
+      },
+      "mean_time_to_exit_s": {
+        "pairs": 10,
+        "mean_difference": 11.186653737620004,
+        "interval95": [
+          4.855104522436507,
+          19.160082045157502
+        ]
+      },
+      "completed_mean_s": {
+        "pairs": 10,
+        "mean_difference": 11.186653737620004,
+        "interval95": [
+          4.855104522436507,
+          19.160082045157502
+        ]
+      },
+      "reservation_wait_s": {
+        "pairs": 10,
+        "mean_difference": -12.888093084900003,
+        "interval95": [
+          -29.421025891997488,
+          12.850770505699984
+        ]
+      },
+      "completion_pp": {
+        "pairs": 10,
+        "mean_difference": 0.0,
+        "interval95": [
+          0.0,
+          0.0
+        ]
+      },
+      "correctness_pp": {
+        "pairs": 10,
+        "mean_difference": -10.0,
+        "interval95": [
+          -16.0,
+          -4.0
+        ]
+      },
+      "outstanding_hold_wait_s": {
+        "pairs": 10,
+        "mean_difference": -12.883908238599997,
+        "interval95": [
+          -29.3954023147925,
+          12.80885618128251
+        ]
+      }
+    }
+  }
+}
