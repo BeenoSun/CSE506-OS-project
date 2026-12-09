@@ -1,0 +1,115 @@
+--- a/src/agent_shared.h
++++ b/src/agent_shared.h
+@@ -359,6 +359,8 @@
+ /* Bin 64 includes every depth >=64; the maxima always hold exact depths. */
+ #define QUEUE_DEPTH_LAST_BIN 64
+ #define QUEUE_DEPTH_TIMING_STRIDE 64
++/* Positive lengths 1..15 are exact; the final bin holds every length >=16. */
++#define JOINT_BINS 16
+ struct depth_pair {
+ 	__u64 normal[QUEUE_DEPTH_LAST_BIN + 1];
+ 	__u64 preferred[QUEUE_DEPTH_LAST_BIN + 1];
+@@ -366,6 +368,8 @@
+ };
+ struct dispatch_depths {
+ 	struct depth_pair all, both;
++	__u64 joint[JOINT_BINS * JOINT_BINS];
++	__u64 preferred_shorter, equal, preferred_longer;
+ 	__u64 samples, both_nonempty, read_errors;
+ 	__u64 timed_samples, elapsed_ns, max_elapsed_ns;
+ };
+--- a/src/scx_agent.bpf.c
++++ b/src/scx_agent.bpf.c
+@@ -213,6 +213,21 @@
+ 	increment_depth_bin(pair->preferred, preferred);
+ 	if (normal > pair->normal_max) pair->normal_max = normal;
+ 	if (preferred > pair->preferred_max) pair->preferred_max = preferred;
++}
++
++/* Both lengths are positive. Count their actual order before clipping either axis. */
++static __always_inline void add_joint_depth(struct dispatch_depths *row, __u32 normal, __u32 preferred)
++{
++	_Static_assert(!(JOINT_BINS & (JOINT_BINS - 1)), "power-of-two joint bins");
++	if (preferred < normal) row->preferred_shorter++;
++	else if (preferred == normal) row->equal++;
++	else row->preferred_longer++;
++
++	__u32 n = normal >= JOINT_BINS ? JOINT_BINS - 1 : normal - 1;
++	__u32 p = preferred >= JOINT_BINS ? JOINT_BINS - 1 : preferred - 1;
++	__u64 index = n * JOINT_BINS + p;
++	barrier_var(index);
++	row->joint[index & (JOINT_BINS * JOINT_BINS - 1)]++;
+ }
+ 
+ static __always_inline void sample_dispatch_depths(void)
+@@ -235,6 +250,7 @@
+ 		if (normal && preferred) {
+ 			depths->both_nonempty++;
+ 			add_depth_pair(&depths->both, normal, preferred);
++			add_joint_depth(depths, normal, preferred);
+ 		}
+ 	}
+ 	if (timed) {
+--- a/src/queue_depths.h
++++ b/src/queue_depths.h
+@@ -2,6 +2,7 @@
+ #ifndef CSE506_QUEUE_DEPTHS_H
+ #define CSE506_QUEUE_DEPTHS_H
+ #include <bpf/bpf.h>
++#include <stdbool.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include "agent_shared.h"
+@@ -33,6 +34,21 @@
+ 	putchar('}');
+ }
+ 
++static void print_joint_depths(const struct dispatch_depths *row)
++{
++	printf(",\"joint\":{\"overflow_bin\":%u,\"preferred_shorter\":%llu,"
++	       "\"equal\":%llu,\"preferred_longer\":%llu,\"cells\":[",
++	       JOINT_BINS, row->preferred_shorter, row->equal, row->preferred_longer);
++	bool first = true;
++	for (unsigned int i = 0; i < JOINT_BINS * JOINT_BINS; i++) {
++		if (!row->joint[i]) continue;
++		printf("%s[%u,%u,%llu]", first ? "" : ",", i / JOINT_BINS + 1,
++		       i % JOINT_BINS + 1, row->joint[i]);
++		first = false;
++	}
++	fputs("]}", stdout);
++}
++
+ /* A negative CPU denotes the aggregate across all per-CPU maps. */
+ static void print_depth_record(const struct dispatch_depths *row, int cpu, __u64 expected_timed)
+ {
+@@ -43,6 +59,7 @@
+ 	print_depth_pair(&row->all);
+ 	fputs(",\"both\":", stdout);
+ 	print_depth_pair(&row->both);
++	print_joint_depths(row);
+ 	printf(",\"max\":{\"all\":{\"normal\":%u,\"preferred\":%u},"
+ 	       "\"both\":{\"normal\":%u,\"preferred\":%u}},"
+ 	       "\"timing\":{\"stride\":%u,\"samples\":%llu,\"expected_samples\":%llu,"
+@@ -77,6 +94,11 @@
+ 		merge_depth_pair(&sum.both, &cpu->both);
+ 		sum.samples += cpu->samples;
+ 		sum.both_nonempty += cpu->both_nonempty;
++		for (unsigned int j = 0; j < JOINT_BINS * JOINT_BINS; j++)
++			sum.joint[j] += cpu->joint[j];
++		sum.preferred_shorter += cpu->preferred_shorter;
++		sum.equal += cpu->equal;
++		sum.preferred_longer += cpu->preferred_longer;
+ 		sum.read_errors += cpu->read_errors;
+ 		sum.timed_samples += cpu->timed_samples;
+ 		sum.elapsed_ns += cpu->elapsed_ns;
+--- a/src/scx_agent.c
++++ b/src/scx_agent.c
+@@ -512,7 +512,7 @@
+ 		       policy_name, real_policy == REAL_POLICY_SINGLE ? 1U :
+ 		       real_policy == REAL_POLICY_PROCESS ? (unsigned int)AGENT_POLICY_MAX_ADMISSIONS : 0U,
+ 		       (unsigned long long)AGENT_POLICY_TTL_NS);
+-	if (queue_depths) fputs(",\"queue_depths\":true", stdout);
++	if (queue_depths) printf(",\"queue_depths\":true,\"joint_overflow_bin\":%u", JOINT_BINS);
+ 	puts("}");
+ 	__u64 deadline = now_ns() + duration * 1000000000ULL, next_stats = 0, next_reap = 0;
+ 	rc = 0;

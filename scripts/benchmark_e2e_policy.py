@@ -32,6 +32,8 @@ SENSITIVITY_LOADER = ROOT / "build/scx_agent"
 SENSITIVITY_SHA256 = "d41d3242768a4cc816e7cdf56238e3823c249687054c5a5a4cbef4ff1506f700"
 MATCHED_LOADER = ROOT / "build/followup11-matched/scx_agent"
 MATCHED_SHA256 = "bec27ab3faed2e94dd828cc249b0c277a7469ebabaf8306f7d3aa6d8e94e45a5"
+JOINT_LOADER = ROOT / "build/followup12-joint/scx_agent"
+JOINT_SHA256 = "6a1c776bd68d63e061498e6028b3b192776d264dd57b4bff0be12e718f90d476"
 
 
 @dataclass(frozen=True)
@@ -171,12 +173,14 @@ def summarize_loader(stream, mode):
     return result
 
 
-def sealed_loader(path, *, sensitivity=False, matched=False):
+def sealed_loader(path, *, sensitivity=False, matched=False, joint=False):
     # Pinned bytes are copied before file use, including when the build tree is user-owned.
     with Path(path).open("rb") as source:
         content = source.read(8 * 1024 * 1024 + 1)
     digest = hashlib.sha256(content).hexdigest()
     expected = {MATCHED_SHA256 if matched else SENSITIVITY_SHA256} if sensitivity else LOADER_DIGESTS
+    if joint:
+        expected = {JOINT_SHA256}
     if digest not in expected:
         raise ValueError("unrecognized scheduler loader digest")
     fd = os.memfd_create("followup03-scx-agent", os.MFD_CLOEXEC | os.MFD_ALLOW_SEALING)
@@ -192,7 +196,8 @@ def sealed_loader(path, *, sensitivity=False, matched=False):
 
 
 class SchedulerArm:
-    def __init__(self, policy, directory, uid, duration, service_cpu, *, loader=None, settings=None, matched=False):
+    def __init__(self, policy, directory, uid, duration, service_cpu, *, loader=None, settings=None, matched=False,
+                 joint=False):
         self.policy = policy
         self.mode = MODES[policy]
         if not 1 <= duration <= 3600 or not 0 < uid < 2**32-1 or service_cpu < 0:
@@ -201,11 +206,16 @@ class SchedulerArm:
         self.directory = Path(directory)
         self.settings = settings
         self.matched = matched
+        self.joint = joint
+        if joint and (policy != "B3" or settings is not None or matched):
+            raise ValueError("joint queue measurement requires the frozen B3 defaults")
         if matched and settings is None:
             raise ValueError("matched observation requires a sensitivity configuration")
         self.extra_arguments = settings.arguments(self.mode) if settings is not None else []
         experiment_loader = MATCHED_LOADER if matched else SENSITIVITY_LOADER
         self.loader = Path(loader or (experiment_loader if settings is not None else DEFAULT_LOADER))
+        if joint:
+            self.loader = JOINT_LOADER
         self.process = self.runtime_socket = None
         self.resources = ExitStack()
         self.evidence = {"policy": policy, "design_hooks_enabled": self.mode is not None,
@@ -239,7 +249,7 @@ class SchedulerArm:
         temp = Path(self.resources.enter_context(tempfile.TemporaryDirectory(prefix="cse8-scx-", dir="/tmp")))
         temp.chmod(0o711)  # runtime clients traverse it; only root creates or replaces sockets.
         self.runtime_socket = str(temp / "runtime.sock")
-        fd, digest = sealed_loader(self.loader, sensitivity=self.settings is not None, matched=self.matched)
+        fd, digest = sealed_loader(self.loader, sensitivity=self.settings is not None, matched=self.matched, joint=self.joint)
         self.evidence["loader_sha256"] = digest
         args = ["/usr/bin/setpriv", "--pdeathsig", "TERM", "--",
                 "/usr/bin/taskset", "-c", str(self.service_cpu), f"/proc/self/fd/{fd}",
@@ -261,6 +271,8 @@ class SchedulerArm:
                 if first.endswith("\n"):
                     header = json.loads(first)
                     verify_attachment(header, self.mode, self.settings, matched=self.matched)
+                    if self.joint and header.get("joint_overflow_bin") != 16:
+                        raise RuntimeError("joint queue sampler is missing or uses different bins")
                     self.evidence["attached"] = header
                     self.evidence["active"] = self.check()
                     proof = verify_task(self.process.pid, self.policy, [self.service_cpu], service=True)
