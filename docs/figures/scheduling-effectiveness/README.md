@@ -1,12 +1,24 @@
 # Scheduling effectiveness
 
-## Queue length at dispatch
+## Joint queue occupancy at dispatch
 
-When B3 observed both shared dispatch queues occupied, the normal queue’s median length was **3 tasks** at both loads. The preferred queue’s median was **2 tasks** at low contention and **1 task** at moderate contention. Its 95th percentile was **4 tasks** at both loads. [Vector PDF](queue-length.pdf) · [Pooled histogram counts](queue-length-data.json)
+The paper panel compares the normal and preferred queue lengths observed in the same B3 dispatch callback. The horizontal axis gives normal length and the vertical axis gives preferred length. Both panels use the same color scale. The dispatches below the dashed diagonal had a shorter preferred queue in the exact-length bins. [Paper PDF](joint-queues.pdf) · [Per-trial and pooled statistics](joint-statistics.md) · [Paired counts](joint-queue-data.json)
+
+![Joint dispatch queue lengths under low and moderate contention, shown on a shared percentage scale](joint-queues.png)
+
+## Wakeup to first execution
+
+The archived Follow-up 08 kernel observer captured 116,483 qualifying wakeups across B2 and B3. At moderate contention, REQUEST_READY P95 was 5.902 ms under B2 and 0.183 ms under B3. RESPONSE_READY P95 was 5.187 ms and 2.525 ms, respectively. [Paper PDF](wake-latency.pdf) · [Exact statistics, coverage and reproduction](wake-statistics.md) · [Shared scheduler color key](../end-to-end/main-text/legend.pdf)
+
+![Wakeup-to-running P50 and P95 in milliseconds for B2 and B3, grouped by readiness signal and contention](wake-latency.png)
+
+## Archived Follow-up 08 marginal statistics
+
+The six earlier Follow-up 08 trials recorded each queue’s length distribution separately. When B3 observed both shared dispatch queues occupied, the normal queue’s median length was **3 tasks** at both loads. The preferred queue’s median was **2 tasks** at low contention and **1 task** at moderate contention. Its 95th percentile was **4 tasks** at both loads. [Supplemental CDF](queue-length.pdf) · [Pooled marginal histogram counts](queue-length-data.json)
 
 ![Four empirical queue-length CDFs for the normal and preferred queues at low and moderate contention](queue-length.png)
 
-**Paper caption.** Conditional queue lengths for the B3 scheduler during five-agent mixed-workload replay. At each integer length, a step gives the fraction of qualifying dispatch observations with at most that many tasks in the indicated queue. Blue denotes normal and orange denotes preferred. Dashed curves show low contention and solid curves show moderate contention.
+At each integer length, a step gives the fraction of qualifying dispatch observations with at most that many tasks in the indicated queue. Blue denotes normal and orange denotes preferred. Dashed curves show low contention and solid curves show moderate contention.
 
 | CPU contention | Verified trials | All dispatch samples | Both queues nonempty | Share of samples | Normal median / p95 / max (tasks) | Preferred median / p95 / max (tasks) |
 |---|---:|---:|---:|---:|---:|---:|

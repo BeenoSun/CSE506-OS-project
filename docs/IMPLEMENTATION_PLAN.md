@@ -450,3 +450,5 @@ Measure the paired lengths of the normal and preferred dispatch queues to determ
 - Verify the joint counts against the both-nonempty total and corresponding marginal histograms (accounting for binning), and check replay validity, enrollment, cleanup and measurement errors. The two queue reads are successive, not atomic, and the samples are dispatch-weighted, not time-weighted. Report any instrumentation or protocol differences from earlier runs; keep these new measurements separate from the archived experiments.
 
 Write a concise results report with per-trial and pooled counts, proportions, validation, reproduction instructions and retained data for Preparation 02 in `RESULTS_PREPARATION_PLAN.md`. Choose engineering details freely. Do not undertake a major redesign.
+
+Completed December 9. All six trials and 30 client replays validated. The controller recorded 170,756 both-nonempty observations, reconciled per-CPU joint counts and both marginals, and verified detachment after each trial. [Per-trial results, data and reproduction](figures/scheduling-effectiveness/joint-statistics.md)
