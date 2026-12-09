@@ -35,7 +35,7 @@ Completed December 9 using 390 replay and 299 live individual completion times, 
 
 Retain the existing four-panel horizontal layout, visual encodings and shared legend, but show only low and moderate contention in all four paper panels. The full-range replay axes obscure the small differences at these loads.
 
-- Use a common replay y-axis of 0.96–1.03 with 0.01 tick spacing (adjust tick density if needed for legibility). Set a separate data-appropriate live y-axis. Preserve every observation and make the different axis scales clear.
+- Use a common replay y-axis of 0.96–1.03 with 0.02 tick spacing. Set a separate data-appropriate live y-axis. Preserve every observation and make the different axis scales clear.
 - Redistribute the groups and policies across the available horizontal space; preserve narrow boxes, adjacent makespan diamonds, axis labels and the 1.0 reference. No internal titles or redundant annotations.
 - In all four revised paper panels, show makespan as a standalone median diamond, without min–max whiskers or other error bars. Update the shared legend accordingly. Retain the individual-time Tukey boxplot whiskers and outliers. Preserve makespan ranges, per-trial measurements and live paired uncertainty estimates in the supporting statistics.
 - Use concise, intuitive policy labels in the shared legend: `B1 EEVDF`, `B2 Shared FIFO`, and `B3 Ours`. Avoid the internal names `Preference off` and `Refined preference`. Retain only these three entries, arranged in one compact row; omit separate entries for boxplots, diamonds, and the reference line, which will be explained in the paper caption or main text. Crop excess legend whitespace.

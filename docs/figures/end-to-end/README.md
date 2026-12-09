@@ -6,7 +6,7 @@ Five concurrent agents shared two workload CPUs. At low and moderate contention,
 
 ![Low- and moderate-contention normalized completion times with standalone median makespan diamonds](main-text/preview.png)
 
-**Paper caption.** Boxes show normalized individual completion times. The center line marks the median, whiskers extend to the most extreme observations within 1.5 interquartile ranges of the quartiles, and circles mark outliers. Adjacent diamonds show median five-agent makespan. The dashed line at 1.0 marks the matching EEVDF baseline. Replay axes span **0.96–1.03** in steps of 0.01, and the live axis spans **0.45–2.30**.
+**Paper caption.** Boxes show normalized individual completion times. The center line marks the median, whiskers extend to the most extreme observations within 1.5 interquartile ranges of the quartiles, and circles mark outliers. Adjacent diamonds show median five-agent makespan. The dashed line at 1.0 marks the matching EEVDF baseline. Replay axes span **0.96–1.03** with major ticks every 0.02, and the live axis spans **0.45–2.30**.
 
 The panels include 255 replay completions from 51 trials and 199 live completions from 40 trials. Each vector panel is 1.68 × 1.60 inches. The preview places the four in a seven-inch row with a single policy key labeled B1 EEVDF, B2 Shared FIFO and B3 Ours. [Replay, tool-heavy](main-text/replay-tool-heavy.pdf) · [Replay, tool-light](main-text/replay-tool-light.pdf) · [Replay, mixed](main-text/replay-mixed.pdf) · [Live, mixed](main-text/live-mixed.pdf) · [Main-text legend](main-text/legend.pdf)
 

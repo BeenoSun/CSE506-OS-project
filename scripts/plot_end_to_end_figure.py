@@ -18,6 +18,7 @@ PANELS = {"replay-tool-heavy": "Replay, tool-heavy", "replay-tool-light": "Repla
 LOADS = ("low", "moderate", "high")
 LOAD_LABELS = {"low": "Low", "moderate": "Mod.", "high": "High"}
 MAIN_REPLAY_LIMITS = (.96, 1.03)
+MAIN_REPLAY_STEP = .02
 COLORS = {"B1": ("#dce0e3", "#49545c"), "B2": ("#76a8c6", "#235878"), "B3": ("#e5a65c", "#87480b")}
 INK = "#202930"
 PANEL_W, PANEL_H, ROW_W, LEGEND_H = 1.68, 1.60, 7.0, .46  # physical inches
@@ -145,7 +146,7 @@ def render(data, destination, *, main_text=False):
         low, high = plotted_extent(replays, makespan_ranges=False)
         if low < MAIN_REPLAY_LIMITS[0] or high > MAIN_REPLAY_LIMITS[1]:
             raise ValueError(f"replay observations {low:g}–{high:g} exceed the main-text axis")
-        replay_scale = MAIN_REPLAY_LIMITS, .01
+        replay_scale = MAIN_REPLAY_LIMITS, MAIN_REPLAY_STEP
     else:
         replay_scale = bounds(replays, .1), .1
     live_scale = bounds([panels["live-mixed"]], .5, makespan_ranges=not main_text), .5

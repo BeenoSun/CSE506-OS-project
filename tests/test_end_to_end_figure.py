@@ -70,7 +70,7 @@ class MainTextFigureTests(unittest.TestCase):
                 cells = [c for g in panel.values() for c in g["policies"].values()]
                 live = name == "live-mixed"
                 limits = plot.bounds([panel], .5, makespan_ranges=False) if live else plot.MAIN_REPLAY_LIMITS
-                ax = plot.draw_panel(fig, 0, 0, panel, limits, .5 if live else .01, main_text=True)
+                ax = plot.draw_panel(fig, 0, 0, panel, limits, .5 if live else plot.MAIN_REPLAY_STEP, main_text=True)
                 self.assertEqual([t.get_text() for t in ax.get_xticklabels()], ["Low", "Mod."])
                 self.assertFalse(any(isinstance(c, ErrorbarContainer) for c in ax.containers))
                 diamonds = [line for line in ax.lines if line.get_marker() == "D"]
@@ -80,7 +80,8 @@ class MainTextFigureTests(unittest.TestCase):
                 self.assertEqual(fliers, [c["individual"]["fliers"] for c in cells])
                 if not live:
                     ticks = [t.get_text() for t in ax.get_yticklabels()]
-                    self.assertTrue(all(f'{k / 100:.2f}' in ticks for k in range(96, 104)))
+                    self.assertEqual([tick for tick in ticks if limits[0] <= float(tick) <= limits[1]],
+                                     ["0.96", "0.98", "1.00", "1.02"])
                 ax.remove()
         plot.shared_legend(fig, 0, main_text=True)
         self.assertEqual([label.get_text() for label in fig.legends[0].get_texts()],
