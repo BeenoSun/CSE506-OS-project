@@ -46,7 +46,7 @@ Completed December 9. The paper panels show low and moderate contention with sta
 
 ## Preparation 02 — Scheduling effectiveness figure (2026-12-09)
 
-Prepare a consolidated figure connecting queue lengths, wakeup-to-running latency and workflow transition latency. Focus on mixed-workload replay under low and moderate contention. The latter two panels will be specified separately after discussion.
+Prepare a consolidated figure connecting queue lengths, wakeup-to-running latency and workflow transition latency. Focus on mixed-workload replay under low and moderate contention. The workflow transition latency panel will be specified separately after discussion.
 
 ### Joint queue length panel
 
@@ -56,3 +56,11 @@ Use the new joint occupancy measurements from [Follow-up 12](IMPLEMENTATION_PLAN
 - Choose the displayed range based on the measured distribution and readability. Keep labels and a shared color scale compact; omit redundant internal titles.
 - Report exact fractions with preferred length shorter than, equal to, or longer than normal length, along with both-nonempty fractions and sample counts for each load. Use the raw ordering counts before binning. Retain the archived Follow-up 08 marginal statistics separately; do not require new trials to reproduce the old counts exactly.
 - Save independent vector PDFs (or one combined queue panel), preview, plotting code and supporting statistics with source provenance. No additional experiments beyond Follow-up 12.
+
+### Wakeup-to-running latency panel
+
+Use the validated Follow-up 08 mixed-workload replay measurements for B2 and B3 under low and moderate contention. Compare the same in-kernel observation method across policies; do not mix the separate passive-observer measurements. For each readiness type, measure the latency from a classified wakeup at `sched_waking` to that thread's first execution. Include all captured qualifying wakeups regardless of admission; the observation unit is a wakeup event, not a unique thread, all process-level preference admissions, or all queue entries.
+
+- One compact grouped point plot: contention (Low, Mod.) grouped within RESPONSE_READY and REQUEST_READY; P50 and P95 latency in milliseconds on a logarithmic y-axis. Use consistent B2/B3 policy colors and distinct marker shapes for P50/P95 (open circle and diamond). No error bars or internal title.
+- Use a compact percentile key, and reuse the shared scheduler color key where feasible. Preserve the sample counts, exact percentile values, measurement boundaries, observation limits and relevant comparisons in the supporting statistics. Do not claim a direct comparison with EEVDF in this panel.
+- Save an independent vector PDF, preview and reproducible plotting code. No new experiments for this panel.
