@@ -25,7 +25,7 @@ def draw_transitions(ax, data):
         raise ValueError("unexpected application latency evidence")
     group_axis(ax, "Transition latency (ms)")
     peak = 0
-    for i, (metric, label) in enumerate(zip(METRICS, ("M2 · LLM→tool", "M3 · tool→LLM"), strict=True)):
+    for i, (metric, label) in enumerate(zip(METRICS, ("LLM→tool", "tool→LLM"), strict=True)):
         group_label(ax, i, label)
         for j, load in enumerate(LOADS):
             for policy, offset in zip(POLICIES, (-.22, 0, .22), strict=True):
