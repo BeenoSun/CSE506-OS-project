@@ -452,3 +452,52 @@ Measure the paired lengths of the normal and preferred dispatch queues to determ
 Write a concise results report with per-trial and pooled counts, proportions, validation, reproduction instructions and retained data for Preparation 02 in `RESULTS_PREPARATION_PLAN.md`. Choose engineering details freely. Do not undertake a major redesign.
 
 Completed December 9. All six trials and 30 client replays validated. The controller recorded 170,756 both-nonempty observations, reconciled per-CPU joint counts and both marginals, and verified detachment after each trial. [Per-trial results, data and reproduction](figures/scheduling-effectiveness/joint-statistics.md)
+
+---
+
+## Follow-up 13 — Scheduler Overhead (2026-12-09)
+
+### Goal
+
+Quantify the CPU cost of operating our final scheduler relative to the local computation of the agent workload, and identify its major kernel-side and user-space cost components. This is a resource-cost characterization, not a measurement of incremental scheduler overhead relative to EEVDF or of the slowdown caused by our design.
+
+### Experimental settings
+
+- Run three new validated B3 trials using the frozen five-agent mixed-workload roster, fixed-trajectory offline replay, two shared workload CPUs, and the existing moderate-contention setting (four duty-cycled workers). Keep both readiness preferences enabled, response admission budget 4, configured slice 2 ms, and all other policy, workload and safety settings unchanged. Reuse existing recordings and infrastructure; no B1/B2 reruns or paid inference.
+- Preserve the scheduler's functional behavior, including lifecycle notifications, wakeup classification (including learning previously unseen stacks), state management and preferential dispatch. Disable purely experimental instrumentation where practical, such as queue-depth sampling and diagnostic event logging that is not needed for classification or correctness validation. Retain required safety, replay and policy validation. Do not change functional behavior merely to obtain a smaller cost. If functional and experimental work cannot readily be separated, retain and explicitly identify the combined measured cost. Document measurement-only changes and validate the resulting configuration; keep these trials separate from earlier end-to-end comparisons.
+
+### CPU accounting and normalization
+
+- The reference is aggregate CPU time (user plus system) of all five native agent process trees, covering all threads and actual local tools and their descendants over their execution lifetimes. Exclude remote inference/waiting time, background contention workers, replay services, grading and experiment-only helpers, and scheduler-specific support work where it can be separately attributed. Use reliable lifetime CPU accounting (e.g., dedicated cgroup v2 CPU counters, including exited descendants); verify the accounting scope, inheritance, timing boundaries and units. See [Linux cgroup v2 CPU accounting](https://docs.kernel.org/admin-guide/cgroup-v2.html).
+- For every component, report its CPU time and 100 × component CPU time / aggregate agent workload CPU time. Use a common denominator within each trial; report the per-trial values and the pooled ratio of summed component times to summed workload CPU times across the three valid trials. Also retain workload makespan and raw CPU totals. This ratio describes computational resource cost, not percentage wall-clock slowdown.
+- Account for overlap: hook processes may be included in the agent tree, BPF programs execute in kernel contexts that may already be charged to an agent or helper, and loader/helper measurements may contain both user and system CPU. Avoid double-counting across numerator components, and remove identifiable scheduler/measurement costs from the workload reference without subtracting costs outside that reference. Do not blindly subtract all BPF runtime from process CPU totals. Document residual accounting overlap or uncertainty when precise attribution is impractical; label the actual denominator and any inclusive estimates accurately. Prioritize defensible aggregate measurements over exact attribution at disproportionate engineering cost.
+
+### Kernel-side components
+
+Measure CPU time and invocation counts for the attached BPF programs, preferably using per-program runtime statistics (run_time_ns and run_cnt via BPF_ENABLE_STATS and program-info snapshots). Verify that the host supports meaningful runtime counters for each relevant program type, including struct_ops. Take deltas over the measured workload interval; identify the actual program IDs, exclude unrelated programs and one-time setup/teardown from steady-state accounting, and restore the statistics setting afterward. Acknowledge timing/accounting overhead introduced by measurement itself. See [Linux eBPF runtime statistics](https://docs.kernel.org/userspace-api/ebpf/syscall.html).
+
+Group measured program costs by function, following the actual implementation:
+
+- Readiness detection: the sched_waking program (runtime_waking), including relevant wake classification and preference activation/refresh.
+- Enqueue: agent_enqueue, including preference eligibility, admission-budget handling and queue insertion.
+- Dispatch: agent_dispatch and agent_select_cpu, including queue selection and CPU selection.
+- Other callbacks: process-exit cleanup, running callback and any remaining measured functional BPF programs.
+
+Use nonoverlapping program groups; distinguish embedded diagnostic work when possible. If counters are unsupported or incomplete, use a practical validated alternative or explicitly report the missing coverage, not zero cost.
+
+### User-space components
+
+Measure CPU consumption of the scheduler-specific lifecycle-hook helpers and controller/loader, including short-lived helper processes and required system-call work. Prefer existing OS CPU accounting or lightweight CPU-clock measurements. Separate the following functional components where reliable:
+
+- Lifecycle hooks: hook startup/execution and scheduler-related lifecycle notification and communication on the agent side.
+- State management: controller-side notification handling, BPF map updates, preference-state management and periodic maintenance.
+- Stack classification: user-space resolution/classification of newly observed wakeup stacks and publication of classifications to the kernel.
+- Other: remaining necessary support work (including unavoidable functional event consumption/communication).
+
+Avoid overlapping nested timing scopes and reconcile the component breakdown with independently measured process/helper totals where possible. Exclude purely experimental validation/diagnostic work where practical; shared hook or loader costs may be reported inclusively with clear boundaries. Preserve the actual classification and notification pipeline.
+
+### Figure and deliverables
+
+- Produce a compact single-column figure with two horizontal stacked bars (kernel-side and user-space), on the same absolute percentage axis relative to aggregate agent workload CPU time. Directly label the segments (short external labels and leader lines when necessary) and annotate each total percentage at the end of its bar. No separate legend or internal title. Combine negligible components into Other where useful, retaining their separate raw measurements. Do not normalize each bar to 100%.
+- Write `docs/OVERHEAD_RESULTS.md` with the experimental setup, measurement boundaries/methods, raw and normalized component costs, per-trial and pooled results, accounting validation, residual overlaps, instrumentation limitations, replay correctness and reproduction instructions. Retain reproducible data, plotting code, a vector PDF and preview under `docs/figures/overhead/`. Record any unsupported counters, incomplete attribution or invalid trials explicitly; do not invent values or represent unsupported measurements as zero.
+- Verify the same frozen workload trajectory, accepted patches, enrollment/affinity, moderate CPU pressure, functional readiness/admission behavior and clean scheduler detachment. Keep earlier experiments and figures unchanged. Choose engineering details freely; this is a small final-report experiment, not a major profiling or scheduler redesign.
