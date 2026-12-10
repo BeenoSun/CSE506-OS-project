@@ -515,3 +515,40 @@ The completed [FU13 measurements](OVERHEAD_RESULTS.md) found BPF CPU cost of 5.7
 - Extend `docs/OVERHEAD_RESULTS.md` with the revised measurement boundaries, implementation differences, functional validation, raw CPU costs, normalized per-component and pooled results, remaining attribution limitations and reproducibility instructions. Preserve the original inclusive measurements and figure; publish the revised data, plotting code, compact two-horizontal-bar vector PDF and preview in a separate documented subdirectory (e.g., `docs/figures/overhead/isolated/`). Use the previously agreed direct segment labels and common percentage axis. If the revised attribution and functional validation are satisfactory, prefer these results in the paper, explicitly identifying the measurement-only variant rather than claiming the measured helper costs belong to the original end-to-end binary. Keep the effort focused on defensible accounting rather than a major implementation redesign.
 
 **Completed.** All three fresh isolated trials passed on their first attempt. The preferred paper figure uses the new trial clocks for both layers. [Results, checks and reproduction](OVERHEAD_RESULTS.md#isolated-scheduler-overhead--follow-up-13-update) · [Isolated vector figure](figures/overhead/isolated/overhead.pdf)
+
+---
+
+## Follow-up 14 — Video Demonstration Preparation (2026-12-10)
+
+### Goal
+
+Prepare a short, reproducible working demonstration for the final course-project video. Show the real Codex workload progressing and our workflow-aware scheduler making decisions in the Linux kernel, rather than waiting silently for an end-of-run report. This is a functional demonstration, not a new performance comparison or scheduler optimization.
+
+### Workload and execution
+
+- Reuse the original B3 scheduler and existing validated fixed-trajectory offline replay pipeline: five concurrent Codex agents from the frozen mixed SWE-bench roster, two workload CPUs (2 and 4), and moderate contention (four workers active for 10 ms of each 40 ms period). Retain both readiness preferences, response admission budget 4, 2 ms slice, existing lifecycle semantics, and all safety, sandbox, authorization and replay/correctness checks. Use no remote model requests or paid inference.
+- Provide one documented command to launch the complete demo on the prepared measurement machine, including normal attachment, workload launch, progress output, verification and cleanup. Keep any expensive build, workspace/cache preparation or other prerequisites outside the recorded run where practical, and document them separately. Use a fresh demonstration run with separate output/evidence; do not change or overwrite previous experiments or replace the original scheduler with the overhead-only variant.
+- Aim for a live demonstration lasting about 90 seconds of workload execution and comfortably within a two-minute recording slot including launch and cleanup. Measure the actual elapsed time in a rehearsal; report any preparation or verification stage that prevents meeting this target. Do not truncate the workload, skip required validation or present an incomplete run as successful to meet the recording target.
+
+### Essential live terminal output
+
+Use simple, readable timestamped terminal lines; no dashboard, GUI, progress animation or elaborate visualization is needed. Show only essential information derived from the actual current run.
+
+- At initialization: scheduler name and verified attachment state, B3 workload configuration, CPU allocation and offline-replay mode. At each agent launch: a stable short agent ID, SWE-bench task ID and actual PID where available.
+- Approximately every five seconds: elapsed time, number of active/completed agents, cumulative readiness counts for RESPONSE_READY and REQUEST_READY, and cumulative normal-queue and preferred-queue admissions. Use the existing classified wakeup or policy activation/refresh events as appropriate; explicitly identify what the readiness counts represent (including repeated response refreshes if counted). Admission counts must be actual custom-queue enqueue events, not unique threads or dispatch calls. Verify the mapping against the existing terminal counters.
+- Print selected genuine workflow events as they occur (e.g., model request initiation, local tool start/completion, agent exit); when reliably matched, show representative readiness/preference events with the associated agent. Rate-limit or aggregate high-frequency events instead of flooding the terminal. Do not infer a causal match from nearby timestamps alone. Distinguish a native process exit from successful replay/patch validation.
+- At completion: per-agent execution times, five-agent makespan, actual replay verification and final patch outcomes, zero outbound requests if verified, and clean scheduler detachment. Display failures or unavailable evidence explicitly; never fabricate progress, reuse old measurements as live output, or claim validation before it finishes.
+
+### Monitor isolation and reliability
+
+Implement the display primarily as a passive, asynchronous consumer of existing loader statistics/policy events, agent lifecycle/tool journals and replay progress. Avoid new kernel instrumentation, changes to scheduling decisions, or extra synchronous work on agent/hook/loader hot paths. Read appended records incrementally, handle partial records and buffering safely, and do not let terminal printing block the producer processes. Run the monitor on the existing service CPUs (0, 6, 8, 10) with the ordinary fair scheduling policy, outside the custom scheduler's enrolled workload. Verify affinity/class isolation and the actual scheduler name/state through the available sysfs interfaces (see [Linux sched_ext documentation](https://docs.kernel.org/scheduler/sched-ext.html)). Residual indirect interference is acceptable for this demonstration; do not treat its timing as new controlled evaluation evidence.
+
+Preserve the original protected logs and normal privilege boundaries. Display only screened identifiers, status and counters; do not expose credentials, prompts, full model responses, tool arguments/results, sensitive paths or unrestricted private journals. Handle interruption/failure with the existing cleanup mechanisms and confirm that the demo does not leave its scheduler, workers or agents running.
+
+### Rehearsal and deliverables
+
+Implement the minimal launcher/monitor, run one complete rehearsal on the prepared host, and check real incremental output during execution, both readiness types, nonzero preferred admissions, replay/patch validation, no outbound inference and detachment. Confirm the monitor does not join the custom scheduler or workload CPUs. Fix practical demonstration blockers only; avoid new experimental sweeps or major engineering. If rehearsal fails, report the failure and what is still needed.
+
+Write concise instructions and rehearsal results to `docs/VIDEO_DEMO.md`: exact preparation/launch commands, expected terminal output structure, a screened example of actual rehearsal output, measured initialization/workload/verification/cleanup durations, checks and any limitations. Keep demo code and screened evidence in clearly documented paths without modifying prior artifacts.
+
+For the recorded demonstration, the presenter will narrate four major points only: (1) attach the scheduler and launch five concurrent agents on two CPUs under moderate contention; (2) explain that recorded LLM responses are replayed while native agents and local tools execute normally; (3) point to the actual readiness and admission counters to demonstrate preferential scheduling; (4) show agent completion, verified replay/patch outcomes and scheduler detachment. The single B3 demo does not establish a speedup over EEVDF. Quantitative comparisons belong in the report or final presentation slide. No need to prepare slides or record/upload the Zoom video in this implementation task.
