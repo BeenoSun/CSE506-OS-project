@@ -99,3 +99,35 @@ python3 scripts/build_sensitivity_control.py --overhead
 python3 -I -B scripts/run_overhead.py --plan
 pkexec --disable-internal-agent /usr/bin/python3 -I -B "$PWD/scripts/run_overhead.py" --run --uid "$(id -u)"
 ```
+
+## Isolated scheduler overhead — Follow-up 13 update
+
+### What the revised measurement counts
+
+The measurement-only variant uses the original two dispatch queues, readiness predicates, four-admission response budget, uncapped request preference, one-second expiry and 2 ms slice. Each of its three assigned trials uses the original frozen five-agent mixed roster on CPUs 2 and 4, with four workers each busy for 10 ms per 40 ms period. All model responses come from the existing fixed-trajectory replay. The workload, BPF and user-space numbers for this section share the same three acquisition intervals. [Isolated build](../experiments/followup13_isolated/build.py) · [Loader changes](../experiments/followup13_isolated/native.patch)
+
+**Lifecycle.** The pinned Codex hook dispatcher can run matching hooks concurrently, and its command runner waits for the child and its output pipes. Each event therefore has one registered command. The original experiment guard processes a copy of the native payload, enforces tool restrictions, samples the process tree and writes its verification receipt. The gate waits for that child to exit. The original command PID then enters the scheduler's Python interpreter with the original payload. It derives the logical request and tool identities, resolves the native agent, loads its own lifecycle state and sends the original credential-checked phase and policy messages. The registered PID retains the Codex output pipes through its exit. PreToolUse denials propagate through the same pipes. This ordering makes it possible to verify an actual PostToolUse exit against each REQUEST_READY activation. [Pinned Codex hook dispatcher](https://github.com/openai/codex/blob/rust-v0.169.0/codex-rs/hooks/src/engine/dispatcher.rs#L126-L165) · [Pinned wait and pipe handling](https://github.com/openai/codex/blob/rust-v0.169.0/codex-rs/hooks/src/engine/command_runner.rs#L315-L336) · [Process gate](../experiments/followup13_isolated/gate.c) · [Scheduler helper](../experiments/followup13_isolated/scheduler_hook.py)
+
+**CPU boundary.** The reference starts with the lifetime user-plus-system CPU of the five enrolled native process trees. Generic-netlink taskstats joins each registered command and its guard to their actual exit records. Thread CPU and identifiable subprocess CPU are assigned once to their respective families, including utilities invoked by the hook's login shell. Both complete families are deducted from the reference. Scheduler lifecycle cost includes the shell and interpreter startup, native JSON parsing, identity checks, state and RPC work, and process termination. The gate measures its own experimental work with the process CPU clock from entry to just before the scheduler `exec`. This interval is deducted once from the registered command's CPU. The gate's ELF startup, clock calls and final handoff instructions leave a small residual. Guard startup, execution and termination are accounted separately. The independent `wait4` totals and the cgroup's final emptiness check cover short-lived descendants. [CPU attribution and identity checks](../experiments/followup13_isolated/isolated_account.py) · [Linux taskstats](https://docs.kernel.org/accounting/taskstats.html) · [Linux cgroup v2](https://docs.kernel.org/admin-guide/cgroup-v2.html)
+
+**Loader and BPF.** The kernel still delivers an enqueue sample at each eligible observation under the original per-window cap. The loader reads previously unseen stacks and publishes the learned class to the kernel. The variant removes the unused paired running records and the diagnostic ancestry walk. Per-CPU counters replace per-admission logging, with one kernel witness per first activation and a record of each cold readiness-class publication. The loader times and deducts CPU spent producing the private validation records and profiling snapshots. Functional notification handling, map maintenance, learning, polling and runtime event delivery remain charged. Per-program BPF time includes the small cost of collecting samples, witnesses and counters, as well as the effect of enabling kernel runtime statistics. Some BPF time can also be charged in an agent, hook or loader's system CPU. The two bars are reported separately. [Native changes](../experiments/followup13_isolated/native.patch) · [Kernel BPF runtime statistics](https://docs.kernel.org/userspace-api/ebpf/syscall.html#bpf-enable-stats)
+
+The split introduces a fork, an additional interpreter startup for the experiment guard, and an in-memory copy of the native input for the two readers. The guard now finishes its validation before the scheduler publishes. These changes can shift wall-clock timings and the number of wakeups under contention. The comparison verifies the scheduling rules, opener identity and actual activations. Its CPU percentages describe this isolated support implementation. The original mixed-helper timings and end-to-end trials above retain their own measurement boundaries.
+
+### Reproduce the isolated campaign
+
+From the repository root on the prepared host, build the copy and inspect its frozen roster, hashes and assignment. The authenticated controller claims the campaign locks, enrolls the five agents, runs all three trials, checkpoints each receipt and releases the scheduler. The original recordings and grading inputs must be available. Expected loader SHA-256 is `3f3d772abe3385bb3a086a03aa6409e639ccfd28b8e476c51c3474c4980c4b4b`; the gate digest is listed alongside it. [Pinned binaries](../experiments/followup13_isolated/pins.json) · [Staged controller](../experiments/followup13_isolated/build.py)
+
+```sh
+python3 -I -B experiments/followup13_isolated/build.py
+runtime="$(readlink -f build/followup13-isolated/current)"
+python3 -I -B "$runtime/scripts/run_overhead.py" --plan
+pkexec --disable-internal-agent /usr/bin/python3 -I -B "$runtime/scripts/run_overhead.py" --run --uid "$(id -u)"
+```
+
+Extract the three screened receipts on the measurement host. The renderer rechecks the embedded receipt hashes and recomputes the per-trial and pooled values before drawing the two bars. Python with Matplotlib 3.11.2 and NumPy 2.5.5 supplies the plotting environment. [Reducer](../experiments/followup13_isolated/report_isolated.py) · [Renderer](figures/overhead/isolated/plot_isolated_overhead.py)
+
+```sh
+python3 experiments/followup13_isolated/report_isolated.py --output /tmp/fu13-isolated/data.json
+python3 docs/figures/overhead/isolated/plot_isolated_overhead.py --data /tmp/fu13-isolated/data.json --output /tmp/fu13-isolated
+```

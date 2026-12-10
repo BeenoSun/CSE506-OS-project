@@ -1,0 +1,765 @@
+diff --git a/src/agent_shared.h b/src/agent_shared.h
+index e50993a..5868818 100644
+--- a/src/agent_shared.h
++++ b/src/agent_shared.h
+@@ -120,6 +120,21 @@ struct policy_event {
+ 	__u64 signal_ns;
+ };
+ 
++/* Transient validation witness, emitted once per successful first activation.
++ * Both identities are copied from the same wake that satisfied the classifier.
++ */
++struct isolated_activation {
++	__u64 window_id, target_start_ticks, waker_start_ticks, waking_ns, activation_ns;
++	__u32 target_pid, waker_pid, candidate;
++	__s32 stack_id;
++};
++
++/* Each original eligible enqueue still delivers its stack ID to the loader. */
++struct isolated_stack_sample {
++	__s32 stack_id;
++	__u32 candidate;
++};
++
+ struct refined_change {
+ 	__u64 activation_ns;
+ 	__u32 revision, remaining_before, remaining_after, ordinal;
+@@ -407,6 +422,7 @@ enum agent_stat {
+ 	STAT_POLICY_DROPPED,
+ 	STAT_POLICY_REFRESHES,
+ 	STAT_POLICY_CONFLICTS,
++	STAT_RESPONSE_ADMITS, STAT_REQUEST_ADMITS, STAT_LEARNING_DROPS,
+ 	STAT_COUNT,
+ };
+ 
+@@ -442,6 +458,9 @@ static const char *const agent_stat_names[STAT_COUNT] = {
+ 	[STAT_POLICY_DROPPED] = "policy_dropped",
+ 	[STAT_POLICY_REFRESHES] = "policy_refreshes",
+ 	[STAT_POLICY_CONFLICTS] = "policy_conflicts",
++	[STAT_RESPONSE_ADMITS] = "response_admits",
++	[STAT_REQUEST_ADMITS] = "request_admits",
++	[STAT_LEARNING_DROPS] = "learning_drops",
+ };
+ #endif
+ 
+diff --git a/src/overhead_profile.h b/src/overhead_profile.h
+index ade5f5e..4a9250f 100644
+--- a/src/overhead_profile.h
++++ b/src/overhead_profile.h
+@@ -3,11 +3,11 @@
+ 
+ static volatile sig_atomic_t profile_requested;
+ static __u64 state_cpu_ns, classification_cpu_ns, state_calls, learn_calls;
+-static __u64 phase_admits[3];
++static __u64 diagnostic_other_ns;
+ 
+ static void profile_signal(int signo) { (void)signo; profile_requested = 1; }
+ 
+-static __u64 process_ns(void)
++__u64 process_ns(void)
+ {
+ 	struct timespec ts;
+ 	clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &ts);
+@@ -27,19 +27,34 @@ static int inner_key(const char *name)
+ 	return -1;
+ }
+ 
+-static int profile_snapshot(struct scx_agent *skel, int ncpu, int sequence, bool stats_enabled)
++static int read_counter(struct scx_agent *skel, int ncpu, __u64 *values,
++			__u32 key, __u64 *total)
+ {
++	if (bpf_map_lookup_elem(bpf_map__fd(skel->maps.stats), &key, values))
++		return -1;
++	*total = 0;
++	for (int cpu = 0; cpu < ncpu; cpu++) *total += values[cpu];
++	return 0;
++}
++
++static int profile_snapshot(struct scx_agent *skel, int ncpu, __u64 *values,
++			    int sequence, bool stats_enabled)
++{
++	__u64 sampled_cpu = process_ns(), response_admits, request_admits;
+ 	struct inner_value { __u64 ns, calls; } *inner = calloc(ncpu, sizeof(*inner));
+ 	struct bpf_program *prog;
+ 	struct rusage usage;
+ 	int n = 0, rc = -1;
+ 	bool fallback = false;
+-	if (!inner || getrusage(RUSAGE_SELF, &usage)) goto out;
++	if (!inner || getrusage(RUSAGE_SELF, &usage) ||
++	    read_counter(skel, ncpu, values, STAT_RESPONSE_ADMITS, &response_admits) ||
++	    read_counter(skel, ncpu, values, STAT_REQUEST_ADMITS, &request_admits)) goto out;
+ 	printf("{\"type\":\"overhead_snapshot\",\"sequence\":%d,\"stats_enabled\":%s,"
+ 	       "\"monotonic_ns\":%llu,\"loader_ns\":%llu,\"user_us\":%llu,\"system_us\":%llu,"
++	       "\"diagnostic_state_ns\":%llu,\"diagnostic_other_ns\":%llu,"
+ 	       "\"state_ns\":%llu,\"learn_ns\":%llu,\"state_calls\":%llu,\"learn_calls\":%llu,\"programs\":{",
+-	       sequence, stats_enabled ? "true" : "false", now_ns(), process_ns(), timeval_us(usage.ru_utime),
+-	       timeval_us(usage.ru_stime), state_cpu_ns, classification_cpu_ns, state_calls, learn_calls);
++	       sequence, stats_enabled ? "true" : "false", now_ns(), sampled_cpu, timeval_us(usage.ru_utime),
++	       timeval_us(usage.ru_stime), diagnostic_state_ns, diagnostic_other_ns, state_cpu_ns, classification_cpu_ns, state_calls, learn_calls);
+ 	bpf_object__for_each_program(prog, skel->obj) {
+ 		struct bpf_prog_info info = {};
+ 		__u32 size = sizeof(info);
+@@ -57,9 +72,10 @@ static int profile_snapshot(struct scx_agent *skel, int ncpu, int sequence, bool
+ 	}
+ 	if (sequence == 1) skel->bss->profile_inner_enabled = fallback;
+ 	printf("},\"inner_enabled\":%s,\"response_admits\":%llu,\"request_admits\":%llu}\n",
+-	       skel->bss->profile_inner_enabled ? "true" : "false", phase_admits[1], phase_admits[2]);
++	       skel->bss->profile_inner_enabled ? "true" : "false", response_admits, request_admits);
+ 	rc = 0;
+ out:
+ 	free(inner);
++	diagnostic_other_ns += process_ns() - sampled_cpu;
+ 	return rc;
+ }
+diff --git a/src/runtime_control.c b/src/runtime_control.c
+index ad840df..29171c0 100644
+--- a/src/runtime_control.c
++++ b/src/runtime_control.c
+@@ -35,6 +35,7 @@ static struct watched {
+ 	char pending_key[65];
+ } watched[16];
+ static __u64 next_window;
++__u64 diagnostic_state_ns;
+ 
+ static __u64 now_ns(void)
+ {
+@@ -219,9 +220,11 @@ void runtime_policy_reap(int map_fd, int gate_fd)
+ 		__u64 prior = record->generation, published = now_ns();
+ 		if (clear_epoch(record, gate_fd)) continue;
+ 		if (record->active && bpf_map_delete_elem(map_fd, &record->pid) && errno != ENOENT) continue;
++		__u64 log_start = process_ns();
+ 		printf("{\"type\":\"policy_exit\",\"target_pid\":%u,\"start_ticks\":%llu,"
+ 		       "\"prior_generation\":%llu,\"published_ns\":%llu,\"committed_ns\":%llu}\n",
+ 		       record->pid, record->start_ticks, prior, published, now_ns());
++		diagnostic_state_ns += process_ns() - log_start;
+ 		close(record->pidfd);
+ 		memset(record, 0, sizeof(*record));
+ 	}
+@@ -320,6 +323,7 @@ answer:
+ 	else snprintf(reply, sizeof(reply), "%s", result);
+ 	if (msg.msg_namelen > sizeof(sa_family_t))
+ 		sendto(fd, reply, strlen(reply), MSG_NOSIGNAL, (struct sockaddr *)&peer, msg.msg_namelen);
++	__u64 log_start = process_ns();
+ 	/* Only validated fixed action names, numeric identity/time, and hash keys. */
+ 	if (strlen(key) != 64 || strspn(key, "0123456789abcdef") != 64) key[0] = 0;
+ 	if (!strcmp(action, "POLICY")) {
+@@ -331,6 +335,7 @@ answer:
+ 		       boundaries[phase], result, target, ticks, sender, cred ? cred->uid : (uid_t)-1,
+ 		       sender_ticks, key, entry, published, committed, window_id,
+ 		       prior_generation, record ? record->generation : 0);
++		diagnostic_state_ns += process_ns() - log_start;
+ 		return;
+ 	}
+ 	printf("{\"type\":\"runtime_marker\",\"action\":\"%s\",\"result\":\"%s\","
+@@ -344,6 +349,7 @@ answer:
+ 	if (committed && gate_fd >= 0 && !strcmp(action, "BEGIN"))
+ 		printf(",\"preference_epoch\":%llu", preference_epoch);
+ 	puts("}");
++	diagnostic_state_ns += process_ns() - log_start;
+ }
+ 
+ void runtime_receive(int map_fd, int fd, uid_t allowed_uid)
+diff --git a/src/runtime_control.h b/src/runtime_control.h
+index 8fc015f..e9ed5d9 100644
+--- a/src/runtime_control.h
++++ b/src/runtime_control.h
+@@ -2,6 +2,11 @@
+ #ifndef RUNTIME_CONTROL_H
+ #define RUNTIME_CONTROL_H
+ #include <sys/types.h>
++#include <linux/types.h>
++
++/* Measurement-only process clocks shared with the single-threaded loader. */
++__u64 process_ns(void);
++extern __u64 diagnostic_state_ns;
+ void runtime_receive(int map_fd, int socket_fd, uid_t allowed_uid);
+ void runtime_receive_policy(int map_fd, int gate_fd, int epoch_fd, int socket_fd, uid_t allowed_uid);
+ void runtime_policy_reap(int map_fd, int gate_fd);
+diff --git a/src/scx_agent.bpf.c b/src/scx_agent.bpf.c
+index 19b9f89..fee42c1 100644
+--- a/src/scx_agent.bpf.c
++++ b/src/scx_agent.bpf.c
+@@ -51,7 +51,6 @@ const volatile __u32 runtime_event_limit = AGENT_RUNTIME_MAX_EVENTS;
+ __u32 exit_kind;
+ __s64 exit_code;
+ char exit_reason[AGENT_EXIT_REASON_LEN];
+-__u64 runtime_sequence;
+ 
+ struct {
+ 	__uint(type, BPF_MAP_TYPE_HASH);
+@@ -152,22 +151,10 @@ struct {
+ 	__type(value, __u32);
+ } wake_classes SEC(".maps");
+ 
+-/* sched_waking metadata and an enqueue's pending first-running record are
+- * separate, so a later map deletion does not erase an already captured pair.
+- */
+ struct runtime_task_context {
+-	__u64 waking_window_id;
+-	__u64 waking_ns;
+-	__u32 waker_tgid;
+-	__u32 waker_tid;
+-	__u32 pending;
++	__u64 waking_window_id, waking_ns, waker_start_ticks, single_activation_ns;
++	__u32 waker_tgid, wake_candidate;
+ 	__s32 wake_stack_id;
+-	__u64 wake_stack_done_ns;
+-	__u64 waker_start_ticks;
+-	__s32 waker_target_depth;
+-	__u32 wake_candidate;
+-	__u64 single_activation_ns;
+-	struct runtime_trace next;
+ };
+ 
+ struct {
+@@ -291,34 +278,27 @@ static __always_inline struct preference_state *current_policy_epoch(struct task
+ 	return state;
+ }
+ 
+-static __always_inline void emit_policy_change(struct task_struct *p, struct preference_state *state,
+-					       __u32 kind, const struct refined_change *change, __u64 now,
+-					       __u64 waking_ns, __u64 flags, __u64 signal_ns)
++/* Receipt generation never participates in the state transition. */
++static __always_inline void record_activation(struct task_struct *p,
++					       const struct preference_state *state,
++					       const struct runtime_task_context *context,
++					       __u64 activation)
+ {
+-	struct policy_event *event = bpf_ringbuf_reserve(&policy_events, sizeof(*event), 0);
++	struct isolated_activation *event = bpf_ringbuf_reserve(&policy_events, sizeof(*event), 0);
+ 	if (!event) {
+ 		stat_inc(STAT_POLICY_DROPPED);
+ 		return;
+ 	}
+-	*event = (struct policy_event){
+-		.window_id = state->window_id, .start_ticks = state->start_ticks,
+-		.activation_ns = change->activation_ns, .ts_ns = now, .waking_ns = waking_ns,
+-		.enq_flags = flags, .tgid = p->tgid, .tid = p->pid, .kind = kind,
+-		.candidate = state->candidate, .ordinal = change->ordinal, .revision = change->revision,
+-		.remaining_before = change->remaining_before, .remaining_after = change->remaining_after,
+-		.signal_ns = signal_ns,
++	*event = (struct isolated_activation){
++		.window_id = state->window_id, .target_pid = p->tgid,
++		.target_start_ticks = state->start_ticks, .candidate = context->wake_candidate,
++		.waker_pid = context->waker_tgid, .waker_start_ticks = context->waker_start_ticks,
++		.stack_id = context->wake_stack_id, .waking_ns = context->waking_ns,
++		.activation_ns = activation,
+ 	};
+ 	bpf_ringbuf_submit(event, 0);
+ }
+ 
+-static __always_inline void emit_policy_event(struct task_struct *p, struct preference_state *state,
+-					      __u32 kind, __u32 ordinal, __u64 activation_ns,
+-					      __u64 now, __u64 waking_ns, __u64 flags)
+-{
+-	struct refined_change change = {.ordinal = ordinal, .activation_ns = activation_ns};
+-	emit_policy_change(p, state, kind, &change, now, waking_ns, flags, 0);
+-}
+-
+ static __always_inline void activate_policy(struct task_struct *p, struct runtime_window *window,
+ 					    struct runtime_task_context *context)
+ {
+@@ -348,7 +328,8 @@ static __always_inline void activate_policy(struct task_struct *p, struct runtim
+ 		if (!kind)
+ 			return;
+ 		stat_inc(kind == POLICY_REFRESH ? STAT_POLICY_REFRESHES : STAT_POLICY_ACTIVATIONS);
+-		emit_policy_change(p, state, kind, &change, bpf_ktime_get_ns(), context->waking_ns, 0, now);
++		if (kind == POLICY_ACTIVATE)
++			record_activation(p, state, context, change.activation_ns);
+ 		return;
+ 	}
+ 	if (real_policy == REAL_POLICY_SINGLE) {
+@@ -358,7 +339,7 @@ static __always_inline void activate_policy(struct task_struct *p, struct runtim
+ 		return;
+ 	}
+ 	stat_inc(STAT_POLICY_ACTIVATIONS);
+-	emit_policy_event(p, state, POLICY_ACTIVATE, 0, now, now, context->waking_ns, 0);
++	record_activation(p, state, context, now);
+ }
+ 
+ /* Kernel group_dead covers the last live thread, even when the leader exited
+@@ -373,56 +354,11 @@ int BPF_PROG(policy_process_exit, struct task_struct *p, bool group_dead)
+ 	struct preference_state *state = current_policy_epoch(p);
+ 	if (state) {
+ 		stat_inc(STAT_POLICY_EXIT);
+-		if (real_policy == REAL_POLICY_REFINED) {
+-			struct refined_change change = policy_refined_status(state);
+-			emit_policy_change(p, state, POLICY_EXIT, &change, bpf_ktime_get_ns(), 0, 0, 0);
+-		} else {
+-			emit_policy_event(p, state, POLICY_EXIT, state->admissions & ~AGENT_POLICY_EXPIRED,
+-					  state->activation_ns, bpf_ktime_get_ns(), 0, 0);
+-		}
+ 		bpf_map_delete_elem(&preference_states, &tgid);
+ 	}
+ 	return 0;
+ }
+ 
+-static __always_inline void emit_runtime_trace(struct runtime_trace *record,
+-					       __u32 type)
+-{
+-	struct runtime_trace *trace = bpf_ringbuf_reserve(&runtime_events, sizeof(*trace), 0);
+-
+-	if (!trace) {
+-		stat_inc(STAT_RUNTIME_TRACE_DROPPED);
+-		return;
+-	}
+-	*trace = *record;
+-	trace->type = type;
+-	trace->ts_ns = bpf_ktime_get_ns();
+-	bpf_ringbuf_submit(trace, 0);
+-}
+-
+-/* Compare process lifetimes through live task pointers. Record only the
+- * relationship to the target, including when the target's own thread wakes
+- * a peer. A reparented or deeper descendant can legitimately return -1.
+- */
+-static __always_inline __s32 waker_target_depth(struct task_struct *leader,
+-						struct task_struct *target)
+-{
+-#pragma unroll
+-	for (int depth = 0; depth <= AGENT_WAKE_ANCESTOR_LIMIT; depth++) {
+-		if (!leader)
+-			break;
+-		if (leader == target)
+-			return depth;
+-		if (depth == AGENT_WAKE_ANCESTOR_LIMIT || leader->tgid <= 1)
+-			break;
+-		struct task_struct *parent = leader->real_parent;
+-		if (!parent)
+-			break;
+-		leader = parent->group_leader;
+-	}
+-	return -1;
+-}
+-
+ static __always_inline __u32 match_wake_candidate(const struct runtime_window *window,
+ 						  const struct runtime_task_context *context)
+ {
+@@ -472,7 +408,6 @@ int BPF_PROG(runtime_waking, struct task_struct *p)
+ 	context->waking_window_id = snapshot.window_id;
+ 	context->waking_ns = now;
+ 	context->waker_tgid = waker >> 32;
+-	context->waker_tid = (__u32)waker;
+ 	context->single_activation_ns = 0;
+ 	if (capture_wake_stacks) {
+ 		struct task_struct *current = bpf_get_current_task_btf();
+@@ -480,18 +415,16 @@ int BPF_PROG(runtime_waking, struct task_struct *p)
+ 		__u64 hz = user_hz;
+ 		context->waker_start_ticks = leader && hz && hz <= NSEC_PER_SEC ?
+ 			leader->start_boottime / (NSEC_PER_SEC / hz) : 0;
+-		context->waker_target_depth = waker_target_depth(leader, p->group_leader);
+ 		context->wake_stack_id = bpf_get_stackid(ctx, &wake_stacks, 0);
+ 		context->wake_candidate = classify_wakes ?
+ 			match_wake_candidate(&snapshot, context) : WAKE_CANDIDATE_NONE;
+ 		if (real_policy != REAL_POLICY_OFF && context->wake_candidate)
+ 			activate_policy(p, &snapshot, context);
+-		context->wake_stack_done_ns = bpf_ktime_get_ns();
+ 	}
+ 	return 0;
+ }
+ 
+-static __always_inline void observe_runtime_enqueue(struct task_struct *p, __u64 flags, bool boosted)
++static __always_inline void observe_runtime_enqueue(struct task_struct *p, __u64 flags)
+ {
+ 	__u32 tgid = p->tgid;
+ 	struct runtime_window *window;
+@@ -522,55 +455,23 @@ static __always_inline void observe_runtime_enqueue(struct task_struct *p, __u64
+ 	 */
+ 	if (context->waking_window_id != window->window_id ||
+ 	    context->waking_ns < window->published_ns || context->waking_ns > now) {
+-		context->waking_ns = 0;
+-		context->waker_tgid = 0;
+-		context->waker_tid = 0;
+ 		context->wake_stack_id = AGENT_WAKE_STACK_NONE;
+-		context->wake_stack_done_ns = 0;
+-		context->waker_start_ticks = 0;
+-		context->waker_target_depth = -1;
+ 		context->wake_candidate = WAKE_CANDIDATE_NONE;
+ 		stat_inc(STAT_RUNTIME_TRACE_DROPPED);
+ 	}
+-	if (context->pending)
+-		stat_inc(STAT_RUNTIME_TRACE_DROPPED);
+-	context->next = (struct runtime_trace){
+-		.window_id = window->window_id,
+-		.seq = __sync_fetch_and_add(&runtime_sequence, 1) + 1,
+-		.waking_ns = context->waking_ns,
+-		.tgid = tgid,
+-		.tid = p->pid,
+-		.waker_tgid = context->waker_tgid,
+-		.waker_tid = context->waker_tid,
+-		.wake_stack_id = capture_wake_stacks ? context->wake_stack_id : AGENT_WAKE_STACK_NONE,
+-		.wake_stack_done_ns = capture_wake_stacks ? context->wake_stack_done_ns : 0,
+-		.waker_start_ticks = capture_wake_stacks ? context->waker_start_ticks : 0,
+-		.waker_target_depth = capture_wake_stacks ? context->waker_target_depth : -1,
+-		.wake_candidate = context->wake_candidate,
+-		.boosted = boosted,
+-		.enq_flags = flags,
+-	};
+-	/* Consume the wake context. A missing future tracepoint observation must
+-	 * not silently reuse this wake's timestamp or waker identity.
+-	 */
++	struct isolated_stack_sample *sample = bpf_ringbuf_reserve(&runtime_events, sizeof(*sample), 0);
++	if (sample) {
++		sample->stack_id = context->wake_stack_id;
++		sample->candidate = context->wake_candidate;
++		bpf_ringbuf_submit(sample, 0);
++	} else {
++		stat_inc(STAT_LEARNING_DROPS);
++	}
++	/* Preserve consumption even when the learning ring is full. */
+ 	context->waking_window_id = 0;
+ 	context->waking_ns = 0;
+ 	context->waker_tgid = 0;
+-	context->waker_tid = 0;
+ 	context->wake_candidate = WAKE_CANDIDATE_NONE;
+-	context->pending = 1;
+-	emit_runtime_trace(&context->next, RUNTIME_TRACE_ENQUEUE);
+-}
+-
+-static __always_inline void observe_runtime_running(struct task_struct *p)
+-{
+-	struct runtime_task_context *context = bpf_task_storage_get(&runtime_pending, p, 0, 0);
+-
+-	if (!context || !context->pending)
+-		return;
+-	context->pending = 0;
+-	stat_inc(STAT_RUNTIME_RUNNING);
+-	emit_runtime_trace(&context->next, RUNTIME_TRACE_RUNNING);
+ }
+ 
+ static __always_inline bool admit_real_task(struct task_struct *p, __u64 flags)
+@@ -598,10 +499,10 @@ static __always_inline bool admit_real_task(struct task_struct *p, __u64 flags)
+ 		if (!kind)
+ 			return false;
+ 		stat_inc(kind == POLICY_EXPIRE ? STAT_POLICY_EXPIRED : STAT_POLICY_ADMISSIONS);
+-		emit_policy_change(p, state, kind, &change, now, waking_ns, flags, 0);
++		if (kind == POLICY_ADMIT)
++			stat_inc(state->candidate == WAKE_CANDIDATE_MODEL_TCP ? STAT_RESPONSE_ADMITS : STAT_REQUEST_ADMITS);
+ 		if (kind == POLICY_ADMIT && !change.remaining_after) {
+ 			stat_inc(STAT_POLICY_BUDGET);
+-			emit_policy_change(p, state, POLICY_BUDGET, &change, now, waking_ns, flags, 0);
+ 		}
+ 		return kind == POLICY_ADMIT;
+ 	}
+@@ -625,7 +526,6 @@ static __always_inline bool admit_real_task(struct task_struct *p, __u64 flags)
+ 		activation = state->activation_ns;
+ 		if (kind == POLICY_EXPIRE) {
+ 			stat_inc(STAT_POLICY_EXPIRED);
+-			emit_policy_event(p, state, kind, ordinal, activation, now, waking_ns, flags);
+ 		}
+ 		if (kind != POLICY_ADMIT)
+ 			return false;
+@@ -633,10 +533,9 @@ static __always_inline bool admit_real_task(struct task_struct *p, __u64 flags)
+ 		return false;
+ 	}
+ 	stat_inc(STAT_POLICY_ADMISSIONS);
+-	emit_policy_event(p, state, POLICY_ADMIT, ordinal, activation, now, waking_ns, flags);
++	stat_inc(state->candidate == WAKE_CANDIDATE_MODEL_TCP ? STAT_RESPONSE_ADMITS : STAT_REQUEST_ADMITS);
+ 	if (real_policy == REAL_POLICY_PROCESS && ordinal == AGENT_POLICY_MAX_ADMISSIONS) {
+ 		stat_inc(STAT_POLICY_BUDGET);
+-		emit_policy_event(p, state, POLICY_BUDGET, ordinal, activation, now, waking_ns, flags);
+ 	}
+ 	return true;
+ }
+@@ -782,7 +681,7 @@ static __always_inline void agent_enqueue_body(struct task_struct *p, u64 enq_fl
+ 	boost = real_policy != REAL_POLICY_OFF && admit_real_task(p, enq_flags);
+ 	if (!boost && (real_policy == REAL_POLICY_OFF || boosts_enabled))
+ 		boost = classify_event(p, enq_flags);
+-	observe_runtime_enqueue(p, enq_flags, boost);
++	observe_runtime_enqueue(p, enq_flags);
+ 	if (!boost)
+ 		stat_inc(STAT_NORMAL_ENQUEUE);
+ 	scx_bpf_dsq_insert(p, boost ? BOOST_DSQ : NORMAL_DSQ,
+@@ -838,16 +737,8 @@ void STRUCT_OPS(agent_dispatch, s32 cpu, struct task_struct *prev)
+ 
+ static __always_inline void agent_running_body(struct task_struct *p)
+ {
+-	struct pending_run *pending;
+-
++	(void)p;
+ 	stat_inc(STAT_RUNNING);
+-	observe_runtime_running(p);
+-	pending = bpf_task_storage_get(&pending_runs, p, 0, 0);
+-	if (!pending || !pending->pending)
+-		return;
+-	pending->pending = 0;
+-	emit_trace(p, pending->event_id, pending->phase, AGENT_TRACE_RUNNING,
+-		   pending->enq_flags, pending->boosted);
+ }
+ 
+ void STRUCT_OPS(agent_running, struct task_struct *p)
+diff --git a/src/scx_agent.c b/src/scx_agent.c
+index bde69bc..caebc55 100644
+--- a/src/scx_agent.c
++++ b/src/scx_agent.c
+@@ -50,27 +50,27 @@ static void json_string(const char *text)
+ 	putchar('"');
+ }
+ 
++static __u64 delivered_learning_samples;
++
+ struct policy_report {
+-	__u64 events[POLICY_REFRESH + 1];
++	__u64 activation_witnesses;
+ 	bool refined, queue_depths;
+ };
+ 
+ static int on_policy_event(void *context, void *data, size_t size)
+ {
+-	static const char *const kinds[] = {
+-		[POLICY_ACTIVATE] = "activate", [POLICY_ADMIT] = "admit",
+-		[POLICY_BUDGET] = "budget", [POLICY_EXPIRE] = "expire", [POLICY_EXIT] = "exit",
+-		[POLICY_REFRESH] = "refresh",
+-	};
+-	const struct policy_event *event = data;
++	const struct isolated_activation *event = data;
+ 	struct policy_report *report = context;
+-	if (size != sizeof(*event) || event->kind >= sizeof(kinds) / sizeof(kinds[0]) ||
+-	    !kinds[event->kind] || (event->kind == POLICY_REFRESH && !report->refined)) return -EINVAL;
+-	report->events[event->kind]++;
+-	if (event->kind == POLICY_ADMIT) {
+-		if (event->candidate != 1 && event->candidate != 2) return -EINVAL;
+-		phase_admits[event->candidate]++;
+-	}
++	if (size != sizeof(*event) || !event->window_id || event->stack_id < 0 ||
++	    (event->candidate != WAKE_CANDIDATE_MODEL_TCP &&
++	     event->candidate != WAKE_CANDIDATE_HOOK_CONTINUATION)) return -EINVAL;
++	report->activation_witnesses++;
++	printf("{\"type\":\"isolated_activation\",\"candidate\":%u,\"window_id\":%llu,"
++	       "\"target_pid\":%u,\"target_start_ticks\":%llu,\"waker_pid\":%u,"
++	       "\"waker_start_ticks\":%llu,\"stack_id\":%d,\"waking_ns\":%llu,\"activation_ns\":%llu}\n",
++	       event->candidate, event->window_id, event->target_pid, event->target_start_ticks,
++	       event->waker_pid, event->waker_start_ticks, event->stack_id,
++	       event->waking_ns, event->activation_ns);
+ 	return 0;
+ }
+ 
+@@ -82,18 +82,18 @@ static int check_policy_counts(const __u64 *totals, const struct policy_report *
+ 	__u64 admissions = totals[STAT_POLICY_ADMISSIONS];
+ 	__u64 accounted = totals[STAT_NORMAL_ENQUEUE] + totals[STAT_BOOST_REQUEST_READY] +
+ 	                  totals[STAT_BOOST_RESPONSE_READY] + admissions;
++	__u64 phase_admits = totals[STAT_RESPONSE_ADMITS] + totals[STAT_REQUEST_ADMITS];
+ 	bool complete = totals[STAT_ENQUEUE] == accounted && !totals[STAT_POLICY_DROPPED] &&
+-	                report->events[POLICY_ACTIVATE] == totals[STAT_POLICY_ACTIVATIONS] &&
+-	                report->events[POLICY_ADMIT] == admissions &&
+-	                report->events[POLICY_BUDGET] == totals[STAT_POLICY_BUDGET] &&
+-	                report->events[POLICY_EXPIRE] == totals[STAT_POLICY_EXPIRED] &&
+-	                report->events[POLICY_EXIT] == totals[STAT_POLICY_EXIT] &&
+-	                report->events[POLICY_REFRESH] == totals[STAT_POLICY_REFRESHES] &&
+-	                !totals[STAT_POLICY_CONFLICTS];
++	                !totals[STAT_LEARNING_DROPS] && !totals[STAT_POLICY_CONFLICTS] &&
++	                report->activation_witnesses == totals[STAT_POLICY_ACTIVATIONS] &&
++	                phase_admits == admissions && delivered_learning_samples == totals[STAT_RUNTIME_WAKE];
+ 	printf("{\"type\":\"policy_accounting\",\"enqueues\":%llu,\"accounted_enqueues\":%llu,"
+-	       "\"policy_admissions\":%llu,\"traced_admissions\":%llu,\"complete\":%s}\n",
+-	       totals[STAT_ENQUEUE], accounted, admissions, report->events[POLICY_ADMIT],
+-	       complete ? "true" : "false");
++	       "\"policy_admissions\":%llu,\"traced_admissions\":%llu,\"admission_evidence\":\"phase_counters\","
++	       "\"activation_witnesses\":%llu,\"counted_activations\":%llu,\"response_admits\":%llu,"
++	       "\"request_admits\":%llu,\"learning_samples\":%llu,\"learning_ring_drops\":%llu,\"complete\":%s}\n",
++	       totals[STAT_ENQUEUE], accounted, admissions, phase_admits, report->activation_witnesses,
++	       totals[STAT_POLICY_ACTIVATIONS], totals[STAT_RESPONSE_ADMITS], totals[STAT_REQUEST_ADMITS],
++	       delivered_learning_samples, totals[STAT_LEARNING_DROPS], complete ? "true" : "false");
+ 	return complete ? 0 : -1;
+ }
+ 
+@@ -164,7 +164,6 @@ struct symbol_table {
+ 
+ struct path_report {
+     bool seen[AGENT_WAKE_STACK_ENTRIES];
+-    unsigned long long errors[4096], observed, captured, missing, invalid;
+     const struct symbol_table *live_symbols; /* non-NULL only for prospective classification */
+     int stack_fd, class_fd;
+     unsigned int tcp_stacks, exit_pipe_stacks, other_stacks, lookup_failures, update_failures;
+@@ -280,7 +279,12 @@ static __u32 classify_stack(const struct symbol_table *table, const __u64 *ips)
+ /* Stack IDs are attachment-local, immutable (no BPF_F_REUSE_STACKID), and
+  * initially unclassified. A publication can benefit only subsequent wakeups.
+  */
+-static void learn_stack(struct path_report *report, __u32 id, __u64 first_seq)
++struct learned_stack {
++    __u32 class_id;
++    __u64 begin_ns, end_ns;
++};
++
++static void learn_stack(struct path_report *report, __u32 id, struct learned_stack *published)
+ {
+     __u64 ips[AGENT_WAKE_STACK_DEPTH] = {0};
+     if (bpf_map_lookup_elem(report->stack_fd, &id, ips)) {
+@@ -289,91 +293,49 @@ static void learn_stack(struct path_report *report, __u32 id, __u64 first_seq)
+     }
+     __u32 class_id = classify_stack(report->live_symbols, ips);
+     if (class_id == WAKE_CLASS_OTHER) { report->other_stacks++; return; }
+-    (void)first_seq;
+-    if (bpf_map_update_elem(report->class_fd, &id, &class_id, BPF_EXIST)) { report->update_failures++; return; }
++    published->begin_ns = now_ns();
++    if (bpf_map_update_elem(report->class_fd, &id, &class_id, BPF_EXIST)) {
++        report->update_failures++;
++        return;
++    }
++    published->end_ns = now_ns();
++    published->class_id = class_id;
+     if (class_id == WAKE_CLASS_TCP_READABLE_EPOLL) report->tcp_stacks++;
+     else report->exit_pipe_stacks++;
+ }
+ 
+-/* Capture-only runs defer all symbol resolution until after detach. */
+-static void emit_wake_paths(const struct path_report *report, const struct symbol_table *table)
++static void emit_classifier_summary(const struct path_report *report)
+ {
+-    unsigned int referenced = 0, lookup_failures = 0, unresolved_total = 0, limited_total = 0;
+-    for (__u32 id = 0; id < AGENT_WAKE_STACK_ENTRIES; id++) {
+-        if (!report->seen[id]) continue;
+-        referenced++;
+-        __u64 ips[AGENT_WAKE_STACK_DEPTH] = {0};
+-        int lookup_errno = bpf_map_lookup_elem(report->stack_fd, &id, ips) ? errno : 0;
+-        if (lookup_errno) lookup_failures++;
+-        unsigned int depth = 0, unresolved = 0;
+-        printf("{\"type\":\"wake_stack\",\"stack_id\":%u,\"frames\":[", id);
+-        while (!lookup_errno && depth < AGENT_WAKE_STACK_DEPTH && ips[depth]) {
+-            const char *name = frame_symbol(table, ips[depth]);
+-            if (depth) putchar(',');
+-            if (name) json_string(name);
+-            else { fputs("null", stdout); unresolved++; }
+-            depth++;
+-        }
+-        bool limited = depth == AGENT_WAKE_STACK_DEPTH;
+-        printf("],\"unresolved_frames\":%u,\"depth_limited\":%s,\"lookup_errno\":%d}\n",
+-               unresolved, limited ? "true" : "false", lookup_errno);
+-        unresolved_total += unresolved;
+-        limited_total += limited;
+-    }
+-    printf("{\"type\":\"wake_path_summary\",\"stack_depth\":%u,\"stack_capacity\":%u,"
+-           "\"observed_enqueues\":%llu,\"captured_enqueues\":%llu,\"missing_context\":%llu,"
+-           "\"invalid_ids\":%llu,\"referenced_stacks\":%u,\"lookup_failures\":%u,"
+-           "\"unresolved_frames\":%u,\"depth_limited_stacks\":%u,\"symbol_status\":\"%s\","
+-           "\"capture_errors\":{", AGENT_WAKE_STACK_DEPTH, AGENT_WAKE_STACK_ENTRIES,
+-           report->observed, report->captured, report->missing, report->invalid,
+-           referenced, lookup_failures, unresolved_total, limited_total, table->status);
+-    bool first = true;
+-    for (unsigned int err = 1; err < 4096; err++) {
+-        if (!report->errors[err]) continue;
+-        printf("%s\"-%u\":%llu", first ? "" : ",", err, report->errors[err]);
+-        first = false;
+-    }
+-    puts("}}");
+-    if (report->live_symbols)
+-        printf("{\"type\":\"wake_classifier_summary\",\"tcp_stacks\":%u,\"exit_pipe_stacks\":%u,"
+-               "\"other_stacks\":%u,\"lookup_failures\":%u,\"update_failures\":%u,"
+-               "\"tcp_candidates\":%llu,\"exit_pipe_candidates\":%llu}\n",
+-               report->tcp_stacks, report->exit_pipe_stacks, report->other_stacks,
+-               report->lookup_failures, report->update_failures, report->tcp_candidates,
+-               report->exit_pipe_candidates);
++    printf("{\"type\":\"wake_classifier_summary\",\"tcp_stacks\":%u,\"exit_pipe_stacks\":%u,"
++           "\"other_stacks\":%u,\"lookup_failures\":%u,\"update_failures\":%u,"
++           "\"tcp_candidates\":%llu,\"exit_pipe_candidates\":%llu}\n",
++           report->tcp_stacks, report->exit_pipe_stacks, report->other_stacks,
++           report->lookup_failures, report->update_failures, report->tcp_candidates,
++           report->exit_pipe_candidates);
+ }
+ 
+ static int on_runtime_trace(void *context, void *data, size_t size)
+ {
+     struct path_report *paths = context;
+-    if (size != sizeof(struct runtime_trace)) return -EINVAL;
+-    const struct runtime_trace *t = data;
+-    const char *kind = t->type == RUNTIME_TRACE_ENQUEUE ? "enqueue" :
+-                       t->type == RUNTIME_TRACE_RUNNING ? "running" : NULL;
+-    if (!kind) return -EINVAL;
+-    bool learn = false;
+-    if (paths) {
+-        int id = t->wake_stack_id;
+-        if (t->type == RUNTIME_TRACE_ENQUEUE) {
+-            paths->observed++;
+-            if (paths->live_symbols) {
+-                paths->tcp_candidates += t->wake_candidate == WAKE_CANDIDATE_MODEL_TCP;
+-                paths->exit_pipe_candidates += t->wake_candidate == WAKE_CANDIDATE_HOOK_CONTINUATION;
+-            }
+-            if (id >= 0 && id < AGENT_WAKE_STACK_ENTRIES) {
+-                learn = paths->live_symbols && !paths->seen[id];
+-                paths->seen[id] = true;
+-                paths->captured++;
+-            } else if (id == AGENT_WAKE_STACK_NONE) paths->missing++;
+-            else if (id < 0 && id > -4096) paths->errors[-id]++;
+-            else paths->invalid++;
+-        }
+-    }
+-    if (learn) {
+-        __u64 start = process_ns();
+-        learn_stack(paths, t->wake_stack_id, t->seq);
+-        classification_cpu_ns += process_ns() - start;
+-        learn_calls++;
++    const struct isolated_stack_sample *sample = data;
++    if (!paths || size != sizeof(*sample)) return -EINVAL;
++    delivered_learning_samples++;
++    paths->tcp_candidates += sample->candidate == WAKE_CANDIDATE_MODEL_TCP;
++    paths->exit_pipe_candidates += sample->candidate == WAKE_CANDIDATE_HOOK_CONTINUATION;
++    int id = sample->stack_id;
++    if (id < 0 || id >= AGENT_WAKE_STACK_ENTRIES || paths->seen[id]) return 0;
++    paths->seen[id] = true;
++    struct learned_stack published = {0};
++    __u64 start = process_ns();
++    learn_stack(paths, id, &published);
++    classification_cpu_ns += process_ns() - start;
++    learn_calls++;
++    if (published.class_id) {
++        start = process_ns();
++        printf("{\"type\":\"isolated_stack\",\"stack_id\":%d,\"class_id\":%u,"
++               "\"begin_ns\":%llu,\"end_ns\":%llu}\n", id, published.class_id,
++               published.begin_ns, published.end_ns);
++        diagnostic_other_ns += process_ns() - start;
+     }
+     return 0;
+ }
+@@ -439,6 +401,9 @@ int main(int argc, char **argv)
+ 		(!preferences || !strcmp(preferences, "response") || !strcmp(preferences, "both"));
+ 	bool request = real_policy == REAL_POLICY_REFINED &&
+ 		(!preferences || !strcmp(preferences, "request") || !strcmp(preferences, "both"));
++	/* The slimmer observation ABI supports exactly this measurement treatment. */
++	if (real_policy != REAL_POLICY_REFINED || boost || queue_depths || replay_trace ||
++	    !response || !request || budget != 4 || slice != 2000000ULL) goto usage;
+ 	umask(077);
+ 	setvbuf(stdout, NULL, _IOLBF, 0);
+ 	libbpf_set_print(libbpf_log);
+@@ -533,7 +498,7 @@ int main(int argc, char **argv)
+ 	if (preferences || slice_arg || budget_arg)
+ 		printf(",\"prefer_response\":%s,\"prefer_request\":%s",
+ 		       response ? "true" : "false", request ? "true" : "false");
+-	fputs(",\"overhead_profile\":true,\"queue_depths\":false", stdout);
++	fputs(",\"overhead_profile\":true,\"isolated_overhead\":true,\"queue_depths\":false", stdout);
+ 	if (queue_depths) fputs(",\"queue_depths\":true", stdout);
+ 	puts("}");
+ 	__u64 deadline = now_ns() + duration * 1000000000ULL, next_reap = 0;
+@@ -541,7 +506,7 @@ int main(int argc, char **argv)
+ 	while (!stop && !skel->bss->exit_kind && now_ns() < deadline) {
+ 		if (profile_requested) {
+ 			profile_requested = 0;
+-			if (profile_snapshot(skel, ncpu, ++snapshot_sequence, stats_fd >= 0)) { rc = 1; break; }
++			if (profile_snapshot(skel, ncpu, values, ++snapshot_sequence, stats_fd >= 0)) { rc = 1; break; }
+ 			if (snapshot_sequence == 2 && stats_fd >= 0) { close(stats_fd); stats_fd = -1; }
+ 		}
+ 		struct pollfd pfds[2] = {{ .fd = fd, .events = POLLIN },
+@@ -562,7 +527,11 @@ int main(int argc, char **argv)
+ 			state_calls++;
+ 		}
+         if (runtime_ring && ring_buffer__consume(runtime_ring) < 0) { rc = 1; break; }
+-        if (ring_buffer__consume(ring) < 0) { fprintf(stderr, "trace read failed\n"); rc = 1; break; }
++        /* This ring carries only private activation witnesses in the fixed treatment. */
++        __u64 witness_start = process_ns();
++        int consumed = ring_buffer__consume(ring);
++        diagnostic_other_ns += process_ns() - witness_start;
++        if (consumed < 0) { fprintf(stderr, "trace read failed\n"); rc = 1; break; }
+ 	}
+ 	/* A kernel-initiated exit before our teardown is an unsuccessful run. */
+ 	if (skel->bss->exit_kind) rc = 1;
+@@ -579,10 +548,7 @@ out:
+ 		if (ring_buffer__consume(ring) < 0) rc = 1;
+ 		if (emit_stats(skel, ncpu, values, report, true)) rc = 1;
+ 		if (queue_depths && emit_queue_depths(bpf_map__fd(skel->maps.queue_depth_hist), ncpu)) rc = 1;
+-		if (paths) {
+-			if (!classify_wakes) symbols = load_symbols();
+-			emit_wake_paths(paths, &symbols);
+-		}
++		if (paths) emit_classifier_summary(paths);
+ 		printf("{\"type\":\"detached\",\"normal\":%s,\"exit_kind\":%u,\"exit_code\":%lld,\"exit_reason\":",
+ 		       rc ? "false" : "true", skel->bss->exit_kind, skel->bss->exit_code);
+ 		json_string(skel->bss->exit_reason); puts("}");
