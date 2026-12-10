@@ -132,7 +132,7 @@ class NativeChild:
         send(self.control, {"pid": self.proc.pid, "started_ns": self.started_ns}, self.proc.stdout.fileno())
         self.proc.stdout.close()
 
-    def reap(self, timeout):
+    def reap(self, timeout, *, account_cpu=False):
         # pidfd readiness is the kernel process-exit indication; waitpid then reaps without polling.
         pidfd = os.pidfd_open(self.proc.pid)
         try:
@@ -140,7 +140,12 @@ class NativeChild:
             poller.register(pidfd, select.POLLIN)
             if poller.poll(timeout * 1000):
                 self.finished_ns = time.monotonic_ns()
-                code = self.proc.wait()
+                if account_cpu:
+                    _, status, usage = os.wait4(self.proc.pid, 0)
+                    self.proc.returncode = code = os.waitstatus_to_exitcode(status)
+                    self.wait_cpu_us = {"user": round(usage.ru_utime * 1e6), "system": round(usage.ru_stime * 1e6)}
+                else:
+                    code = self.proc.wait()
             else:
                 self.stop()
                 self.finished_ns = time.monotonic_ns()

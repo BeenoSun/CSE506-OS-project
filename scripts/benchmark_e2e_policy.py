@@ -34,6 +34,8 @@ MATCHED_LOADER = ROOT / "build/followup11-matched/scx_agent"
 MATCHED_SHA256 = "bec27ab3faed2e94dd828cc249b0c277a7469ebabaf8306f7d3aa6d8e94e45a5"
 JOINT_LOADER = ROOT / "build/followup12-joint/scx_agent"
 JOINT_SHA256 = "6a1c776bd68d63e061498e6028b3b192776d264dd57b4bff0be12e718f90d476"
+OVERHEAD_LOADER = ROOT / "build/followup13/scx_agent"
+OVERHEAD_SHA256 = "1ff0789f2a760305b8ab048fd34cfffb6dba4951d688a6ab1f8af761e5850392"
 
 
 @dataclass(frozen=True)
@@ -128,10 +130,10 @@ def publish_hook(row, state_data, runtime_socket):
         row["bridges"] = []
 
 
-def verify_attachment(row, mode, settings=None, *, matched=False):
+def verify_attachment(row, mode, settings=None, *, matched=False, overhead=False):
     required = dict(type="attached", protocol_version=2, name="agent_demo", partial=True,
                     boosts_enabled=False, wake_paths=True, classify_wakes=True,
-                    queue_depths=True, real_policy=mode, slice_ns=2_000_000,
+                    queue_depths=not overhead, real_policy=mode, slice_ns=2_000_000,
                     lease_ns=50_000_000, cooldown_ns=100_000_000)
     if mode == "refined":
         required.update(policy_response_budget=4, policy_request_budget=None, policy_expiry_ns=1_000_000_000)
@@ -146,11 +148,13 @@ def verify_attachment(row, mode, settings=None, *, matched=False):
             required["policy_response_budget"] = settings.budget
     if matched:
         required["classify_after_observation_limit"] = True
+    if overhead:
+        required.update(overhead_profile=True, prefer_response=True, prefer_request=True)
     if not required.keys() <= row.keys() or any(row[key] != value for key, value in required.items()):
         raise RuntimeError("unexpected Follow-up 03 loader configuration")
 
 
-def summarize_loader(stream, mode):
+def summarize_loader(stream, mode, *, overhead=False):
     """Only aggregate kernel counters leave the private per-event log."""
     result = {"observations_per_window": 2048}
     for line in stream:
@@ -162,18 +166,20 @@ def summarize_loader(stream, mode):
             result[kind] = row
         elif kind == "queue_depths":
             result[kind] = {key: row[key] for key in ("samples", "both_nonempty", "read_errors", "max", "timing")}
+        elif kind == "overhead_snapshot" and overhead:
+            result.setdefault("overhead_snapshots", []).append(row)
     receipt = result.get("policy_accounting", {})
     stats = result.get("final_stats", {})
     admissions = receipt.get("policy_admissions")
     if not (result.get("detached", {}).get("normal") is True and receipt.get("complete") is True
             and receipt.get("enqueues") == receipt.get("accounted_enqueues") == stats.get("enqueue")
             and type(admissions) is int and admissions == receipt.get("traced_admissions") == stats.get("policy_admissions")
-            and (mode != "off" or admissions == 0) and "queue_depths" in result):
+            and (mode != "off" or admissions == 0) and ("queue_depths" in result) == (not overhead)):
         raise RuntimeError("incomplete scheduler accounting or invalid admissions")
     return result
 
 
-def sealed_loader(path, *, sensitivity=False, matched=False, joint=False):
+def sealed_loader(path, *, sensitivity=False, matched=False, joint=False, overhead=False):
     # Pinned bytes are copied before file use, including when the build tree is user-owned.
     with Path(path).open("rb") as source:
         content = source.read(8 * 1024 * 1024 + 1)
@@ -181,6 +187,8 @@ def sealed_loader(path, *, sensitivity=False, matched=False, joint=False):
     expected = {MATCHED_SHA256 if matched else SENSITIVITY_SHA256} if sensitivity else LOADER_DIGESTS
     if joint:
         expected = {JOINT_SHA256}
+    if overhead:
+        expected = {OVERHEAD_SHA256}
     if digest not in expected:
         raise ValueError("unrecognized scheduler loader digest")
     fd = os.memfd_create("followup03-scx-agent", os.MFD_CLOEXEC | os.MFD_ALLOW_SEALING)
@@ -197,7 +205,7 @@ def sealed_loader(path, *, sensitivity=False, matched=False, joint=False):
 
 class SchedulerArm:
     def __init__(self, policy, directory, uid, duration, service_cpu, *, loader=None, settings=None, matched=False,
-                 joint=False):
+                 joint=False, overhead=False):
         self.policy = policy
         self.mode = MODES[policy]
         if not 1 <= duration <= 3600 or not 0 < uid < 2**32-1 or service_cpu < 0:
@@ -207,6 +215,9 @@ class SchedulerArm:
         self.settings = settings
         self.matched = matched
         self.joint = joint
+        self.overhead = overhead
+        if overhead and (policy != "B3" or settings is not None or matched or joint):
+            raise ValueError("overhead profiling requires the frozen B3 defaults")
         if joint and (policy != "B3" or settings is not None or matched):
             raise ValueError("joint queue measurement requires the frozen B3 defaults")
         if matched and settings is None:
@@ -216,6 +227,9 @@ class SchedulerArm:
         self.loader = Path(loader or (experiment_loader if settings is not None else DEFAULT_LOADER))
         if joint:
             self.loader = JOINT_LOADER
+        if overhead:
+            self.loader = OVERHEAD_LOADER
+            self.extra_arguments = SchedulerSettings("both", 4, 2).arguments(self.mode)
         self.process = self.runtime_socket = None
         self.resources = ExitStack()
         self.evidence = {"policy": policy, "design_hooks_enabled": self.mode is not None,
@@ -246,16 +260,19 @@ class SchedulerArm:
             return os.open(path, flags | os.O_NOFOLLOW, 0o600)
         log = self.resources.enter_context(open(self.log, "xb", opener=create_private))
         err = self.resources.enter_context(open(self.directory / "scheduler.stderr", "xb", opener=create_private))
-        temp = Path(self.resources.enter_context(tempfile.TemporaryDirectory(prefix="cse8-scx-", dir="/tmp")))
+        prefix = "cse13-scx-" if self.overhead else "cse8-scx-"
+        temp = Path(self.resources.enter_context(tempfile.TemporaryDirectory(prefix=prefix, dir="/tmp")))
         temp.chmod(0o711)  # runtime clients traverse it; only root creates or replaces sockets.
         self.runtime_socket = str(temp / "runtime.sock")
-        fd, digest = sealed_loader(self.loader, sensitivity=self.settings is not None, matched=self.matched, joint=self.joint)
+        fd, digest = sealed_loader(self.loader, sensitivity=self.settings is not None, matched=self.matched,
+                                   joint=self.joint, overhead=self.overhead)
         self.evidence["loader_sha256"] = digest
         args = ["/usr/bin/setpriv", "--pdeathsig", "TERM", "--",
                 "/usr/bin/taskset", "-c", str(self.service_cpu), f"/proc/self/fd/{fd}",
                 "--socket", str(temp / "control.sock"), "--runtime-socket", self.runtime_socket,
                 "--runtime-uid", str(self.uid), "--duration", str(self.duration),
-                "--no-boost", "--real-policy", self.mode, "--queue-depths", *self.extra_arguments]
+                "--no-boost", "--real-policy", self.mode, *([] if self.overhead else ["--queue-depths"]),
+                *self.extra_arguments]
         try:
             self.process = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=log, stderr=err,
                                             pass_fds=(fd,), close_fds=True)
@@ -270,7 +287,7 @@ class SchedulerArm:
                     first = stream.readline()
                 if first.endswith("\n"):
                     header = json.loads(first)
-                    verify_attachment(header, self.mode, self.settings, matched=self.matched)
+                    verify_attachment(header, self.mode, self.settings, matched=self.matched, overhead=self.overhead)
                     if self.joint and header.get("joint_overflow_bin") != 16:
                         raise RuntimeError("joint queue sampler is missing or uses different bins")
                     self.evidence["attached"] = header
@@ -322,7 +339,7 @@ class SchedulerArm:
                 if self.process.returncode != 0 or int(after["enable_seq"]) != self.generation + 1:
                     raise RuntimeError("loader exited abnormally")
                 with self.log.open() as stream:
-                    self.evidence.update(summarize_loader(stream, self.mode))
+                    self.evidence.update(summarize_loader(stream, self.mode, overhead=self.overhead))
             if require_normal and self.mode is None and int(after["enable_seq"]) != self.generation:
                 raise RuntimeError("baseline scheduler generation changed")
         finally:

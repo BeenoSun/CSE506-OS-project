@@ -131,16 +131,26 @@ def native_hook(expected, directory):
                 state["native_intent"] = None
         if event != expected:
             guard["violations"].append("hook_event_mismatch")
+        profile = Path(state.get("evaluation_runtime_socket") or ".").parent.name.startswith("cse13-scx-")
         if "evaluation_runtime_socket" in state:
+            if profile:
+                notify_start = time.process_time_ns()
             from benchmark_e2e_policy import publish_hook
             site = "hook_policy"
             publish_hook(row, state, state["evaluation_runtime_socket"])
+            if profile:
+                row["notify_cpu_ns"] = time.process_time_ns() - notify_start
         failed = bool(state.get("failed") or guard["violations"] or guard["decision"] == "deny")
         state["failed"] = failed
         site = "hook_sample"
         row["policy"] = os.sched_getscheduler(0)
         row["affinity"] = sorted(os.sched_getaffinity(0))
+        if profile:
+            tree_start = time.process_time_ns()
         row["native_cpu"] = sample_tree(row["nearest_codex_ancestor"]["pid"])
+        if profile:
+            row["validation_tree_cpu_ns"] = time.process_time_ns() - tree_start
+            row["hook_cpu_checkpoint_ns"] = time.process_time_ns()
         site = "hook_write"
         data = json.dumps(state, sort_keys=True).encode()
         os.lseek(fd, 0, os.SEEK_SET)

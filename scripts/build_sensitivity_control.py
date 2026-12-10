@@ -36,8 +36,14 @@ def build(source_commit=SOURCE, patch_file=PATCH, destination=DEST):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Build a separately pinned measurement loader.")
-    parser.add_argument("--joint-queues", action="store_true", help="build the Follow-up 12 B3 dispatch observer")
-    if parser.parse_args().joint_queues:
+    kind = parser.add_mutually_exclusive_group()
+    kind.add_argument("--joint-queues", action="store_true", help="build the Follow-up 12 B3 dispatch observer")
+    kind.add_argument("--overhead", action="store_true", help="build the Follow-up 13 B3 CPU profiler")
+    args = parser.parse_args()
+    if args.overhead:
+        from benchmark_e2e_policy import OVERHEAD_LOADER
+        print(build(SOURCE, ROOT / "src/followup13-overhead.patch", OVERHEAD_LOADER))
+    elif args.joint_queues:
         from benchmark_e2e_policy import FROZEN, JOINT_LOADER
         print(build(FROZEN, ROOT / "src/followup12-joint-depths.patch", JOINT_LOADER))
     else:

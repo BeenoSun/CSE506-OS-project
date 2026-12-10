@@ -331,9 +331,13 @@ def collect(slot, runner, name, policy, cpus, private, witness_directory=None, r
 def run_trial(runner, instances, *, trial_id, policy, workload_cpus, service_cpus, workers, directory,
               worker_profile=None, calibration_window=False, capture_patch_originals=False, qualified_patch_directory=None,
               reliability_v2=False, diagnose_reliability=False, followup09=False, followup09_diagnostics=False,
-              fixed_outcomes=None, scheduler_settings=None, matched_classification=False, joint_queues=False):
+              fixed_outcomes=None, scheduler_settings=None, matched_classification=False, joint_queues=False,
+              overhead=False):
     """Measure each native process from gated exec to pidfd exit, then check streams and completed diffs."""
     cpus, services = tuple(sorted(set(workload_cpus))), tuple(service_cpus)
+    if (not isinstance(trial_id, str) or type(overhead) is not bool or overhead != trial_id.startswith("v2-f09-overhead-")
+            or overhead and (policy != "B3" or fixed_outcomes is None or scheduler_settings or joint_queues)):
+        raise ValueError("CPU profiling requires a dedicated fixed-trajectory B3 session")
     if (type(diagnose_reliability) is not bool or not isinstance(trial_id, str)
             or bool(re.fullmatch(r"v2-diagnose-mixed-high-a[1-9][0-9]?", trial_id)) != diagnose_reliability
             or diagnose_reliability and (policy != "B1" or reliability_v2 or capture_patch_originals)):
@@ -424,8 +428,13 @@ def run_trial(runner, instances, *, trial_id, policy, workload_cpus, service_cpu
         arm_options = {"settings": scheduler_settings, "matched": matched_classification} if scheduler_settings is not None else {}
         if joint_queues:
             arm_options["joint"] = True
+        if overhead:
+            arm_options["overhead"] = True
         arm = SchedulerArm(policy, directory, account.pw_uid, duration, services[0], **arm_options)
         with arm, ExitStack() as resources:
+            if overhead:
+                from overhead_measurement import Measurement
+                profile = resources.enter_context(Measurement(account.pw_uid, cpus))
             stage = "native_setup"
             for i, slot in enumerate(slots):
                 prepare_slot(runner, slot, name, directory, resources, policy, cpus, arm, i,
@@ -454,6 +463,10 @@ def run_trial(runner, instances, *, trial_id, policy, workload_cpus, service_cpu
                 with ThreadPoolExecutor(max_workers=len(slots) + int(calibration_window)) as pool:
                     if scheduler_settings is not None:
                         before_workers = [worker_schedstat(pid) for pid in background.pids]
+                    if overhead:
+                        services_outside = [arm.process.pid, os.getpid(), *background.pids,
+                                            *(s.relay.pid for s in slots), *(s.worker.pid for s in slots)]
+                        profile.begin(slots, arm, services_outside)
                     observer.begin_interval()
                     for slot in slots:
                         slot.child.release()
@@ -463,8 +476,11 @@ def run_trial(runner, instances, *, trial_id, policy, workload_cpus, service_cpu
                         from benchmark_e2e_window import WindowError, sample_window
                         window_future = pool.submit(sample_window, cpus, services[0],
                                                     [slot.child.proc.pid for slot in slots] + background.pids)
-                    list(pool.map(lambda slot: slot.child.reap(runner.args.timeout + 10), slots))
+                    reap_args = {"account_cpu": True} if overhead else {}
+                    list(pool.map(lambda slot: slot.child.reap(runner.args.timeout + 10, **reap_args), slots))
                     observer.end_interval()
+                    if overhead:
+                        report["overhead"] = profile.end(slots, arm)
                     if scheduler_settings is not None:
                         for row, pid, initial in zip(background.evidence, background.pids, before_workers):
                             final = worker_schedstat(pid)

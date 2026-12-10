@@ -1,0 +1,314 @@
+diff -urN a/src/overhead_profile.h b/src/overhead_profile.h
+--- a/src/overhead_profile.h	1969-12-31 19:00:00.000000000 -0500
++++ b/src/overhead_profile.h	2026-12-09 22:49:19.495987321 -0500
+@@ -0,0 +1,65 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++#include <sys/resource.h>
++
++static volatile sig_atomic_t profile_requested;
++static __u64 state_cpu_ns, classification_cpu_ns, state_calls, learn_calls;
++static __u64 phase_admits[3];
++
++static void profile_signal(int signo) { (void)signo; profile_requested = 1; }
++
++static __u64 process_ns(void)
++{
++	struct timespec ts;
++	clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &ts);
++	return (__u64)ts.tv_sec * 1000000000ULL + ts.tv_nsec;
++}
++
++static __u64 timeval_us(struct timeval time)
++{
++	return (__u64)time.tv_sec * 1000000ULL + time.tv_usec;
++}
++
++static int inner_key(const char *name)
++{
++	static const char *const names[] = {"agent_select_cpu", "agent_enqueue", "agent_dispatch", "agent_running"};
++	for (int i = 0; i < 4; i++)
++		if (!strcmp(name, names[i])) return i;
++	return -1;
++}
++
++static int profile_snapshot(struct scx_agent *skel, int ncpu, int sequence, bool stats_enabled)
++{
++	struct inner_value { __u64 ns, calls; } *inner = calloc(ncpu, sizeof(*inner));
++	struct bpf_program *prog;
++	struct rusage usage;
++	int n = 0, rc = -1;
++	bool fallback = false;
++	if (!inner || getrusage(RUSAGE_SELF, &usage)) goto out;
++	printf("{\"type\":\"overhead_snapshot\",\"sequence\":%d,\"stats_enabled\":%s,"
++	       "\"monotonic_ns\":%llu,\"loader_ns\":%llu,\"user_us\":%llu,\"system_us\":%llu,"
++	       "\"state_ns\":%llu,\"learn_ns\":%llu,\"state_calls\":%llu,\"learn_calls\":%llu,\"programs\":{",
++	       sequence, stats_enabled ? "true" : "false", now_ns(), process_ns(), timeval_us(usage.ru_utime),
++	       timeval_us(usage.ru_stime), state_cpu_ns, classification_cpu_ns, state_calls, learn_calls);
++	bpf_object__for_each_program(prog, skel->obj) {
++		struct bpf_prog_info info = {};
++		__u32 size = sizeof(info);
++		const char *name = bpf_program__name(prog);
++		int key = inner_key(name);
++		__u64 inner_ns = 0, calls = 0;
++		if (bpf_prog_get_info_by_fd(bpf_program__fd(prog), &info, &size)) goto out;
++		if (key >= 0) {
++			if (!info.run_cnt || !info.run_time_ns) fallback = true;
++			if (bpf_map_lookup_elem(bpf_map__fd(skel->maps.profile_inner), &key, inner)) goto out;
++			for (int cpu = 0; cpu < ncpu; cpu++) { inner_ns += inner[cpu].ns; calls += inner[cpu].calls; }
++		}
++		printf("%s\"%s\":{\"id\":%u,\"type\":%u,\"ns\":%llu,\"count\":%llu,\"inner_ns\":%llu,\"inner_count\":%llu}",
++		       n++ ? "," : "", name, info.id, info.type, info.run_time_ns, info.run_cnt, inner_ns, calls);
++	}
++	if (sequence == 1) skel->bss->profile_inner_enabled = fallback;
++	printf("},\"inner_enabled\":%s,\"response_admits\":%llu,\"request_admits\":%llu}\n",
++	       skel->bss->profile_inner_enabled ? "true" : "false", phase_admits[1], phase_admits[2]);
++	rc = 0;
++out:
++	free(inner);
++	return rc;
++}
+diff -urN a/src/scx_agent.bpf.c b/src/scx_agent.bpf.c
+--- a/src/scx_agent.bpf.c	2026-12-09 22:47:22.551105397 -0500
++++ b/src/scx_agent.bpf.c	2026-12-09 22:48:54.532793582 -0500
+@@ -733,8 +733,29 @@
+ 	return boost;
+ }
+ 
+-s32 STRUCT_OPS(agent_select_cpu, struct task_struct *p, s32 prev_cpu,
+-	       u64 wake_flags)
++/* Kernel program-info counters are not available on every struct_ops trampoline.
++ * The controller enables these inner clocks only if its warm-up lacks coverage. */
++volatile bool profile_inner_enabled;
++struct profile_inner_value { __u64 ns, calls; };
++struct {
++	__uint(type, BPF_MAP_TYPE_PERCPU_ARRAY);
++	__uint(max_entries, 4);
++	__type(key, __u32);
++	__type(value, struct profile_inner_value);
++} profile_inner SEC(".maps");
++
++static __always_inline void profile_done(__u32 key, __u64 start)
++{
++	if (!start) return;
++	__u64 elapsed = bpf_ktime_get_ns() - start;
++	struct profile_inner_value *v = bpf_map_lookup_elem(&profile_inner, &key);
++	if (v) {
++		__sync_fetch_and_add(&v->ns, elapsed);
++		__sync_fetch_and_add(&v->calls, 1);
++	}
++}
++
++static __always_inline s32 agent_select_cpu_body(struct task_struct *p, s32 prev_cpu, u64 wake_flags)
+ {
+ 	bool idle = false;
+ 
+@@ -745,7 +766,15 @@
+ 	return scx_bpf_select_cpu_dfl(p, prev_cpu, wake_flags, &idle);
+ }
+ 
+-void STRUCT_OPS(agent_enqueue, struct task_struct *p, u64 enq_flags)
++s32 STRUCT_OPS(agent_select_cpu, struct task_struct *p, s32 prev_cpu, u64 wake_flags)
++{
++	__u64 start = profile_inner_enabled ? bpf_ktime_get_ns() : 0;
++	s32 result = agent_select_cpu_body(p, prev_cpu, wake_flags);
++	profile_done(0, start);
++	return result;
++}
++
++static __always_inline void agent_enqueue_body(struct task_struct *p, u64 enq_flags)
+ {
+ 	bool boost;
+ 
+@@ -760,7 +789,14 @@
+ 			   slice_ns, enq_flags);
+ }
+ 
+-void STRUCT_OPS(agent_dispatch, s32 cpu, struct task_struct *prev)
++void STRUCT_OPS(agent_enqueue, struct task_struct *p, u64 enq_flags)
++{
++	__u64 start = profile_inner_enabled ? bpf_ktime_get_ns() : 0;
++	agent_enqueue_body(p, enq_flags);
++	profile_done(1, start);
++}
++
++static __always_inline void agent_dispatch_body(s32 cpu, struct task_struct *prev)
+ {
+ 	__u32 zero = 0;
+ 	__u32 *due = bpf_map_lookup_elem(&normal_due, &zero);
+@@ -793,7 +829,14 @@
+ 	}
+ }
+ 
+-void STRUCT_OPS(agent_running, struct task_struct *p)
++void STRUCT_OPS(agent_dispatch, s32 cpu, struct task_struct *prev)
++{
++	__u64 start = profile_inner_enabled ? bpf_ktime_get_ns() : 0;
++	agent_dispatch_body(cpu, prev);
++	profile_done(2, start);
++}
++
++static __always_inline void agent_running_body(struct task_struct *p)
+ {
+ 	struct pending_run *pending;
+ 
+@@ -807,6 +850,13 @@
+ 		   pending->enq_flags, pending->boosted);
+ }
+ 
++void STRUCT_OPS(agent_running, struct task_struct *p)
++{
++	__u64 start = profile_inner_enabled ? bpf_ktime_get_ns() : 0;
++	agent_running_body(p);
++	profile_done(3, start);
++}
++
+ s32 STRUCT_OPS_SLEEPABLE(agent_init)
+ {
+ 	__u64 hz = user_hz;
+diff -urN a/src/scx_agent.c b/src/scx_agent.c
+--- a/src/scx_agent.c	2026-12-09 22:47:22.548675585 -0500
++++ b/src/scx_agent.c	2026-12-09 22:49:44.416994523 -0500
+@@ -32,6 +32,8 @@
+ 	return (__u64)ts.tv_sec * 1000000000ULL + ts.tv_nsec;
+ }
+ 
++#include "overhead_profile.h"
++
+ static int libbpf_log(enum libbpf_print_level level, const char *fmt, va_list args)
+ {
+ 	return level == LIBBPF_DEBUG ? 0 : vfprintf(stderr, fmt, args);
+@@ -65,17 +67,10 @@
+ 	if (size != sizeof(*event) || event->kind >= sizeof(kinds) / sizeof(kinds[0]) ||
+ 	    !kinds[event->kind] || (event->kind == POLICY_REFRESH && !report->refined)) return -EINVAL;
+ 	report->events[event->kind]++;
+-	printf("{\"type\":\"policy_event\",\"kind\":\"%s\",\"pid\":%u,\"tid\":%u,"
+-	       "\"window_id\":%llu,\"start_ticks\":%llu,\"activation_ns\":%llu,"
+-	       "\"ts_ns\":%llu,\"waking_ns\":%llu,\"enq_flags\":%llu,"
+-	       "\"candidate\":%u,\"ordinal\":%u",
+-	       kinds[event->kind], event->tgid, event->tid, event->window_id, event->start_ticks,
+-	       event->activation_ns, event->ts_ns, event->waking_ns, event->enq_flags,
+-	       event->candidate, event->ordinal);
+-	if (report->refined)
+-		printf(",\"revision\":%u,\"remaining_before\":%u,\"remaining_after\":%u,\"signal_ns\":%llu",
+-		       event->revision, event->remaining_before, event->remaining_after, event->signal_ns);
+-	puts("}");
++	if (event->kind == POLICY_ADMIT) {
++		if (event->candidate != 1 && event->candidate != 2) return -EINVAL;
++		phase_admits[event->candidate]++;
++	}
+ 	return 0;
+ }
+ 
+@@ -294,15 +289,10 @@
+     }
+     __u32 class_id = classify_stack(report->live_symbols, ips);
+     if (class_id == WAKE_CLASS_OTHER) { report->other_stacks++; return; }
+-    __u64 begin = now_ns();
+-    int error = bpf_map_update_elem(report->class_fd, &id, &class_id, BPF_EXIST);
+-    __u64 end = now_ns();
+-    if (error) { report->update_failures++; return; }
++    (void)first_seq;
++    if (bpf_map_update_elem(report->class_fd, &id, &class_id, BPF_EXIST)) { report->update_failures++; return; }
+     if (class_id == WAKE_CLASS_TCP_READABLE_EPOLL) report->tcp_stacks++;
+     else report->exit_pipe_stacks++;
+-    printf("{\"type\":\"wake_class_publication\",\"stack_id\":%u,\"class_id\":%u,"
+-           "\"first_seq\":%llu,\"update_begin_ns\":%llu,\"update_end_ns\":%llu}\n",
+-           id, class_id, first_seq, begin, end);
+ }
+ 
+ /* Capture-only runs defer all symbol resolution until after detach. */
+@@ -362,17 +352,8 @@
+                        t->type == RUNTIME_TRACE_RUNNING ? "running" : NULL;
+     if (!kind) return -EINVAL;
+     bool learn = false;
+-    printf("{\"type\":\"runtime_trace\",\"kind\":\"%s\",\"window_id\":%llu,"
+-           "\"seq\":%llu,\"ts_ns\":%llu,\"waking_ns\":%llu,\"pid\":%u,\"tid\":%u,"
+-           "\"waker_pid\":%u,\"waker_tid\":%u,\"enq_flags\":%llu,\"boosted\":%s",
+-           kind, t->window_id, t->seq, t->ts_ns, t->waking_ns, t->tgid, t->tid,
+-           t->waker_tgid, t->waker_tid, t->enq_flags, t->boosted ? "true" : "false");
+     if (paths) {
+         int id = t->wake_stack_id;
+-        printf(",\"wake_stack_id\":%d,\"wake_stack_done_ns\":%llu,"
+-               "\"waker_start_ticks\":%llu,\"waker_target_depth\":%d",
+-               id, t->wake_stack_done_ns, t->waker_start_ticks, t->waker_target_depth);
+-        if (paths->live_symbols) printf(",\"wake_candidate\":%u", t->wake_candidate);
+         if (t->type == RUNTIME_TRACE_ENQUEUE) {
+             paths->observed++;
+             if (paths->live_symbols) {
+@@ -388,8 +369,12 @@
+             else paths->invalid++;
+         }
+     }
+-    puts("}");
+-    if (learn) learn_stack(paths, t->wake_stack_id, t->seq);
++    if (learn) {
++        __u64 start = process_ns();
++        learn_stack(paths, t->wake_stack_id, t->seq);
++        classification_cpu_ns += process_ns() - start;
++        learn_calls++;
++    }
+     return 0;
+ }
+ 
+@@ -457,7 +442,8 @@
+ 	umask(077);
+ 	setvbuf(stdout, NULL, _IOLBF, 0);
+ 	libbpf_set_print(libbpf_log);
+-	signal(SIGINT, on_signal); signal(SIGTERM, on_signal);
++	signal(SIGUSR1, profile_signal); signal(SIGINT, on_signal); signal(SIGTERM, on_signal);
++	int stats_fd = bpf_enable_stats(BPF_STATS_RUN_TIME), snapshot_sequence = 0;
+ 	int rc = 1, fd = -1, runtime_fd = -1, ncpu = libbpf_num_possible_cpus();
+ 	struct bpf_link *link = NULL, *waking_link = NULL, *exit_link = NULL;
+ 	int window_map_fd = -1, policy_map_fd = -1, epoch_map_fd = -1;
+@@ -547,25 +533,33 @@
+ 	if (preferences || slice_arg || budget_arg)
+ 		printf(",\"prefer_response\":%s,\"prefer_request\":%s",
+ 		       response ? "true" : "false", request ? "true" : "false");
++	fputs(",\"overhead_profile\":true,\"queue_depths\":false", stdout);
+ 	if (queue_depths) fputs(",\"queue_depths\":true", stdout);
+ 	puts("}");
+-	__u64 deadline = now_ns() + duration * 1000000000ULL, next_stats = 0, next_reap = 0;
++	__u64 deadline = now_ns() + duration * 1000000000ULL, next_reap = 0;
+ 	rc = 0;
+ 	while (!stop && !skel->bss->exit_kind && now_ns() < deadline) {
+-		if (now_ns() >= next_stats) {
+-			if (emit_stats(skel, ncpu, values, report, false)) { rc = 1; break; }
+-			next_stats = now_ns() + 1000000000ULL;
++		if (profile_requested) {
++			profile_requested = 0;
++			if (profile_snapshot(skel, ncpu, ++snapshot_sequence, stats_fd >= 0)) { rc = 1; break; }
++			if (snapshot_sequence == 2 && stats_fd >= 0) { close(stats_fd); stats_fd = -1; }
+ 		}
+ 		struct pollfd pfds[2] = {{ .fd = fd, .events = POLLIN },
+                                  { .fd = runtime_fd, .events = POLLIN }};
+         int ret = poll(pfds, runtime_fd >= 0 ? 2 : 1, runtime_fd >= 0 ? 20 : 100);
+ 		if (ret < 0 && errno != EINTR) { perror("poll"); rc = 1; break; }
+-		if (ret > 0 && pfds[0].revents & POLLIN) controller_receive(bpf_map__fd(skel->maps.signals), fd);
+-		if (ret > 0 && pfds[1].revents & POLLIN)
+-			runtime_receive_policy(window_map_fd, policy_map_fd, epoch_map_fd, runtime_fd, runtime_uid);
+-		if (report && now_ns() >= next_reap) {
+-			runtime_policy_reap(window_map_fd, policy_map_fd);
+-			next_reap = now_ns() + 50000000ULL;
++		bool reap_due = report && now_ns() >= next_reap;
++		if (ret > 0 || reap_due) {
++			__u64 start = process_ns();
++			if (ret > 0 && pfds[0].revents & POLLIN) controller_receive(bpf_map__fd(skel->maps.signals), fd);
++			if (ret > 0 && pfds[1].revents & POLLIN)
++				runtime_receive_policy(window_map_fd, policy_map_fd, epoch_map_fd, runtime_fd, runtime_uid);
++			if (reap_due) {
++				runtime_policy_reap(window_map_fd, policy_map_fd);
++				next_reap = now_ns() + 50000000ULL;
++			}
++			state_cpu_ns += process_ns() - start;
++			state_calls++;
+ 		}
+         if (runtime_ring && ring_buffer__consume(runtime_ring) < 0) { rc = 1; break; }
+         if (ring_buffer__consume(ring) < 0) { fprintf(stderr, "trace read failed\n"); rc = 1; break; }
+@@ -573,6 +567,7 @@
+ 	/* A kernel-initiated exit before our teardown is an unsuccessful run. */
+ 	if (skel->bss->exit_kind) rc = 1;
+ out:
++	if (stats_fd >= 0) close(stats_fd);
+ 	if (fd >= 0) { close(fd); unlink(path); }
+ 	if (runtime_fd >= 0) { close(runtime_fd); unlink(runtime_path); }
+ 	if (link) {

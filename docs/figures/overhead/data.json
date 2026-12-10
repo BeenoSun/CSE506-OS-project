@@ -1,0 +1,1789 @@
+{
+  "schema": "cse506-followup13-v1",
+  "design": {
+    "schema": 1,
+    "protocol_sha256": "1c99ed4a7f3b6a5aae91ee0559a442c72da946a710df2685c530cf5e9484d69d",
+    "source_commit": "270a6ab8eaec83a5563bee70b930513e4c43cfc5",
+    "loader_sha256": "1ff0789f2a760305b8ab048fd34cfffb6dba4951d688a6ab1f8af761e5850392",
+    "patch_sha256": "3bf62d8b1c033e8edec7cfff65ffd4b2dfd7d2c8ae456a8c0c733220a6dec55e",
+    "codex_sha256": "b452ca20f838a8855a88a41050ee4a694033fff4ea3ecdad5633e6e0e8d13f2b",
+    "host": {
+      "physical_core_representatives": [
+        0,
+        2,
+        4,
+        6,
+        8,
+        10
+      ],
+      "workload_cpus": [
+        2,
+        4
+      ],
+      "service_cpus": [
+        0,
+        6,
+        8,
+        10
+      ],
+      "kernel": "7.0.0-43-generic",
+      "machine": "x86_64"
+    },
+    "roster": [
+      "matplotlib__matplotlib-23987",
+      "pytest-dev__pytest-5692",
+      "astropy__astropy-6938",
+      "pytest-dev__pytest-9359",
+      "sympy__sympy-18189"
+    ],
+    "freeze": {
+      "name": "shared_10",
+      "workload_cpus": [
+        2,
+        4
+      ],
+      "workers": 4,
+      "worker_profile": {
+        "period_ms": 40,
+        "busy_ms": 10
+      }
+    },
+    "journal_sha256": "13f02a52b302ba734857e9ded69467cec831062c886a1987a6f9e6d215814345",
+    "repetitions": 3,
+    "policy": "B3",
+    "response_budget": 4,
+    "slice_ms": 2
+  },
+  "receipt_sha256": {
+    "v2-f09-overhead-r1-a1": "c070b6b6f5fb4b85d71b7361a0e84254390e270387003b75b712ecbe685e0d2f",
+    "v2-f09-overhead-r2-a1": "7f62b9d9f6f7991fd57f537a605900513865b1d72f4189ec9352952cb1a0284a",
+    "v2-f09-overhead-r3-a1": "be2736019a98e662b7fb7b185ecbd6c11b4634b73b475c56fa3b5dab69ee2905"
+  },
+  "receipts": [
+    {
+      "session_id": "v2-f09-overhead-r1-a1",
+      "native_valid": true,
+      "reason": null,
+      "site": null,
+      "clean_detach": true,
+      "makespan_ns": 85621584447,
+      "start_ns": 257933292338601,
+      "end_ns": 258018913923048,
+      "workload_cpus": [
+        2,
+        4
+      ],
+      "workers": [
+        {
+          "load_mode": "periodic",
+          "period_ms": 40,
+          "busy_ms": 10,
+          "cpu_ns": 9669879327,
+          "stopped_by_driver": true
+        },
+        {
+          "load_mode": "periodic",
+          "period_ms": 40,
+          "busy_ms": 10,
+          "cpu_ns": 9410129251,
+          "stopped_by_driver": true
+        },
+        {
+          "load_mode": "periodic",
+          "period_ms": 40,
+          "busy_ms": 10,
+          "cpu_ns": 9363458594,
+          "stopped_by_driver": true
+        },
+        {
+          "load_mode": "periodic",
+          "period_ms": 40,
+          "busy_ms": 10,
+          "cpu_ns": 9644914869,
+          "stopped_by_driver": true
+        }
+      ],
+      "pressure": {
+        "busy_fraction": 0.39443697773622394,
+        "mean_waiting_per_cpu": 0.573730948269143,
+        "mean_runqueue_delay_ns": 847216.6626338755,
+        "sampled_excess_runnable_per_cpu": 0.539931511789043
+      },
+      "measurement": {
+        "cgroup_before": {
+          "usage_usec": 0,
+          "user_usec": 0,
+          "system_usec": 0
+        },
+        "cgroup_after": {
+          "usage_usec": 28888854,
+          "user_usec": 17486497,
+          "system_usec": 11402357
+        },
+        "cgroup_delta_us": {
+          "usage_usec": 28888854,
+          "user_usec": 17486497,
+          "system_usec": 11402357
+        },
+        "enrolled": 5,
+        "empty_at_end": true,
+        "excluded_services": true,
+        "hooks": {
+          "n": 239,
+          "method": "taskstats_exit",
+          "taskstats_error": null,
+          "user_us": 10596000,
+          "system_us": 3145000,
+          "cpu_ns": 13741000000,
+          "checkpoint_ns": 12012796633,
+          "validation_tree_ns": 229888514,
+          "notify_ns": 425218508
+        },
+        "wait4_us": [
+          {
+            "user": 4786990,
+            "system": 2954574
+          },
+          {
+            "user": 2815522,
+            "system": 1970775
+          },
+          {
+            "user": 3014383,
+            "system": 1910495
+          },
+          {
+            "user": 2943277,
+            "system": 2006134
+          },
+          {
+            "user": 4074305,
+            "system": 2415938
+          }
+        ],
+        "snapshots": [
+          {
+            "type": "overhead_snapshot",
+            "sequence": 1,
+            "stats_enabled": true,
+            "monotonic_ns": 257933291743098,
+            "loader_ns": 375273629,
+            "user_us": 142864,
+            "system_us": 232406,
+            "state_ns": 704356,
+            "learn_ns": 0,
+            "state_calls": 56,
+            "learn_calls": 0,
+            "programs": {
+              "policy_process_exit": {
+                "id": 6255,
+                "type": 26,
+                "ns": 501,
+                "count": 1,
+                "inner_ns": 0,
+                "inner_count": 0
+              },
+              "runtime_waking": {
+                "id": 6257,
+                "type": 26,
+                "ns": 1222002,
+                "count": 3298,
+                "inner_ns": 0,
+                "inner_count": 0
+              },
+              "agent_select_cpu": {
+                "id": 6258,
+                "type": 27,
+                "ns": 3357,
+                "count": 4,
+                "inner_ns": 0,
+                "inner_count": 0
+              },
+              "agent_enqueue": {
+                "id": 6259,
+                "type": 27,
+                "ns": 4108,
+                "count": 8,
+                "inner_ns": 0,
+                "inner_count": 0
+              },
+              "agent_dispatch": {
+                "id": 6260,
+                "type": 27,
+                "ns": 2031355,
+                "count": 3237,
+                "inner_ns": 0,
+                "inner_count": 0
+              },
+              "agent_running": {
+                "id": 6261,
+                "type": 27,
+                "ns": 5341,
+                "count": 19,
+                "inner_ns": 0,
+                "inner_count": 0
+              },
+              "agent_init": {
+                "id": 6262,
+                "type": 27,
+                "ns": 2184,
+                "count": 1,
+                "inner_ns": 0,
+                "inner_count": 0
+              },
+              "agent_exit": {
+                "id": 6263,
+                "type": 27,
+                "ns": 0,
+                "count": 0,
+                "inner_ns": 0,
+                "inner_count": 0
+              }
+            },
+            "inner_enabled": false,
+            "response_admits": 0,
+            "request_admits": 0
+          },
+          {
+            "type": "overhead_snapshot",
+            "sequence": 2,
+            "stats_enabled": true,
+            "monotonic_ns": 258018914741822,
+            "loader_ns": 623174639,
+            "user_us": 219264,
+            "system_us": 403907,
+            "state_ns": 70643883,
+            "learn_ns": 724237,
+            "state_calls": 2010,
+            "learn_calls": 33,
+            "programs": {
+              "policy_process_exit": {
+                "id": 6255,
+                "type": 26,
+                "ns": 357828,
+                "count": 2218,
+                "inner_ns": 0,
+                "inner_count": 0
+              },
+              "runtime_waking": {
+                "id": 6257,
+                "type": 26,
+                "ns": 441264854,
+                "count": 220916,
+                "inner_ns": 0,
+                "inner_count": 0
+              },
+              "agent_select_cpu": {
+                "id": 6258,
+                "type": 27,
+                "ns": 67251988,
+                "count": 93075,
+                "inner_ns": 0,
+                "inner_count": 0
+              },
+              "agent_enqueue": {
+                "id": 6259,
+                "type": 27,
+                "ns": 104394040,
+                "count": 106560,
+                "inner_ns": 0,
+                "inner_count": 0
+              },
+              "agent_dispatch": {
+                "id": 6260,
+                "type": 27,
+                "ns": 269904203,
+                "count": 254452,
+                "inner_ns": 0,
+                "inner_count": 0
+              },
+              "agent_running": {
+                "id": 6261,
+                "type": 27,
+                "ns": 37806917,
+                "count": 111683,
+                "inner_ns": 0,
+                "inner_count": 0
+              },
+              "agent_init": {
+                "id": 6262,
+                "type": 27,
+                "ns": 2184,
+                "count": 1,
+                "inner_ns": 0,
+                "inner_count": 0
+              },
+              "agent_exit": {
+                "id": 6263,
+                "type": 27,
+                "ns": 0,
+                "count": 0,
+                "inner_ns": 0,
+                "inner_count": 0
+              }
+            },
+            "inner_enabled": false,
+            "response_admits": 21053,
+            "request_admits": 2071
+          }
+        ],
+        "stats_setting_before": 0,
+        "stats_setting_after": 0
+      },
+      "accounting": {
+        "type": "policy_accounting",
+        "enqueues": 106588,
+        "accounted_enqueues": 106588,
+        "policy_admissions": 23124,
+        "traced_admissions": 23124,
+        "complete": true
+      },
+      "classifier": {
+        "type": "wake_classifier_summary",
+        "tcp_stacks": 3,
+        "exit_pipe_stacks": 1,
+        "other_stacks": 29,
+        "lookup_failures": 0,
+        "update_failures": 0,
+        "tcp_candidates": 9391,
+        "exit_pipe_candidates": 54
+      },
+      "host_stats_restored": true,
+      "agents": [
+        {
+          "instance_id": "matplotlib__matplotlib-23987",
+          "ok": true,
+          "grade": "accepted",
+          "matching_patch": true,
+          "matching_exit_codes": 12,
+          "matching_patch_actions": 1,
+          "replay_outbound_requests": 0,
+          "model_requests": 14,
+          "affinity": [
+            2,
+            4
+          ],
+          "policy": 7,
+          "started_ns": 257933292338601,
+          "finished_ns": 258018913923048
+        },
+        {
+          "instance_id": "pytest-dev__pytest-5692",
+          "ok": true,
+          "grade": "accepted",
+          "matching_patch": true,
+          "matching_exit_codes": 9,
+          "matching_patch_actions": 1,
+          "replay_outbound_requests": 0,
+          "model_requests": 11,
+          "affinity": [
+            2,
+            4
+          ],
+          "policy": 7,
+          "started_ns": 257933292353239,
+          "finished_ns": 257980857135956
+        },
+        {
+          "instance_id": "astropy__astropy-6938",
+          "ok": true,
+          "grade": "accepted",
+          "matching_patch": true,
+          "matching_exit_codes": 8,
+          "matching_patch_actions": 1,
+          "replay_outbound_requests": 0,
+          "model_requests": 10,
+          "affinity": [
+            2,
+            4
+          ],
+          "policy": 7,
+          "started_ns": 257933294529052,
+          "finished_ns": 257974543531628
+        },
+        {
+          "instance_id": "pytest-dev__pytest-9359",
+          "ok": true,
+          "grade": "accepted",
+          "matching_patch": true,
+          "matching_exit_codes": 8,
+          "matching_patch_actions": 2,
+          "replay_outbound_requests": 0,
+          "model_requests": 11,
+          "affinity": [
+            2,
+            4
+          ],
+          "policy": 7,
+          "started_ns": 257933295078238,
+          "finished_ns": 257985416990648
+        },
+        {
+          "instance_id": "sympy__sympy-18189",
+          "ok": true,
+          "grade": "accepted",
+          "matching_patch": true,
+          "matching_exit_codes": 11,
+          "matching_patch_actions": 3,
+          "replay_outbound_requests": 0,
+          "model_requests": 15,
+          "affinity": [
+            2,
+            4
+          ],
+          "policy": 7,
+          "started_ns": 257933297082037,
+          "finished_ns": 257986394239297
+        }
+      ],
+      "enrollment": true
+    },
+    {
+      "session_id": "v2-f09-overhead-r2-a1",
+      "native_valid": true,
+      "reason": null,
+      "site": null,
+      "clean_detach": true,
+      "makespan_ns": 84679087550,
+      "start_ns": 258027178463297,
+      "end_ns": 258111857550847,
+      "workload_cpus": [
+        2,
+        4
+      ],
+      "workers": [
+        {
+          "load_mode": "periodic",
+          "period_ms": 40,
+          "busy_ms": 10,
+          "cpu_ns": 9396729787,
+          "stopped_by_driver": true
+        },
+        {
+          "load_mode": "periodic",
+          "period_ms": 40,
+          "busy_ms": 10,
+          "cpu_ns": 9515785080,
+          "stopped_by_driver": true
+        },
+        {
+          "load_mode": "periodic",
+          "period_ms": 40,
+          "busy_ms": 10,
+          "cpu_ns": 9589337328,
+          "stopped_by_driver": true
+        },
+        {
+          "load_mode": "periodic",
+          "period_ms": 40,
+          "busy_ms": 10,
+          "cpu_ns": 9372377474,
+          "stopped_by_driver": true
+        }
+      ],
+      "pressure": {
+        "busy_fraction": 0.3970449172576832,
+        "mean_waiting_per_cpu": 0.5872263599790799,
+        "mean_runqueue_delay_ns": 833661.0430693402,
+        "sampled_excess_runnable_per_cpu": 0.5074001411486996
+      },
+      "measurement": {
+        "cgroup_before": {
+          "usage_usec": 0,
+          "user_usec": 0,
+          "system_usec": 0
+        },
+        "cgroup_after": {
+          "usage_usec": 28316963,
+          "user_usec": 16810208,
+          "system_usec": 11506755
+        },
+        "cgroup_delta_us": {
+          "usage_usec": 28316963,
+          "user_usec": 16810208,
+          "system_usec": 11506755
+        },
+        "enrolled": 5,
+        "empty_at_end": true,
+        "excluded_services": true,
+        "hooks": {
+          "n": 239,
+          "method": "taskstats_exit",
+          "taskstats_error": null,
+          "user_us": 10763000,
+          "system_us": 3300000,
+          "cpu_ns": 14063000000,
+          "checkpoint_ns": 12221395603,
+          "validation_tree_ns": 230813989,
+          "notify_ns": 432090629
+        },
+        "wait4_us": [
+          {
+            "user": 4054235,
+            "system": 2711484
+          },
+          {
+            "user": 2819787,
+            "system": 2059895
+          },
+          {
+            "user": 3031021,
+            "system": 2051267
+          },
+          {
+            "user": 2979475,
+            "system": 2082864
+          },
+          {
+            "user": 4090743,
+            "system": 2536793
+          }
+        ],
+        "snapshots": [
+          {
+            "type": "overhead_snapshot",
+            "sequence": 1,
+            "stats_enabled": true,
+            "monotonic_ns": 258027177852204,
+            "loader_ns": 385372973,
+            "user_us": 146521,
+            "system_us": 238849,
+            "state_ns": 755892,
+            "learn_ns": 0,
+            "state_calls": 58,
+            "learn_calls": 0,
+            "programs": {
+              "policy_process_exit": {
+                "id": 6270,
+                "type": 26,
+                "ns": 261,
+                "count": 1,
+                "inner_ns": 0,
+                "inner_count": 0
+              },
+              "runtime_waking": {
+                "id": 6272,
+                "type": 26,
+                "ns": 1805117,
+                "count": 5147,
+                "inner_ns": 0,
+                "inner_count": 0
+              },
+              "agent_select_cpu": {
+                "id": 6273,
+                "type": 27,
+                "ns": 3476,
+                "count": 4,
+                "inner_ns": 0,
+                "inner_count": 0
+              },
+              "agent_enqueue": {
+                "id": 6274,
+                "type": 27,
+                "ns": 3927,
+                "count": 6,
+                "inner_ns": 0,
+                "inner_count": 0
+              },
+              "agent_dispatch": {
+                "id": 6275,
+                "type": 27,
+                "ns": 3152510,
+                "count": 5103,
+                "inner_ns": 0,
+                "inner_count": 0
+              },
+              "agent_running": {
+                "id": 6276,
+                "type": 27,
+                "ns": 4947,
+                "count": 17,
+                "inner_ns": 0,
+                "inner_count": 0
+              },
+              "agent_init": {
+                "id": 6277,
+                "type": 27,
+                "ns": 1563,
+                "count": 1,
+                "inner_ns": 0,
+                "inner_count": 0
+              },
+              "agent_exit": {
+                "id": 6278,
+                "type": 27,
+                "ns": 0,
+                "count": 0,
+                "inner_ns": 0,
+                "inner_count": 0
+              }
+            },
+            "inner_enabled": false,
+            "response_admits": 0,
+            "request_admits": 0
+          },
+          {
+            "type": "overhead_snapshot",
+            "sequence": 2,
+            "stats_enabled": true,
+            "monotonic_ns": 258111858359743,
+            "loader_ns": 606993929,
+            "user_us": 228771,
+            "system_us": 378220,
+            "state_ns": 69278876,
+            "learn_ns": 712913,
+            "state_calls": 1994,
+            "learn_calls": 33,
+            "programs": {
+              "policy_process_exit": {
+                "id": 6270,
+                "type": 26,
+                "ns": 374633,
+                "count": 2228,
+                "inner_ns": 0,
+                "inner_count": 0
+              },
+              "runtime_waking": {
+                "id": 6272,
+                "type": 26,
+                "ns": 423427820,
+                "count": 256198,
+                "inner_ns": 0,
+                "inner_count": 0
+              },
+              "agent_select_cpu": {
+                "id": 6273,
+                "type": 27,
+                "ns": 63830766,
+                "count": 93426,
+                "inner_ns": 0,
+                "inner_count": 0
+              },
+              "agent_enqueue": {
+                "id": 6274,
+                "type": 27,
+                "ns": 101076093,
+                "count": 107158,
+                "inner_ns": 0,
+                "inner_count": 0
+              },
+              "agent_dispatch": {
+                "id": 6275,
+                "type": 27,
+                "ns": 278389453,
+                "count": 289522,
+                "inner_ns": 0,
+                "inner_count": 0
+              },
+              "agent_running": {
+                "id": 6276,
+                "type": 27,
+                "ns": 36160936,
+                "count": 112232,
+                "inner_ns": 0,
+                "inner_count": 0
+              },
+              "agent_init": {
+                "id": 6277,
+                "type": 27,
+                "ns": 1563,
+                "count": 1,
+                "inner_ns": 0,
+                "inner_count": 0
+              },
+              "agent_exit": {
+                "id": 6278,
+                "type": 27,
+                "ns": 0,
+                "count": 0,
+                "inner_ns": 0,
+                "inner_count": 0
+              }
+            },
+            "inner_enabled": false,
+            "response_admits": 21367,
+            "request_admits": 2241
+          }
+        ],
+        "stats_setting_before": 0,
+        "stats_setting_after": 0
+      },
+      "accounting": {
+        "type": "policy_accounting",
+        "enqueues": 107191,
+        "accounted_enqueues": 107191,
+        "policy_admissions": 23608,
+        "traced_admissions": 23608,
+        "complete": true
+      },
+      "classifier": {
+        "type": "wake_classifier_summary",
+        "tcp_stacks": 3,
+        "exit_pipe_stacks": 1,
+        "other_stacks": 29,
+        "lookup_failures": 0,
+        "update_failures": 0,
+        "tcp_candidates": 9725,
+        "exit_pipe_candidates": 55
+      },
+      "host_stats_restored": true,
+      "agents": [
+        {
+          "instance_id": "matplotlib__matplotlib-23987",
+          "ok": true,
+          "grade": "accepted",
+          "matching_patch": true,
+          "matching_exit_codes": 12,
+          "matching_patch_actions": 1,
+          "replay_outbound_requests": 0,
+          "model_requests": 14,
+          "affinity": [
+            2,
+            4
+          ],
+          "policy": 7,
+          "started_ns": 258027178463297,
+          "finished_ns": 258111857550847
+        },
+        {
+          "instance_id": "pytest-dev__pytest-5692",
+          "ok": true,
+          "grade": "accepted",
+          "matching_patch": true,
+          "matching_exit_codes": 9,
+          "matching_patch_actions": 1,
+          "replay_outbound_requests": 0,
+          "model_requests": 11,
+          "affinity": [
+            2,
+            4
+          ],
+          "policy": 7,
+          "started_ns": 258027178475049,
+          "finished_ns": 258074983880643
+        },
+        {
+          "instance_id": "astropy__astropy-6938",
+          "ok": true,
+          "grade": "accepted",
+          "matching_patch": true,
+          "matching_exit_codes": 8,
+          "matching_patch_actions": 1,
+          "replay_outbound_requests": 0,
+          "model_requests": 10,
+          "affinity": [
+            2,
+            4
+          ],
+          "policy": 7,
+          "started_ns": 258027181012915,
+          "finished_ns": 258069065184936
+        },
+        {
+          "instance_id": "pytest-dev__pytest-9359",
+          "ok": true,
+          "grade": "accepted",
+          "matching_patch": true,
+          "matching_exit_codes": 8,
+          "matching_patch_actions": 2,
+          "replay_outbound_requests": 0,
+          "model_requests": 11,
+          "affinity": [
+            2,
+            4
+          ],
+          "policy": 7,
+          "started_ns": 258027181070794,
+          "finished_ns": 258079631340318
+        },
+        {
+          "instance_id": "sympy__sympy-18189",
+          "ok": true,
+          "grade": "accepted",
+          "matching_patch": true,
+          "matching_exit_codes": 11,
+          "matching_patch_actions": 3,
+          "replay_outbound_requests": 0,
+          "model_requests": 15,
+          "affinity": [
+            2,
+            4
+          ],
+          "policy": 7,
+          "started_ns": 258027183076808,
+          "finished_ns": 258080557352425
+        }
+      ],
+      "enrollment": true
+    },
+    {
+      "session_id": "v2-f09-overhead-r3-a1",
+      "native_valid": true,
+      "reason": null,
+      "site": null,
+      "clean_detach": true,
+      "makespan_ns": 87622132467,
+      "start_ns": 258120290620583,
+      "end_ns": 258207912753050,
+      "workload_cpus": [
+        2,
+        4
+      ],
+      "workers": [
+        {
+          "load_mode": "periodic",
+          "period_ms": 40,
+          "busy_ms": 10,
+          "cpu_ns": 9628491347,
+          "stopped_by_driver": true
+        },
+        {
+          "load_mode": "periodic",
+          "period_ms": 40,
+          "busy_ms": 10,
+          "cpu_ns": 9724557471,
+          "stopped_by_driver": true
+        },
+        {
+          "load_mode": "periodic",
+          "period_ms": 40,
+          "busy_ms": 10,
+          "cpu_ns": 9529587958,
+          "stopped_by_driver": true
+        },
+        {
+          "load_mode": "periodic",
+          "period_ms": 40,
+          "busy_ms": 10,
+          "cpu_ns": 9727738328,
+          "stopped_by_driver": true
+        }
+      ],
+      "pressure": {
+        "busy_fraction": 0.40443150019987434,
+        "mean_waiting_per_cpu": 0.594268517733141,
+        "mean_runqueue_delay_ns": 874482.6044201493,
+        "sampled_excess_runnable_per_cpu": 0.5054512153975579
+      },
+      "measurement": {
+        "cgroup_before": {
+          "usage_usec": 0,
+          "user_usec": 0,
+          "system_usec": 0
+        },
+        "cgroup_after": {
+          "usage_usec": 31309336,
+          "user_usec": 19621747,
+          "system_usec": 11687589
+        },
+        "cgroup_delta_us": {
+          "usage_usec": 31309336,
+          "user_usec": 19621747,
+          "system_usec": 11687589
+        },
+        "enrolled": 5,
+        "empty_at_end": true,
+        "excluded_services": true,
+        "hooks": {
+          "n": 239,
+          "method": "taskstats_exit",
+          "taskstats_error": null,
+          "user_us": 10931000,
+          "system_us": 3117000,
+          "cpu_ns": 14048000000,
+          "checkpoint_ns": 12180327745,
+          "validation_tree_ns": 232909989,
+          "notify_ns": 436090889
+        },
+        "wait4_us": [
+          {
+            "user": 6652671,
+            "system": 3270265
+          },
+          {
+            "user": 2946414,
+            "system": 1952085
+          },
+          {
+            "user": 3123178,
+            "system": 1842933
+          },
+          {
+            "user": 2981683,
+            "system": 2011575
+          },
+          {
+            "user": 4050007,
+            "system": 2441396
+          }
+        ],
+        "snapshots": [
+          {
+            "type": "overhead_snapshot",
+            "sequence": 1,
+            "stats_enabled": true,
+            "monotonic_ns": 258120290013849,
+            "loader_ns": 380249464,
+            "user_us": 142092,
+            "system_us": 238155,
+            "state_ns": 723035,
+            "learn_ns": 0,
+            "state_calls": 58,
+            "learn_calls": 0,
+            "programs": {
+              "policy_process_exit": {
+                "id": 6285,
+                "type": 26,
+                "ns": 421,
+                "count": 1,
+                "inner_ns": 0,
+                "inner_count": 0
+              },
+              "runtime_waking": {
+                "id": 6287,
+                "type": 26,
+                "ns": 1802505,
+                "count": 5263,
+                "inner_ns": 0,
+                "inner_count": 0
+              },
+              "agent_select_cpu": {
+                "id": 6288,
+                "type": 27,
+                "ns": 6836,
+                "count": 6,
+                "inner_ns": 0,
+                "inner_count": 0
+              },
+              "agent_enqueue": {
+                "id": 6289,
+                "type": 27,
+                "ns": 8106,
+                "count": 12,
+                "inner_ns": 0,
+                "inner_count": 0
+              },
+              "agent_dispatch": {
+                "id": 6290,
+                "type": 27,
+                "ns": 2760756,
+                "count": 5247,
+                "inner_ns": 0,
+                "inner_count": 0
+              },
+              "agent_running": {
+                "id": 6291,
+                "type": 27,
+                "ns": 5489,
+                "count": 21,
+                "inner_ns": 0,
+                "inner_count": 0
+              },
+              "agent_init": {
+                "id": 6292,
+                "type": 27,
+                "ns": 2275,
+                "count": 1,
+                "inner_ns": 0,
+                "inner_count": 0
+              },
+              "agent_exit": {
+                "id": 6293,
+                "type": 27,
+                "ns": 0,
+                "count": 0,
+                "inner_ns": 0,
+                "inner_count": 0
+              }
+            },
+            "inner_enabled": false,
+            "response_admits": 0,
+            "request_admits": 0
+          },
+          {
+            "type": "overhead_snapshot",
+            "sequence": 2,
+            "stats_enabled": true,
+            "monotonic_ns": 258207913667765,
+            "loader_ns": 609350091,
+            "user_us": 207732,
+            "system_us": 401616,
+            "state_ns": 71043466,
+            "learn_ns": 839569,
+            "state_calls": 2043,
+            "learn_calls": 42,
+            "programs": {
+              "policy_process_exit": {
+                "id": 6285,
+                "type": 26,
+                "ns": 353745,
+                "count": 2245,
+                "inner_ns": 0,
+                "inner_count": 0
+              },
+              "runtime_waking": {
+                "id": 6287,
+                "type": 26,
+                "ns": 424047161,
+                "count": 264292,
+                "inner_ns": 0,
+                "inner_count": 0
+              },
+              "agent_select_cpu": {
+                "id": 6288,
+                "type": 27,
+                "ns": 63235956,
+                "count": 93068,
+                "inner_ns": 0,
+                "inner_count": 0
+              },
+              "agent_enqueue": {
+                "id": 6289,
+                "type": 27,
+                "ns": 99342372,
+                "count": 107118,
+                "inner_ns": 0,
+                "inner_count": 0
+              },
+              "agent_dispatch": {
+                "id": 6290,
+                "type": 27,
+                "ns": 265853571,
+                "count": 298305,
+                "inner_ns": 0,
+                "inner_count": 0
+              },
+              "agent_running": {
+                "id": 6291,
+                "type": 27,
+                "ns": 36461796,
+                "count": 112252,
+                "inner_ns": 0,
+                "inner_count": 0
+              },
+              "agent_init": {
+                "id": 6292,
+                "type": 27,
+                "ns": 2275,
+                "count": 1,
+                "inner_ns": 0,
+                "inner_count": 0
+              },
+              "agent_exit": {
+                "id": 6293,
+                "type": 27,
+                "ns": 0,
+                "count": 0,
+                "inner_ns": 0,
+                "inner_count": 0
+              }
+            },
+            "inner_enabled": false,
+            "response_admits": 21434,
+            "request_admits": 2123
+          }
+        ],
+        "stats_setting_before": 0,
+        "stats_setting_after": 0
+      },
+      "accounting": {
+        "type": "policy_accounting",
+        "enqueues": 107150,
+        "accounted_enqueues": 107150,
+        "policy_admissions": 23557,
+        "traced_admissions": 23557,
+        "complete": true
+      },
+      "classifier": {
+        "type": "wake_classifier_summary",
+        "tcp_stacks": 3,
+        "exit_pipe_stacks": 1,
+        "other_stacks": 38,
+        "lookup_failures": 0,
+        "update_failures": 0,
+        "tcp_candidates": 9675,
+        "exit_pipe_candidates": 53
+      },
+      "host_stats_restored": true,
+      "agents": [
+        {
+          "instance_id": "matplotlib__matplotlib-23987",
+          "ok": true,
+          "grade": "accepted",
+          "matching_patch": true,
+          "matching_exit_codes": 12,
+          "matching_patch_actions": 1,
+          "replay_outbound_requests": 0,
+          "model_requests": 14,
+          "affinity": [
+            2,
+            4
+          ],
+          "policy": 7,
+          "started_ns": 258120290626354,
+          "finished_ns": 258207912753050
+        },
+        {
+          "instance_id": "pytest-dev__pytest-5692",
+          "ok": true,
+          "grade": "accepted",
+          "matching_patch": true,
+          "matching_exit_codes": 9,
+          "matching_patch_actions": 1,
+          "replay_outbound_requests": 0,
+          "model_requests": 11,
+          "affinity": [
+            2,
+            4
+          ],
+          "policy": 7,
+          "started_ns": 258120290620583,
+          "finished_ns": 258168376436523
+        },
+        {
+          "instance_id": "astropy__astropy-6938",
+          "ok": true,
+          "grade": "accepted",
+          "matching_patch": true,
+          "matching_exit_codes": 8,
+          "matching_patch_actions": 1,
+          "replay_outbound_requests": 0,
+          "model_requests": 10,
+          "affinity": [
+            2,
+            4
+          ],
+          "policy": 7,
+          "started_ns": 258120293020400,
+          "finished_ns": 258162333361015
+        },
+        {
+          "instance_id": "pytest-dev__pytest-9359",
+          "ok": true,
+          "grade": "accepted",
+          "matching_patch": true,
+          "matching_exit_codes": 8,
+          "matching_patch_actions": 2,
+          "replay_outbound_requests": 0,
+          "model_requests": 11,
+          "affinity": [
+            2,
+            4
+          ],
+          "policy": 7,
+          "started_ns": 258120293073560,
+          "finished_ns": 258172357477268
+        },
+        {
+          "instance_id": "sympy__sympy-18189",
+          "ok": true,
+          "grade": "accepted",
+          "matching_patch": true,
+          "matching_exit_codes": 11,
+          "matching_patch_actions": 3,
+          "replay_outbound_requests": 0,
+          "model_requests": 15,
+          "affinity": [
+            2,
+            4
+          ],
+          "policy": 7,
+          "started_ns": 258120295079313,
+          "finished_ns": 258173795363583
+        }
+      ],
+      "enrollment": true
+    }
+  ],
+  "invalid_attempts": [],
+  "trials": [
+    {
+      "id": "v2-f09-overhead-r1-a1",
+      "makespan_ns": 85621584447,
+      "tree_ns": 28888854000,
+      "wait4_ns": 28892393000,
+      "reference_ns": 15147854000,
+      "hook_total_ns": 13741000000,
+      "validation_tree_ns": 229888514,
+      "hook_method": "taskstats_exit",
+      "notify_ns": 425218508,
+      "hooks": 239,
+      "loader_ns": 247901010,
+      "loader_rusage_ns": 247901000,
+      "programs": {
+        "policy_process_exit": {
+          "id": 6255,
+          "type": 26,
+          "raw": {
+            "count": 2217,
+            "ns": 357327,
+            "inner_count": 0,
+            "inner_ns": 0
+          },
+          "count": 2217,
+          "ns": 357327,
+          "method": "kernel info",
+          "percent": 0.0023589282019750124
+        },
+        "runtime_waking": {
+          "id": 6257,
+          "type": 26,
+          "raw": {
+            "count": 217618,
+            "ns": 440042852,
+            "inner_count": 0,
+            "inner_ns": 0
+          },
+          "count": 217618,
+          "ns": 440042852,
+          "method": "kernel info",
+          "percent": 2.9049847721003914
+        },
+        "agent_select_cpu": {
+          "id": 6258,
+          "type": 27,
+          "raw": {
+            "count": 93071,
+            "ns": 67248631,
+            "inner_count": 0,
+            "inner_ns": 0
+          },
+          "count": 93071,
+          "ns": 67248631,
+          "method": "kernel info",
+          "percent": 0.4439482384765525
+        },
+        "agent_enqueue": {
+          "id": 6259,
+          "type": 27,
+          "raw": {
+            "count": 106552,
+            "ns": 104389932,
+            "inner_count": 0,
+            "inner_ns": 0
+          },
+          "count": 106552,
+          "ns": 104389932,
+          "method": "kernel info",
+          "percent": 0.6891400722504983
+        },
+        "agent_dispatch": {
+          "id": 6260,
+          "type": 27,
+          "raw": {
+            "count": 251215,
+            "ns": 267872848,
+            "inner_count": 0,
+            "inner_ns": 0
+          },
+          "count": 251215,
+          "ns": 267872848,
+          "method": "kernel info",
+          "percent": 1.7683881030276631
+        },
+        "agent_running": {
+          "id": 6261,
+          "type": 27,
+          "raw": {
+            "count": 111664,
+            "ns": 37801576,
+            "inner_count": 0,
+            "inner_ns": 0
+          },
+          "count": 111664,
+          "ns": 37801576,
+          "method": "kernel info",
+          "percent": 0.24955070203343654
+        },
+        "agent_init": {
+          "id": 6262,
+          "type": 27,
+          "raw": {
+            "count": 0,
+            "ns": 0,
+            "inner_count": 0,
+            "inner_ns": 0
+          },
+          "count": null,
+          "ns": null,
+          "method": "outside interval",
+          "percent": null
+        },
+        "agent_exit": {
+          "id": 6263,
+          "type": 27,
+          "raw": {
+            "count": 0,
+            "ns": 0,
+            "inner_count": 0,
+            "inner_ns": 0
+          },
+          "count": null,
+          "ns": null,
+          "method": "outside interval",
+          "percent": null
+        }
+      },
+      "missing_programs": [],
+      "costs_ns": {
+        "readiness": 440042852,
+        "enqueue": 104389932,
+        "dispatch": 335121479,
+        "kernel_other": 38158903,
+        "kernel": 917713166,
+        "hooks": 13511111486,
+        "state": 69939527,
+        "stack": 724237,
+        "user_other": 177237246,
+        "userspace": 13759012496
+      },
+      "percent": {
+        "readiness": 2.9049847721003914,
+        "enqueue": 0.6891400722504983,
+        "dispatch": 2.2123363415042157,
+        "kernel_other": 0.2519096302354116,
+        "kernel": 6.058370816090517,
+        "hooks": 89.19488850367847,
+        "state": 0.4617124445482509,
+        "stack": 0.0047811194905892284,
+        "user_other": 1.170048549451295,
+        "userspace": 90.8314306171686
+      },
+      "bracket_ns": [
+        595503,
+        818774
+      ]
+    },
+    {
+      "id": "v2-f09-overhead-r2-a1",
+      "makespan_ns": 84679087550,
+      "tree_ns": 28316963000,
+      "wait4_ns": 28417564000,
+      "reference_ns": 14253963000,
+      "hook_total_ns": 14063000000,
+      "validation_tree_ns": 230813989,
+      "hook_method": "taskstats_exit",
+      "notify_ns": 432090629,
+      "hooks": 239,
+      "loader_ns": 221620956,
+      "loader_rusage_ns": 221621000,
+      "programs": {
+        "policy_process_exit": {
+          "id": 6270,
+          "type": 26,
+          "raw": {
+            "count": 2227,
+            "ns": 374372,
+            "inner_count": 0,
+            "inner_ns": 0
+          },
+          "count": 2227,
+          "ns": 374372,
+          "method": "kernel info",
+          "percent": 0.0026264415026193066
+        },
+        "runtime_waking": {
+          "id": 6272,
+          "type": 26,
+          "raw": {
+            "count": 251051,
+            "ns": 421622703,
+            "inner_count": 0,
+            "inner_ns": 0
+          },
+          "count": 251051,
+          "ns": 421622703,
+          "method": "kernel info",
+          "percent": 2.957933193737068
+        },
+        "agent_select_cpu": {
+          "id": 6273,
+          "type": 27,
+          "raw": {
+            "count": 93422,
+            "ns": 63827290,
+            "inner_count": 0,
+            "inner_ns": 0
+          },
+          "count": 93422,
+          "ns": 63827290,
+          "method": "kernel info",
+          "percent": 0.4477862752976137
+        },
+        "agent_enqueue": {
+          "id": 6274,
+          "type": 27,
+          "raw": {
+            "count": 107152,
+            "ns": 101072166,
+            "inner_count": 0,
+            "inner_ns": 0
+          },
+          "count": 107152,
+          "ns": 101072166,
+          "method": "kernel info",
+          "percent": 0.7090811586924983
+        },
+        "agent_dispatch": {
+          "id": 6275,
+          "type": 27,
+          "raw": {
+            "count": 284419,
+            "ns": 275236943,
+            "inner_count": 0,
+            "inner_ns": 0
+          },
+          "count": 284419,
+          "ns": 275236943,
+          "method": "kernel info",
+          "percent": 1.9309503118536226
+        },
+        "agent_running": {
+          "id": 6276,
+          "type": 27,
+          "raw": {
+            "count": 112215,
+            "ns": 36155989,
+            "inner_count": 0,
+            "inner_ns": 0
+          },
+          "count": 112215,
+          "ns": 36155989,
+          "method": "kernel info",
+          "percent": 0.2536556956125114
+        },
+        "agent_init": {
+          "id": 6277,
+          "type": 27,
+          "raw": {
+            "count": 0,
+            "ns": 0,
+            "inner_count": 0,
+            "inner_ns": 0
+          },
+          "count": null,
+          "ns": null,
+          "method": "outside interval",
+          "percent": null
+        },
+        "agent_exit": {
+          "id": 6278,
+          "type": 27,
+          "raw": {
+            "count": 0,
+            "ns": 0,
+            "inner_count": 0,
+            "inner_ns": 0
+          },
+          "count": null,
+          "ns": null,
+          "method": "outside interval",
+          "percent": null
+        }
+      },
+      "missing_programs": [],
+      "costs_ns": {
+        "readiness": 421622703,
+        "enqueue": 101072166,
+        "dispatch": 339064233,
+        "kernel_other": 36530361,
+        "kernel": 898289463,
+        "hooks": 13832186011,
+        "state": 68522984,
+        "stack": 712913,
+        "user_other": 152385059,
+        "userspace": 14053806967
+      },
+      "percent": {
+        "readiness": 2.957933193737068,
+        "enqueue": 0.7090811586924983,
+        "dispatch": 2.3787365871512365,
+        "kernel_other": 0.2562821371151307,
+        "kernel": 6.302033076695934,
+        "hooks": 97.0409843985143,
+        "state": 0.4807293522510196,
+        "stack": 0.005001507300110152,
+        "user_other": 1.0690715206711285,
+        "userspace": 98.59578677873655
+      },
+      "bracket_ns": [
+        611093,
+        808896
+      ]
+    },
+    {
+      "id": "v2-f09-overhead-r3-a1",
+      "makespan_ns": 87622132467,
+      "tree_ns": 31309336000,
+      "wait4_ns": 31272207000,
+      "reference_ns": 17261336000,
+      "hook_total_ns": 14048000000,
+      "validation_tree_ns": 232909989,
+      "hook_method": "taskstats_exit",
+      "notify_ns": 436090889,
+      "hooks": 239,
+      "loader_ns": 229100627,
+      "loader_rusage_ns": 229101000,
+      "programs": {
+        "policy_process_exit": {
+          "id": 6285,
+          "type": 26,
+          "raw": {
+            "count": 2244,
+            "ns": 353324,
+            "inner_count": 0,
+            "inner_ns": 0
+          },
+          "count": 2244,
+          "ns": 353324,
+          "method": "kernel info",
+          "percent": 0.0020469099263232
+        },
+        "runtime_waking": {
+          "id": 6287,
+          "type": 26,
+          "raw": {
+            "count": 259029,
+            "ns": 422244656,
+            "inner_count": 0,
+            "inner_ns": 0
+          },
+          "count": 259029,
+          "ns": 422244656,
+          "method": "kernel info",
+          "percent": 2.446187572039615
+        },
+        "agent_select_cpu": {
+          "id": 6288,
+          "type": 27,
+          "raw": {
+            "count": 93062,
+            "ns": 63229120,
+            "inner_count": 0,
+            "inner_ns": 0
+          },
+          "count": 93062,
+          "ns": 63229120,
+          "method": "kernel info",
+          "percent": 0.3663049024710486
+        },
+        "agent_enqueue": {
+          "id": 6289,
+          "type": 27,
+          "raw": {
+            "count": 107106,
+            "ns": 99334266,
+            "inner_count": 0,
+            "inner_ns": 0
+          },
+          "count": 107106,
+          "ns": 99334266,
+          "method": "kernel info",
+          "percent": 0.5754726401247273
+        },
+        "agent_dispatch": {
+          "id": 6290,
+          "type": 27,
+          "raw": {
+            "count": 293058,
+            "ns": 263092815,
+            "inner_count": 0,
+            "inner_ns": 0
+          },
+          "count": 293058,
+          "ns": 263092815,
+          "method": "kernel info",
+          "percent": 1.5241741137534197
+        },
+        "agent_running": {
+          "id": 6291,
+          "type": 27,
+          "raw": {
+            "count": 112231,
+            "ns": 36456307,
+            "inner_count": 0,
+            "inner_ns": 0
+          },
+          "count": 112231,
+          "ns": 36456307,
+          "method": "kernel info",
+          "percent": 0.21120211668436326
+        },
+        "agent_init": {
+          "id": 6292,
+          "type": 27,
+          "raw": {
+            "count": 0,
+            "ns": 0,
+            "inner_count": 0,
+            "inner_ns": 0
+          },
+          "count": null,
+          "ns": null,
+          "method": "outside interval",
+          "percent": null
+        },
+        "agent_exit": {
+          "id": 6293,
+          "type": 27,
+          "raw": {
+            "count": 0,
+            "ns": 0,
+            "inner_count": 0,
+            "inner_ns": 0
+          },
+          "count": null,
+          "ns": null,
+          "method": "outside interval",
+          "percent": null
+        }
+      },
+      "missing_programs": [],
+      "costs_ns": {
+        "readiness": 422244656,
+        "enqueue": 99334266,
+        "dispatch": 326321935,
+        "kernel_other": 36809631,
+        "kernel": 884710488,
+        "hooks": 13815090011,
+        "state": 70320431,
+        "stack": 839569,
+        "user_other": 157940627,
+        "userspace": 14044190638
+      },
+      "percent": {
+        "readiness": 2.446187572039615,
+        "enqueue": 0.5754726401247273,
+        "dispatch": 1.8904790162244685,
+        "kernel_other": 0.21324902661068645,
+        "kernel": 5.125388254999497,
+        "hooks": 80.03488264755404,
+        "state": 0.40738695428905386,
+        "stack": 0.00486387032846125,
+        "user_other": 0.9149965390859665,
+        "userspace": 81.36213001125753
+      },
+      "bracket_ns": [
+        606734,
+        914715
+      ]
+    }
+  ],
+  "pooled": {
+    "reference_ns": 46663153000,
+    "tree_ns": 88515153000,
+    "wait4_ns": 88582164000,
+    "hook_total_ns": 41852000000,
+    "validation_tree_ns": 693612492,
+    "notify_ns": 1293400026,
+    "loader_ns": 698622593,
+    "hooks": 717,
+    "costs_ns": {
+      "readiness": 1283910211,
+      "enqueue": 304796364,
+      "dispatch": 1000507647,
+      "kernel_other": 111498895,
+      "hooks": 41158387508,
+      "state": 208782942,
+      "stack": 2276719,
+      "user_other": 487562932,
+      "kernel": 2700713117,
+      "userspace": 41857010101
+    },
+    "percent": {
+      "readiness": 2.7514433304581885,
+      "enqueue": 0.6531842458223944,
+      "dispatch": 2.144106393753547,
+      "kernel_other": 0.23894419436251982,
+      "hooks": 88.20318572986271,
+      "state": 0.4474257065312325,
+      "stack": 0.0048790509291131694,
+      "user_other": 1.0448563816508498,
+      "kernel": 5.78767816439665,
+      "userspace": 89.7003468689739
+    },
+    "programs": {
+      "policy_process_exit": {
+        "ids": [
+          6255,
+          6270,
+          6285
+        ],
+        "ns": 1085023,
+        "count": 6688,
+        "percent": 0.0023252243584997354
+      },
+      "runtime_waking": {
+        "ids": [
+          6257,
+          6272,
+          6287
+        ],
+        "ns": 1283910211,
+        "count": 727698,
+        "percent": 2.7514433304581885
+      },
+      "agent_select_cpu": {
+        "ids": [
+          6258,
+          6273,
+          6288
+        ],
+        "ns": 194305041,
+        "count": 279555,
+        "percent": 0.41639929689277533
+      },
+      "agent_enqueue": {
+        "ids": [
+          6259,
+          6274,
+          6289
+        ],
+        "ns": 304796364,
+        "count": 320810,
+        "percent": 0.6531842458223944
+      },
+      "agent_dispatch": {
+        "ids": [
+          6260,
+          6275,
+          6290
+        ],
+        "ns": 806202606,
+        "count": 828692,
+        "percent": 1.7277070968607715
+      },
+      "agent_running": {
+        "ids": [
+          6261,
+          6276,
+          6291
+        ],
+        "ns": 110413872,
+        "count": 336110,
+        "percent": 0.2366189700040201
+      },
+      "agent_init": {
+        "ids": [
+          6262,
+          6277,
+          6292
+        ],
+        "ns": null,
+        "count": null,
+        "percent": null
+      },
+      "agent_exit": {
+        "ids": [
+          6263,
+          6278,
+          6293
+        ],
+        "ns": null,
+        "count": null,
+        "percent": null
+      }
+    },
+    "missing_programs": []
+  }
+}
