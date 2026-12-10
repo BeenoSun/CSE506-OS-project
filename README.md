@@ -14,6 +14,9 @@ can earn one preferred queue admission with a configured 2 ms slice. Coarse `LOC
 rejected. The synthetic demo independently checks signal publication, queue
 admission and dispatch.
 
+Run the five-agent offline video demonstration on the prepared laptop with
+`./experiments/followup14_video/demo`. [Presenter guide and rehearsal results](docs/VIDEO_DEMO.md)
+
 ## Build
 
 On the dedicated Ubuntu host, in its initial PID/time namespaces:

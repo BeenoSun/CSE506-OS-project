@@ -1,0 +1,53 @@
+[+  0.17s] Starting fresh five-agent offline replay. Checking frozen inputs.
+[+  4.99s] B3 attached  agent_demo  partial sched_ext enabled  workload CPUs 2,4  five offline agents
+[+  4.99s] Four contention workers  10/40 ms  slice 2 ms  response budget 4  both preferences enabled
+[+  4.99s] Monitor SCHED_OTHER on CPUs 0,6,8,10  ext.enabled=0
+[+  4.99s] Readiness counts activations and response refreshes. Queue counts are cumulative kernel admissions.
+[+ 10.86s] A1 launched  matplotlib__matplotlib-23987  PID 1991568
+[+ 10.86s] A2 launched  pytest-dev__pytest-5692  PID 1991574
+[+ 10.86s] A3 launched  astropy__astropy-6938  PID 1991577
+[+ 10.86s] A4 launched  pytest-dev__pytest-9359  PID 1991581
+[+ 10.86s] A5 launched  sympy__sympy-18189  PID 1991584
+[+ 12.67s] A5 model request initiated
+[+ 13.42s] A3 RESPONSE_READY  preference activated  window 4
+[+ 13.57s] A4 RESPONSE_READY  preference refreshed  window 3
+[+ 15.41s] A3 local shell started
+[+ 15.56s] A3 local shell completed
+[+ 15.87s] A3 REQUEST_READY  preference activated  window 8
+[+ 15.87s] active 5/5  native exits 0/5  RESPONSE_READY 362  REQUEST_READY 1  normal 16571  preferred 648
+[+ 16.32s] A4 local shell completed (reported failure)
+[+ 20.88s] active 5/5  native exits 0/5  RESPONSE_READY 858  REQUEST_READY 9  normal 23298  preferred 2016
+[+ 25.90s] active 5/5  native exits 0/5  RESPONSE_READY 1466  REQUEST_READY 17  normal 29313  preferred 3706
+[+ 30.91s] active 5/5  native exits 0/5  RESPONSE_READY 2008  REQUEST_READY 22  normal 34461  preferred 5019
+[+ 32.59s] A5 local patch started
+[+ 32.89s] A5 local patch completed
+[+ 35.93s] active 5/5  native exits 0/5  RESPONSE_READY 2540  REQUEST_READY 28  normal 40913  preferred 6902
+[+ 40.81s] active 5/5  native exits 0/5  RESPONSE_READY 3369  REQUEST_READY 32  normal 46012  preferred 9306
+[+ 45.82s] active 5/5  native exits 0/5  RESPONSE_READY 4017  REQUEST_READY 36  normal 52236  preferred 10900
+[+ 50.86s] active 5/5  native exits 0/5  RESPONSE_READY 5033  REQUEST_READY 40  normal 58386  preferred 13415
+[+ 55.88s] active 5/5  native exits 0/5  RESPONSE_READY 5787  REQUEST_READY 45  normal 65541  preferred 15692
+[+ 56.49s] A3 native process exited  replay and patch checks pending
+[+ 60.89s] active 4/5  native exits 1/5  RESPONSE_READY 6487  REQUEST_READY 48  normal 69237  preferred 17333
+[+ 62.57s] A2 native process exited  replay and patch checks pending
+[+ 65.92s] active 3/5  native exits 2/5  RESPONSE_READY 7496  REQUEST_READY 49  normal 71910  preferred 19360
+[+ 67.74s] A4 native process exited  replay and patch checks pending
+[+ 69.56s] A5 native process exited  replay and patch checks pending
+[+ 70.91s] active 1/5  native exits 4/5  RESPONSE_READY 7926  REQUEST_READY 50  normal 74385  preferred 20438
+[+ 75.90s] active 1/5  native exits 4/5  RESPONSE_READY 8192  REQUEST_READY 51  normal 76002  preferred 20839
+[+ 80.89s] active 1/5  native exits 4/5  RESPONSE_READY 8596  REQUEST_READY 51  normal 77441  preferred 21437
+[+ 85.87s] active 1/5  native exits 4/5  RESPONSE_READY 8764  REQUEST_READY 52  normal 79145  preferred 21765
+[+ 90.85s] active 1/5  native exits 4/5  RESPONSE_READY 9042  REQUEST_READY 53  normal 80801  preferred 22218
+[+ 95.84s] active 1/5  native exits 4/5  RESPONSE_READY 9435  REQUEST_READY 53  normal 82261  preferred 22802
+[+100.83s] active 1/5  native exits 4/5  RESPONSE_READY 9634  REQUEST_READY 54  normal 83699  preferred 23148
+[+102.19s] A1 native process exited  replay and patch checks pending
+[+104.04s] Checking recorded trajectories and final patches.
+[+108.41s] A1 native time=91.33s  replay=verified  patch=accepted
+[+108.41s] A2 native time=51.79s  replay=verified  patch=accepted
+[+108.41s] A3 native time=45.56s  replay=verified  patch=accepted
+[+108.41s] A4 native time=56.85s  replay=verified  patch=accepted
+[+108.41s] A5 native time=58.66s  replay=verified  patch=accepted
+[+108.41s] Replay verified for five agents: 61 recorded requests, 48 shell exits, 8 patch actions; outbound requests=0.
+[+108.41s] Reconciled kernel totals: RESPONSE_READY 9699  REQUEST_READY 54  normal 84558  preferred 23442.
+[+108.41s] Scheduler detached; sched_ext=disabled. All tracked agent, worker and service processes exited.
+[+108.41s] Five-agent makespan=91.33s  initialization=10.78s  verification=3.56s  cleanup=2.73s  total=108.41s
+[+108.41s] Demo verified.

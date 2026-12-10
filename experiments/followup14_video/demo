@@ -1,0 +1,22 @@
+#!/bin/sh
+# Launch from an ordinary project login. Authenticate with the normal host policy.
+set -eu
+demo_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
+invoking_uid=$(id -u)
+case "$#" in
+    0) ;;
+    1) if [ "$1" = "--prepare" ]; then
+           exec /usr/bin/python3 -I -B "$demo_dir/prepare.py"
+       fi
+       echo 'Usage: demo [--prepare]' >&2
+       exit 2 ;;
+    *) echo 'Usage: demo [--prepare]' >&2; exit 2 ;;
+esac
+if [ "$invoking_uid" -eq 0 ]; then
+    echo 'Launch the demo as the ordinary project user.' >&2
+    exit 2
+fi
+if /usr/bin/sudo -n -v 2>/dev/null; then
+    exec /usr/bin/sudo -n -- /usr/bin/python3 -I -B "$demo_dir/run.py" --run --uid "$invoking_uid"
+fi
+exec /usr/bin/pkexec --disable-internal-agent /usr/bin/python3 -I -B "$demo_dir/run.py" --run --uid "$invoking_uid"
