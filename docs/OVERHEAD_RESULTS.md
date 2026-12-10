@@ -1,5 +1,7 @@
 # Follow-up 13 — Scheduler CPU cost
 
+For the paper, use the isolated measurement variant. It measured BPF CPU at **5.58%** and user-space scheduler support at **59.39%** of agent workload CPU. The original FU13 evaluation below also includes work performed by the experiment guards. [Isolated measurements and paper figure](#isolated-scheduler-overhead--follow-up-13-update) · [Archived original report](https://github.com/BeenoSun/CSE506-OS-project/blob/e7621d5125b21a3b32fa0d230639fe18f1b70746/docs/OVERHEAD_RESULTS.md)
+
 Across three moderate-contention B3 replays, the five native agent trees used **46.663 CPU-seconds** after removing their lifecycle helpers. The attached BPF programs used **2.701 CPU-seconds (5.79%)** and user-space scheduler support used **41.857 CPU-seconds (89.70%)** relative to that reference. Lifecycle helpers accounted for 41.158 of the 41.857 user-space seconds. Those helpers also run the replay guard and write validation records. The duration measured specifically around lifecycle notification was 1.293 CPU-seconds (2.77% of workload CPU), included within the helper total. [Vector PDF](figures/overhead/overhead.pdf) · [Exact measurements and receipts](figures/overhead/data.json)
 
 ![Two horizontal bars show BPF program CPU at 5.79% and user-space support at 89.70% of local agent CPU. Lifecycle hooks dominate the user-space bar.](figures/overhead/preview.png)
@@ -102,21 +104,95 @@ pkexec --disable-internal-agent /usr/bin/python3 -I -B "$PWD/scripts/run_overhea
 
 ## Isolated scheduler overhead — Follow-up 13 update
 
+Three new moderate-contention B3 replays used **47.625 CPU-s** of agent workload. The attached BPF programs used **2.658 CPU-s (5.58%)**. Isolated user-space scheduler support used **28.283 CPU-s (59.39%)**, including **27.623 CPU-s** for the complete scheduler lifecycle path. The separate experiment guards used 39.947 CPU-s, excluded from both user-space support and the workload reference. [Vector PDF](figures/overhead/isolated/overhead.pdf) · [Measurements and screened receipts](figures/overhead/isolated/data.json)
+
+![Two bars show measured BPF and isolated user-space scheduler CPU as percentages of the agent workload.](figures/overhead/isolated/preview.png)
+
+**Preferred paper caption.** CPU cost of the B3 overhead-measurement variant during three five-agent offline replays at moderate contention. Both bars express pooled CPU time as a percentage of local agent and tool CPU after removing the scheduler and validation helper families. BPF execution consumed 5.58% of that reference. User-space support consumed 59.39%, dominated by the complete lifecycle helpers (58.00%). BPF execution can overlap process system CPU. The percentages measure resource use at this operating point. Wall-clock slowdown and incremental overhead relative to EEVDF require a baseline comparison.
+
 ### What the revised measurement counts
 
 The measurement-only variant uses the original two dispatch queues, readiness predicates, four-admission response budget, uncapped request preference, one-second expiry and 2 ms slice. Each of its three assigned trials uses the original frozen five-agent mixed roster on CPUs 2 and 4, with four workers each busy for 10 ms per 40 ms period. All model responses come from the existing fixed-trajectory replay. The workload, BPF and user-space numbers for this section share the same three acquisition intervals. [Isolated build](../experiments/followup13_isolated/build.py) · [Loader changes](../experiments/followup13_isolated/native.patch)
 
 **Lifecycle.** The pinned Codex hook dispatcher can run matching hooks concurrently, and its command runner waits for the child and its output pipes. Each event therefore has one registered command. The original experiment guard processes a copy of the native payload, enforces tool restrictions, samples the process tree and writes its verification receipt. The gate waits for that child to exit. The original command PID then enters the scheduler's Python interpreter with the original payload. It derives the logical request and tool identities, resolves the native agent, loads its own lifecycle state and sends the original credential-checked phase and policy messages. The registered PID retains the Codex output pipes through its exit. PreToolUse denials propagate through the same pipes. This ordering makes it possible to verify an actual PostToolUse exit against each REQUEST_READY activation. [Pinned Codex hook dispatcher](https://github.com/openai/codex/blob/rust-v0.169.0/codex-rs/hooks/src/engine/dispatcher.rs#L126-L165) · [Pinned wait and pipe handling](https://github.com/openai/codex/blob/rust-v0.169.0/codex-rs/hooks/src/engine/command_runner.rs#L315-L336) · [Process gate](../experiments/followup13_isolated/gate.c) · [Scheduler helper](../experiments/followup13_isolated/scheduler_hook.py)
 
-**CPU boundary.** The reference starts with the lifetime user-plus-system CPU of the five enrolled native process trees. Generic-netlink taskstats joins each registered command and its guard to their actual exit records. Thread CPU and identifiable subprocess CPU are assigned once to their respective families, including utilities invoked by the hook's login shell. Both complete families are deducted from the reference. Scheduler lifecycle cost includes the shell and interpreter startup, native JSON parsing, identity checks, state and RPC work, and process termination. The gate measures its own experimental work with the process CPU clock from entry to just before the scheduler `exec`. This interval is deducted once from the registered command's CPU. The gate's ELF startup, clock calls and final handoff instructions leave a small residual. Guard startup, execution and termination are accounted separately. The independent `wait4` totals and the cgroup's final emptiness check cover short-lived descendants. [CPU attribution and identity checks](../experiments/followup13_isolated/isolated_account.py) · [Linux taskstats](https://docs.kernel.org/accounting/taskstats.html) · [Linux cgroup v2](https://docs.kernel.org/admin-guide/cgroup-v2.html)
+**CPU boundary.** Before release, the controller moved all five single-threaded, childless native leaders into a fresh cgroup and checked that the workers, replay services, observers and loader were outside it. The cgroup’s CPU counters bracket native execution through the last process exit, including threads and local tools that finished in between. Generic-netlink taskstats joins each registered command and its guard to their actual exit records. Thread CPU and identifiable subprocess CPU are assigned once to their respective families, including utilities invoked by the hook's login shell. Both complete families are deducted from the reference. Scheduler lifecycle cost includes the shell and interpreter startup, native JSON parsing, identity checks, state and RPC work, and process termination. The gate measures its own experimental work with the process CPU clock from entry to just before the scheduler `exec`. This interval is deducted once from the registered command's CPU. The gate's ELF startup, clock calls and final handoff instructions leave a small residual. Guard startup, execution and termination are accounted separately. The independent `wait4` totals and the cgroup's final emptiness check cover short-lived descendants. [CPU attribution and identity checks](../experiments/followup13_isolated/isolated_account.py) · [Linux taskstats](https://docs.kernel.org/accounting/taskstats.html) · [Linux cgroup v2](https://docs.kernel.org/admin-guide/cgroup-v2.html)
 
-**Loader and BPF.** The kernel still delivers an enqueue sample at each eligible observation under the original per-window cap. The loader reads previously unseen stacks and publishes the learned class to the kernel. The variant removes the unused paired running records and the diagnostic ancestry walk. Per-CPU counters replace per-admission logging, with one kernel witness per first activation and a record of each cold readiness-class publication. The loader times and deducts CPU spent producing the private validation records and profiling snapshots. Functional notification handling, map maintenance, learning, polling and runtime event delivery remain charged. Per-program BPF time includes the small cost of collecting samples, witnesses and counters, as well as the effect of enabling kernel runtime statistics. Some BPF time can also be charged in an agent, hook or loader's system CPU. The two bars are reported separately. [Native changes](../experiments/followup13_isolated/native.patch) · [Kernel BPF runtime statistics](https://docs.kernel.org/userspace-api/ebpf/syscall.html#bpf-enable-stats)
+**Loader and BPF.** At gate release and after the final native reap, the loader snapshots the runtime and invocation counters on its own attached BPF program handles. Their deltas exclude attach, warm-up and teardown. The kernel still delivers an enqueue sample at each eligible observation under the original per-window cap. The loader reads previously unseen stacks and publishes the learned class to the kernel. The variant removes the unused paired running records and the diagnostic ancestry walk. Per-CPU counters replace per-admission logging, with one kernel witness per first activation and a record of each cold readiness-class publication. The loader times and deducts CPU spent producing the private validation records and profiling snapshots. Functional notification handling, map maintenance, learning, polling and runtime event delivery remain charged. Per-program BPF time includes the small cost of collecting samples, witnesses and counters, as well as the effect of enabling kernel runtime statistics. Some BPF time can also be charged in an agent, hook or loader's system CPU. The two bars are reported separately. [Native changes](../experiments/followup13_isolated/native.patch) · [Kernel BPF runtime statistics](https://docs.kernel.org/userspace-api/ebpf/syscall.html#bpf-enable-stats)
 
 The split introduces a fork, an additional interpreter startup for the experiment guard, and an in-memory copy of the native input for the two readers. The guard now finishes its validation before the scheduler publishes. These changes can shift wall-clock timings and the number of wakeups under contention. The comparison verifies the scheduling rules, opener identity and actual activations. Its CPU percentages describe this isolated support implementation. The original mixed-helper timings and end-to-end trials above retain their own measurement boundaries.
 
+### Revised CPU time and normalization
+
+Each scheduling component is shown in CPU seconds and as a percentage of that column’s workload reference. The pooled column divides summed component time by summed reference time. The program IDs and CPU clocks all come from these same three trials.
+
+| Component | Trial 1 | Trial 2 | Trial 3 | Pooled |
+|---|---:|---:|---:|---:|
+| Readiness detection | 0.42556 (2.836%) | 0.42785 (2.493%) | 0.42266 (2.734%) | 1.27607 (2.679%) |
+| Enqueue and admission | 0.10452 (0.697%) | 0.10436 (0.608%) | 0.10471 (0.677%) | 0.31359 (0.658%) |
+| Dispatch and CPU selection | 0.33960 (2.263%) | 0.35130 (2.047%) | 0.34045 (2.202%) | 1.03134 (2.166%) |
+| Running and exit callbacks | 0.01223 (0.082%) | 0.01233 (0.072%) | 0.01227 (0.079%) | 0.03683 (0.077%) |
+| **Kernel total** | 0.88191 (5.878%) | 0.89585 (5.220%) | 0.88008 (5.693%) | 2.65783 (5.581%) |
+| Scheduler lifecycle, including startup and exit | 9.12608 (60.823%) | 9.26155 (53.966%) | 9.23578 (59.743%) | 27.62341 (58.001%) |
+| Loader state management | 0.06260 (0.417%) | 0.06318 (0.368%) | 0.06262 (0.405%) | 0.18839 (0.396%) |
+| Cold stack classification | 0.00076 (0.005%) | 0.00100 (0.006%) | 0.00078 (0.005%) | 0.00255 (0.005%) |
+| Other functional loader work | 0.15489 (1.032%) | 0.15574 (0.907%) | 0.15804 (1.022%) | 0.46867 (0.984%) |
+| **User-space total** | 9.34433 (62.277%) | 9.48146 (55.248%) | 9.45722 (61.175%) | 28.28302 (59.386%) |
+
+The accounting below uses seconds. Parenthesized percentages use the same workload reference as the components above. Makespan is elapsed wall time. Gate CPU is part of the registered process lifetime. The loader’s two diagnostic timers are disjoint. The machine supplied native program-info counters for all six steady-state programs in each run.
+
+| Accounting boundary | Trial 1 | Trial 2 | Trial 3 | Sum |
+|---|---:|---:|---:|---:|
+| Agent cgroup CPU | 37.38138 | 39.91078 | 38.14731 | 115.43947 |
+| Registered hook PID lifetime | 9.20600 | 9.34300 | 9.31800 | 27.86700 |
+| Of which gate CPU | 0.07992 (0.533%) | 0.08145 (0.475%) | 0.08222 (0.532%) | 0.24359 (0.511%) |
+| Additional scheduler child CPU | 0.00000 | 0.00000 | 0.00000 | 0.00000 |
+| Experimental guard family CPU | 13.17100 (87.781%) | 13.40600 (78.115%) | 13.37000 (86.485%) | 39.94700 (83.877%) |
+| **Workload reference** | 15.00438 | 17.16178 | 15.45931 | 47.62547 |
+| Independent native-tree wait4 CPU | 37.31379 | 39.85485 | 37.94733 | 115.11597 |
+| Loader process CPU | 0.23916 | 0.24095 | 0.24272 | 0.72283 |
+| Loader control-receipt diagnostics | 0.00661 (0.044%) | 0.00673 (0.039%) | 0.00676 (0.044%) | 0.02010 (0.042%) |
+| Other loader diagnostics and profiling | 0.01430 (0.095%) | 0.01430 (0.083%) | 0.01452 (0.094%) | 0.04312 (0.091%) |
+| Retained functional loader CPU | 0.21825 (1.455%) | 0.21992 (1.281%) | 0.22144 (1.432%) | 0.65961 (1.385%) |
+| Makespan (wall seconds) | 88.09200 | 90.44946 | 88.07990 | 266.62135 |
+
+| User / system CPU (s) | Trial 1 | Trial 2 | Trial 3 | Sum |
+|---|---:|---:|---:|---:|
+| Inclusive cgroup | 24.004 / 13.378 | 25.548 / 14.363 | 24.117 / 14.030 | 73.669 / 41.771 |
+| Registered hook PID | 6.840 / 2.366 | 6.785 / 2.558 | 6.789 / 2.529 | 20.414 / 7.453 |
+| Experiment guards | 10.477 / 2.694 | 10.488 / 2.918 | 10.511 / 2.859 | 31.476 / 8.471 |
+| Workload reference | 6.687 / 8.318 | 8.275 / 8.887 | 6.817 / 8.642 | 21.779 / 25.847 |
+
+### Attached programs and runtime validation
+
+| Program | IDs in trial order | Pooled invocations | CPU (s) | Workload CPU |
+|---|---:|---:|---:|---:|
+| `runtime_waking` | 6303 / 6318 / 6333 | 864,354 | 1.276068 | 2.67938% |
+| `agent_enqueue` | 6305 / 6320 / 6335 | 362,953 | 0.313592 | 0.65846% |
+| `agent_dispatch` | 6306 / 6321 / 6336 | 968,477 | 0.831411 | 1.74573% |
+| `agent_select_cpu` | 6304 / 6319 / 6334 | 318,245 | 0.199928 | 0.41979% |
+| `agent_running` | 6307 / 6322 / 6337 | 379,433 | 0.035575 | 0.07470% |
+| `policy_process_exit` | 6301 / 6316 / 6331 | 7,536 | 0.001260 | 0.00265% |
+| `agent_init` | 6308 / 6323 / 6338 | Outside interval | — | — |
+| `agent_exit` | 6309 / 6324 / 6339 | Outside interval | — | — |
+
+All 15 replayed agents produced accepted matching patches across 183 model requests, 144 verified shell exits and 24 verified native patch actions. There were zero outbound requests. The loader authenticated 717 policy markers to the registered process after its guard had exited. All 159 request activations matched that specific PostToolUse PID and birth time on a learned exit/pipe stack. Each of the 183 response activations used an observed TCP class in a live model window. The independent state reconstruction checked all 1038 window markers and the later revocation of every eligible epoch.
+
+| Check | Trial 1 | Trial 2 | Trial 3 |
+|---|---:|---:|---:|
+| Guard exits / authenticated policy markers | 239 / 239 | 239 / 239 | 239 / 239 |
+| CPU busy fraction / excess runnable per CPU | 43.49% / 0.638 | 44.24% / 0.664 | 43.89% / 0.626 |
+| Cold stacks examined / TCP classes / exit classes | 35 / 2 / 1 | 44 / 3 / 1 | 36 / 2 / 1 |
+| Learning samples / ring drops | 71,417 / 0 | 70,018 / 0 | 70,284 / 0 |
+| Response / request activations | 61 / 51 | 61 / 53 | 61 / 55 |
+| Response / request epoch revocations | 61 / 56 | 61 / 56 | 61 / 56 |
+| Response / request preferred admissions | 22,712 / 3,051 | 22,239 / 3,102 | 22,443 / 3,402 |
+
+Each cgroup contained only its five enrolled native trees and was empty after the last native exit. The descendant census found zero additional scheduler or guard subprocesses under the matched pairs. The summed cgroup CPU and independent native-tree `wait4` CPU differ by 0.323 s (0.28% of cgroup CPU). Taskstats reports user and system time in microseconds. Subtracting independently sampled clocks and short process lifetimes leaves uncertainty from time resolution and the measurement boundaries. All three runs detached cleanly and restored BPF statistics to their initial setting. [Exact clocks, counters and trial receipts](figures/overhead/isolated/data.json)
+
 ### Reproduce the isolated campaign
 
-From the repository root on the prepared host, build the copy and inspect its frozen roster, hashes and assignment. The authenticated controller claims the campaign locks, enrolls the five agents, runs all three trials, checkpoints each receipt and releases the scheduler. The original recordings and grading inputs must be available. Expected loader SHA-256 is `3f3d772abe3385bb3a086a03aa6409e639ccfd28b8e476c51c3474c4980c4b4b`; the gate digest is listed alongside it. [Pinned binaries](../experiments/followup13_isolated/pins.json) · [Staged controller](../experiments/followup13_isolated/build.py)
+From the repository root on the prepared host, build the copy and inspect its frozen roster, hashes and assignment. The authenticated controller claims the campaign locks, enrolls the five agents, runs all three trials, checkpoints each receipt and releases the scheduler. The original recordings and grading inputs must be available. The loader SHA-256 is `3f3d772abe3385bb3a086a03aa6409e639ccfd28b8e476c51c3474c4980c4b4b`. The published build manifest identifies both pinned executables. [Pinned binaries](../experiments/followup13_isolated/pins.json) · [Staged controller](../experiments/followup13_isolated/build.py)
 
 ```sh
 python3 -I -B experiments/followup13_isolated/build.py
@@ -130,4 +206,11 @@ Extract the three screened receipts on the measurement host. The renderer rechec
 ```sh
 python3 experiments/followup13_isolated/report_isolated.py --output /tmp/fu13-isolated/data.json
 python3 docs/figures/overhead/isolated/plot_isolated_overhead.py --data /tmp/fu13-isolated/data.json --output /tmp/fu13-isolated
+```
+
+On a machine with the repository and the plotting dependencies, verify and redraw directly from the published data.
+
+```sh
+python3 experiments/followup13_isolated/report_isolated.py --verify docs/figures/overhead/isolated/data.json
+python3 docs/figures/overhead/isolated/plot_isolated_overhead.py
 ```
