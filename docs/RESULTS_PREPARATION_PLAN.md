@@ -44,6 +44,16 @@ Retain the existing four-panel horizontal layout, visual encodings and shared le
 
 Completed December 9. The paper panels show low and moderate contention with standalone median makespan diamonds and a single-row, three-policy legend. [Revised paper figure](figures/end-to-end/README.md#main-text-figure) · [Original full-range figure and Discussion statistics](figures/end-to-end/README.md#full-range-figure-and-supporting-statistics)
 
+### Revision — Vertical shared legend for Figure 3 (2026-12-10)
+
+Apply the same compact legend placement as the Figure 4 layout revision below to reduce the height of the main-text end-to-end figure. This is a layout-only revision.
+
+- Generate a single-column vertical policy legend immediately to the right of panel (d). Keep all three original entries in order: B1 EEVDF, B2 Shared FIFO, B3 Ours. Preserve the exact existing colors, marker/patch styles, and readable font size; minimize padding and inter-entry spacing. Match the policy entries in the new Figure 4 legend. Do not add boxplot, makespan diamond, or reference-line entries; those encodings remain explained by the existing caption.
+- Assemble the existing four main-text panel PDFs (replay tool-heavy, replay tool-light, replay mixed, live mixed), followed by the vertical legend, in a single row spanning both paper columns. Preserve the four panel PDFs, axes, observations, normalization, visual encodings, and existing subcaptions. Retain the current panel display widths where practical; if space is tight, first reduce excess horizontal gaps, then adjust inclusion widths proportionally while prioritizing legibility. The legend must not add to the total figure height.
+- Reuse `scripts/plot_end_to_end_figure.py` to export a separately named, tightly cropped vector legend (e.g., `figures/end-to-end/main-text/legend-vertical.pdf`) and a combined preview of the actual panels and new legend at the intended paper width. Provide a reproducible command, recommended LaTeX widths, gaps and vertical alignment (or a ready-to-paste figure block), and the estimated vertical space savings compared with the current Overleaf assembly. Check for clipping, overlaps and readability. Preserve the horizontal legend, original preview, individual panel PDFs, full-range figure and supporting statistics.
+
+No caption changes, new experiments, data processing or performance comparisons are required. Complete this small revision alongside the Figure 4 vertical-key revision.
+
 ## Preparation 02 — Scheduling effectiveness figure (2026-12-09)
 
 Prepare a consolidated figure connecting queue lengths, wakeup-to-running latency and workflow transition latency. Focus on mixed-workload replay under low and moderate contention. Prepare four individual panels: two queue occupancy heatmaps, one wakeup-latency plot, and one transition-latency plot.
