@@ -96,14 +96,22 @@ def draw_panel(fig, left, bottom, panel, limits, step, *, main_text=False):
     return ax
 
 
+def paper_policy_handles(linewidth=.65):
+    labels = {"B1": "B1 EEVDF", "B2": "B2 Shared FIFO", "B3": "B3 Ours"}
+    return [Patch(facecolor=COLORS[p][0], edgecolor=COLORS[p][1], linewidth=linewidth, label=label)
+            for p, label in labels.items()]
+
+
+def vertical_legend(fig, handles):
+    return fig.legend(handles=handles, loc="center", ncols=1, frameon=False, fontsize=6.9,
+                      handlelength=1.05, handletextpad=.35, labelspacing=.22, borderpad=0)
+
+
 def shared_legend(fig, bottom, *, main_text=False):
     """Use a policy-only key in the paper and the original two-row key for the full-range figure."""
     if main_text:
-        labels = {"B1": "B1 EEVDF", "B2": "B2 Shared FIFO", "B3": "B3 Ours"}
-        handles = [Patch(facecolor=COLORS[p][0], edgecolor=COLORS[p][1], linewidth=.65, label=label)
-                   for p, label in labels.items()]
         center = (.5, (bottom + MAIN_LEGEND_H / 2) / fig.get_figheight())
-        fig.legend(handles=handles, ncols=3, loc="center", bbox_to_anchor=center, bbox_transform=fig.transFigure,
+        fig.legend(handles=paper_policy_handles(), ncols=3, loc="center", bbox_to_anchor=center, bbox_transform=fig.transFigure,
                    handlelength=1.25, handletextpad=.45, columnspacing=1.45, borderpad=0, borderaxespad=0,
                    fontsize=7.3, frameon=False)
         return
@@ -134,6 +142,20 @@ def save_pdf(fig, path, title, *, tight=False):
     fig.savefig(path, metadata={"Title": title, "Creator": "CSE506 results preparation",
                                 "CreationDate": None, "ModDate": None}, **crop)
     plt.close(fig)
+
+
+def render_vertical_layout(destination):
+    from figure_preview import render_panel_preview
+
+    destination.mkdir(parents=True, exist_ok=True)
+    with mpl.rc_context(STYLE), tempfile.TemporaryDirectory(dir=destination) as stage:
+        tmp = Path(stage)
+        fig = plt.figure(figsize=(1, 1))
+        vertical_legend(fig, paper_policy_handles())
+        save_pdf(fig, tmp / "legend-vertical.pdf", "Scheduler policies", tight=True)
+        render_panel_preview(tmp, OUT / "main-text", PANELS, 3)
+        for name in ("legend-vertical.pdf", "preview-vertical.png"):
+            (tmp / name).replace(destination / name)
 
 
 def render(data, destination, *, main_text=False):
@@ -180,7 +202,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, default=OUT / "plot-data.json")
     parser.add_argument("--main-text", action="store_true", help="render the low/moderate paper panels with median makespan diamonds")
+    parser.add_argument("--vertical-layout", action="store_true", help="assemble the existing main-text panel PDFs with a vertical policy legend")
     parser.add_argument("--output-dir", type=Path, help="defaults to the version's publication directory")
     args = parser.parse_args()
-    destination = args.output_dir or (OUT / "main-text" if args.main_text else OUT)
-    render(json.loads(args.data.read_bytes()), destination, main_text=args.main_text)
+    if args.vertical_layout:
+        render_vertical_layout(args.output_dir or OUT / "main-text")
+    else:
+        destination = args.output_dir or (OUT / "main-text" if args.main_text else OUT)
+        render(json.loads(args.data.read_bytes()), destination, main_text=args.main_text)

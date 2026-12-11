@@ -1402,3 +1402,7 @@ The queue counts cover all tasks handled by the partial scheduler over its attac
 ## Follow-up 15 — Source release preparation
 
 The release audit covered the GitHub branch at `960eee7`, every reachable Git object and the accessible repository surfaces. The README now distinguishes building the current tree, building the exact evaluated B3 source, and running the private-input replay. The previous experiment instructions remain available. [Release audit and publication gate](RELEASE_READINESS.md) · [Reader instructions](../README.md) · [Historical commands](HISTORICAL_EXPERIMENTS.md)
+
+## Figures 3 and 4 — Vertical shared legends
+
+Each renderer’s `--vertical-layout` option writes a standalone policy key using the original swatch colors. Figure 4 adds the same square-root color scale as the two archived heatmaps. Colored edges on neighboring vector segments prevent hairline seams in PDF viewers. The preview builder compiles each Overleaf block with the actual four published panel PDFs at a seven-inch text width, then rasterizes that page. The paper can include the same block directly. [Preview builder](../scripts/figure_preview.py) · [Figure 3 assembly](figures/end-to-end/main-text/figure3-vertical.tex) · [Figure 4 assembly](figures/scheduling-effectiveness/panels/figure4-vertical.tex)

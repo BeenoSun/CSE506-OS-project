@@ -1,5 +1,33 @@
 # Scheduling effectiveness
 
+## Figure 4 with vertical keys
+
+The queue scale sits immediately after panel (b), and the five-entry latency key follows panel (d). Both keys fit inside the height of the plots. A heatmap cell gives the percentage of B3 dispatch observations **among those with both queues nonempty** that had the indicated pair of queue lengths. The shared scale uses the original colormap and square-root normalization over 0–25%, with ticks at 0%, 1%, 4%, 9%, 16% and 25%. [Vector queue scale](panels/queue-scale-vertical.pdf) · [Vector latency key](panels/latency-key-vertical.pdf) · [Overleaf figure block](panels/figure4-vertical.tex)
+
+![Figure 4 at seven-inch paper width, with the color scale between the heatmaps and latency panels, and the latency legend at the far right](panels/preview-vertical.png)
+
+Load `graphicx` in the paper preamble and place this line where the double-column figure belongs. The block includes the subcaptions and paper caption. If the graphics live elsewhere on Overleaf, set `\PaperPanelDir` to their directory before including the block.
+
+```tex
+\input{docs/figures/scheduling-effectiveness/panels/figure4-vertical.tex}
+```
+
+At a seven-inch `\textwidth`, the inclusion widths from left to right are **1.298, 1.298, 0.308, 1.633, 1.633 and 0.772 inches**. The block scales the native PDFs and the five intervening gaps together. Before scaling, the gaps are 0, 1, 2, 0 and 2 PDF points (72 per inch). Relative to the panel bottoms, the color scale is raised by 25.13 native points so both ends coincide with the heatmap axes. The latency key is raised by 47.75 points to center it on the plotting area. The panel scale is 83.74%, with no trimming or change in aspect ratio.
+
+| Height at seven-inch width | Horizontal keys | Vertical keys | Saved |
+|---|---:|---:|---:|
+| Panels, keys and subcaptions | 2.23 in | 1.45 in | 0.78 in |
+| Including a one-line reference caption for the original and the revised two-line caption | 2.57 in | 1.90 in | **0.67 in** |
+| Including the revised two-line caption in both layouts | 2.73 in | 1.90 in | 0.83 in |
+
+The heights come from cropped pdfLaTeX output using a two-column, 10-point `article` at seven inches. The original reference uses the archived preview and a short caption identifying the policies. The revised caption also defines the denominator. The final paper class and its float spacing can change the saving. The compiled preview embeds the four original panel PDFs directly. Both keys are vector graphics, all labels fit, and the colorbar endpoints align with both heatmaps. [Original horizontal layout](#overleaf-panels)
+
+From the repository root, use Matplotlib 3.11.2, pdfLaTeX with `graphicx` and `preview`, and Poppler’s `pdftocairo` to rebuild the two vertical keys and the 320-dpi preview from the published assets.
+
+```sh
+python3 scripts/plot_scheduling_panels.py --vertical-layout
+```
+
 ## Overleaf panels
 
 The four PDFs below form a seven-inch row at native size. The two heatmaps use identical axes and the same percentage scale. The two latency panels share scheduler colors and percentile shapes. [Queue color scale](panels/queue-scale.pdf) · [Scheduler and percentile key](panels/latency-key.pdf)

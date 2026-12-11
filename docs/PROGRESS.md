@@ -710,3 +710,9 @@ The final 84,558 normal and 23,442 preferred admissions reconciled to 108,000 en
 ## Follow-up 15 — Public source preparation
 
 A fresh checkout passed the kernel preflight, build and all 1,432 tests. The synthetic smoke test and independent verifier passed with preference off and on, and both runs detached. The history and GitHub audit found private machine and account details in tracked evidence, including screenshots. The audited repository remains private pending owner remediation. [Release findings and coverage](RELEASE_READINESS.md) · [Build and smoke commands](../README.md)
+
+## Results preparation 01 and 02 — Vertical legends for Figures 3 and 4
+
+At seven inches wide, Figure 3 saved 0.50 inches with the original four-line caption. Figure 4 saved 0.67 inches when the explicit heatmap denominator increased the reference caption from one line to two. Both typeset proofs fit across two columns, without clipped or overlapping labels. The 35 pre-existing figure and data files checked across the two preparations matched their original hashes. [Figure 3 preview and Overleaf instructions](figures/end-to-end/README.md#figure-3-with-a-vertical-legend) · [Figure 4 preview and Overleaf instructions](figures/scheduling-effectiveness/README.md#figure-4-with-vertical-keys)
+
+Both Overleaf blocks compiled together as vector figures. The three new legend PDFs and two previews reproduced byte-for-byte in clean output directories, and the full 1,432-test suite passed.

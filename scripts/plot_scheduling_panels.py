@@ -6,6 +6,7 @@ import math
 from pathlib import Path
 import tempfile
 
+from figure_preview import render_panel_preview
 from plot_joint_queues import DATA as JOINT_DATA, aggregate, draw_heatmap, heatmap_style
 from plot_queue_length import OUT as SOURCE
 from plot_wake_latency import (CENTERS, DATA as WAKE_DATA, draw_wake_axis, group_axis, group_label,
@@ -58,28 +59,58 @@ def panel(fig, name, left, bottom, heat, wake, transitions):
     return ax
 
 
-def queue_key(fig, left, bottom, width, heat):
+def queue_colorbar(fig, ax, heat, orientation):
     from matplotlib.cm import ScalarMappable
-    from plot_end_to_end_figure import axes_inches
     _, scale, cmap, ticks = heat
-    ax = axes_inches(fig, left+.12, bottom+.19, width-.24, .085)
-    bar = fig.colorbar(ScalarMappable(norm=scale, cmap=cmap), cax=ax, orientation="horizontal", ticks=ticks)
+    bar = fig.colorbar(ScalarMappable(norm=scale, cmap=cmap), cax=ax, orientation=orientation, ticks=ticks)
     bar.solids.set_rasterized(False)
     bar.ax.tick_params(length=2, width=.5, labelsize=6.5, pad=1)
+    return bar
+
+
+def queue_key(fig, left, bottom, width, heat):
+    from plot_end_to_end_figure import axes_inches
+    ax = axes_inches(fig, left+.12, bottom+.19, width-.24, .085)
+    bar = queue_colorbar(fig, ax, heat, "horizontal")
     bar.ax.set_title("Share of both-nonempty dispatches (%)", fontsize=6.8, pad=2)
 
 
+def latency_handles():
+    from plot_end_to_end_figure import paper_policy_handles
+    return paper_policy_handles(linewidth=.7) + percentile_handles()
+
+
 def latency_key(fig, left, bottom, width):
-    from matplotlib.patches import Patch
-    from plot_end_to_end_figure import COLORS, axes_inches
-    labels = ("B1 EEVDF", "B2 Shared FIFO", "B3 Ours")
-    handles = [Patch(facecolor=COLORS[p][0], edgecolor=COLORS[p][1], linewidth=.7, label=label)
-               for p, label in zip(POLICIES, labels, strict=True)]
-    handles.extend(percentile_handles())
+    from plot_end_to_end_figure import axes_inches
+    handles = latency_handles()
     ax = axes_inches(fig, left, bottom, width, .22)
     ax.set_axis_off()
     ax.legend(handles=handles, loc="center", ncols=len(handles), frameon=False, handlelength=1.05,
               handletextpad=.35, columnspacing=.85, borderpad=0, fontsize=6.9)
+
+
+def render_vertical_layout(joint, output):
+    from plot_end_to_end_figure import STYLE, axes_inches, mpl, plt, save_pdf, vertical_legend
+    heat = heatmap_style(aggregate(joint))
+    output.mkdir(parents=True, exist_ok=True)
+    with mpl.rc_context(STYLE), tempfile.TemporaryDirectory(dir=output) as stage:
+        tmp = Path(stage)
+        fig = plt.figure(figsize=(.45, 1.30))
+        # Match the physical height of the two unchanged heatmap axes.
+        ax = axes_inches(fig, .04, .11, .075, 1.08)
+        bar = queue_colorbar(fig, ax, heat, "vertical")
+        # Overlap adjacent vector patches to avoid hairline gaps in PDF viewers.
+        bar.solids.set_edgecolor("face")
+        ticks = heat[3]
+        bar.set_ticks(ticks, labels=[f"{value}%" for value in ticks])
+        save_pdf(fig, tmp / "queue-scale-vertical.pdf", "Shared queue occupancy scale", tight=True)
+
+        fig = plt.figure(figsize=(1, 1))
+        vertical_legend(fig, latency_handles())
+        save_pdf(fig, tmp / "latency-key-vertical.pdf", "Shared policy and percentile key", tight=True)
+        render_panel_preview(tmp, OUT, PANEL_WIDTHS, 4)
+        for name in ("queue-scale-vertical.pdf", "latency-key-vertical.pdf", "preview-vertical.png"):
+            (tmp / name).replace(output / name)
 
 
 def render(joint, wake, transitions, output, *, save_data=False):
@@ -126,8 +157,14 @@ if __name__ == "__main__":
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--from-archive", type=Path, help="verify the 18 original trials and export grouped transition counts and quantiles")
     source.add_argument("--data", type=Path, default=OUT/DATA, help="published workflow transition data")
+    source.add_argument("--vertical-layout", action="store_true",
+                        help="render the vertical keys and compile the seven-inch Figure 4 preview")
     parser.add_argument("--output-dir", type=Path, default=OUT)
     args = parser.parse_args()
-    transitions = reduce_archive(args.from_archive) if args.from_archive else json.loads(args.data.read_bytes())
-    render(json.loads((SOURCE/JOINT_DATA).read_bytes()), json.loads((SOURCE/WAKE_DATA).read_bytes()),
-           transitions, args.output_dir, save_data=args.from_archive is not None)
+    joint = json.loads((SOURCE/JOINT_DATA).read_bytes())
+    if args.vertical_layout:
+        render_vertical_layout(joint, args.output_dir)
+    else:
+        transitions = reduce_archive(args.from_archive) if args.from_archive else json.loads(args.data.read_bytes())
+        render(joint, json.loads((SOURCE/WAKE_DATA).read_bytes()), transitions, args.output_dir,
+               save_data=args.from_archive is not None)

@@ -54,6 +54,8 @@ Apply the same compact legend placement as the Figure 4 layout revision below to
 
 No caption changes, new experiments, data processing or performance comparisons are required. Complete this small revision alongside the Figure 4 vertical-key revision.
 
+Completed December 10. With the original four-line caption, the seven-inch Figure 3 saves 0.50 inches by moving its policy key to the right of panel (d). [Figure 3 assembly and measurements](figures/end-to-end/README.md#figure-3-with-a-vertical-legend) · [Typeset preview](figures/end-to-end/main-text/preview-vertical.png)
+
 ## Preparation 02 — Scheduling effectiveness figure (2026-12-09)
 
 Prepare a consolidated figure connecting queue lengths, wakeup-to-running latency and workflow transition latency. Focus on mixed-workload replay under low and moderate contention. Prepare four individual panels: two queue occupancy heatmaps, one wakeup-latency plot, and one transition-latency plot.
@@ -109,6 +111,8 @@ To reduce the height of Figure 4 in the five-page final report, move its two sha
 - **Deliverables:** Reuse `scripts/plot_scheduling_panels.py` and the existing plotted data/style to produce two separately named, tightly cropped vector PDFs (e.g., `figures/scheduling-effectiveness/panels/queue-scale-vertical.pdf` and `latency-key-vertical.pdf`), a combined preview of the actual four panels with the new keys and subcaptions at the intended full-paper width, and a reproducible plotting command. Provide the precise recommended LaTeX inclusion widths, gaps and vertical-alignment settings (or a ready-to-paste `figure*` block) so the assembly fits within `\textwidth`. Estimate the vertical space saved at that placement size, including any change in caption length. Check the preview for overlaps, clipping and readable labels. Keep the existing horizontal assets, original preview, panel PDFs and statistics unchanged.
 
 Matplotlib's [colorbar API](https://matplotlib.org/stable/api/colorbar_api.html) supports vertical orientation and explicit tick positions and labels. Choose the exact geometry freely. No new experiments, data extraction or changes to the measured results are needed.
+
+Completed December 10. At seven inches wide, the vertical layout with its two-line caption measures 1.90 inches high. It saves 0.67 inches against the original layout with a one-line reference caption. [Figure 4 assembly and measurements](figures/scheduling-effectiveness/README.md#figure-4-with-vertical-keys) · [Typeset preview](figures/scheduling-effectiveness/panels/preview-vertical.png)
 
 ## Preparation 03 — Design sensitivity figure (2026-12-09)
 

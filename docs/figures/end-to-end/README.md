@@ -10,6 +10,20 @@ Five concurrent agents shared two workload CPUs. At low and moderate contention,
 
 The panels include 255 replay completions from 51 trials and 199 live completions from 40 trials. Each vector panel is 1.68 × 1.60 inches. The preview places the four in a seven-inch row with a single policy key labeled B1 EEVDF, B2 Shared FIFO and B3 Ours. [Replay, tool-heavy](main-text/replay-tool-heavy.pdf) · [Replay, tool-light](main-text/replay-tool-light.pdf) · [Replay, mixed](main-text/replay-mixed.pdf) · [Live, mixed](main-text/live-mixed.pdf) · [Main-text legend](main-text/legend.pdf)
 
+### Figure 3 with a vertical legend
+
+The two-column version places the three policy swatches beside panel (d). It uses the four main-text PDFs and their original subcaptions. The paper caption above explains the boxes, diamonds and reference line. [Seven-inch preview](main-text/preview-vertical.png) · [Vertical vector legend](main-text/legend-vertical.pdf) · [Overleaf figure block](main-text/figure3-vertical.tex)
+
+Load `graphicx` in the paper preamble and insert `\input{docs/figures/end-to-end/main-text/figure3-vertical.tex}` where Figure 3 belongs. The block scales one row to `\textwidth`. At seven inches each panel is 1.525 inches wide and the legend is 0.837 inches wide. The three panel gaps are 0.91 PDF points each, followed by 1.82 points before the legend. The legend is centered vertically against the plotting area. All four panels retain their native aspect ratios.
+
+In a seven-inch, 10-point two-column article, the original layout and caption measured 205.16 PDF points high. The vertical version measured 168.94 points, saving **36.23 points (0.50 in, 12.8 mm)**. The same caption occupied four lines in both. The compiled figure fit the text width without overfull boxes. A different paper class can change the caption height.
+
+From the repository root, rebuild with Matplotlib 3.11.2. The preview uses pdfLaTeX with `graphicx` and `preview` to assemble the five PDFs, then Poppler’s `pdftocairo` to render them at 320 dpi.
+
+```sh
+python3 scripts/plot_end_to_end_figure.py --vertical-layout
+```
+
 ## Full-range figure and supporting statistics
 
 The original figure includes low, moderate and high contention. Its replay axes span 0.92–1.34 and its live axis spans 0.45–2.30. Its diamonds carry the observed makespan ranges. [Full-range preview](preview.png) · [Replay, tool-heavy](replay-tool-heavy.pdf) · [Replay, tool-light](replay-tool-light.pdf) · [Replay, mixed](replay-mixed.pdf) · [Live, mixed](live-mixed.pdf) · [Full-range legend](legend.pdf)

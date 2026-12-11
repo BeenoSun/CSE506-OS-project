@@ -1,0 +1,29 @@
+% Requires graphicx. Override \PaperPanelDir if the PDFs live elsewhere.
+\begin{figure*}[t]
+  \centering
+  \begingroup
+  \providecommand{\PaperPanelDir}{docs/figures/end-to-end/main-text}
+  \newcommand{\panelpdf}[1]{\includegraphics{\PaperPanelDir/#1.pdf}}
+  \renewcommand{\arraystretch}{0}
+  \newcommand{\panelsub}[1]{\makebox[0pt][c]{\sffamily\bfseries\fontsize{7.8bp}{8.6bp}\selectfont #1}}
+  % Give all four panel PDFs the same scale and center the key on the plotting axes.
+  \resizebox{\textwidth}{!}{%
+    \begin{tabular}{@{}c@{\hspace{1bp}}c@{\hspace{1bp}}c@{\hspace{1bp}}c@{\hspace{2bp}}l@{}}
+      \panelpdf{replay-tool-heavy} &
+      \panelpdf{replay-tool-light} &
+      \panelpdf{replay-mixed} &
+      \panelpdf{live-mixed} &
+      \raisebox{54.192bp}{\panelpdf{legend-vertical}} \\[1.6bp]
+      \panelsub{(a) Replay, tool-heavy} & \panelsub{(b) Replay, tool-light} &
+      \panelsub{(c) Replay, mixed} & \panelsub{(d) Live, mixed} &
+    \end{tabular}%
+  }\par
+  \endgroup
+  \caption{Boxes show normalized individual completion times. The center line
+    marks the median, whiskers extend to the most extreme observations within
+    1.5 interquartile ranges of the quartiles, and circles mark outliers.
+    Adjacent diamonds show median five-agent makespan. The dashed line at 1.0
+    marks the matching EEVDF baseline. Replay axes span \textbf{0.96--1.03}
+    with major ticks every 0.02, and the live axis spans \textbf{0.45--2.30}.}
+  \label{fig:end-to-end}
+\end{figure*}

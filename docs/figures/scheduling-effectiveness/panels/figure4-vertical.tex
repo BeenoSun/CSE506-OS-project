@@ -1,0 +1,27 @@
+% Requires graphicx. Override \PaperPanelDir if the PDFs live elsewhere.
+\begin{figure*}[t]
+  \centering
+  \begingroup
+  \providecommand{\PaperPanelDir}{docs/figures/scheduling-effectiveness/panels}
+  \newcommand{\panelpdf}[1]{\includegraphics{\PaperPanelDir/#1.pdf}}
+  \renewcommand{\arraystretch}{0}
+  \newcommand{\panelsub}[1]{\makebox[0pt][c]{\sffamily\fontsize{7.8bp}{8.6bp}\selectfont #1}}
+  % Use native PDF sizes and one common scale. The five gaps are 0,1,2,0,2 bp.
+  \resizebox{\textwidth}{!}{%
+    \begin{tabular}{@{}c@{}c@{\hspace{1bp}}l@{\hspace{2bp}}c@{}c@{\hspace{2bp}}l@{}}
+      \panelpdf{queue-low} &
+      \panelpdf{queue-moderate} &
+      \raisebox{25.13bp}{\panelpdf{queue-scale-vertical}} &
+      \panelpdf{wake-latency} &
+      \panelpdf{transition-latency} &
+      \raisebox{47.75bp}{\panelpdf{latency-key-vertical}} \\[1.6bp]
+      \panelsub{(a) Queue occupancy, low} & \panelsub{(b) Queue occupancy, moderate} & &
+      \panelsub{(c) Wakeup to running} & \panelsub{(d) Workflow transitions} &
+    \end{tabular}%
+  }\par
+  \endgroup
+  \caption{Mixed-workload replay. Among B3 dispatch observations with both queues
+    nonempty, each heatmap cell shows the percentage at that queue-length pair.
+    Panel (c) covers B2 and B3, and (d) covers all three policies.}
+  \label{fig:scheduling-effectiveness}
+\end{figure*}
